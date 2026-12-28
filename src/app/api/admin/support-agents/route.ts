@@ -21,7 +21,6 @@ export async function POST(request:NextRequest) {
       canManageBilling:checked(form,'canManageBilling'),
       canManageSupport:checked(form,'canManageSupport'),
       canManageBrokerage:false,
-      canManageFeatured:checked(form,'canManageFeatured')
     });
     return redirectWith(request,'/admin/support?tab=team','success','Team member created. They can sign in with their email code.');
   } catch(error) {

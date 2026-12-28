@@ -7,7 +7,7 @@ import {TripPlanEditor} from './trip-plan';
 import {DateTimePicker} from './date-picker';
 import React from 'react';
 import Link from 'next/link';
-import { Boxes, MapPin, Plus, PowerOff, RefreshCw, Route, Save, Trash2, Truck, Users } from 'lucide-react';
+import { Boxes, MapPin, Plus, PowerOff, RefreshCw, Route, Save, Trash2, Truck } from 'lucide-react';
 import { capacityPrivacyRadii,nextCapacityPrivacyRadius } from '@/lib/location-privacy.js';
 import { readDriverLocation, submitCapacityForm, type DriverLocation } from '@/lib/capacity-editor-client';
 import { EthiopiaPlaceInput } from './ethiopia-place-input';
@@ -38,7 +38,7 @@ function PlaceSequenceEditor({items,setItems,name,refName,min,label}:{items:Edit
   </div>;
 }
 
-export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,current,location,allowDeviceLocation,locationSetup,reviewEvent,onPlanningChange,onBusyChange,onSaved,onCancel,onRecheck}:{section:'CAPACITY'|'SHARING';vehicleId:string;hasAssignedDriver:boolean;current?:CapacitySnapshot|null;location:DriverLocation|null;allowDeviceLocation:boolean;locationSetup?:string;reviewEvent?:string;onPlanningChange?:(open:boolean)=>void;onBusyChange:(busy:boolean)=>void;onSaved:()=>void;onCancel:()=>void;onRecheck?:()=>void}){
+export function CapacitySignalEditor({vehicleId,hasAssignedDriver,current,location,allowDeviceLocation,locationSetup,reviewEvent,onPlanningChange,onBusyChange,onSaved,onCancel,onRecheck}:{vehicleId:string;hasAssignedDriver:boolean;current?:CapacitySnapshot|null;location:DriverLocation|null;allowDeviceLocation:boolean;locationSetup?:string;reviewEvent?:string;onPlanningChange?:(open:boolean)=>void;onBusyChange:(busy:boolean)=>void;onSaved:()=>void;onCancel:()=>void;onRecheck?:()=>void}){
   const {t}=useTranslation();
   const [status,setStatus]=React.useState(current?.status||'EMPTY');
   const [openedReview]=React.useState(reviewEvent),[openedReport]=React.useState(current?.id??null);
@@ -55,9 +55,6 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
   const [needsReview,setNeedsReview]=React.useState(false);
   const submitting=React.useRef(false);
   const onDuty=status!=='OFF_DUTY';
-  const needsCoverage=current?.availability_geometry!=='ROUTE'||current.status==='OFF_DUTY'
-    ||needsRoute(current.current_route_points);
-  const showCoverage=onDuty&&(section==='CAPACITY'||needsCoverage);
   const needsLocation=onDuty&&allowDeviceLocation&&!location;
   const waitingForDriverLocation=onDuty&&!allowDeviceLocation&&!location;
   const draftLocation=captured||location;
@@ -87,11 +84,11 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
     <input type="hidden" name="expectedReportId" value={openedReport||''}/><input type="hidden" name="vehicleId" value={vehicleId}/><input type="hidden" name="status" value={status}/><input type="hidden" name="acceptedLoads" value={status==='PARTIAL'?'PTL':acceptedLoads}/><input type="hidden" name="availabilityGeometry" value="ROUTE"/><input type="hidden" name="visibility" value={visibility}/><input type="hidden" name="sharingMode" value={sharingMode}/>
     <input type="hidden" name="locationSource" value={captured?'DEVICE_OBSCURED':'PRESERVE_DRIVER'}/><input type="hidden" name="approximateLat" value={captured?.lat??''}/><input type="hidden" name="approximateLng" value={captured?.lng??''}/><input type="hidden" name="locationPrecisionKm" value={captured?.radius??''}/>
     <input type="hidden" name="acceptsMultiPick" value={multiPick?'on':''}/><input type="hidden" name="acceptsMultiDrop" value={multiDrop?'on':''}/>
-    {section==='CAPACITY'&&openedReview?<input type="hidden" name="capacityReviewEvent" value={openedReview}/>:null}
+    {openedReview?<input type="hidden" name="capacityReviewEvent" value={openedReview}/>:null}
     <div className="capacity-signal-dialog-body">
       <fieldset disabled={busy} className="capacity-signal-fields">
         {onDuty&&!hasAssignedDriver?<p className="alert warning"><Text message="Assign a driver before publishing this vehicle. "/><Link href={`/app/fleet?vehicle=${vehicleId}#driver-access`}><Text message="Assign driver"/></Link></p>:null}
-        {section==='CAPACITY'?<section className="capacity-signal-group">
+        <section className="capacity-signal-group">
           <h3><Truck aria-hidden="true"/><Text message="Availability"/></h3>
           <div className="capacity-status-load-grid">
             <div className="capacity-status-choice-column">
@@ -104,14 +101,8 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
             </div>:null}
           </div>
           {onDuty&&(openedReview||status==='PARTIAL'&&current?.available_percent_reported_at)?<label className="checkbox-label"><input type="checkbox" name="confirmSpace" value="on"/><Text message="I confirmed the available space"/></label>:null}
-        </section>:null}
-        {section==='SHARING'?<section className="capacity-signal-group">
-          <h3><Users aria-hidden="true"/><Text message="Who can see it?"/></h3>
-          <p className="meta"><Text message="Only selected partners can see your private capacity and location updates."/></p>
-          {status==='PARTIAL'&&(!current?.available_percent_reported_at||current.available_percent==null)?spaceField:null}
-          <Link className="button secondary small" href="/app/network"><Text message="Manage vehicle sharing"/></Link>
-        </section>:null}
-        {showCoverage?<section className="capacity-signal-group">
+        </section>
+        {onDuty?<section className="capacity-signal-group">
           <h3 tabIndex={-1} data-current-capacity-route-heading><Route aria-hidden="true"/><Text message="Current route"/></h3>
           {status==='PARTIAL'&&invalidCoverage?<p className="meta"><Text message={routePoints.every((point:EditablePlace)=>point.place_ref)?'Choose each city only once in this route or area.':'Partial capacity needs a route. Choose the cities below.'}/></p>:null}
           <PlaceSequenceEditor items={routePoints} setItems={setRoutePoints} name="currentRoutePlace" refName="currentRoutePlaceRef" min={2} label="City"/>
@@ -123,7 +114,7 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
             </div>
             <p className="meta"><Text message="Times are in Ethiopia (EAT)."/></p>
           </fieldset>
-          {onDuty&&section==='CAPACITY'?<div className="capacity-editor-subgroup"><h4><Route aria-hidden="true"/><Text message="Stops"/></h4><div className="capacity-stop-choices"><label><input type="checkbox" checked={multiPick} onChange={event=>setMultiPick(event.target.checked)}/><Text message="Multiple pickups"/></label><label><input type="checkbox" checked={multiDrop} onChange={event=>setMultiDrop(event.target.checked)}/><Text message="Multiple drop-offs"/></label></div></div>:null}
+          {onDuty?<div className="capacity-editor-subgroup"><h4><Route aria-hidden="true"/><Text message="Stops"/></h4><div className="capacity-stop-choices"><label><input type="checkbox" checked={multiPick} onChange={event=>setMultiPick(event.target.checked)}/><Text message="Multiple pickups"/></label><label><input type="checkbox" checked={multiDrop} onChange={event=>setMultiDrop(event.target.checked)}/><Text message="Multiple drop-offs"/></label></div></div>:null}
         </section>:<>
           {(current?.current_route_points||[]).map(point=><React.Fragment key={point.place_ref}><input type="hidden" name="currentRoutePlace" value={point.label}/><input type="hidden" name="currentRoutePlaceRef" value={point.place_ref}/></React.Fragment>)}
         </>}
@@ -133,5 +124,5 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
     </div>
     {error?<p className="alert error capacity-save-feedback" role="alert"><FeedbackText message={error} fallback="Changes could not be saved. Please try again."/></p>:null}
     <footer className={'capacity-signal-dialog-footer'+(needsReview?' capacity-recovery-footer':'')}><button type="button" className="button secondary" disabled={busy} onClick={onCancel}><Text message="Cancel"/></button>{needsReview?<button type="button" className="button" disabled={busy} onClick={onRecheck||onCancel}><RefreshCw aria-hidden="true"/><Text message="Refresh"/></button>:null}<button className="button" disabled={busy||needsReview||waitingForDriverLocation||(onDuty&&!hasAssignedDriver)||Boolean(invalidCoverage)||(needsLocation&&!draftLocation)}><Save aria-hidden="true"/>{busy?<Text message="Saving…"/>:<Text message="Save"/>}</button></footer>
-  </form>{!needsReview&&section==='CAPACITY'&&hasAssignedDriver&&current&&current.status!=='OFF_DUTY'?<TripPlanEditor key={vehicleId} vehicle={vehicleId} currentEndsAt={current.journey_end_at} onStart={onSaved} onOpenChange={onPlanningChange}/>:null}</>;
+  </form>{!needsReview&&hasAssignedDriver&&current&&current.status!=='OFF_DUTY'?<TripPlanEditor key={vehicleId} vehicle={vehicleId} currentEndsAt={current.journey_end_at} onStart={onSaved} onOpenChange={onPlanningChange}/>:null}</>;
 }

@@ -18,6 +18,12 @@ const reviewed=new Map([
  ...['GHSA-4x64-245j-54h4','GHSA-2xp8-p559-r942','GHSA-9j36-46c5-8qff'].map(id=>[
   `https://github.com/advisories/${id}`,{name:'css-what',version:'6.2.2',excludedOptionalPath:'node_modules/css-what'},
  ]),
+ // Same unused react-native-svg/css path as css-what. The actual bundle
+ // must exclude the entire selector chain, even after the advisory clears.
+ ...['GHSA-42h4-gpjh-8xhf','GHSA-qx47-vpjg-465w','GHSA-f3vc-4w2g-4762',
+     'GHSA-5pwf-qwq7-cwxj','GHSA-pvqx-4ghw-x6gp','GHSA-67qx-9g9r-35qr'].map(id=>[
+  `https://github.com/advisories/${id}`,{name:'domutils',version:'3.2.2',excludedOptionalPath:'node_modules/domutils'},
+ ]),
 ]);
 // Reviewed tooling and the unused react-native-svg/css dependency stay separate.
 // Raw findings remain visible; unknown findings or affected bundle modules fail.
@@ -73,7 +79,7 @@ export function reviewNativeDependencies({audit,lock,map}){
   if(!versions.length||versions.some(([,value])=>value.version!==expected.version))throw Error('REVIEWED_TOOLING_VERSION_DRIFT');
   if(map.sources.some(name=>('/'+name.replaceAll('\\','/').replace(/^\/+/, '')).includes('/node_modules/'+item.name+'/')))throw Error('VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME');
  }
- if(map.sources.some(name=>/\/node_modules\/(?:braces|node-forge|uuid|css-what)\//.test(('/'+name.replaceAll('\\','/').replace(/^\/+/, '')))))throw Error('VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME');
+ if(map.sources.some(name=>/\/node_modules\/(?:braces|node-forge|uuid|css-what|css-select|domutils)\//.test(('/'+name.replaceAll('\\','/').replace(/^\/+/, '')))))throw Error('VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME');
  if(lock.packages['node_modules/decode-uri-component']?.version!=='0.5.1'
   ||lock.packages['node_modules/node-forge']?.version!=='1.4.4')throw Error('PATCHED_RUNTIME_AND_TOOLING_REQUIRED');
  const consumer=map.sources.findIndex(name=>name.replaceAll('\\','/').endsWith('/node_modules/query-string/index.js'));

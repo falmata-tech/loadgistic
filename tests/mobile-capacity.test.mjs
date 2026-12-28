@@ -32,6 +32,20 @@ test('new capacity fixes cap at20 while an actual historical40-km point remains4
  const result=projectMobileCapacity({vehicles:[{id,driver_location:{lat:9,lng:38,radius:40,updatedAt:'2026-10-10T12:00:00Z'}}],capacities:[]},'driver','DRIVER');
  assert.equal(result.vehicles[0].location.radius,40);assert.deepEqual(result.vehicles[0].location.coordinate,[38,9]);
 });
+test('published examples identify only the recorded device and always retain the demo flag',()=>{
+ for(const source of ['GPS','MOBILE',null,'MANUAL_ADMIN','TELEMATICS']){
+  const report={vehicle_id:id,location_source:'EXAMPLE',example_location_source:source,
+    location_lat:9,location_lng:38,location_precision_km:3,location_updated_at:'2026-12-25T08:00:00Z'};
+  const actor={id,location_selection:{source:'GPS'}};
+  const projected=projectMobileCapacity({vehicles:[actor],capacities:[report]},'driver','DRIVER').vehicles[0];
+  assert.equal(projected.publishedLocationSource,['MOBILE','GPS'].includes(source)?source:'EXAMPLE');
+  assert.equal(projected.locationIsDemo,true);
+  const fresh={...actor,location_selection:{source:'MOBILE'},driver_location:{lat:9,lng:39,radius:3,updatedAt:'2026-12-25T09:00:00Z'}};
+  const live=projectMobileCapacity({vehicles:[fresh],capacities:[report]},'driver','DRIVER').vehicles[0];
+  assert.equal(live.publishedLocationSource,'MOBILE');
+  assert.equal(live.locationIsDemo,false);
+ }
+});
 test('published source and demo label follow the chosen fix rather than a pending source',()=>{
  const at='2026-10-18T10:00:00Z',later='2026-10-18T11:00:00Z';
  const vehicle={id,cargo_configuration:'Mini Box Truck',location_selection:{source:'MOBILE',selectedAt:at},driver_location:{lat:9,lng:38,radius:10,updatedAt:later,location_is_demo:false,installationId:'PRIVATE_INSTALLATION',secret:'PRIVATE_SECRET'}};
@@ -149,8 +163,8 @@ test('private restricted Driver workspace projects only planned-leg schedule and
  const projected=projectMobileCapacity(data,'driver','DRIVER');assert.equal(projected.canPublish,false);
  const routes=projected.vehicles[0].current.mapRoutes;
  assert.deepEqual(routes[0],{id:'first',kind:'leg',geometry:'ROUTE',places:stops.map(mobileCatalogPlace),starts,ends,reserved:25,inquiries:true,spaceUpdatedAt});
- assert.equal(routes[1].id,'legacy-second');assert.equal(routes[1].reserved,100);assert.equal(routes[1].inquiries,false);assert.equal(routes[1].spaceUpdatedAt,null);
- assert.deepEqual(routes[2],{id:'preferred',kind:'preferred',geometry:'ROUTE',places:stops.map(mobileCatalogPlace)});
+ assert.equal(routes.length,2);assert.ok(!routes.some(route=>route.id==='legacy-second'));
+ assert.deepEqual(routes[1],{id:'preferred',kind:'preferred',geometry:'ROUTE',places:stops.map(mobileCatalogPlace)});
  const serialized=JSON.stringify(projected);for(const secret of ['PRIVATE_','customer_id','cargo','space_updated_at'])assert.equal(serialized.includes(secret),false);
 });
 

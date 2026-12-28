@@ -269,6 +269,13 @@ export function capacityUpdatePresentation(updatedAt,{kind='capacity',now=Date.n
   };
 }
 
+// The reporting workspace knows the authorized observation time. Dispatch
+// receives only the server's presentation. A missing time is unknown.
+export function locationOutOfDate(updatedAt, now = Date.now()) {
+  const report=capacityUpdatePresentation(updatedAt,{kind:'location',now});
+  return report.stage!==CAPACITY_UPDATE_STAGES.UNKNOWN && report.lastReported;
+}
+
 export const CAPACITY_EXPIRY_WARNING_HOURS = 2;
 export const LOAD_BOARD_GRACE_DAYS = 2;
 

@@ -32,19 +32,13 @@ test('web entry keeps a neutral map and POST-only form without email or preautho
 test('both credentials open exactly one read-only load and clearing access removes the typed code',async()=>{
  const h=harness(async()=>accepted());let tree=entered(h);await find(tree,'form').props.onSubmit({preventDefault(){}});tree=h.render();assert.equal(h.calls.length,1);assert.equal(h.calls[0].path,'/api/tracking/access');{const body=JSON.parse(h.calls[0].options.body);assert.match(body.openId,/^[a-f0-9-]{36}$/);assert.deepEqual({...body,openId:undefined},{linkToken:token,code:'ABCDEF23',openId:undefined});}const guest=find(tree,'TrackingSessionGuest');assert.equal(guest.props.initial.session.id,id);assert.equal(find(tree,'form'),undefined);guest.props.onClosed();tree=h.render();assert.equal(find(tree,'input',node=>node.props.name==='trackingCode').props.value,'');
 });
-test('the bare tracking form opens the canonical link only after a valid ID and code',async()=>{
- const h=harness(async()=>accepted(),{});let tree=entered(h);
- const submit=()=>find(tree,'form').props.onSubmit({preventDefault(){}});
- await submit();
- assert.equal(h.calls.length,0);
- assert.equal(h.history.length,0);
- tree=h.render();
- find(tree,'input',node=>node.props.name==='trackingId').props.onChange({target:{value:token}});
- tree=h.render();
- await submit();
- {const body=JSON.parse(h.calls[0].options.body);assert.match(body.openId,/^[a-f0-9-]{36}$/);assert.deepEqual({...body,openId:undefined},{linkToken:token,code:'ABCDEF23',openId:undefined});}
- assert.deepEqual(h.history,[`/track/${token}`]);
- assert.equal(find(h.render(),'TrackingSessionGuest').props.initial.session.id,id);
+test('an absent link never falls back to manual lookup or sends a code',async()=>{
+ const h=harness(()=>assert.fail('No request without a shared link'),{linkToken:''});
+ const tree=entered(h);
+ assert.equal(find(tree,'input',node=>node.props.name==='trackingId'),undefined);
+ await find(tree,'form').props.onSubmit({preventDefault(){}});
+ assert.equal(h.calls.length,0);assert.equal(h.history.length,0);
+ assert.equal(find(h.render(),'TrackingSessionGuest'),undefined);
 });
 test('invalid or mismatched credentials retain retry without rendering private data or requesting email',async()=>{
  const h=harness(async()=>({response:{ok:false},data:{ok:false,error:{message:'PRIVATE_SENTINEL'}}}));let tree=entered(h);await find(tree,'form').props.onSubmit({preventDefault(){}});tree=h.render();assert.equal(find(tree,'TrackingSessionGuest'),undefined);assert.equal(find(tree,'button').props.disabled,false);assert.ok(find(tree,'p',node=>node.props.role==='alert'));assert.equal(JSON.stringify(tree).includes('PRIVATE_SENTINEL'),false);assert.equal(h.calls.filter(call=>call.path.includes('otp')).length,0);

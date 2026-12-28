@@ -441,21 +441,27 @@ sessions. The Google scenarios below describe retained disabled capability.
 Focused proof: actual local inbox-code sign-in, direct endpoint/callback denial,
 responsive/a11y login states. Rollback is a reviewed application revision.
 
-### Mobile code request must reflect delivery — October 22 local repair
+### Browser and mobile code requests must reflect Auth acceptance
 
-Given the native sign-in form requests an email code\
+Given a sign-in or sign-up form requests an email code\
 When Supabase Auth confirms it accepted the OTP request\
-Then the app may show the code-entry handoff.
+Then the browser or app may show the code-entry handoff.
 
 Given Supabase Auth rejects the request, returns no result, or the request
 throws\
-When the native sign-in form submits\
-Then the API returns a bounded failure instead of a code-entry handoff\
+When the form submits\
+Then the browser returns to email entry and the native API returns a bounded failure\
+And neither issues a new handoff or claims delivery\
 And a rate-limited request says to wait before retrying\
 And no provider error details, email, or token are exposed to the client.
 
-Focused regression: `tests/mobile-otp-delivery.test.mjs`. A later local inbox
-retry must confirm actual delivery before Expo broker parity is claimed.
+An expired browser handoff returns to email entry with its approved destination.
+A failed code verification cannot sign out other devices. Explicit sign-out
+clears pending signup and OAuth cookies even if remote revocation is unconfirmed.
+
+Focused regressions in `tests/mobile-otp-delivery.test.mjs`, `tests/auth-flow.test.mjs`
+and `tests/logout-boundary.test.mjs` cover these outcomes. Confirm code delivery
+separately against the local inbox.
 
 ### Owner demo inbox aliases — 2026-09-23
 

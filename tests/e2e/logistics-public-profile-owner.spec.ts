@@ -17,6 +17,20 @@ test('a logistics workspace owner can draft, publish and withdraw public details
  const name='Logistics desk '+suffix,email=handle+'@loadgistic.local';
  const bio='Coordinates scheduled and spot road freight.';
  const publicPath='/for-transporters/logistics-providers/'+handle;
+ async function expectPrivateProfile(){
+  const response=await request.get(publicPath);
+  expect(response.status()).toBe(200);
+  const html=await response.text();
+  expect(html).toContain('Sign in to view this profile.');
+  for(const value of [name,bio,'+12025550147',email])expect(html).not.toContain(value);
+  const endpoint='/api/public/logistics-directory?handle='+handle;
+  expect(await (await request.get(endpoint+'&includeBasic=1')).json()).toMatchObject({items:[]});
+  // Existing app versions cannot render a listing without a city.
+  expect(await (await page.request.get(endpoint)).json()).toMatchObject({items:[]});
+  const basic=await page.request.get(endpoint+'&includeBasic=1');
+  expect(basic.status()).toBe(200);
+  expect(await basic.json()).toEqual({items:[{handle,name,city:'',coverage:'',bio:'',phone:null,example:true}],next:null});
+ }
  const actor=await registeredTrackingOwner(db,email);
  if(!actor.created)throw Error('NEW_LOGISTICS_PROFILE_FIXTURE_REQUIRED');
  let workspaceId='',testFailed=false;
@@ -31,35 +45,56 @@ test('a logistics workspace owner can draft, publish and withdraw public details
   await page.context().setExtraHTTPHeaders({'x-forwarded-for':trackingFixtureLoopback(suffix)});
   await localSupportLogin(page,actor.id);
   const api='/api/business-workspaces/'+workspaceId+'/public-profile';
-  const read=async()=>{const response=await page.request.get(api);expect(response.status()).toBe(200);return response.json();};
+  const read=async()=>{const response=await page.request.get(api+"?structured=1");expect(response.status(),response.headers()['content-type']).toBe(200);return response.json();};
   if(nativePreview){
    await approveLocalBusinessDocuments(db,actor.id,workspaceId);
    const native=await page.context().newPage();
+   native.setDefaultTimeout(35_000);
    await native.setViewportSize({width:320,height:740});
    try{
     const expo='http://localhost:8084';
     await native.goto(expo+'/account',{waitUntil:'domcontentloaded'});
     await native.getByLabel('Email',{exact:true}).fill(email,{timeout:60_000});
     const since=Date.now();
-    await native.getByRole('button',{name:'Send code',exact:true}).click();
+    const [sent]=await Promise.all([
+     native.waitForResponse(item=>new URL(item.url()).pathname==='/api/mobile/auth/request'&&item.request().method()==='POST'),
+     native.getByRole('button',{name:'Send code',exact:true}).click()
+    ]);
+    expect(sent.ok(),`Sign-in code request returned ${sent.status()}`).toBe(true);
     await native.getByLabel('Sign-in code',{exact:true}).fill(await localMailpitNumericCode(email,since,['Your Loadgistic sign-in code','Your Loadgistic signup code']));
     const signed=native.waitForResponse(item=>new URL(item.url()).pathname==='/api/mobile/auth/verify'&&item.request().method()==='POST');
     await native.getByRole('button',{name:'Sign in',exact:true}).last().click();
     expect((await signed).status()).toBe(200);
     await expect.poll(()=>native.evaluate(()=>Boolean(sessionStorage.getItem('loadgistic.account.refresh.v1')))).toBe(true);
-    await native.goto(expo+'/business-account',{waitUntil:'domcontentloaded'});
+    // Follow the actual member navigation. Reloading the entire app here
+    // races the post-login redirect and replays session restoration.
+    await expect(native).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private',{timeout:30_000});
+    await native.getByRole('button',{name:'Account',exact:true}).filter({visible:true}).last().click();
+    await expect(native).toHaveURL(url=>url.pathname==='/business-account');
     await native.getByRole('button',{name:'Workspace details',exact:true}).click({timeout:45_000});
-    await native.getByRole('button',{name:'Manage public profile',exact:true}).click();
-    await native.getByRole('button',{name:'Edit profile',exact:true}).click();
+    await native.getByRole('button',{name:'Manage profile',exact:true}).click();
+    const editProfile=native.getByRole('button',{name:'Edit profile',exact:true});
+    const retryRead=native.getByRole('button',{name:'Refresh',exact:true});
+    await expect(editProfile.or(retryRead)).toBeVisible({timeout:35_000});
+    if(await retryRead.isVisible())await retryRead.click();
+    await editProfile.click();
     await native.getByRole('textbox',{name:'Business bio',exact:true}).fill(bio);
-    await native.getByRole('textbox',{name:'Service corridors',exact:true}).fill('Addis Ababa to Adama');
-    await native.getByRole('textbox',{name:'Public business phone',exact:true}).fill('+1 (202) 555-0147');
+    await native.getByRole('button',{name:'Services and coverage',exact:true}).click();
+    const services=native.getByTestId('logistics-choices');
+    await services.getByRole('checkbox',{name:'Freight brokerage'}).click();
+    await services.getByRole('button',{name:'Vehicle types needed'}).click();
+    await services.getByRole('checkbox',{name:'Cargo van',exact:true}).click();
+    await services.getByRole('button',{name:'Vehicle types needed'}).click();
+    await native.screenshot({path:info.outputPath('native-service-editor.png')});
+    await services.getByRole('button',{name:'Done',exact:true}).click();
+    await native.getByRole('textbox',{name:'Coverage notes',exact:true}).fill('Addis Ababa to Adama');
+    await native.getByRole('textbox',{name:'Business phone',exact:true}).fill('+1 (202) 555-0147');
     expect(await native.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-    for(const name of ['Save draft','Publish profile']){
+    for(const name of ['Save draft','Publish details']){
      const action=native.getByRole('button',{name,exact:true});
-     await expect(action).toBeInViewport();
+     await expect(action).toBeInViewport({ratio:0.99});
      expect(await action.evaluate(element=>{
-      const rect=element.getBoundingClientRect(),target=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+      const rect=element.getBoundingClientRect(),target=document.elementFromPoint(rect.x+rect.width/2,rect.bottom-3);
       return target!==null&&element.contains(target);
      })).toBe(true);
     }
@@ -70,25 +105,34 @@ test('a logistics workspace owner can draft, publish and withdraw public details
     }
     await saveFromApp(()=>native.getByRole('button',{name:'Save draft',exact:true}).click());
     await expect(native.getByText('Draft saved.',{exact:true})).toBeVisible({timeout:30_000});
-    expect(await read()).toMatchObject({published:false,eligible:true,bio,phone:'+12025550147'});
-    expect((await request.get(publicPath)).status()).toBe(404);
+    expect(await read()).toMatchObject({published:false,eligible:true,services:['Freight brokerage'],vehicles:['Cargo van'],bio,phone:'+12025550147'});
+    await expectPrivateProfile();
     await native.getByRole('button',{name:'Edit profile',exact:true}).click();
-    await saveFromApp(()=>native.getByRole('button',{name:'Publish profile',exact:true}).click());
-    await expect(native.getByText('Profile published.',{exact:true})).toBeVisible({timeout:30_000});
+    await saveFromApp(()=>native.getByRole('button',{name:'Publish details',exact:true}).click());
+    await expect(native.getByText('Details published.',{exact:true})).toBeVisible({timeout:30_000});
     expect(await read()).toMatchObject({published:true,eligible:true,bio,phone:'+12025550147'});
+    await expect(native.getByRole('button',{name:'Hide details',exact:true})).toBeInViewport({ratio:0.99});
     await native.screenshot({path:info.outputPath('native-logistics-profile-published.png')});
-    await native.getByRole('button',{name:'View public profile',exact:true}).click();
-    await expect(native).toHaveURL(url=>url.pathname==='/logistics-provider'&&url.searchParams.get('handle')===handle);
-    await expect(native.getByText(bio,{exact:true})).toBeVisible({timeout:30_000});
-    await native.goBack();
-    await native.getByRole('button',{name:'Unpublish profile',exact:true}).click();
+    await native.getByRole('button',{name:'View profile',exact:true}).click();
+    await expect(native).toHaveURL(url=>url.pathname==='/logistics-partner'&&url.searchParams.get('handle')===handle);
+    // The account screen stays mounted behind the pushed profile.
+    await expect(native.getByText('About the business',{exact:true}).filter({visible:true})).toBeVisible({timeout:30_000});
+    await expect(native.getByText(bio,{exact:true}).filter({visible:true})).toBeVisible({timeout:30_000});
+    await native.getByRole('button',{name:'Back',exact:true}).filter({visible:true}).last().click();
+    await expect(native).toHaveURL(url=>url.pathname==='/business-account',{timeout:15_000});
+    await native.getByRole('button',{name:'Hide details',exact:true}).click();
     const confirmation=native.getByTestId('action-confirmation');
-    await saveFromApp(()=>confirmation.getByRole('button',{name:'Unpublish profile',exact:true}).click());
-    await expect(native.getByText('Profile unpublished.',{exact:true})).toBeVisible({timeout:30_000});
-    expect(await read()).toMatchObject({published:false,eligible:true,bio,phone:'+12025550147'});
-    expect((await request.get(publicPath)).status()).toBe(404);
+    await saveFromApp(()=>confirmation.getByRole('button',{name:'Hide details',exact:true}).click());
+    await expect(native.getByText('Details hidden.',{exact:true})).toBeVisible({timeout:30_000});
+    expect(await read()).toMatchObject({published:false,eligible:true,services:['Freight brokerage'],vehicles:['Cargo van'],bio,phone:'+12025550147'});
+    await expectPrivateProfile();
     await native.getByRole('button',{name:'Workspace details',exact:true}).click();
-    await expect(native.getByRole('button',{name:'Manage public profile',exact:true})).toBeVisible();
+    await expect(native.getByRole('button',{name:'Manage profile',exact:true})).toBeVisible();
+   }catch(error){
+    if(new URL(native.url()).pathname==='/business-account'){
+     await native.screenshot({path:info.outputPath('mobile-business-account-failure.png')}).catch(()=>{});
+    }
+    throw error;
    }finally{await native.close();}
    return;
   }
@@ -99,50 +143,87 @@ test('a logistics workspace owner can draft, publish and withdraw public details
   };
   await page.setViewportSize({width:1280,height:850});
   await page.goto('/app/business/account',{waitUntil:'domcontentloaded'});
-  const open=page.getByRole('button',{name:'Manage public profile',exact:true});
-  await open.click();
-  const dialog=page.getByRole('dialog',{name:'Public directory profile',exact:true});
+  const open=page.getByRole('button',{name:'Manage profile',exact:true});
+  // A cold local API build may finish after the profile request times out.
+  // Exercise its dedicated read-only retry. Never repeat a save automatically.
+  const retry=page.getByRole('region').filter({has:page.getByRole('heading',{name:'Directory profile',exact:true})}).getByRole('button',{name:'Refresh',exact:true});
+  await expect(open.or(retry)).toBeVisible({timeout:45_000});
+  if(await retry.isVisible())await retry.click();
+  await open.click({timeout:25_000});
+  const dialog=page.getByRole('dialog',{name:'Directory profile',exact:true});
   await expect(dialog.getByText(name,{exact:true})).toBeVisible();
   expect(await read()).toMatchObject({published:false,eligible:false,phone:null,bio:'',coverage:''});
   await page.screenshot({path:info.outputPath('logistics-profile-draft-desktop.png')});
   await dialog.getByRole('button',{name:'Edit profile',exact:true}).click();
   await page.setViewportSize({width:320,height:740});
   await dialog.getByRole('textbox',{name:'Business bio',exact:true}).fill(bio);
-  await dialog.getByRole('textbox',{name:'Service corridors',exact:true}).fill('Addis Ababa to Adama');
-  await dialog.getByRole('textbox',{name:'Public business phone',exact:true}).fill('+1 (202) 555-0147');
-  await expect(dialog.getByRole('button',{name:'Publish profile',exact:true})).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Services and coverage'}).click();
+  const services=page.getByRole('dialog',{name:'Services and coverage'});
+  await services.getByRole('checkbox',{name:'Freight forwarding'}).click();
+  await services.getByRole('button',{name:'Cancel'}).click();
+  await dialog.getByRole('button',{name:'Services and coverage'}).click();
+  await expect(services.getByRole('checkbox',{name:'Freight forwarding'})).toHaveAttribute('aria-checked','false');
+  await services.getByRole('checkbox',{name:'Freight brokerage'}).click();
+  await services.getByRole('button',{name:'Vehicle types needed'}).click();
+  await services.getByRole('checkbox',{name:'Cargo van'}).click();
+  await services.getByRole('button',{name:'Vehicle types needed'}).click();
+  async function pickCity(field:string,city:string){
+   await services.getByRole('combobox',{name:field}).fill(city);
+   await services.getByRole('option').filter({hasText:city}).first().click({timeout:20_000});
+  }
+  await pickCity('City','Addis Ababa');
+  await services.getByRole('button',{name:'Route',exact:true}).click();
+  await pickCity('Origin','Addis Ababa');
+  await services.getByRole('button',{name:'Done'}).click();
+  await expect(services.getByRole('alert')).toBeVisible();
+  await pickCity('Destination','Adama');
+  await page.screenshot({path:info.outputPath('logistics-profile-coverage.png')});
+  await services.getByRole('button',{name:'Done'}).click();
+  await dialog.getByRole('textbox',{name:'Coverage notes',exact:true}).fill('Addis Ababa to Adama');
+  await dialog.getByRole('textbox',{name:'Business phone',exact:true}).fill('+1 (202) 555-0147');
+  await expect(dialog.getByRole('button',{name:'Publish details',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('button',{name:'Close',exact:true})).toBeInViewport();
   expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath('logistics-profile-edit-phone.png')});
   await save('Save draft');
   await expect(dialog.getByRole('status')).toHaveText('Draft saved.',{timeout:30_000});
   expect(await read()).toMatchObject({published:false,eligible:false,bio,phone:'+12025550147',coverage:'Addis Ababa to Adama'});
-  expect((await request.get(publicPath)).status()).toBe(404);
+  const savedDetails=await read();
+  expect(savedDetails).toMatchObject({services:['Freight brokerage'],vehicles:['Cargo van'],areas:[{label:expect.stringMatching(/Addis Ababa/)}],lanes:[{from:{label:expect.stringMatching(/Addis Ababa/)},to:{label:expect.stringMatching(/Adama/)}}]});
+  await expectPrivateProfile();
 
   await approveLocalBusinessDocuments(db,actor.id,workspaceId);
   await dialog.getByRole('button',{name:'Refresh',exact:true}).click();
   await expect(dialog.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0,{timeout:30_000});
   await dialog.getByRole('button',{name:'Edit profile',exact:true}).click();
-  await save('Publish profile');
-  await expect(dialog.getByRole('status')).toHaveText('Profile published.',{timeout:30_000});
+  await save('Publish details');
+  await expect(dialog.getByRole('status')).toHaveText('Details published.',{timeout:30_000});
   expect(await read()).toMatchObject({published:true,eligible:true,bio,phone:'+12025550147'});
-  await expect(dialog.getByRole('link',{name:'View public profile',exact:true})).toHaveAttribute('href',publicPath);
+  await expect(dialog.getByRole('link',{name:'View profile',exact:true})).toHaveAttribute('href',publicPath);
+  for(const action of ['Edit profile','View profile','Hide details']){
+   await expect(dialog.getByText(action,{exact:true})).toBeInViewport({ratio:0.99});
+  }
   await page.screenshot({path:info.outputPath('logistics-profile-published-phone.png')});
   const publicProfile=await request.get(publicPath);
   expect(publicProfile.status()).toBe(200);
   const publicHtml=await publicProfile.text();
   expect(publicHtml).toContain(bio);
-  expect(publicHtml).toContain('tel:+12025550147');
+  // This owner is a managed example. Publishing a demo must never offer a real call.
+  expect(publicHtml).not.toContain('tel:+12025550147');
+  const details=await request.get('/api/public/logistics-directory?structured=1&handle='+handle);
+  expect(await details.json()).toMatchObject({items:[{services:savedDetails.services,vehicles:savedDetails.vehicles,areas:savedDetails.areas,lanes:savedDetails.lanes}]});
+  const listing=await request.get('/api/public/logistics-directory?handle='+handle);
+  expect(await listing.json()).toMatchObject({items:[{handle,bio,example:true,phone:null}]});
   expect(publicHtml).not.toContain(email);
 
   await page.reload({waitUntil:'domcontentloaded'});
   await open.click();
-  await dialog.getByRole('button',{name:'Unpublish profile',exact:true}).click();
-  await save('Unpublish profile');
-  await expect(dialog.getByRole('status')).toHaveText('Profile unpublished.',{timeout:30_000});
+  await dialog.getByRole('button',{name:'Hide details',exact:true}).click();
+  await save('Hide details');
+  await expect(dialog.getByRole('status')).toHaveText('Details hidden.',{timeout:30_000});
   const unpublished=await read();
-  expect(unpublished).toMatchObject({published:false,eligible:true,bio,phone:'+12025550147'});
-  expect((await request.get(publicPath)).status()).toBe(404);
+  expect(unpublished).toMatchObject({published:false,eligible:true,services:['Freight brokerage'],vehicles:['Cargo van'],bio,phone:'+12025550147'});
+  await expectPrivateProfile();
   await dialog.getByRole('button',{name:'Close',exact:true}).click();
   await page.getByRole('button',{name:'Edit workspace details',exact:true}).click();
   const workspaceDetails=page.getByRole('dialog',{name:'Edit workspace details',exact:true});
@@ -155,7 +236,7 @@ test('a logistics workspace owner can draft, publish and withdraw public details
   await expect(workspaceDetails).toBeHidden({timeout:30_000});
   await open.click();
   await expect(dialog.getByText(name+' East',{exact:true})).toBeVisible();
-  await expect(dialog.getByRole('link',{name:'View public profile',exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole('link',{name:'View profile',exact:true})).toHaveCount(0);
  }catch(error){testFailed=true;throw error;}
  finally{
   try{

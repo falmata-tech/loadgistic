@@ -39,14 +39,14 @@ test('discovery reads the complete accepted handle projection with explicit work
  const scope={id:target,membershipRevision:7};
  const handles=Array.from({length:131},(_,index)=>`partner-${index}`);
  const calls=[];
- const client={rpc:async(name,args)=>{calls.push([name,args]);return{data:handles,error:null};}};
+ const client={rpc:async(name,args)=>{calls.push([name,args]);return{data:{handles,pendingHandles:['waiting']},error:null};}};
  const directory=portModule.accountDirectoryPort(client,{scope});
- assert.deepEqual(await directory.connectedTransporterHandles(actor),handles);
- assert.deepEqual(calls,[['workspace_connected_transporter_handles',{
+ assert.deepEqual(await directory.discoveryRelationships(actor),{handles,pendingHandles:['waiting']});
+ assert.deepEqual(calls,[['workspace_discovery_relationships',{
   actor_user_id:actor,requested_workspace_id:target,required_membership_revision:7
  }]]);
- await assert.rejects(portModule.accountDirectoryPort(client).connectedTransporterHandles(actor),/DIRECTORY_INVALID_INPUT/);
- await assert.rejects(portModule.accountDirectoryPort({rpc:async()=>({data:[{handle:'private-data'}],error:null})},{scope}).connectedTransporterHandles(actor),/DIRECTORY_UNAVAILABLE/);
+ await assert.rejects(portModule.accountDirectoryPort(client).discoveryRelationships(actor),/DIRECTORY_INVALID_INPUT/);
+ await assert.rejects(portModule.accountDirectoryPort({rpc:async()=>({data:[{handle:'private-data'}],error:null})},{scope}).discoveryRelationships(actor),/DIRECTORY_UNAVAILABLE/);
 });
 test('Android can read the complete legacy partner list during staggered rollout',async()=>{
  const paths=[];
@@ -62,12 +62,13 @@ test('Android can read the complete legacy partner list during staggered rollout
   if(endpoint===path)throw {status:400,code:'DIRECTORY_INVALID_INPUT'};
   return {items:[accepted,pending,{...accepted,account:{kind:'BUSINESS',handle:'business'}}]};
  };
- assert.deepEqual(await readMobileDiscoveryConnections(path,legacy),{handles:['connected-fleet']});
+ assert.deepEqual(await readMobileDiscoveryConnections(path,legacy),{handles:['connected-fleet'],pendingHandles:['pending-provider']});
  assert.deepEqual(paths,[path,partnerApiPath('/api/account-connections',{id:target,membershipRevision:7})]);
  await assert.rejects(readMobileDiscoveryConnections(path,endpoint=>endpoint===path?legacy(endpoint):{items:Array(100).fill(accepted)}),/Incomplete workspace/);
  await assert.rejects(readMobileDiscoveryConnections(path,async()=>{throw {status:409,code:'DIRECTORY_REVISION_CONFLICT'};}),{code:'DIRECTORY_REVISION_CONFLICT'});
  const provider={handle:'connected-fleet'};
  const read=async ()=>[provider,{handle:'pending-provider'}];
+ assert.deepEqual(await readTransporterDiscovery('',read,{id:target,membershipRevision:7},()=>({handles:['connected-fleet'],pendingHandles:['pending-provider']})),[{handle:'pending-provider',pendingConnection:true}]);
  assert.deepEqual(await readTransporterDiscovery('',read,{id:target,membershipRevision:7},()=>({handles:['connected-fleet']})),[{handle:'pending-provider'}]);
  assert.deepEqual(await readTransporterDiscovery('connected-fleet',read,{id:target,membershipRevision:7},()=>{throw Error('Unexpected private request');}),await read());
  await assert.rejects(readTransporterDiscovery('',async()=>{throw {status:503};},{id:target,membershipRevision:7},async()=>{await Promise.resolve();throw {status:403};}),{status:403});
@@ -90,14 +91,17 @@ test('Discover keeps a refreshed copy of the same workspace in scope and invalid
   const effect=find(component,node=>ts.isCallExpression(node)&&node.arguments.some(arg=>ts.isArrowFunction(arg)&&arg.getText(source).includes('boundedDiscoveryRead')));
   const dependencies=effect.arguments.find(ts.isArrayLiteralExpression);
   const key=mapKey(web?market:source,web?'TransporterDirectory':'DirectoryWorkspace');
-  const derive=new Function('discoveryWorkspace','actor','discoveryWorkspaceKey',`
+  const derive=new Function('discoveryWorkspace','actor','discoveryWorkspaceKey','hideExamples',`
    const props={discoveryWorkspace},user=actor?{id:actor}:null,raw={};
    const handle='',retry=0,resume=null,request=null;
+   const signedIn=Boolean(actor),member=signedIn,examples={hidden:Boolean(hideExamples)};
    ${workspace.getText(source)}
    return {key:${key},read:${dependencies.getText(source)}};
   `);
   const first=derive({id:target,membershipRevision:7},actor,discoveryWorkspaceKey);
   assert.deepEqual(derive({id:target,membershipRevision:7},actor,discoveryWorkspaceKey),first,path);
+  assert.notDeepEqual(derive({id:target,membershipRevision:7},actor,discoveryWorkspaceKey,true).read,first.read,path);
+  assert.notDeepEqual(derive({id:target,membershipRevision:7},null,discoveryWorkspaceKey).read,first.read,path);
   for(const scope of [{id:connectionId,membershipRevision:7},{id:target,membershipRevision:8},undefined]){
    const changed=derive(scope,actor,discoveryWorkspaceKey);
    assert.notDeepEqual(changed.read,first.read,path);
@@ -207,7 +211,7 @@ function http(){const calls=[],auth={actor},json=(body,status=200)=>Response.jso
   '@/lib/business-directory/domain.js':domain,
   '@/lib/account-directory':{
    AccountDirectoryError:portModule.AccountDirectoryError,partnerScope:portModule.partnerScope,
-   accountDirectoryPort:(_client,{scope}={})=>({search:async(...args)=>{calls.push(['search',...args]);return{items:[],total:0,page:1,pageSize:8,pageCount:1};},connections:async(...args)=>{calls.push(['list',...args]);return[];},connectionPage:async(id,page,accepted)=>{calls.push(['page',scope,id,page,accepted]);return{items:[],total:0,page:1,pageSize:accepted?100:8,pageCount:1};},connectedTransporterHandles:async id=>{calls.push(['handles',scope,id]);return[];},request:async(...args)=>{calls.push(['request',...args]);return{id:connectionId,status:'PENDING',created:true};},decide:async(...args)=>{calls.push(['decide',...args]);return{id:connectionId,status:'ACCEPTED'};},grantVehicle:async(...args)=>{calls.push(['grantVehicle',...args]);return{id:target,vehicleId:target,connectionId,revision:1,created:true};},revokeVehicle:async(...args)=>{calls.push(['revokeVehicle',...args]);return{id:target,revision:2,revoked:true};}})
+   accountDirectoryPort:(_client,{scope}={})=>({search:async(...args)=>{calls.push(['search',...args]);return{items:[],total:0,page:1,pageSize:8,pageCount:1};},connections:async(...args)=>{calls.push(['list',...args]);return[];},connectionPage:async(id,page,accepted)=>{calls.push(['page',scope,id,page,accepted]);return{items:[],total:0,page:1,pageSize:accepted?100:8,pageCount:1};},discoveryRelationships:async id=>{calls.push(['handles',scope,id]);return{handles:[],pendingHandles:[]};},request:async(...args)=>{calls.push(['request',...args]);return{id:connectionId,status:'PENDING',created:true};},decide:async(...args)=>{calls.push(['decide',...args]);return{id:connectionId,status:'ACCEPTED'};},grantVehicle:async(...args)=>{calls.push(['grantVehicle',...args]);return{id:target,vehicleId:target,connectionId,revision:1,created:true};},revokeVehicle:async(...args)=>{calls.push(['revokeVehicle',...args]);return{id:target,revision:2,revoked:true};}})
   }
  };
  const routes=[load('src/app/api/account-directory/route.ts',deps),load('src/app/api/account-connections/route.ts',deps),load('src/app/api/account-vehicle-shares/route.ts',deps)];
@@ -241,7 +245,7 @@ test('connection HTTP pagination is opt-in, private, and bound to exact workspac
  assert.deepEqual(h.calls.at(-1),['page',scope,actor,3,false]);
  assert.equal((await (await connections.GET(new Request(`${base}?view=accepted&page=2`))).json()).pageSize,100);
  assert.deepEqual(h.calls.at(-1),['page',null,actor,2,true]);
- assert.deepEqual(await (await connections.GET(new Request(`${base}?view=discovery&${query}`))).json(),{handles:[]});
+ assert.deepEqual(await (await connections.GET(new Request(`${base}?view=discovery&${query}`))).json(),{handles:[],pendingHandles:[]});
  const before=h.calls.length;
  for(const invalid of ['page=0','page=1.5','page=01','page=abc','page=1&page=2','view=accepted','view=discovery&page=1&'+query,'page=1&actorId='+target])
   assert.equal((await connections.GET(new Request(`${base}?${invalid}`))).status,400,invalid);
@@ -290,4 +294,57 @@ test('the HTTP port binds private partner commands and rejects ambiguous scope',
  assert.deepEqual(calls[0],{name:'workspace_request_account_connection',args:{actor_user_id:actor,target_kind:'PROVIDER_PROFILE',target_id:target,requested_workspace_id:target,required_membership_revision:4}});
  await portModule.accountDirectoryPort(client,{scope:null}).request(actor,'PROVIDER_PROFILE',target);
  assert.equal(calls[1].args.requested_workspace_id,null);
+});
+
+test('a transient directory read retries only its page once and respects the caller deadline',async()=>{
+ const {readTransporterDiscovery,DiscoveryReadError}=load('src/lib/transporter-discovery.ts',{
+  './partner-workspace.js':{partnerApiPath},
+  './transporter-directory':{readDirectory:async(handle,read)=>[...await read('first'),...await read('second')]}
+ });
+ const requests=[];
+ let failed=false;
+ const result=await readTransporterDiscovery('',async path=>{
+  requests.push(path);
+  if(path==='second'&&!failed){failed=true;throw new DiscoveryReadError(503);}
+  return [path];
+ },undefined,undefined,new AbortController().signal);
+ assert.deepEqual(requests,['first','second','second']);
+ assert.deepEqual(result,['first','second']);
+ for(const status of [401,403,429,503]){
+  let calls=0;
+  const controller=new AbortController();
+  await assert.rejects(readTransporterDiscovery('',async()=>{
+   calls++;throw new DiscoveryReadError(status);
+  },undefined,undefined,controller.signal),{status});
+  assert.equal(calls,status===503?2:1);
+ }
+ const controller=new AbortController();
+ let calls=0;
+ await assert.rejects(readTransporterDiscovery('',async()=>{
+  calls++;queueMicrotask(()=>controller.abort());throw new DiscoveryReadError(503);
+ },undefined,undefined,controller.signal),{status:503});
+ assert.equal(calls,1);
+});
+test('profile connection lookup accepts only the exact transporter and selected workspace',async()=>{
+ const scope={id:target,membershipRevision:7};
+ let payload={kind:'ORGANIZATION',id:actor,name:'Sample fleet',handle:'sample-fleet',city:null,
+  managerName:null,connectionStatus:null,connectionDirection:null};
+ const client={rpc:async(name,args)=>{
+  assert.equal(name,'workspace_account_directory_page');
+  assert.deepEqual(args,{actor_user_id:actor,requested_workspace_id:target,required_membership_revision:7,
+   search_text:'sample-fleet',requested_offset:0,requested_limit:1});
+  return {data:[{payload,total_count:2}],error:null};
+ }};
+ const directory=portModule.accountDirectoryPort(client,{scope});
+ const read=()=>directory.transporterRelationship(actor,'sample-fleet');
+ assert.equal(await read(),'NEW');
+ for(const status of ['PENDING','ACCEPTED']){
+  payload={...payload,connectionDirection:'INCOMING',connectionStatus:status};
+  assert.equal(await read(),status);
+ }
+ payload={...payload,handle:'sample-fleet-extra'};
+ assert.equal(await read(),'UNAVAILABLE');
+ payload={...payload,kind:'BUSINESS',handle:'sample-fleet'};
+ assert.equal(await read(),'UNAVAILABLE');
+ await assert.rejects(portModule.accountDirectoryPort(client).transporterRelationship(actor,'sample-fleet'),/DIRECTORY_INVALID_INPUT/);
 });

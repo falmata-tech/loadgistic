@@ -11,7 +11,7 @@ const messages: Record<string,string> = {
   TRACKING_MODE_LOCKED:'The agreed tracking mode cannot be changed.',
   VEHICLE_TRACKING_REVIEW_HOLD:'This vehicle is under review. You can continue active shipments. Contact Loadgistic Support before starting new work.',
   TRACKING_OWNER_SHARES_ACCESS:'Choose one registered shipment owner. Share guest access using a separate link and code.',
-  TRACKING_REGISTERED_OWNER_REQUIRED:'Choose an existing account for the shipment owner.',
+  TRACKING_REGISTERED_OWNER_REQUIRED:'Use an email with Tracking access to one active logistics team.',
   TRACKING_EMAIL_SHARING_RETIRED:'Share a Tracking link and its separate code instead of adding guest emails.',
   TRACKING_LINK_REQUIRED:'Open the shipment’s current tracking link and enter its code.',
   TRACKING_OWNER_APPROVAL_REQUIRED:'The shipment owner must approve unloading before this shipment can finish.',
@@ -23,7 +23,7 @@ const messages: Record<string,string> = {
   CARGO_PHOTO_CAPTURE_REQUIRED:'Take a new photo with the camera in Loadgistic.',
   PHOTO_IMAGE_INVALID:'The photo could not be read. Take a new photo and try again.',
   TRACKING_LOADING_PROOF_REQUIRED:'Record loading with photo proof before continuing the shipment.',
-  TRACKING_SESSION_EXPIRED:'Tracking access ended. Open the link and enter its code again.',
+  TRACKING_SESSION_EXPIRED:'This tracking view has closed. If the link no longer works, contact the sender.',
   TRACKING_APPROVAL_FORBIDDEN:'Only the authorized shipment owner can approve unloading.',
   TRACKING_NOT_READY_FOR_APPROVAL:'Unloading and its photo proof must be saved before approval.',
   TRACKING_APPEAL_NOT_READY:'Appeals are available while waiting for unloading approval.',
@@ -224,7 +224,7 @@ const messages: Record<string,string> = {
   RATING_ALREADY_REVIEWED: 'This rating already has a final review outcome.',
   PASSWORD_TOO_SHORT: 'Use a password with at least 10 characters.',
   EMAIL_ALREADY_EXISTS: 'An account already exists for that email.',
-  INVALID_APPLICATION_TYPE: 'Choose a valid logistics provider or transporter account type.',
+  INVALID_APPLICATION_TYPE: 'Choose a valid logistics team or transporter account type.',
   SUBSCRIPTION_NOT_FOUND: 'No subscription is assigned to this workspace yet.',
   SUBSCRIPTION_ACCESS_REQUIRED: 'This account is not linked to a transport workspace.',
   BILLING_RETIRED: 'This feature is no longer available.',
@@ -234,9 +234,7 @@ const messages: Record<string,string> = {
   INVALID_PLATFORM_CONTROLS: 'Choose a valid mode and a daily count between 1 and 8.',
   ACCESS_ACTIVATION_CONFIRMATION_REQUIRED: 'This feature is no longer available.',
   PLATFORM_CONTROLS_FAILED: 'Settings could not be saved. Please try again.',
-  FEATURED_AUTOMATION_FAILED: 'The daily selection could not be prepared. Please try again.',
-  FEATURED_DRIVER_DUPLICATE: 'Choose each driver only once for this day.',
-  INVALID_NETWORK_TARGET: 'Choose an eligible logistics provider or transporter.',
+  INVALID_NETWORK_TARGET: 'Choose an eligible logistics team or transporter.',
   INVALID_NETWORK_ACTION: 'Choose a valid network action.',
   NETWORK_RELATIONSHIP_NOT_FOUND: 'That network relationship was not found.',
   NETWORK_REQUEST_NOT_ACTIONABLE: 'That network request is no longer available.',
@@ -262,55 +260,6 @@ const messages: Record<string,string> = {
   ,GUEST_CONVERSATION_ALREADY_OPEN: 'A conversation for this email is already open. Use the recovery code to return to it.'
   ,GUEST_SUPPORT_ACCESS_DENIED: 'That email and recovery code could not be verified.'
   ,GUEST_FILE_SCANNING_REQUIRED: 'File sharing is temporarily unavailable. Send the written message and our team will follow up.'
-  ,FEATURED_DATE_INVALID: 'Choose a valid feature date.'
-  ,FEATURED_TIKTOK_URL_INVALID: 'Enter a secure TikTok link, or leave it blank.'
-  ,FEATURED_DAY_NOT_FOUND: 'That featured day could not be found. Reload and try again.'
-  ,FEATURED_DAY_NOT_PUBLISHED: 'Publish this programme before changing its TikTok Live status.'
-  ,FEATURED_TIKTOK_REQUIRED: 'Add a TikTok Live link before changing its broadcast status.'
-  ,FEATURED_BROADCAST_STATE_INVALID: 'That TikTok Live status change is not available.'
-  ,FEATURED_BROADCAST_ALREADY_ENDED: 'This TikTok Live broadcast is already marked ended.'
-  ,FEATURED_BROADCAST_NOT_SCHEDULED: 'This day has no scheduled TikTok Live to start.'
-  ,FEATURED_BROADCAST_NOT_LIVE: 'Mark the TikTok broadcast Live before ending it.'
-  ,SUPABASE_FEATURED_BROADCAST_FAILED: 'We could not save the TikTok Live status. Reload and try again.'
-  ,FEATURED_PROVIDER_REQUIRED: 'Choose at least one eligible transporter before publishing.'
-  ,FEATURED_PROVIDER_DUPLICATE: 'Each transporter can appear only once per day.'
-  ,FEATURED_PROVIDER_INVALID: 'One of the selected transporters is no longer based in this city or town.'
-  ,FEATURED_PROVIDER_INELIGIBLE: 'One of the selected transporters no longer meets the review requirements.'
-  ,FEATURED_HEADLINE_INVALID: 'Keep the featured-transporter headline between 3 and 90 characters.'
-  ,FEATURED_INTRODUCTION_INVALID: 'Keep the featured-transporter introduction between 10 and 240 characters.'
-  ,FEATURED_BROADCAST_TIME_INVALID: 'Choose valid livestream start and end times.'
-  ,FEATURED_BROADCAST_WINDOW_INVALID: 'The livestream end time must be later than its start time.'
-  ,FEATURED_SCHEDULE_MODE_INVALID: 'Choose Automatic or Manual scheduling.'
-  ,FEATURED_SCHEDULE_TIME_INVALID: 'Choose valid daily schedule times.'
-  ,FEATURED_SCHEDULE_WINDOW_INVALID: 'Keep the programme between 10:30 PM and 11:59 PM EAT.'
-  ,FEATURED_SPONSOR_BREAK_COUNT_INVALID: 'Choose between zero and four sponsor mentions.'
-  ,FEATURED_TARGET_COUNT_INVALID: 'Choose between 1 and 8 transporters.'
-  ,FEATURED_TARGET_COUNT_MISMATCH: 'Select the required number of transporters.'
-  ,FEATURED_TRUCK_THEME_INVALID: 'Choose the vehicle type assigned to this date.'
-  ,FEATURED_TRUCK_INVALID: 'One selected vehicle is no longer available.'
-  ,FEATURED_TRUCK_DUPLICATE: 'Each vehicle can appear only once in a programme.'
-  ,FEATURED_TRUCK_INELIGIBLE: 'One selected vehicle no longer has a public transporter contact.'
-  ,FEATURED_DRIVER_REQUIRED: 'Assign an active Driver to every featured vehicle.'
-  ,FEATURED_SPONSOR_BREAK_FREQUENCY_INVALID: 'Place an interlude after every 2, 3, or 4 vehicles.'
-  ,FEATURED_SPONSOR_BREAK_DURATION_INVALID: 'Choose a one- or two-minute sponsor mention.'
-  ,FEATURED_SCHEDULE_CAPACITY_EXCEEDED: 'Transporter slots and sponsor mentions exceed 10:30 PM–11:59 PM EAT.'
-  ,FEATURED_MANUAL_SCHEDULE_INVALID: 'Set valid start and end times for each transporter.'
-  ,FEATURED_MANUAL_SCHEDULE_INCOMPLETE: 'Give each transporter one slot.'
-  ,FEATURED_MANUAL_SCHEDULE_OUTSIDE_SESSION: 'Keep manual times between 10:30 PM and 11:59 PM EAT.'
-  ,FEATURED_MANUAL_SCHEDULE_TOO_SHORT: 'Give each transporter at least 10 minutes.'
-  ,FEATURED_MANUAL_SCHEDULE_OVERLAP: 'Transporter slots must stay in order without overlapping.'
-  ,FEATURED_MANUAL_BREAK_INVALID: 'Use at most four sponsor mentions, each no longer than two minutes.'
-  ,SPONSORSHIP_DATE_RANGE_INVALID: 'Choose an inclusive sponsored-placement period of no more than one year.'
-  ,SPONSORSHIP_POSITION_INVALID: 'Choose sponsored position 1 through 5.'
-  ,SPONSORSHIP_KIND_INVALID: 'Choose a Loadgistic transporter or an outside advertiser.'
-  ,SPONSORSHIP_PROVIDER_INVALID: 'Choose an eligible Loadgistic transporter.'
-  ,SPONSORSHIP_PROVIDER_INELIGIBLE: 'That transporter no longer meets the public review requirements.'
-  ,SPONSOR_NAME_INVALID: 'Enter an advertiser name between 2 and 100 characters.'
-  ,SPONSOR_DESCRIPTION_INVALID: 'Enter a clear advertiser description between 10 and 240 characters.'
-  ,SPONSOR_WEBSITE_INVALID: 'Enter a complete HTTPS website address.'
-  ,SPONSOR_CONTACT_REQUIRED: 'Add an HTTPS website or public phone number for this advertiser.'
-  ,SPONSORSHIP_OVERLAP: 'That sponsor or sponsored position is already scheduled during part of this period.'
-  ,SPONSORSHIP_NOT_FOUND: 'That sponsored placement no longer exists.'
   ,PROVIDER_BASE_REGION_REQUIRED: 'Choose the transporter’s region or city administration.'
   ,PROFILE_IMAGE_REQUIRED: 'Choose a transporter profile image.'
   ,PROFILE_IMAGE_TYPE_INVALID: 'Upload a JPG, PNG, or WebP transporter image.'

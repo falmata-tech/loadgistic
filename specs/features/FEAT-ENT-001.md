@@ -26,11 +26,38 @@ Migration 349 atomically records a private registration marker for the new
 workspace. The legacy dispatch `kind` and summary shape stay compatible with
 installed clients. The marker has no browser-write path. A new registration's
 business licence review binds to its logistics context, while existing broker
-and enterprise fingerprints remain stable. Visibility still requires the actual
-owner's current approved ID, business licence and business location proof.
+and enterprise fingerprints remain stable. Publishing profile details and
+activating the network still require the owner's current approved ID,
+business licence and business location proof.
 After a lost creation reply, read back the signed-in owner's exact workspace
 before offering another Create. The inverse preserves existing registrations and
 licence evidence while removing the new registration entry point.
+
+## Signed-in logistics team discovery
+
+An active logistics team appears automatically by business name and
+@username to eligible signed-in viewers. The current handle must be registered
+to that workspace. The active owner must have a confirmed, usable account.
+An owner can finish their personal profile and submit documents later. Review
+accounts stay isolated. Hiding marketplace examples removes those teams from
+search and result counts.
+
+The core listing grants no access to a team, its contacts, network or freight.
+The team must choose to publish profile details and remain eligible. When
+publication is withdrawn or evidence expires, searches return the basic
+identity. An owner’s private name cannot make a basic result match. Existing
+relationships and agreed Tracking continue under their own access rules.
+A request to join a network still requires all three current business checks.
+
+Migration 380 covers the signed-in secondary lookups. The transporter-facing
+v3 account search returns the workspace ID, name, handle, kind and example flag
+for a basic match. Only full listings can include manager first name, office
+city or document badges. Older clients expect full cards, so their v1 and v2
+directories count and page full listings only. The shared recipient and partner
+searches preserve the nullable response fields expected by installed clients.
+A network-size figure also requires the team's explicit permission. The
+[privacy regression](../../tests/sql/business-directory-privacy.sql) exercises
+the new and legacy projections. Earlier directory plans below are historical.
 
 ## Required business verification — December 6 owner decision
 
@@ -218,8 +245,9 @@ single account area is “Shipper / broker workspace.” Admin records use the n
 separately. Database, API and component identifiers may retain the existing
 business-workspace terminology; it is not presented as the user's role.
 
-Directory cards expose account name, handle, first-name-only manager, shipper or
-broker role, voluntarily supplied general office city and safe reviewed-document badges.
+A basic card contains the business name and handle. In the secondary lookup,
+only a published and eligible business may also show its manager’s first name,
+office city and reviewed-document badges.
 They expose no login email, phone inferred from a login, staff directory, raw
 coordinates, document IDs, Storage paths, private filenames, review notes or
 reviewer identity. Exact published proof files remain unavailable to directory

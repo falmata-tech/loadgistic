@@ -51,36 +51,26 @@ test('administrator reaches management from the shared site navigation',async({p
       await expect(primary.getByRole('link',{name,exact:true})).toHaveAttribute('href',href);
       await expect(primary.locator(`a[href="${href}"]`)).toHaveCount(1);
     }
-    for(const href of ['/admin/featured','/admin/support'])await expect(primary.locator(`a[href="${href}"]`)).toHaveCount(0);
+    for(const href of ['/admin/support'])await expect(primary.locator(`a[href="${href}"]`)).toHaveCount(0);
     await primary.getByRole('button',{name:'More',exact:true}).click();
     const more=page.getByRole('dialog',{name:'More navigation'});
-    for(const [name,href] of [['Featured settings','/admin/featured'],['Support','/admin/support']]){
+    for(const [name,href] of [['Support','/admin/support']]){
       await expect(more.getByRole('link',{name,exact:true})).toHaveAttribute('href',href);
       await expect(more.locator(`a[href="${href}"]`)).toHaveCount(1);
     }
     for(const href of ['/admin','/admin/operations','/admin/reviews'])await expect(more.locator(`a[href="${href}"]`)).toHaveCount(0);
     await more.getByRole('button',{name:'Close menu',exact:true}).click();
-  }else for(const [name,href] of [['Accounts','/admin/operations'],['Featured settings','/admin/featured'],['Reviews','/admin/reviews'],['Support','/admin/support']])
+  }else for(const [name,href] of [['Accounts','/admin/operations'],['Reviews','/admin/reviews'],['Support','/admin/support']])
     await expect(primary.getByRole('link',{name,exact:true})).toHaveAttribute('href',href);
   await primary.getByRole('link',{name:'Accounts',exact:true}).click();
   await expect(page).toHaveURL(/\/admin\/operations(?:\?.*)?$/,{timeout:30000});
   await expect(page.locator('.app-main')).toBeVisible({timeout:30000});
 });
 
-test('featured management previews its canonical public programme',async({page}:{page:any})=>{
-  await loginAsAdministrator(page);
-  await page.goto('/admin/featured');
-  await page.getByRole('link',{name:'Edit programme',exact:true}).click();
-  const preview=page.getByRole('link',{name:'View public programme'});
-  await expect(preview).toBeVisible();
-  await expect(preview).toHaveAttribute('href','/featured');
-  await expect(page.getByRole('link',{name:'View homepage'})).toHaveCount(0);
-});
-
 test('administrator primary destinations resolve to working pages',async({page}:{page:any})=>{
-  test.setTimeout(90_000); // Seven separately compiled dev-server destinations.
+  test.setTimeout(90_000); // Six separately compiled dev-server destinations.
   await loginAsAdministrator(page);
-  for(const path of ['/admin','/admin/operations','/admin/featured','/admin/devices','/admin/reviews','/admin/support','/app/menu']){
+  for(const path of ['/admin','/admin/operations','/admin/devices','/admin/reviews','/admin/support','/app/menu']){
     const response=await page.goto(path);
     expect(response?.status(),`${path} returned an error status`).toBeLessThan(400);
     await expect(page.locator('.app-main')).toBeVisible();
@@ -99,7 +89,7 @@ test('administrator Overview exposes every core record and management area',asyn
   await expect(overview.getByRole('link',{name:/^People and workspaces/})).toHaveAttribute('href','/admin/operations');
   for(const [label,view] of [['Vehicles','TRUCKS'],['Drivers','DRIVERS'],['Tracking','TRACKING'],['Capacity','CAPACITY'],['Preferred route','ROUTES']])
     await expect(overview.getByRole('link',{name:new RegExp(`^${label}`)})).toHaveAttribute('href',`/admin/operations?view=${view}`);
-  for(const [label,path] of [['Review Center','/admin/reviews'],['Featured & sponsors','/admin/featured'],['Team','/admin/support?tab=team'],['GPS devices','/admin/devices']])
+  for(const [label,path] of [['Review Center','/admin/reviews'],['Team','/admin/support?tab=team'],['GPS devices','/admin/devices']])
     await expect(overview.getByRole('link',{name:new RegExp(`^${label}`)})).toHaveAttribute('href',path);
   await expect(overview.getByRole('link',{name:/^Open inbox/})).toHaveAttribute('href','/admin/support');
   await expect(overview.getByRole('link',{name:/^Private capacity/})).toHaveCount(0);

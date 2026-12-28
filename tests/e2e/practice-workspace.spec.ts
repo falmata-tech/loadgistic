@@ -27,19 +27,19 @@ test('private first-use practice hides across sessions without creating operatio
  try{
   await localSupportLogin(page,actor.id);
   await page.goto('/app/home/vehicles',{waitUntil:'commit',timeout:120000});
-  const entry=page.getByRole('link',{name:'Practice workspace',exact:true});
+  const entry=page.getByRole('link',{name:'Workspace tour',exact:true});
   await entry.click();
-  await expect(page.getByRole('heading',{name:'Practice workspace',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Workspace tour',exact:true})).toBeVisible();
   const record=page.getByTestId('practice-records');
   await expect(record.getByText('Isuzu F-Series',{exact:true})).toBeVisible();
   await expect(record.getByText('35%',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('practice-visible.png'),style:'nextjs-portal{display:none!important}'});
 
-  const hide=page.getByRole('button',{name:'Hide practice examples',exact:true});
+  const hide=page.getByRole('button',{name:'Hide tour',exact:true});
   await page.route(`**${path}`,route=>route.request().method()==='POST'?route.fulfill({status:503,json:{error:{message:'Temporarily unavailable'}}}):route.continue());
   await hide.click();
-  await expect(page.getByRole('alert').filter({hasText:'Your practice preference could not be saved. Try again.'})).toBeVisible();
+  await expect(page.getByRole('alert').filter({hasText:'Could not save your preference. Try again.'})).toBeVisible();
   await expect(record).toBeVisible();
   expect(await (await page.request.get(path)).json()).toEqual({hidden:false});
   await page.unroute(`**${path}`);
@@ -47,14 +47,14 @@ test('private first-use practice hides across sessions without creating operatio
   await hide.click();
   expect(await (await saved).json()).toEqual({hidden:true});
   await expect(record).toHaveCount(0);
-  await expect(page.getByTestId('practice-setting').getByRole('status')).toContainText('Your practice examples are hidden.');
+  await expect(page.getByTestId('practice-setting').getByRole('status')).toContainText('Your tour is hidden.');
 
   const context=await browser.newContext({baseURL:new URL(page.url()).origin});
   try{
    const second=await context.newPage();
    await auditLogin(second,actor.email,'/app/practice');
    await expect(second.getByTestId('practice-records')).toHaveCount(0);
-   await expect(second.getByRole('button',{name:'Show practice examples',exact:true})).toBeVisible();
+   await expect(second.getByRole('button',{name:'Show tour',exact:true})).toBeVisible();
   }finally{await context.close();}
 
   await page.getByRole('link',{name:'Back to workspace',exact:true}).click();
@@ -69,7 +69,7 @@ test('private first-use practice hides across sessions without creating operatio
    expect((await route.fetch()).status()).toBe(200);
    await route.abort('timedout');
   });
-  await page.getByRole('button',{name:'Show practice examples',exact:true}).click();
+  await page.getByRole('button',{name:'Show tour',exact:true}).click();
   await expect(record.getByText('Isuzu F-Series',{exact:true})).toBeVisible();
   expect(restoreWrites).toBe(1);
   await page.unroute(`**${path}`);
@@ -98,7 +98,7 @@ test('Expo practice honors the same account preference and can restore it for we
  const preference='/api/mobile/account/practice';
  try{
   await auditLogin(page,actor.email,'/app/practice');
-  await page.getByRole('button',{name:'Hide practice examples',exact:true}).click();
+  await page.getByRole('button',{name:'Hide tour',exact:true}).click();
   await expect(page.getByTestId('practice-records')).toHaveCount(0);
   const mobile=await native.newPage();
   await mobile.goto('/account',{timeout:90000});
@@ -113,9 +113,9 @@ test('Expo practice honors the same account preference and can restore it for we
   expect((await verified).status()).toBe(200);
   await expect(mobile.getByTestId(/^provider-home-(capacity|vehicles)$/).filter({visible:true})).toBeVisible();
   await mobile.goto('/practice');
-  await expect(mobile.getByText('Your practice examples are hidden.',{exact:true})).toBeVisible();
+  await expect(mobile.getByText('Your tour is hidden.',{exact:true})).toBeVisible();
   await expect(mobile.getByText('Isuzu F-Series',{exact:true})).toHaveCount(0);
-  await mobile.getByRole('button',{name:'Show practice examples',exact:true}).click();
+  await mobile.getByRole('button',{name:'Show tour',exact:true}).click();
   await expect(mobile.getByText('Isuzu F-Series',{exact:true})).toBeVisible();
   await expect(mobile.getByText('35%',{exact:true})).toBeVisible();
   await mobile.screenshot({path:info.outputPath('expo-practice-320.png')});

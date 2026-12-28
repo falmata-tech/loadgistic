@@ -75,3 +75,34 @@ test('picomatch disposition requires every reviewed tooling path and excludes al
   const input=makeInput();mutate(input);assert.throws(()=>reviewNativeDependencies(input));
  }
 });
+
+test('the SVG selector dependency must remain entirely outside the Android runtime',()=>{
+ const reviewed=()=>{
+  const input=withExcludedCss();
+  const name='domutils';
+  const ids=['42h4-gpjh-8xhf','qx47-vpjg-465w','f3vc-4w2g-4762','5pwf-qwq7-cwxj','pvqx-4ghw-x6gp','67qx-9g9r-35qr'];
+  input.audit.metadata.vulnerabilities.total++;
+  input.audit.vulnerabilities[name]={nodes:['node_modules/domutils'],via:ids.map(id=>({name,url:'https://github.com/advisories/GHSA-'+id}))};
+  return input;
+ };
+ const input=reviewed(),result=reviewNativeDependencies(input);
+ assert.equal(result.reviewedExcludedOptionalAdvisories.length,9);
+ assert.deepEqual(result.rawAuditCounts,input.audit.metadata.vulnerabilities);
+ for(const mutate of [
+  x=>x.lock.packages['node_modules/domutils'].version='3.2.3',
+  x=>x.lock.packages['node_modules/another/node_modules/domutils']={version:'3.2.2'},
+  x=>x.audit.vulnerabilities.domutils.nodes.push('node_modules/another/node_modules/domutils')
+ ]){
+  const changed=reviewed();mutate(changed);
+  assert.throws(()=>reviewNativeDependencies(changed),/REVIEWED_OPTIONAL_VERSION_DRIFT/);
+ }
+ for(const name of ['node_modules/domutils/lib/feed.js','/app/node_modules/css-select/lib/index.js','C:\\node_modules\\other\\node_modules\\domutils\\lib\\index.js']){
+  for(const changed of [reviewed(),fixture()]){
+   changed.map.sources.push(name);
+   assert.throws(()=>reviewNativeDependencies(changed),/VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME/);
+  }
+ }
+ const unknown=reviewed();
+ unknown.audit.vulnerabilities.domutils.via.push({name:'domutils',url:'https://github.com/advisories/unreviewed'});
+ assert.throws(()=>reviewNativeDependencies(unknown),/UNREVIEWED_DEPENDENCY_FINDING/);
+});

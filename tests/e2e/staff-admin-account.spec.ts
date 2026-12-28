@@ -76,9 +76,7 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
  let ownerEmail='';let owner:{id:string;role:string;active:boolean}|null=null;
  async function status(p:Page,url:string,expected:number){
   let response;
-  // Featured renders the admin workspace. Locally it can take nearly 15s
-  // while the API-only permission probes still complete independently.
-  try{response=await p.request.get(url,{maxRedirects:0,maxRetries:1,timeout:url==='/admin/featured'?30000:15000});}
+  try{response=await p.request.get(url,{maxRedirects:0,maxRetries:1,timeout:15000});}
   catch(error){
    const message=error instanceof Error?error.message:'';
    diagnostics.failureClass=message.match(/^BROWSER_API_REQUEST_GET_FAILED_[A-Z_]+$/)?.[0]||'UNCLASSIFIED_READ_FAILURE';
@@ -146,14 +144,13 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
  }
  async function checkStaffMaintenance(staff:Page,id:string){
   stage='STAFF_PERMISSIONS_TEAM';
-  const fields='active,available,max_open_conversations,can_manage_customers,can_manage_operations,can_manage_trust,can_manage_billing,can_manage_support,can_manage_brokerage,can_manage_featured';
+  const fields='active,available,max_open_conversations,can_manage_customers,can_manage_operations,can_manage_trust,can_manage_billing,can_manage_support,can_manage_brokerage';
   const snapshot=()=>db.from('support_agent_profiles').select(fields).eq('user_id',id).single().then(checked);
   const prior=await snapshot(),form=await teamForm(id);
   stage='STAFF_PERMISSIONS_OPEN';
   stage='STAFF_PERMISSIONS_EDIT';
   await form.getByRole('checkbox',{name:'Available for chats',exact:true}).uncheck();
   await expect(form.getByLabel('Max open chats',{exact:true})).toHaveCount(0);
-  await form.getByRole('checkbox',{name:'Featured',exact:true}).check();
   stage='STAFF_PERMISSIONS_SAVE';
   await form.getByRole('button',{name:'Save permissions',exact:true}).click();
   await expect(page.getByText('Support agent updated.',{exact:true})).toBeVisible();
@@ -161,11 +158,10 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
   const assigned=await snapshot();
   expect(assigned).toEqual({active:true,available:false,max_open_conversations:prior.max_open_conversations,
    can_manage_customers:false,can_manage_operations:false,can_manage_trust:false,can_manage_billing:false,
-   can_manage_support:true,can_manage_brokerage:false,can_manage_featured:true});
+   can_manage_support:true,can_manage_brokerage:false});
   const updates='/api/support/updates';
   stage='STAFF_PERMISSIONS_ACCESS';
   await status(staff,updates,200);
-  await status(staff,'/admin/featured',200);
   stage='STAFF_SUSPEND';
   await page.goto(`/admin/operations/users/${id}`);
   const suspended=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/admin/records/user/${id}`&&response.request().method()==='POST');
@@ -180,7 +176,6 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
   await expect(page.getByRole('button',{name:'Suspend account',exact:true})).toBeVisible();
   expect(await snapshot()).toEqual(assigned);
   await status(staff,updates,200);
-  await status(staff,'/admin/featured',200);
   // Only the explicit permission editor may revoke a responsibility.
   stage='STAFF_REVOKE';await teamForm(id);
   await form.getByRole('checkbox',{name:'Support',exact:true}).uncheck();
@@ -188,7 +183,6 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
   await expect(page.getByText('Support agent updated.',{exact:true})).toBeVisible();
   expect(await snapshot()).toEqual({...assigned,can_manage_support:false,can_manage_brokerage:false});
   await status(staff,updates,403);
-  await status(staff,'/admin/featured',200);
  }
  async function responsibility(){
    stage='STAFF_CREATE';
@@ -197,7 +191,7 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
    await form.locator('[name=canManageSupport]').setChecked(true);await expect(form.locator('[name=canManageBrokerage]')).toHaveCount(0);await form.getByRole('button',{name:'Create member',exact:true}).click();await expect(page).toHaveURL(/\/admin\/support\?tab=team&success=/);
    const user=checked(await db.from('profiles').select('id,role,active').eq('email',email).single());ids.push(user.id);expect(user.role).toBe('SUPPORT');expect(user.active).toBe(true);
    const permissions=checked(await db.from('support_agent_profiles').select('*').eq('user_id',user.id).single());expect(permissions.can_manage_support).toBe(true);expect(permissions.can_manage_brokerage).toBe(false);
-   for(const field of ['can_manage_customers','can_manage_operations','can_manage_trust','can_manage_billing','can_manage_featured'])expect(permissions[field]).toBe(false);
+   for(const field of ['can_manage_customers','can_manage_operations','can_manage_trust','can_manage_billing'])expect(permissions[field]).toBe(false);
    const context=await browser.newContext({baseURL:'http://127.0.0.1:3100',viewport:page.viewportSize()!});contexts.push(context);const staff=await context.newPage();await webLogin(staff,email,/\/support$/,'staff-'+randomUUID().slice(0,18));
    expect((await staff.request.post('/api/admin/support-agents',{form:{name:'Forbidden',email:`denied-${randomUUID()}@example.test`}})).status()).toBe(403);
    await status(staff,'/api/brokerage/updates',410);await expect(staff.locator('.sidebar-nav a[href="/brokerage"]')).toHaveCount(0);

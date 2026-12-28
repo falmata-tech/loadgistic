@@ -1,8 +1,8 @@
 import {Clipboard,Platform,Share,TextInput,View} from 'react-native';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {partnerApiPath,type PartnerWorkspace} from '../../../../src/lib/partner-workspace.js';
 import {partnerInvitesEndpoint,type PartnerInvite} from '../../../../src/lib/partner-invite-contract';
-import {partnerInviteFeedback} from '../../../../src/lib/partner-invite.js';
+import {partnerInviteFeedback,partnerInviteShareUntil} from '../../../../src/lib/partner-invite.js';
 import {useAccount} from '../session/provider';
 import {useAccountQuery} from '../hooks/account-query';
 import {apiOrigin} from '../api/http';
@@ -16,6 +16,12 @@ export function PartnerInviteActions({workspace}:{workspace?:PartnerWorkspace}){
   [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const lock=useRef(false),path=partnerApiPath(partnerInvitesEndpoint,workspace);
  const invitations=useAccountQuery<{items:PartnerInvite[]}>(path);
+ const until=partnerInviteShareUntil(invitations.data?.items,link?.id);
+ useEffect(()=>{
+  if(!until)return;
+  const timer=setTimeout(()=>setLink(null),Math.max(0,until-Date.now()));
+  return()=>clearTimeout(timer);
+ },[until]);
  const labels={PENDING:'Pending',USED:'Used',REVOKED:'Revoked',EXPIRED:'Expired'} as const;
  async function update(body:Record<string,string>){
   if(lock.current||!invitations.data)return;
@@ -29,7 +35,8 @@ export function PartnerInviteActions({workspace}:{workspace?:PartnerWorkspace}){
   finally{lock.current=false;setBusy(false);}
  }
  async function share(copy:boolean){
-  if(!link)return;
+  if(!link||lock.current||invitations.refreshing)return;
+  if(!partnerInviteShareUntil(invitations.data?.items,link.id)){setLink(null);return;}
   setNotice('');setError('');
   try{
    if(!copy){
@@ -47,11 +54,11 @@ export function PartnerInviteActions({workspace}:{workspace?:PartnerWorkspace}){
   return ineligible?<Copy message="This account cannot create partner invitations."/>:<View style={{gap:8}}><ErrorText message={invitations.error}/><Button secondary message="Retry" onPress={()=>void invitations.reload()}/></View>;
  }
  return <View style={{gap:8}}>
-  <Button secondary message={workspace?'Invite a transporter':'Invite a logistics provider'} onPress={()=>setOpen(!open)}/>
+  <Button secondary message={workspace?'Invite a transporter':'Invite a logistics team'} onPress={()=>setOpen(!open)}/>
   {open&&<Card>
    <Field message="Partner’s email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254}/>
    <Button message="Create invite link" busy={busy} disabled={!email.trim()} onPress={()=>void update({action:'CREATE',email})}/>
-   {link&&<>
+   {link&&until>0&&!busy&&!invitations.error&&!invitations.refreshing&&<>
     <Copy message="Only the invited email can use this link. Creating a new link for that email replaces the old one."/>
     <Button secondary message="Share link" onPress={()=>void share(false)}/><Button secondary message="Copy link" onPress={()=>void share(true)}/>
     <TextInput accessibilityLabel={t('Invitation link')} value={link.url} editable={false} selectTextOnFocus style={{color:palette.ink,borderWidth:1,borderColor:palette.border,padding:10,borderRadius:8}}/>

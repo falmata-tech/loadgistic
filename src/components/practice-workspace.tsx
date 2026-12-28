@@ -1,5 +1,6 @@
 'use client';
 
+import {ExampleBadge} from '@/components/example-badge';
 import React from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -46,19 +47,19 @@ export function PracticeWorkspace({profile,initialHidden,returnTo,now}:{profile:
  }
  return <div className={`page ${styles.workspace}`}>
   <Link className="button secondary small" href={returnTo}><ArrowLeft aria-hidden="true"/><Text message="Back to workspace"/></Link>
-  <PageHeader icon={BookOpen} title={<Text message="Practice workspace"/>}/>
-  {hidden===null?<div className={styles.notice}><p role="alert"><Text message="Practice could not be loaded. Try again."/></p><button className="button secondary" type="button" disabled={busy} onClick={()=>void update()}><Text message="Try again"/></button></div>:null}
+  <PageHeader icon={BookOpen} title={<Text message="Workspace tour"/>}/>
+  {hidden===null?<div className={styles.notice}><p role="alert"><Text message="Could not load the tour. Try again."/></p><button className="button secondary" type="button" disabled={busy} onClick={()=>void update()}><Text message="Try again"/></button></div>:null}
   {hidden!==null?<div className={styles.notice} data-testid="practice-setting" aria-busy={busy}>
-   <p role="status"><Text message={hidden?'Your practice examples are hidden.':'These practice examples are private. They cannot be published or used for real shipments.'}/></p>
-   <button type="button" className="button secondary small" disabled={busy} onClick={()=>void update(!hidden)}><Text message={hidden?'Show practice examples':'Hide practice examples'}/></button>
+   <p role="status"><Text message={hidden?'Your tour is hidden.':'This tour is read-only.'}/></p>
+   <button type="button" className="button secondary small" disabled={busy} onClick={()=>void update(!hidden)}><Text message={hidden?'Show tour':'Hide tour'}/></button>
   </div>:null}
-  {failed&&hidden!==null?<p role="alert"><Text message="Your practice preference could not be saved. Try again."/></p>:null}
+  {failed&&hidden!==null?<p role="alert"><Text message="Could not save your preference. Try again."/></p>:null}
   {hidden===false&&section?<>
-   {sections.length>1?<Localized as="nav" copy={['aria-label']} aria-label="Practice workspace" className={styles.sections}>{sections.map((item,index)=><button key={item.title} type="button" className="button secondary small" aria-pressed={sectionIndex===index} onClick={()=>setSectionIndex(index)}><Text message={item.title}/></button>)}</Localized>:null}
+   {sections.length>1?<Localized as="nav" copy={['aria-label']} aria-label="Workspace tour" className={styles.sections}>{sections.map((item,index)=><button key={item.title} type="button" className="button secondary small" aria-pressed={sectionIndex===index} onClick={()=>setSectionIndex(index)}><Text message={item.title}/></button>)}</Localized>:null}
    <section aria-labelledby="practice-section-heading" data-testid="practice-records">
     <h2 id="practice-section-heading" className={styles.sectionTitle}><Text message={section.title}/></h2>
     <div className={styles.records}>{section.records.map(record=><article className={styles.record} key={record.title}>
-     <h3>{record.title}</h3>{record.configuration?<p><Text message={record.configuration}/></p>:null}
+     <h3><span>{record.title}</span>{section.title==='Saved lanes'?null:<ExampleBadge kind={record.events?'shipment':record.configuration?'vehicle':'profile'}/>}</h3>{record.configuration?<p><Text message={record.configuration}/></p>:null}
      <dl>{record.facts.map(fact=><div key={fact.label}><dt><Text message={fact.label}/></dt><dd><FactValue fact={fact} now={now}/></dd></div>)}</dl>
      {record.events?<ol className={styles.events}>{record.events.map(event=><li key={event}><Text message={event}/></li>)}</ol>:null}
     </article>)}</div>

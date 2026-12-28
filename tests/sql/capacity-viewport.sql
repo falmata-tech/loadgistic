@@ -22,8 +22,8 @@ begin
  select p.id into strict actor from profiles p join provider_profiles owner on owner.user_id=p.id
  join company_pages page on page.provider_profile_id=owner.id and page.published
  where p.role='DRIVER' and p.active and exists(select 1 from capacities c where c.provider_profile_id=owner.id) limit 1;
- insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
- values(broker_actor,'viewport-broker-'||broker_actor||'@example.invalid',now(),'{}');
+ insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
+ values(broker_actor,'viewport-broker-'||broker_actor||'@example.invalid',now(),'{"fixture_source":"loadgistic"}','{}');
  update public.profiles set role='SHIPPER',active=true where id=broker_actor;
  broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Viewport broker','handle','viewport-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
@@ -51,6 +51,9 @@ begin
   perform update_fleet_driver_access(synthetic_actor,jsonb_build_object('driver_user_id',synthetic_actor,'vehicle_id',synthetic_truck,'can_manage_capacity',true,'can_manage_tracking',true));
   perform set_provider_vehicle_publication(synthetic_actor,synthetic_truck,'LIVE');
   perform refresh_provider_capacity_location(synthetic_actor,jsonb_build_object('vehicle_id',synthetic_truck,'approximate_lat',case when n=1002 then 14 else 9 end,'approximate_lng',case when n=1002 then 47 else 38 end,'location_precision_km',20));
+  insert into public.account_connections(requester_kind,requester_id,recipient_kind,recipient_id,pair_key,status,requested_by,decided_by)
+  values('BUSINESS',broker_workspace,'PROVIDER_PROFILE',synthetic_provider,
+   'BUSINESS:'||broker_workspace||'|PROVIDER_PROFILE:'||synthetic_provider,'ACCEPTED',broker_actor,synthetic_actor);
   insert into public.business_capacity_grants(vehicle_id,workspace_id,created_by)
   values(synthetic_truck,broker_workspace,synthetic_actor);
   perform set_provider_capacity_sharing(synthetic_actor,synthetic_truck,'PRIVATE');

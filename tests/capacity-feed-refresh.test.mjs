@@ -8,6 +8,7 @@ import {initialCapacityQueryShape} from '../src/lib/capacity-filter-presentation
 import {privatePhotoFilterAvailable} from '../src/lib/business-capacity/photo-filter.js';
 import {fleetMapRefreshResult,projectFleetMap} from '../src/lib/fleet-map.js';
 import {capacityRefreshResult,currentCapacitySelection,pauseCapacityRefreshResult} from '../apps/mobile/src/map/capacity-refresh.ts';
+import {addTransporterToNetworkHref} from '../apps/mobile/src/navigation/network-return.ts';
 import {parseSession} from '../apps/mobile/src/session/contract.ts';
 
 const settle=async()=>{for(let index=0;index<20;index++)await Promise.resolve();};
@@ -64,7 +65,7 @@ test('private fleet polling keeps a malformed read retryable and clears the sele
       const response=await http.fetch(url,options);return {response,data:await response.json()};
      }});
   const [item]=projectFleetMap({vehicles:[{id:'vehicle-1',make:'Isuzu',assigned_driver:{id:'driver-1',name:'Driver'}}]});
-  const props={actorId:'owner',initial:[item],initialSelected:item.id};
+  const props={actorId:'owner',initial:[item],initialSelected:item.id,filters:{query:'',publication:'',space:''}};
   const render=()=>runtime.render(actual,props);
   try{
    let view=render();view.setChooser(true);view.refresh.current();
@@ -100,6 +101,25 @@ test('switching the web capacity filter to upcoming clears the current trip phot
  }finally{h.close();}
 });
 
+for(const apiPath of ['/api/public/capacity','/api/business-workspaces/team/capacity']){
+ test('zoom restarts the polling interval without duplicating the viewport read on '+apiPath,async()=>{
+  const h=web({apiPath});
+  try{
+   const state=h.render();
+   h.time.advance(14000);
+   state.explore([1,2,3,4]);
+   h.http.requests[0].reply(page([row('a')],'next'));await settle();
+   h.http.requests[1].reply(page([row('b','vehicle-b')]));await settle();
+   h.time.advance(1000);
+   assert.equal(h.http.requests.length,2);
+   state.explore([1,2,3,4]);
+   h.time.advance(14000);
+   assert.equal(h.http.requests.length,3);
+   assert.equal(new URL(h.http.requests[2].url,'https://local.test').searchParams.get('viewport'),'1.0000,2.0000,3.0000,4.0000');
+  }finally{h.close();}
+ });
+}
+
 test('web polls every15s without aborting long cursor loads and preserves filters/viewport',async()=>{
  const h=web({query:{status:'PARTIAL'}});try{
   let state=h.render();state.explore([1,2,3,4]);assert.equal(h.http.requests.length,1);
@@ -122,8 +142,22 @@ test('returning from a private profile respects a revoked map grant',async()=>{
  }finally{h.close();}
 });
 
+test('a delayed map never polls the whole network before its first viewport',()=>{
+ for(const apiPath of ['/api/public/capacity','/api/business-workspaces/workspace/capacity']){
+  const h=web({apiPath});
+  try{
+   const state=h.render();
+   h.time.advance(30000);h.visibility('hidden');h.visibility('visible');
+   assert.equal(h.http.requests.length,0);
+   state.explore([1,2,3,4]);
+   assert.equal(h.http.requests.length,1);
+   assert.equal(new URL(h.http.requests[0].url,'https://local.test').searchParams.get('viewport'),'1.0000,2.0000,3.0000,4.0000');
+  }finally{h.close();}
+ }
+});
+
 test('web pauses hidden reads, aborts the old window and refreshes once on return',async()=>{
- const h=web();try{h.render();h.time.advance(15000);assert.equal(h.http.requests.length,1);h.visibility('hidden');assert.equal(h.http.requests[0].signal.aborted,true);await settle();h.time.advance(45000);assert.equal(h.http.requests.length,1);h.visibility('visible');assert.equal(h.http.requests.length,2);h.visibility('visible');assert.equal(h.http.requests.length,2);}finally{h.close();}
+ const h=web();try{h.render().explore([1,2,3,4]);assert.equal(h.http.requests.length,1);h.visibility('hidden');assert.equal(h.http.requests[0].signal.aborted,true);await settle();h.time.advance(45000);assert.equal(h.http.requests.length,1);h.visibility('visible');assert.equal(h.http.requests.length,2);h.visibility('visible');assert.equal(h.http.requests.length,2);}finally{h.close();}
 });
 
 test('web retains the selected private vehicle while its exclusive badge waits for a fresh read',async()=>{
@@ -144,7 +178,7 @@ test('web retains the selected private vehicle while its exclusive badge waits f
 });
 
 test('web hung page expires after30s and a subsequent poll recovers',async()=>{
- const h=web();try{h.render();h.time.advance(15000);h.time.advance(30000);await settle();let state=h.render();assert.equal(h.http.requests.length,1);assert.equal(h.http.requests[0].signal.aborted,true);assert.ok(state.error);h.time.advance(15000);assert.equal(h.http.requests.length,2);h.http.requests[1].reply(page([row('fresh')]));await settle();state=h.render();assert.deepEqual(state.items.map(item=>item.id),['fresh']);assert.equal(state.error,'');}finally{h.close();}
+ const h=web();try{h.render().explore([1,2,3,4]);h.time.advance(30000);await settle();let state=h.render();assert.equal(h.http.requests.length,1);assert.equal(h.http.requests[0].signal.aborted,true);assert.ok(state.error);h.time.advance(15000);assert.equal(h.http.requests.length,2);h.http.requests[1].reply(page([row('fresh')]));await settle();state=h.render();assert.deepEqual(state.items.map(item=>item.id),['fresh']);assert.equal(state.error,'');}finally{h.close();}
 });
 
 for(const path of ['/api/account-capacity','/api/business-workspaces/owned/capacity','/api/shared-capacity','/api/admin/capacity-network'])for(const status of [401,403,404])test(`web ${path} denial${status} clears private cache/selection`,async()=>{
@@ -279,8 +313,8 @@ function native({session=null,legacyCapacityGrant=false}={}){
  class ApiError extends Error{constructor(status){super('Request failed');this.status=status;}}
  const loader=(signal,onPage)=>mapLoading.loadCapacityMapWindow({signal,onPage:items=>onPage(items),requestPage:async cursor=>{const response=await http.fetch(`https://local.test/capacity?cursor=${cursor||''}`,{signal});if(!response.ok)throw new ApiError(response.status);return response.json();}});
  const visitor={ready:true,snapshot:{foreground:true,capacity:legacyCapacityGrant?{startedAt:1}:null},controller:{}},blocked=[];
- const ports={...runtime.react,useFocusEffect,useWindowDimensions:()=>({width:390,height:844,scale:1,fontScale:1}),useLanguage:()=>({t:value=>value}),useAccount:()=>({session}),useVisitor:()=>visitor,useBlockedProviders:()=>({blocked}),
-  useForegroundRefresh:hookExports.useForegroundRefresh,emptySignals:[],capacityRefreshResult,currentCapacitySelection,pauseCapacityRefreshResult,
+ const ports={...runtime.react,Platform:{OS:"android"},useFocusEffect,useWindowDimensions:()=>({width:390,height:844,scale:1,fontScale:1}),useLanguage:()=>({t:value=>value}),useAccount:()=>({session}),useVisitor:()=>visitor,useBlockedProviders:()=>({blocked}),
+  addTransporterToNetworkHref,useForegroundRefresh:hookExports.useForegroundRefresh,emptySignals:[],capacityRefreshResult,currentCapacitySelection,pauseCapacityRefreshResult,
   useTransporterSearch:()=>({input:'',cancel(){},state:null}),transporterSearchQuery:()=>null,
   BackHandler:{addEventListener:()=>({remove(){}})},loadCapacity:(_origin,_query,signal,onPage)=>loader(signal,onPage),loadSharedCapacity:(_query,signal,onPage)=>loader(signal,onPage),
   loadBusinessCapacity:(_workspace,signal,onPage)=>loader(signal,onPage),loadAccountCapacity:(signal,onPage)=>loader(signal,onPage),apiOrigin:'https://local.test',fetch(){},ApiError,setTimeout:time.setTimeout,clearTimeout:time.clearTimeout};

@@ -6,7 +6,7 @@ declare owner_id uuid:=gen_random_uuid();org uuid:=gen_random_uuid();admin_id uu
  req_before jsonb;command jsonb;state jsonb;summary jsonb;first_page jsonb;last_page jsonb;context jsonb;i integer;
  synthetic_driver uuid:=gen_random_uuid();origin_ref text;destination_ref text;license_query jsonb;licence_item jsonb;capacity_id uuid;
  original_revision text;
- hidden_draft uuid;baseline_summary jsonb;basic_rows jsonb:='[]'::jsonb;featured_row jsonb;page_index integer;legacy_truck uuid;broker_actor uuid:=gen_random_uuid();broker_workspace uuid;connection_id uuid;
+ hidden_draft uuid;baseline_summary jsonb;basic_rows jsonb:='[]'::jsonb;page_index integer;legacy_truck uuid;broker_actor uuid:=gen_random_uuid();broker_workspace uuid;connection_id uuid;
  tracking_command jsonb;tracking_request jsonb;pending_tracking uuid;agreed_tracking uuid;agreed_shipment uuid;
  pagination_ids uuid[]:='{}';
 begin
@@ -19,7 +19,7 @@ begin
   (owner_id,'authority-owner-'||owner_id||'@example.test',now(),'{}','{}'),
   (driver_id,'authority-employee-'||driver_id||'@example.test',now(),'{}','{}'),
   (broker_actor,'authority-broker-'||broker_actor||'@example.invalid',now(),'{}','{}');
- update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=owner_id;
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(owner_id,broker_actor);
  update public.profiles set role='TRANSPORTER',active=true,drives_truck=false where id=owner_id;
  update public.profiles set role='SHIPPER',active=true where id=broker_actor;
  insert into public.organizations(id,name,handle,type,city,city_place_ref,public_visibility)
@@ -186,9 +186,6 @@ begin
  if exists(select 1 from jsonb_array_elements(basic_rows) row where row->>'id'=licence_truck::text and row->>'assigned_driver_id' is distinct from synthetic_driver::text)
   then raise exception 'UNVALIDATED_DRIVER_ON_PUBLIC_ROSTER';end if;
  if basic_rows::text~'current_route|area_boundary|location_lat|location_lng|recipient_email|storage_path' then raise exception 'PRIVATE_SIGNAL_IN_BASIC_ROSTER';end if;
- select row into featured_row from public.public_featured_provider_candidates(array[(select page.base_region_code from public.company_pages page where page.organization_id=org)]) row
-  where row->>'provider_organization_id'=org::text;
- if featured_row is not null and(featured_row->>'fleet_size')::integer<>(summary->>'total')::integer then raise exception 'FEATURED_DRAFT_COUNT_LEAK';end if;
  perform public.set_provider_capacity_sharing(owner_id,licence_truck,'PRIVATE');
  if public.provider_fleet_authority_summary(org,null)<>summary then raise exception 'PRIVATE_SHARING_CHANGED_PUBLIC_BASIC_COUNT';end if;
  if exists(select 1 from public.public_capacity_page(license_query,null,null,14)) then raise exception 'PRIVATE_SIGNAL_PUBLICLY_DISCLOSED';end if;

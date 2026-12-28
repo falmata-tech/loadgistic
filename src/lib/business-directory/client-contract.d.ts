@@ -4,6 +4,8 @@ export function businessDocumentLabel(type:string):string;
 export function businessDocumentState(badge:BusinessDocumentBadge):string;
 export function businessDocumentExpired(expiresOn:string|null,today?:string):boolean;
 export function businessDocumentRequestState(request:BusinessDocumentRequest):string;
+export type BusinessDocumentRenewal={type:BusinessDocumentType;expiresOn:string;min:string;pending:boolean;request:BusinessDocumentRequest|null};
+export function businessDocumentRenewal(view:BusinessDocumentsView|null,type:string,today?:string):BusinessDocumentRenewal|null;
 export type BusinessDocumentReview={label:'Approved'|'Awaiting review'|'More information requested'|'Not approved'|'Expired'|'Account details changed'|'Required';request:BusinessDocumentRequest|null};
 export function businessDocumentReview(view:Pick<BusinessDocumentsView,'documents'|'requests'>,type:BusinessDocumentType,today?:string):BusinessDocumentReview;
 export function businessVerificationReview(view:Pick<BusinessDocumentsView,'documents'|'requests'>,today?:string):{approved:boolean;requirements:(BusinessDocumentReview&{type:BusinessDocumentType})[]};

@@ -113,3 +113,39 @@ for (const kind of ['ACCOUNT', 'BUSINESS'])
         assert.equal(reads, 2);
         assert.equal(exits.at(-1), false);
     });
+
+test('opening sharing from a partner row checks this exact accepted business before a deliberate grant',async()=>{
+ const eligible={id:'target',status:'ACCEPTED',account:{kind:'BUSINESS',id:'team',name:'Right team'}};
+ const other={...eligible,id:'another',account:{...eligible.account,id:'different',name:'Another team'}};
+ for(const [scenario,rows,allowed] of [
+  ['accepted',[other,eligible],true],['revoked',[other],false],
+  ['pending',[other,{...eligible,status:'PENDING'}],false],
+  ['wrong role',[other,{...eligible,account:{...eligible.account,kind:'ORGANIZATION'}}],false],
+ ]){
+  let focus;const requests=[];
+  const render=screen('../src/components/account-vehicle-sharing.tsx',{
+   useAccount:()=>({request:(path,body)=>requests.push([path,body])}),
+   useFocusEffect:callback=>{focus=callback;},loadAcceptedConnections:async()=>rows,
+  });
+  const view=()=>render('AccountVehicleSharing',{vehicleId:'vehicle',targetConnectionId:'target',legacyEmailSharing:false,grants:[],reload:async()=>true});
+  assert.equal(button(view(),'Share vehicle'),undefined);
+  focus();await settle();const loaded=view();
+  assert.equal(requests.length,0,'viewing the recipient must not create a grant');
+  assert.equal(Boolean(button(loaded,'Share vehicle')),allowed,scenario);
+  assert.ok(!JSON.stringify(loaded).includes('Another team'));
+  if(allowed){
+   assert.equal(button(loaded,'Share vehicle').props.disabled,false);
+   button(loaded,'Share vehicle').props.onPress();await settle();
+   assert.deepEqual(requests,[['/api/account-vehicle-shares',{action:'GRANT',connectionId:'target',vehicleId:'vehicle',exclusive:false}]]);
+  }else assert.ok(find(loaded,'Copy',node=>node.props.message==='This partner is no longer available.'));
+ }
+});
+
+test('a targeted vehicle share does not expose revoke buttons for another recipient',()=>{
+ const render=screen('../src/components/account-vehicle-sharing.tsx',{useAccount:()=>({request:()=>assert.fail('no request needed')})});
+ const grant={connectionId:'other',name:'Other team',id:'unrelated',revision:2,exclusive:true};
+ const tree=render('AccountVehicleSharing',{vehicleId:'v',targetConnectionId:'chosen',legacyEmailSharing:false,grants:[grant]});
+ assert.equal(find(tree,'ConfirmationButton'),undefined);
+ assert.equal(button(tree,'Share vehicle'),undefined);
+ assert.ok(JSON.stringify(tree).includes('Exclusive share'));
+});

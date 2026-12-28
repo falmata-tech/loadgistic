@@ -6,7 +6,7 @@ const repositoryName='falmata-tech/loadgistic',api='https://api.github.com';
 const shaPattern=/^[a-f0-9]{40}$/;
 export const requiredDeliveryJobs=Object.freeze(['validate','Mobile internal-build boundaries','container',
  ...Array.from({length:8},(_,i)=>`e2e-shards (${i+1})`),
- 'featured-prepare (featured-team-permission)','featured-prepare (featured-operations-review)','featured-prepare (platform-controls)','e2e','release-ready']);
+ 'e2e','release-ready']);
 const reject=(code,httpStatus)=>{const error=Error(`NETLIFY_DELIVERY_${code}`);if(Number.isInteger(httpStatus)&&httpStatus>=100&&httpStatus<=599)error.httpStatus=httpStatus;throw error;};
 function assertRun(run){
  if(!run||!Number.isSafeInteger(run.id)||run.id<=0||!Number.isSafeInteger(run.run_attempt)||run.run_attempt<=0
@@ -32,7 +32,7 @@ export async function promoteNetlifyProduction({event,repository,eventName,token
  const currentRun=await request(`/actions/runs/${source.id}`);assertRun(currentRun);
  if(currentRun.id!==source.id||currentRun.head_sha!==sha||currentRun.run_attempt!==source.run_attempt)reject('STALE_RUN');
  const result=await request(`/actions/runs/${source.id}/jobs?filter=latest&per_page=100`);
- if(!Array.isArray(result?.jobs)||result.total_count!==16||result.jobs.length!==16)reject('JOBS_REJECTED');
+ if(!Array.isArray(result?.jobs)||result.total_count!==requiredDeliveryJobs.length||result.jobs.length!==requiredDeliveryJobs.length)reject('JOBS_REJECTED');
  const names=new Set();
  for(const job of result.jobs){
   if(!job||!requiredDeliveryJobs.includes(job.name)||names.has(job.name)||job.status!=='completed'||job.conclusion!=='success')reject('JOBS_REJECTED');

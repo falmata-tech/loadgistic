@@ -31,7 +31,7 @@ export default function Signup(){
  if(account.session.state==='ONBOARDING')return <Page><Title message="Choose your account"/><Copy message="Your email is verified. Choose how you will use Loadgistic."/>
   <View style={{gap:8}}>
    <AccountChoice icon="truck" title={t('Transporter')} description={t(signupBenefits.provider[1])} action={t('Continue as a transporter')} onPress={()=>router.replace('/account?setup=provider')}/>
-   <AccountChoice icon="network" title={t('Logistics provider')} description={t(signupBenefits.business[0])} action={t('Continue as a logistics provider')} onPress={()=>router.replace('/account?setup=business')} secondary/>
+   <AccountChoice icon="network" title={t('Logistics team')} description={t(signupBenefits.business[0])} action={t('Continue as a logistics team')} onPress={()=>router.replace('/account?setup=business')} secondary/>
   </View>
   <AppLink href="/about" message="See how Loadgistic works" style={{minHeight:44,paddingVertical:12,color:palette.blue}}/>
  </Page>;

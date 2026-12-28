@@ -21,9 +21,14 @@ function useFormFocus(onEditing:Editing,prefix:string){
  useEffect(()=>()=>{for(const key of focused.current)onEditing(key,false);focused.current.clear();},[onEditing,prefix]);
  return (control:string)=>{const key=`${prefix}:focus:${control}`;return {onFocus:()=>{focused.current.add(key);onEditing(key,true);},onBlur:()=>{focused.current.delete(key);onEditing(key,false);}};};
 }
-function useDevices(host:RefObject<View|null>){
- const account=useAccount(),request=account.request,actorId=account.session?.user.id,dimensions=useWindowDimensions(),focus=useRef(false),lock=useRef(false),reading=useRef<number|null>(null),generation=useRef(0),lastRead=useRef(0),edits=useRef(new Set<string>()),[editing,setEditing]=useState(false),[page,setRequestedPage]=useState(1),[busy,setBusy]=useState(false),[verifySave,setVerifySave]=useState(false);
- const key=`${actorId||''}:${page}`,current=useRef({key,dimensions});current.current={key,dimensions};
+function useDevices(host:RefObject<View|null>,vehicleId?:string){
+ const account=useAccount(),request=account.request,actorId=account.session?.user.id,dimensions=useWindowDimensions(),focus=useRef(false),lock=useRef<string|null>(null),reading=useRef<number|null>(null),generation=useRef(0),lastRead=useRef(0),edits=useRef(new Set<string>()),[editing,setEditing]=useState(false),[page,setRequestedPage]=useState(1),[busy,setBusy]=useState(false),[verifyKey,setVerifyKey]=useState<string|null>(null);
+ // A vehicle detail is independent of the paged GPS inventory, including
+ // while polling, changing vehicles, and reading back a saved source.
+ const scoped=vehicleId!==undefined;
+ const key=scoped?`${actorId||''}:vehicle:${vehicleId}`:`${actorId||''}:${page}`;
+ const verifySave=verifyKey===key;
+ const current=useRef({key,dimensions});current.current={key,dimensions};
  const [state,setState]=useState<{key:string;data:FleetDeviceWorkspace|null;error:string;loading:boolean}>({key:'',data:null,error:'',loading:true});
  const data=state.key===key?state.data:null;
  const onEditing=useCallback<Editing>((name,value)=>{if(value)edits.current.add(name);else edits.current.delete(name);setEditing(edits.current.size>0);},[]);
@@ -34,31 +39,43 @@ function useDevices(host:RefObject<View|null>){
  },[host]);
  const reload=useCallback(async(quiet=false,afterSave=false)=>{
   const versionKey=key;
-  if(!actorId||!await visible()||current.current.key!==versionKey||reading.current===generation.current||!afterSave&&(lock.current||edits.current.size>0))return;
+  if(!actorId||!await visible()||current.current.key!==versionKey||reading.current===generation.current||!afterSave&&(lock.current===versionKey||edits.current.size>0))return;
   const version=++generation.current;reading.current=version;lastRead.current=Date.now();
   if(!quiet)setState(previous=>({key:versionKey,data:previous.key===versionKey?previous.data:null,error:'',loading:true}));
-  try{const value=readFleetDeviceWorkspace(await request(`/api/mobile/fleet/devices?page=${page}`));if(!value)throw Error('Could not load GPS devices.');if(version===generation.current&&current.current.key===versionKey){if(value.page!==page)setRequestedPage(value.page);setState({key:`${actorId}:${value.page}`,data:value,error:'',loading:false});setVerifySave(false);return true;}}
+  try{
+   const query=scoped?`vehicleId=${encodeURIComponent(vehicleId)}`:`page=${page}`;
+   const value=readFleetDeviceWorkspace(await request(`/api/mobile/fleet/devices?${query}`));
+   if(!value)throw Error('Could not load GPS devices.');
+   if(version!==generation.current||current.current.key!==versionKey)return;
+   if(!scoped&&value.page!==page)setRequestedPage(value.page);
+   setState({key:scoped?versionKey:`${actorId}:${value.page}`,data:value,error:'',loading:false});
+   setVerifyKey(null);
+   return true;
+  }
   catch(error){if(version===generation.current&&current.current.key===versionKey){const denied=error instanceof ApiError&&[401,403,404].includes(error.status);if(denied){edits.current.clear();setEditing(false);}setState(previous=>({key:versionKey,data:!denied&&previous.key===versionKey?previous.data:null,error:error instanceof Error?error.message:'Could not load GPS devices.',loading:false}));}}
   finally{if(reading.current===version)reading.current=null;}
- },[actorId,key,page,request,visible]);
+ },[actorId,key,page,request,scoped,vehicleId,visible]);
  useFocusEffect(useCallback(()=>{focus.current=true;void reload();const tick=()=>{if(Date.now()-lastRead.current>=30_000)void reload(true);};const timer=setInterval(tick,30_000),listener=AppState.addEventListener('change',status=>{if(status==='active')tick();});return()=>{focus.current=false;generation.current++;clearInterval(timer);listener.remove();};},[reload]));
  useEffect(()=>()=>{generation.current++;},[]);
  async function save(action:string,input:unknown){
-  if(lock.current||verifySave)return false;
-  lock.current=true;setBusy(true);setState(previous=>({...previous,error:''}));
+  if(current.current.key!==key||lock.current||verifySave)return false;
+  if(scoped&&(action!=='SOURCE'||!input||typeof input!=='object'||!('vehicleId' in input)||input.vehicleId!==vehicleId))return false;
+  lock.current=key;setBusy(true);setState(previous=>({...previous,error:''}));
   try{
    await request('/api/mobile/fleet/devices',{action,input});
    if(await reload(false,true)===true)return true;
-   setVerifySave(true);
+   if(current.current.key!==key)return false;
+   setVerifyKey(key);
    setState(previous=>({...previous,error:previous.error||'Could not confirm this change. Refresh before retrying.'}));
   }catch(error){
+   if(current.current.key!==key)return false;
    const uncertain=!(error instanceof ApiError)||error.status===0||error.status===409||error.status>=500;
-   if(uncertain)setVerifySave(true);
+   if(uncertain)setVerifyKey(key);
    setState(previous=>({...previous,error:error instanceof Error?error.message:'Could not confirm this change. Refresh before retrying.'}));
-  }finally{lock.current=false;setBusy(false);}
+  }finally{lock.current=null;setBusy(false);}
   return false;
  }
- function setPage(next:number){if(lock.current||reading.current===generation.current||edits.current.size||!Number.isSafeInteger(next)||next<1||next>(data?.pageCount||1))return;generation.current++;setRequestedPage(next);}
+ function setPage(next:number){if(scoped||lock.current||reading.current===generation.current||edits.current.size||!Number.isSafeInteger(next)||next<1||next>(data?.pageCount||1))return;generation.current++;setRequestedPage(next);}
  return {data,busy,editing,verifySave,error:state.key===key?state.error:'',loading:state.key!==key||state.loading,reload:()=>reload(false,verifySave),save,onEditing,onLayout:()=>{if(Date.now()-lastRead.current>=30_000)void reload(true);},setPage};
 }
 export function FleetDevices({active=true}:{active?:boolean}={}){
@@ -72,10 +89,13 @@ export function FleetDevices({active=true}:{active?:boolean}={}){
  </View>;
 }
 export function TruckLocationSource({vehicleId,onBusy,onSaved}:{vehicleId:string;onBusy?:(busy:boolean)=>void;onSaved?:()=>void}){
- const host=useRef<View|null>(null),state=useDevices(host),{t}=useLanguage(),vehicle=state.data?.vehicles.find(v=>v.id===vehicleId);
+ const host=useRef<View|null>(null),state=useDevices(host,vehicleId),{t}=useLanguage(),vehicle=state.data?.vehicles.find(v=>v.id===vehicleId);
+ const assignedDevice=state.data?.devices.find(item=>item.id===vehicle?.selection.deviceId&&item.vehicleId===vehicleId);
  useEffect(()=>{onBusy?.(state.busy);},[state.busy,onBusy]);
  return <View ref={host} onLayout={state.onLayout} role="region" accessibilityLabel={t('Location source')} style={{gap:12}}><ErrorText message={state.error}/>{(state.verifySave||!!state.error)&&<Button secondary message="Refresh" busy={state.busy||state.loading} disabled={state.editing&&!state.verifySave} onPress={()=>void state.reload()}/>}
- {state.loading&&!state.data&&<LoadingSkeleton layout="list"/>}{vehicle&&<SourceSummary key={`${vehicle.id}:${vehicle.selection.canChangeLocationSource}`} vehicle={vehicle} busy={state.busy} verifySave={state.verifySave} save={state.save} onEditing={state.onEditing} onSaved={onSaved}/>}</View>;
+ {state.loading&&!state.data&&<LoadingSkeleton layout="list"/>}
+ {!!state.data&&!vehicle&&!state.error&&<Copy message="This link cannot be opened"/>}
+ {vehicle&&<SourceSummary assignedDevice={assignedDevice} key={`${vehicle.id}:${vehicle.selection.canChangeLocationSource}`} vehicle={vehicle} busy={state.busy} verifySave={state.verifySave} save={state.save} onEditing={state.onEditing} onSaved={onSaved}/>}</View>;
 }
 function DeviceDetails({device,data,busy,verifySave=false,save,onEditing}:{device:FleetDevice;data:FleetDeviceWorkspace;busy:boolean;verifySave?:boolean;save:Save;onEditing:Editing}){
  const {t,locale}=useLanguage(),[tab,setTab]=useState('OVERVIEW'),[vehicleId,setVehicleId]=useState(device.vehicleId||''),[interval,setInterval]=useState(60),[choosingTruck,setChoosingTruck]=useState(false),keys=useRef(new globalThis.Map<string,string>());
@@ -86,7 +106,7 @@ function DeviceDetails({device,data,busy,verifySave=false,save,onEditing}:{devic
  const selectedVehicleId=dirty?vehicleId:device.vehicleId||'';
  const vehicle=data.vehicles.find(v=>v.id===device.vehicleId),chosenTruck=data.vehicles.find(v=>v.id===selectedVehicleId),position=device.position;
  async function command(command:string){const key=command==='REPORT_INTERVAL'?`${command}:${interval}`:command;let id=keys.current.get(key);if(!id){id=randomUUID();keys.current.set(key,id);}if(await save('COMMAND',{deviceId:device.id,command,idempotencyKey:id,...(command==='REPORT_INTERVAL'?{intervalSeconds:interval}:{})})){keys.current.delete(key);if(command==='REPORT_INTERVAL'){savedInterval.current=interval;onEditing(`${device.id}:interval`,false);}}}
- return <View style={{gap:16}}><WorkspaceTabs value={tab} items={[{id:'OVERVIEW',message:'Overview'},{id:'LOCATION',message:'Location source'},{id:'COMMANDS',message:'Commands'}]} onChange={setTab}/><WorkspaceTaskPane active={tab==='OVERVIEW'}>{device.synthetic&&<Copy message="Demo GPS device"/>}
+ return <View style={{gap:16}}><WorkspaceTabs balanced compact value={tab} items={[{id:'OVERVIEW',message:'Overview'},{id:'LOCATION',message:'Location source'},{id:'COMMANDS',message:'Commands'}]} onChange={setTab}/><WorkspaceTaskPane active={tab==='OVERVIEW'}>{device.synthetic&&<Copy message="Demo GPS device"/>}
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['Last report',device.lastSeenAt?formatDeviceDate(device.lastSeenAt,locale):'—'],['Location time',position?formatDeviceDate(position.observedAt,locale):'—'],['Received at',position?formatDeviceDate(position.receivedAt,locale):'—'],['Speed',position?`${Math.round(position.speedKph)} km/h`:'—'],['Heading',position?.course==null?'—':`${position.course.toLocaleString(locale)}°`],['Battery',position?.battery==null?'—':`${position.battery}%`],...(position?.ignition==null?[]:[['Ignition',t(position.ignition?'On':'Off')]])].map(([name,value])=><View key={name} style={{minWidth:'45%',flex:1,padding:10,backgroundColor:palette.canvas,borderRadius:8}}><Text style={{fontSize:11,color:palette.muted}}>{t(name)}</Text><Text style={{fontSize:14,fontWeight:'600',color:palette.ink}}>{value}</Text></View>)}</View>
   {Boolean(telematicsAlarmLabel(device.lastAlarm||position?.alarm))&&<Copy>{t(telematicsAlarmLabel(device.lastAlarm||position?.alarm))}{device.alarmAt?` · ${formatDeviceDate(device.alarmAt,locale)}`:''}</Copy>}
   <Copy message="Assigned vehicle"/><Button secondary label={chosenTruck?.label||t('Not assigned to a vehicle')} busy={busy} onPress={()=>setChoosingTruck(value=>!value)}/>{choosingTruck&&<View style={{gap:7}}>{[{id:'',label:t('Not assigned to a vehicle')},...data.vehicles].map(v=><Choice key={v.id} label={v.label} selected={selectedVehicleId===v.id} disabled={busy}{...focusProps(`truck:${v.id}`)} onPress={()=>chooseTruck(v.id)}/>)}</View>}
@@ -96,12 +116,18 @@ function DeviceDetails({device,data,busy,verifySave=false,save,onEditing}:{devic
   <WorkspaceTaskPane active={tab==='COMMANDS'}>{isDemoAdminSpare(device)?<Copy message="Commands are unavailable for this Demo GPS device. It reports simulated locations only."/>:<>{device.capabilities.includes('LOCATE')&&<Button secondary message="Request location" busy={busy} disabled={verifySave} onPress={()=>void command('LOCATE')}/>}{device.capabilities.includes('REBOOT')&&<ConfirmationButton message="Restart GPS device" disabled={verifySave} title="Restart GPS device" detail="The tracker may stop reporting briefly while it restarts." cancel="Cancel" confirm="Confirm restart" busy={busy} onConfirm={()=>void command('REBOOT')}/>}{device.capabilities.includes('REPORT_INTERVAL')&&<><Copy message="Report every"/>{[30,60,300,600].map(seconds=><Choice key={seconds} label={`${seconds} s`} selected={interval===seconds} disabled={busy}{...focusProps(`interval:${seconds}`)} onPress={()=>{setInterval(seconds);onEditing(`${device.id}:interval`,seconds!==savedInterval.current);}}/>)}<Button secondary message="Save interval" busy={busy} disabled={verifySave} onPress={()=>void command('REPORT_INTERVAL')}/>{interval!==savedInterval.current&&<Button secondary message="Cancel" busy={busy} onPress={()=>{setInterval(savedInterval.current);onEditing(`${device.id}:interval`,false);}}/>}</>}{!device.capabilities.length&&<Copy message="Commands need a compatible device setup checked by Loadgistic."/>}{device.capabilities.some(capability=>capability==='ENGINE_CUT'||capability==='ENGINE_RESTORE')&&<Copy message="Engine control requires a separately checked safety installation."/>}</>}{data.commands.filter(c=>c.deviceId===device.id).slice(0,5).map(c=><Copy key={c.id}>{t(c.command==='LOCATE'?'Request location':c.command==='REBOOT'?'Restart GPS device':c.command==='REPORT_INTERVAL'?'Reporting interval':'Engine control')} · {t(commandStateLabel(c.state))}</Copy>)}</WorkspaceTaskPane>
  </View>;
 }
-function SourceSummary({vehicle,busy,verifySave=false,save,onEditing,onSaved}:{vehicle:FleetLocation;busy:boolean;verifySave?:boolean;save:Save;onEditing:Editing;onSaved?:()=>void}){
- const {t}=useLanguage(),[editing,setEditing]=useState(false);
+function SourceSummary({vehicle,assignedDevice,busy,verifySave=false,save,onEditing,onSaved}:{vehicle:FleetLocation;assignedDevice?:FleetDevice;busy:boolean;verifySave?:boolean;save:Save;onEditing:Editing;onSaved?:()=>void}){
+ const {t,locale}=useLanguage(),[editing,setEditing]=useState(false);
  const canChange=vehicle.selection.canChangeLocationSource;
+ const gps=vehicle.selection.source==='GPS'?assignedDevice:null;
  const label=t(vehicle.selection.source==='GPS'?'GPS device':vehicle.selection.source==='MOBILE'?'Driver’s phone':'Choose GPS or Phone');
  if(editing&&canChange)return <SourceForm vehicle={vehicle} busy={busy} verifySave={verifySave} save={save} onEditing={onEditing} onClose={()=>setEditing(false)} onSaved={onSaved}/>;
- return <View style={{gap:12}}><WorkspaceFact message="Location source" value={label}/>{vehicle.selection.source&&<WorkspaceFact message="Location privacy radius" value={`${vehicle.selection.precisionKm} km`}/>}{vehicle.selection.source==='MOBILE'&&<PhoneSourceSummary phone={vehicle.phone}/>}{!canChange&&<Copy message="Assigned driver must choose a location source."/>}{vehicle.selection.source&&vehicle.published?.source&&vehicle.published.source!==vehicle.selection.source&&<Copy message="Waiting for a report from the selected source. The map still shows the previous report."/>}{canChange&&<Button secondary message="Edit location source" busy={busy} onPress={()=>setEditing(true)}/>}</View>;
+ return <View style={{gap:12}}><WorkspaceFact message="Location source" value={label}/>
+  {gps&&<>
+   <WorkspaceFact message="GPS device" value={gpsDeviceDisplayLabel(gps)}/>
+   <WorkspaceFact message="Location time" value={gps.position?formatDeviceDate(gps.position.observedAt,locale):t('Not reported yet')}/>
+  </>}
+  {vehicle.selection.source&&<WorkspaceFact message="Location privacy radius" value={`${vehicle.selection.precisionKm} km`}/>}{vehicle.selection.source==='MOBILE'&&<PhoneSourceSummary phone={vehicle.phone}/>}{!canChange&&<Copy message="Assigned driver must choose a location source."/>}{vehicle.selection.source&&vehicle.published?.source&&vehicle.published.source!==vehicle.selection.source&&<Copy message="Waiting for a report from the selected source. The map still shows the previous report."/>}{canChange&&<Button secondary message="Edit location source" busy={busy} onPress={()=>setEditing(true)}/>}</View>;
 }
 function PhoneSourceSummary({phone}:{phone?:FleetPhone|null}){
  const {t,locale}=useLanguage();

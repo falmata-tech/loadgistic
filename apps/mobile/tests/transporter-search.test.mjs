@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as discovery from '../src/api/discovery.ts';
 import * as searchContract from '../../../src/lib/transporter-search.js';
-import {capacityIntroduction} from '../../../src/lib/platform-copy.js';
+import {capacityIntroduction,publicWorkspaceIntro} from '../../../src/lib/platform-copy.js';
 import * as capacityRefresh from '../src/map/capacity-refresh.ts';
 import * as navigation from '../src/navigation/destinations.ts';
 
@@ -19,7 +19,7 @@ const text=tree=>tree==null||typeof tree==='boolean'?'':typeof tree==='string'||
 const settle=async()=>{for(let index=0;index<10;index++)await Promise.resolve();};
 const payload=(title,page=1)=>({items:[{key:title,kind:'COMPANY',title,handle:'matching-company',description:'Public freight service',city:'Adama',capacityId:'',matchingTrucks:2}],total:24,page,hasMore:page===1,configurations:[]});
 
-function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[],business=false,account=false,emptyMap=false,initialFilters,showModeSwitch=false,exampleView=false,session=undefined,onPartnerBack=undefined}={}){
+function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[],business=false,account=false,emptyMap=false,initialFilters,showModeSwitch=false,exampleView=false,session=undefined,onPartnerBack=undefined,savedAccount={}}={}){
  const currentSession=session===undefined?(mode==='private'?{state:'ACTIVE',user:{role:'CUSTOMER'}}:null):session;
  const hooks=[],effects=[];let cursor=0,effectIndex=0,dirty=false,now=0,nextTimer=0,tree,focusCallback,focusCleanup;
  const timers=new Map(),requests=[],mapLoads=[],navigations=[],routerCalls=[],backHandlers=new Set();
@@ -28,7 +28,7 @@ function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[]
  const same=(left,right)=>left&&right&&left.length===right.length&&left.every((value,index)=>Object.is(value,right[index]));
  const memo=(factory,deps)=>{const index=cursor++,previous=hooks[index];if(!previous||!same(previous.deps,deps))hooks[index]={value:factory(),deps};return hooks[index].value;};
  const react={useState(initial){const index=cursor++;if(!(index in hooks))hooks[index]=typeof initial==='function'?initial():initial;return[hooks[index],value=>{const next=typeof value==='function'?value(hooks[index]):value;if(!Object.is(next,hooks[index])){hooks[index]=next;dirty=true;}}];},useRef(initial){const index=cursor++;return hooks[index]||(hooks[index]={current:initial});},useMemo:memo,useCallback:(callback,deps)=>memo(()=>callback,deps),useEffect(create,deps){const index=effectIndex++,previous=effects[index];if(!previous||!same(previous.deps,deps))effects[index]={deps,create,cleanup:previous?.cleanup,pending:true};}};
- const node=(type,props,key)=>({type,props:props||{},key}),native=Object.fromEntries(['View','Text','ScrollView','Pressable','TextInput'].map(name=>[name,name]));
+ const node=(type,props,key)=>type===header.PublicWorkspaceHeader||type===header.WorkspaceModeTabs?type(props):({type,props:props||{},key}),native=Object.fromEntries(['View','Text','ScrollView','Pressable','TextInput'].map(name=>[name,name]));
  native.useWindowDimensions=()=>({width,height:844});native.Platform={OS:'android'};native.StyleSheet={create:value=>value,absoluteFill:{position:'absolute',top:0,right:0,bottom:0,left:0}};native.Keyboard={dismiss(){}};
  native.BackHandler={addEventListener:(event,handler)=>{assert.equal(event,'hardwareBackPress');backHandlers.add(handler);return{remove:()=>backHandlers.delete(handler)};}};
  const request=(path,signal,scope)=>new Promise((resolve,reject)=>{requests.push({path,signal,scope,resolve,reject});signal.addEventListener('abort',()=>reject(new Error('Aborted')),{once:true});});
@@ -37,22 +37,27 @@ function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[]
  const load=(...args)=>{mapLoads.push(args);args[typeof args[3]==='function'&&typeof args[2]!=='function'?3:2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadBusiness=(...args)=>{mapLoads.push(args);args[2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadAccount=(...args)=>{mapLoads.push(args);args[1](emptyMap?[]:[truck]);return Promise.resolve();};
- const imports={'../navigation/network-return':nativeNetworkReturn,'../../../../src/lib/network-return-intent.js':networkReturn,'../components/business-partners':{BusinessPartners:'BusinessPartners'},react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',router:{navigate:href=>navigate('navigate',href),push:href=>navigate('push',href),replace:href=>navigate('replace',href)},useLocalSearchParams:()=>({}),useFocusEffect:callback=>react.useEffect(()=>{focusCallback=callback;focusCleanup=callback();return()=>focusCleanup?.();},[callback])},
-  '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:0})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked})},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:currentSession,busy:false})},
+ const imports={'../navigation/network-return':nativeNetworkReturn,'../../../../src/lib/network-return-intent.js':networkReturn,'../components/business-partners':{BusinessPartners:'BusinessPartners'},react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',Redirect:'Redirect',router:{navigate:href=>navigate('navigate',href),push:href=>navigate('push',href),replace:href=>navigate('replace',href)},useLocalSearchParams:()=>({view:mode}),useFocusEffect:callback=>react.useEffect(()=>{focusCallback=callback;focusCleanup=callback();return()=>focusCleanup?.();},[callback])},
+  '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:0})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked})},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:currentSession,busy:false,...savedAccount})},
   '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/app-link':{AppLink:'AppLink'},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://local.test',apiRequest:(path,{signal})=>request(path,signal)},'../api/discovery':discovery,
   '../api/business-workspaces':{loadBusinessCapacity:business?loadBusiness:()=>{throw Error('business-only loader used by visitor Capacity');},loadAccountCapacity:account?loadAccount:()=>{throw Error('account-only loader used by visitor Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
-  '../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{MapLoadingBar:'MapLoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
+  '../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/dispatch-partners':{DispatchPartners:'DispatchPartners'},'../components/dispatch-vehicle-rows':{DispatchVehicleRows:'DispatchVehicleRows'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{MapLoadingBar:'MapLoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction,publicWorkspaceIntro},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
  };
  imports['../components/ui']={Title:'Title',Copy:'Copy',LoadingSkeleton:'LoadingSkeleton',palette:{blue:'#155eef',ink:'#0b1d3a',surface:'#fff',controlBorder:'#7b8da6',border:'#d7dfeb',borderSoft:'#e5eaf1',muted:'#526375'}};
+ imports['../components/workspace-recovery']={WorkspaceRecovery:'WorkspaceRecovery'};
  imports['../components/practice-entry']={PracticeEntry:'PracticeEntry'};
  imports['../components/business-documents']={BusinessDocuments:'BusinessDocuments'};
  imports['../navigation/destinations']=navigation;
  imports['../map/capacity-refresh']=capacityRefresh;
+ const header={};
+ const headerModule=ts.transpileModule(readFileSync(new URL('../src/components/public-workspace-header.tsx',import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','exports',headerModule)(name=>name==='./ui'?imports['../components/ui']:imports[name],header);
+ imports['../components/public-workspace-header']=header;
  const source=ts.transpileModule(readFileSync(new URL('../src/screens/capacity.tsx',import.meta.url),'utf8')+'\nexports.TestCapacity=Capacity;',{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports={};new Function('require','exports','setTimeout','clearTimeout','requestAnimationFrame',source)(name=>{assert.ok(name in imports,'Unexpected dependency '+name);return imports[name];},exports,clock.setTimeout,clock.clearTimeout,callback=>callback());
  const props={initialQuery,onPartnerBack,initialMode:mode,initialFilters:initialFilters??{provider:'chosen-company',truck:truck.id,status:'EMPTY'},showModeSwitch,exampleView,...(business?{business:{workspaceId:'7c2cc023-fec4-418b-a594-9537ccffc34f',scopeKey:'synthetic-actor:synthetic-workspace',request:async()=>{}}}:{}),...(account?{account:{scopeKey:'synthetic-actor',request:async()=>{},networkHref:'/network'}}:{})};
  const render=()=>{for(let pass=0;pass<10;pass++){dirty=false;cursor=effectIndex=0;tree=exports.TestCapacity(props);for(const effect of effects)if(effect.pending){effect.pending=false;effect.cleanup?.();effect.cleanup=effect.create();}if(!dirty)return tree;}throw Error('Unsettled screen');};
- return{render,clock,requests,mapLoads,navigations,routerCalls,visitor,backHandlerCount:()=>backHandlers.size,pressBack:()=>[...backHandlers].at(-1)?.()??false,blur:()=>focusCleanup?.(),focus:()=>{focusCleanup=focusCallback?.();},close(){for(const effect of effects)effect.cleanup?.();}};
+ return{render,entry:()=>{cursor=0;return exports.default();},clock,requests,mapLoads,navigations,routerCalls,visitor,backHandlerCount:()=>backHandlers.size,pressBack:()=>[...backHandlers].at(-1)?.()??false,blur:()=>focusCleanup?.(),focus:()=>{focusCleanup=focusCallback?.();},close(){for(const effect of effects)effect.cleanup?.();}};
 }
 const input=tree=>find(tree,node=>node.type==='TextInput');
 const results=tree=>find(tree,node=>node.type==='DiscoveryResults');
@@ -64,8 +69,11 @@ const submit=tree=>find(tree,node=>node.type==='Pressable'&&node.props.accessibi
 test('guest private Capacity entry preserves public history and does not request private data',async()=>{
  const view=harness({showModeSwitch:true,initialFilters:{status:'PARTIAL'}});try{
   view.render();await settle();const tree=view.render();
-  assert.equal(text(tree).includes(capacityIntroduction.privatePreviewTitle),false);
-  const tab=label=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label);
+  assert.equal(text(tree).includes(publicWorkspaceIntro.title),false);
+  assert.ok(find(tree,node=>node.type==='Text'&&node.props.accessibilityRole==='header'&&text(node)===publicWorkspaceIntro.mobile));
+  assert.ok(!text(tree).includes(publicWorkspaceIntro.description));
+  const tab=label=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel===label);
+  assert.equal(text(tab('Manage partners')),'Partners');
   tab('Discover Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
   tab('Dispatch Vehicles').props.onPress();
   assert.deepEqual(view.routerCalls,[{method:'replace',href:'/?view=private'}],'selecting Private keeps the map route; only an explicit sign-in action opens authentication');
@@ -73,38 +81,46 @@ test('guest private Capacity entry preserves public history and does not request
  }finally{view.close();}
 });
 
-test('signed-out Private map explains the example and ignores an obsolete visitor grant',async()=>{
- const view=harness({mode:'private',session:null,verified:true,showModeSwitch:true});
+test('signed-out phone map labels records directly and ignores an obsolete visitor grant',async()=>{
+ const view=harness({mode:'private',session:null,verified:true,showModeSwitch:true,initialFilters:{}});
  try{
   view.render();await settle();
   const tree=view.render();
   assert.equal(map(tree).props.examplePhoto,true);assert.equal(view.mapLoads.length,1);assert.equal(view.requests.length,0);
   assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in'),undefined);
-  assert.ok(find(tree,node=>node.props.accessibilityRole==='header'&&text(node)===capacityIntroduction.privatePreviewTitle));
-  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.equal(map(tree).props.examplesDisclosed,undefined);
+  assert.ok(!text(tree).includes(publicWorkspaceIntro.description));
+  assert.equal(map(tree).props.previewDispatch,true);
+  map(tree).props.onSelect(map(tree).props.items[0]);
+  assert.equal(text(view.render()).includes(publicWorkspaceIntro.description),false);
+  map(tree).props.onDeselect();
+  assert.ok(!text(view.render()).includes(publicWorkspaceIntro.description));
+  assert.equal(view.mapLoads.length,1);
   assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Build your own network'),undefined);
   assert.ok(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters'));
  }finally{view.close();}
 });
 
-test('guest filter task frees map context and restores its introduction without remounting the map',async()=>{
- const view=harness({mode:'private',session:null,showModeSwitch:true,initialFilters:{}});
+test('guest filters keep the introduction and tablet map in place on open, cancel and apply',async()=>{
+ const view=harness({width:820,mode:'private',session:null,showModeSwitch:true,initialFilters:{}});
  try{
   view.render();await settle();let tree=view.render();const originalMap=map(tree);
-  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.ok(text(tree).includes(publicWorkspaceIntro.description));
   const openFilters=()=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters').props.onPress();
   openFilters();tree=view.render();
-  assert.equal(text(tree).includes(capacityIntroduction.privatePreviewTitle),false);
-  assert.equal(text(tree).includes(capacityIntroduction.privatePreviewDescription),false);
-  assert.equal(nodes(tree).filter(node=>node.props.accessibilityRole==='tab').length,2);
+  assert.ok(text(tree).includes(publicWorkspaceIntro.title));
+  assert.ok(text(tree).includes(publicWorkspaceIntro.description));
+  assert.ok(find(tree,node=>node.type==='DiscoveryFilters'));
+  assert.equal(view.mapLoads.length,1,'opening a filter leaves the underlying map alone');
+  assert.equal(nodes(tree).filter(node=>node.props.accessibilityRole==='tab').length,3);
   assert.equal(map(tree).type,originalMap.type);assert.equal(map(tree).key,originalMap.key);
   assert.equal(map(tree).props.items,originalMap.props.items);assert.equal(view.mapLoads.length,1);
   find(tree,node=>node.type==='DiscoveryFilters').props.onClose();tree=view.render();
-  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.ok(text(tree).includes(publicWorkspaceIntro.description));
   assert.equal(map(tree).key,originalMap.key);assert.equal(view.mapLoads.length,1);
   openFilters();tree=view.render();
   find(tree,node=>node.type==='DiscoveryFilters').props.onApply({status:'PARTIAL'});tree=view.render();
-  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.ok(text(tree).includes(publicWorkspaceIntro.description));
   assert.equal(find(tree,node=>node.type==='DiscoveryFilters'),undefined);
   assert.equal(view.mapLoads.length,2,'only applying changed filters reloads map data');
  }finally{view.close();}
@@ -114,8 +130,9 @@ test('the signed-in example map keeps its workspace return',async()=>{
  for(const [role,href] of [['CUSTOMER','/?view=private'],['DRIVER','/network']]){
   const view=harness({mode:'private',exampleView:true,session:{user:{role}}});try{
    view.render();await settle();const tree=view.render();
-   assert.equal(text(tree).includes(capacityIntroduction.privatePreviewDescription),false);
+   assert.equal(text(tree).includes(publicWorkspaceIntro.description),false);
    assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Back to your workspace').props.href,href);
+   assert.equal(map(tree).props.previewDispatch,false);
   }finally{view.close();}
  }
 });
@@ -124,7 +141,7 @@ test('signed-in Capacity view switches replace the view instead of opening sign-
  for(const [mode,label,href] of [['open','Dispatch Vehicles','/?view=private'],['private','Discover Transporters','/?view=directory']]){
   const view=harness({mode,business:mode==='private',showModeSwitch:true,session:{user:{role:'CUSTOMER'}}});try{
    view.render();await settle();const tree=view.render();
-   find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label).props.onPress();
+   find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel===label).props.onPress();
    assert.deepEqual(view.routerCalls,[{method:'replace',href}]);
   }finally{view.close();}
  }
@@ -230,16 +247,40 @@ test('leaving a retained Capacity screen cancels delayed interest and resumes on
  }finally{view.close();}
 });
 
+test('dispatch browsing uses only mapped results and returns to the same row without issuing a search',async()=>{
+ const view=harness({initialFilters:{}});try{
+  let tree=view.render();await settle();tree=view.render();
+  const items=map(tree).props.items;
+  open(tree);tree=view.render();
+  const roster=find(tree,node=>node.type==='DispatchVehicleRows');
+  assert.equal(roster.props.items,items);
+  roster.props.remember(185);
+  roster.props.choose(items[0]);tree=view.render();
+  assert.equal(map(tree).props.selected.id,items[0].id);
+  assert.equal(map(tree).props.fromVehicleList,true);
+  assert.equal(find(tree,node=>node.type==='ResultsDrawer'),undefined);
+  assert.equal(view.pressBack(),true);tree=view.render();
+  assert.equal(find(tree,node=>node.type==='DispatchVehicleRows').props.readOffset(),185);
+  assert.equal(view.requests.length,0);
+  edit(tree,'Adama');tree=view.render();
+  assert.equal(find(tree,node=>node.type==='DispatchVehicleRows'),undefined);
+  assert.equal(view.pressBack(),true);tree=view.render();
+  assert.equal(find(tree,node=>node.type==='ResultsDrawer'),undefined);
+ }finally{view.close();}
+});
+
 test('Android Back closes only a focused search drawer and cancels its search interest',async()=>{
  const view=harness();try{
   let tree=view.render();await settle();tree=view.render();
-  assert.equal(view.backHandlerCount(),0,'closed Capacity must leave Back to the navigator');
-  assert.equal(view.pressBack(),false);
+  assert.ok(map(tree).props.selected,'the deep link starts with the vehicle selected');
+  assert.equal(view.backHandlerCount(),1,'the vehicle layer owns Back');
   open(tree);tree=view.render();edit(tree,'Adama');tree=view.render();
   assert.equal(view.backHandlerCount(),1,'focused search drawer owns Back');
   assert.equal(view.pressBack(),true,'Back is consumed instead of exiting the activity');
   tree=view.render();assert.equal(find(tree,node=>node.type==='ResultsDrawer'),undefined);
-  assert.equal(view.backHandlerCount(),0,'closing the drawer removes the native subscription');
+  assert.ok(map(tree).props.selected,'dismissing search preserves the earlier selection');
+  assert.equal(view.backHandlerCount(),1,'the selected vehicle still owns Back');
+  assert.equal(view.pressBack(),true);tree=view.render();assert.equal(map(tree).props.selected,null);
   view.clock.advance(500);tree=view.render();assert.equal(view.requests.length,0,'dismissal cancels the pending search');
   assert.equal(view.pressBack(),false,'Back returns to the navigator after dismissal');
   open(tree);tree=view.render();submit(tree);tree=view.render();assert.equal(view.requests.length,1);
@@ -262,6 +303,7 @@ test('unfocused Capacity never consumes Android Back and remounting focus restor
 test('inline clear and drawer close cancel pending work without changing truck state',async()=>{
  const view=harness();try{
   let tree=view.render();await settle();tree=view.render();open(tree);tree=view.render();const original=map(tree);
+  assert.ok(!find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Clear search'));
   edit(tree,'Active');tree=view.render();submit(tree);tree=view.render();edit(tree,'Queued');tree=view.render();view.clock.advance(500);tree=view.render();
   const clear=find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Clear search');assert.ok(clear);assert.ok(clear.props.style.minHeight>=44&&clear.props.style.minWidth>=44);clear.props.onPress();tree=view.render();assert.equal(input(tree).props.value,'');assert.equal(results(tree),undefined);assert.equal(view.requests[0].signal.aborted,false,'clear discards interest while issued work remains bounded');view.clock.advance(500);tree=view.render();assert.equal(view.requests.length,1);assert.equal(map(tree).key,original.key);assert.equal(map(tree).props.items,original.props.items);assert.equal(view.mapLoads.length,1);
   edit(tree,'Closed');tree=view.render();find(tree,node=>node.type==='ResultsDrawer').props.onClose();tree=view.render();view.clock.advance(500);tree=view.render();assert.equal(view.requests.length,1);open(tree);tree=view.render();view.clock.advance(500);tree=view.render();assert.equal(view.requests.length,1,'reopening cannot overlap the already issued request');view.requests[0].resolve(payload('Cleared match'));await settle();tree=view.render();assert.equal(view.requests.length,2);assert.equal(new URL(view.requests[1].path,'http://local.test').searchParams.get('q'),'Closed');assert.equal(results(tree).props.result,null);
@@ -286,7 +328,21 @@ test('private search remains behind its session and timeout is bounded and retry
 });
 
 
-test('partner Dispatch returns to its source after closing an open search first',()=>{
+test('Android Back leaves a selected dispatch vehicle on its map before returning to another workspace',async()=>{
+ const view=harness({width:390,mode:'private',session:null,showModeSwitch:true,initialFilters:{}});
+ try{
+  view.render();await settle();const tree=view.render();
+  const signal=map(tree).props.items[0];
+  map(tree).props.onSelect(signal);
+  assert.equal(map(view.render()).props.selected?.id,signal.id);
+  assert.equal(view.pressBack(),true);
+  assert.equal(map(view.render()).props.selected,null);
+  assert.equal(view.pressBack(),false);
+  assert.equal(view.mapLoads.length,1);
+ }finally{view.close();}
+});
+
+test('partner Dispatch closes the search, then the selected vehicle, then returns to its source',()=>{
  let returned=0;
  const view=harness({mode:'private',onPartnerBack:()=>{returned++;}});
  try{
@@ -296,6 +352,11 @@ test('partner Dispatch returns to its source after closing an open search first'
   assert.equal(returned,0);
   tree=view.render();
   assert.equal(results(tree),undefined);
+  assert.ok(map(tree).props.selected);
+  assert.equal(view.pressBack(),true);
+  assert.equal(returned,0);
+  tree=view.render();
+  assert.equal(map(tree).props.selected,null);
   assert.equal(view.pressBack(),true);
   assert.equal(returned,1);
   view.blur();
@@ -316,5 +377,37 @@ for(const width of [320,1024])test(`native ${width}px search isolates only a cov
   assert.equal(map(tree).props.items,items,'the map and loaded rows survive the focused search');
   find(tree,node=>node.type==='ResultsDrawer').props.onClose();tree=view.render();
   surface=find(tree,node=>node.props.testID==='dispatch-map-surface');assert.equal(surface.props.accessibilityElementsHidden,false);assert.equal(surface.props.pointerEvents,'auto');
+ }finally{view.close();}
+});
+
+
+test('a saved Dispatch login never falls through to the visitor map while reconnecting',async()=>{
+ let retry=0;
+ const savedAccount={error:'Connection timed out',restoreRetryable:true,reload:async()=>{retry++;}};
+ const view=harness({mode:'private',session:null,savedAccount});
+ try{
+  const recovery=view.entry();
+  assert.equal(recovery.type,'WorkspaceRecovery');
+  await recovery.props.retry();assert.equal(retry,1);
+  savedAccount.restoreRetryable=false;
+  const rejected=view.entry();
+  assert.equal(rejected.type,'Redirect');
+  assert.equal(rejected.props.href,'/account?from=capacity');
+  assert.equal(view.mapLoads.length,0);
+  assert.equal(view.requests.length,0);
+ }finally{view.close();}
+});
+
+test('signed-out Partners loads just its read-only roster and leaves an old visitor session unused',async()=>{
+ const view=harness({mode:'partners',session:null,verified:true,showModeSwitch:true,initialFilters:{}});
+ try{
+  view.render();await settle();const tree=view.render();
+  const roster=find(tree,node=>node.type==='DispatchPartners');
+  assert.ok(roster);
+  assert.equal(find(tree,node=>node.type==='CapacityMap'),undefined);
+  assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);
+  assert.equal(find(tree,node=>node.props.accessibilityLabel==='Manage partners').props.accessibilityState.selected,true);
+  find(tree,node=>node.props.accessibilityLabel==='Dispatch Vehicles').props.onPress();
+  assert.deepEqual(view.routerCalls,[{method:'replace',href:'/?view=private'}]);
  }finally{view.close();}
 });

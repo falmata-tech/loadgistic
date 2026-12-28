@@ -51,8 +51,8 @@ begin
     raise exception 'NO_DOCUMENT_FLEET_TRUCK_EXPOSED';
   end if;
   -- Connecting still requires exact vehicle proof and a specific account grant.
-  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
-    values(broker_id,'eligibility-broker-'||broker_id||'@example.invalid',now(),'{}');
+  insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
+    values(broker_id,'eligibility-broker-'||broker_id||'@example.invalid',now(),'{"fixture_source":"loadgistic"}','{}');
   update public.profiles set role='SHIPPER',active=true where id=broker_id;
   broker_workspace:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Eligibility broker','handle','eligibility-'||substr(broker_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.

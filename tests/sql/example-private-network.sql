@@ -1,5 +1,7 @@
 -- Rollback-only proof of the example/public, licence and shared-load boundaries.
 begin;
+-- A historical unbound owner starts without evidence of a registered team.
+-- Seed that pre-394 grant via the private, postgres-only historical implementation.
 set local search_path=public,extensions,pg_temp;
 set local statement_timeout='30s';
 
@@ -59,6 +61,15 @@ begin
  broker_workspace:=(public.business_workspace_create(broker,jsonb_build_object('name','Test broker','kind','BROKER','handle','net-broker-'||substr(broker::text,1,8)))->>'id')::uuid;
  other_broker:=(public.business_workspace_create(broker,jsonb_build_object('name','Other broker','kind','BROKER','handle','net-other-'||substr(broker::text,1,8)))->>'id')::uuid;
  enterprise_workspace:=(public.business_workspace_create(enterprise,jsonb_build_object('name','Test enterprise','kind','BROKER','handle','net-enterprise-'||substr(enterprise::text,1,8)))->>'id')::uuid;
+ perform pg_temp.require(not has_function_privilege('anon','public.partner_workspace_context(uuid)','execute')
+   and not has_function_privilege('authenticated','public.partner_workspace_context(uuid)','execute')
+   and has_function_privilege('service_role','public.partner_workspace_context(uuid)','execute'),'scope is server-only');
+ perform pg_temp.require((select count(*)=2 and bool_and(w->'example'='false'::jsonb)
+  from jsonb_array_elements(public.partner_workspace_context(broker)->'workspaces') w),'real workspace across memberships');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=broker;
+ perform pg_temp.require((select count(*)=2 and bool_and(w->'example'='true'::jsonb)
+  from jsonb_array_elements(public.partner_workspace_context(broker)->'workspaces') w),'demo owner across memberships');
+ update auth.users set raw_app_meta_data='{}' where id=broker;
  -- Preserve the pre-350 enterprise licence/shared-load and broker-count assertions.
  -- Only this newly returned owned fixture is restored, before document snapshots.
  update public.business_workspaces b set kind='SHIPPER'
@@ -107,7 +118,7 @@ begin
  perform pg_temp.require(public.business_workspace_permission(broker,broker_workspace,'CAPACITY'),'reviewed broker can use private capacity');
  perform pg_temp.require(not public.business_workspace_permission(broker,other_broker,'CAPACITY'),'licence cannot cross workspaces');
 
- perform public.create_provider_tracking_with_recipients(real_actor,jsonb_build_object(
+ perform loadgistic_tracking.create_provider_tracking_with_recipients(real_actor,jsonb_build_object(
   'id',shipment,'code','LGX-'||upper(substr(shipment::text,1,8)),'vehicle_id',real_truck,
   'origin_place_ref','builtin:addis ababa','destination_place_ref','builtin:adama',
   'cargo_summary','Synthetic confidential cargo','customer_email',broker||'@example.invalid',
@@ -142,16 +153,27 @@ begin
   and not shared_payload::text like '%Synthetic confidential cargo%','private capacity returns only aggregate context');
  perform pg_temp.require(public.business_shared_partial_load_context(enterprise_workspace,real_truck) is null,'no vehicle grant leaks load-owner state');
 
- -- Hiding examples changes only this person's marketplace reads. Existing
- -- grant provenance and the agreed shipment remain available to their owners.
+ -- Public examples remain browseable but never enter the customer picker.
  select provider_profile_id into example_provider from public.vehicles where id=example_truck;
+ begin
+  perform public.request_account_connection(broker,'PROVIDER_PROFILE',example_provider);
+  raise exception 'EXAMPLE_CONNECTION_ALLOWED';
+ exception when raise_exception then if sqlerrm<>'DIRECTORY_INVALID_TARGET' then raise;end if;end;
+ perform pg_temp.require((select count(*)=1 and min(total_count)=1 from public.account_directory_page(broker,'Synthetic network vehicle',0,12)),
+  'example directory result and count excluded from actionable account search');
+ -- Simulate a partner reclassified after an earlier legitimate agreement.
+ update auth.users set raw_app_meta_data='{}' where id=example_actor;
  example_connection:=(public.request_account_connection(broker,'PROVIDER_PROFILE',example_provider)->>'id')::uuid;
  perform public.decide_account_connection(example_actor,example_connection,'ACCEPT');
  example_grant:=(public.grant_account_capacity_access(example_actor,example_connection,example_truck)->>'id')::uuid;
- perform pg_temp.require((select count(*)=2 from public.business_capacity_provider_options(broker,broker_workspace)),
-  'provider picker shows both approved providers by default');
- perform pg_temp.require((select count(*)=2 and min(total_count)=2 from public.account_directory_page(broker,'Synthetic network vehicle',0,12)),
-  'example directory result and count available by default');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=example_actor;
+ begin
+  perform public.grant_account_capacity_access(example_actor,example_connection,example_truck);
+  raise exception 'MIXED_EXAMPLE_SHARE_ALLOWED';
+ exception when raise_exception then if sqlerrm<>'DIRECTORY_FORBIDDEN' then raise;end if;end;
+ perform pg_temp.require((select count(*)=1 from public.business_capacity_provider_options(broker,broker_workspace))
+  and not exists(select from public.tracking_request_targets(broker_workspace,'',example_truck)),
+  'reclassified partner unavailable for dispatch even when examples are visible');
  perform pg_temp.require(public.set_own_example_visibility(broker,true),'hide examples saved');
  perform pg_temp.require((select count(*)=1 and min(total_count)=1 from public.account_directory_page(broker,'Synthetic network vehicle',0,12)),
   'example account removed before latest directory pagination');
@@ -166,10 +188,11 @@ begin
   'provider picker only offers visible capacity');
  perform pg_temp.require((public.business_capacity_search(broker,broker_workspace,'Synthetic network vehicle')->>'total')::int=1,
   'dispatch search count excludes example providers');
- perform pg_temp.require(public.account_capacity_grant_valid(example_grant)
+ perform pg_temp.require(not public.account_capacity_grant_valid(example_grant)
+  and exists(select from public.account_capacity_grants where id=example_grant)
   and public.tracking_session_detail(broker,session) is not null
   and not loadgistic_identity.hides_examples(enterprise),
-  'grant and existing Tracking intact, preference belongs only to its actor');
+  'historical share and existing Tracking retained without authorizing dispatch');
  perform pg_temp.require(not public.set_own_example_visibility(broker,false),'show examples saved');
  perform pg_temp.require(not loadgistic_identity.hides_examples(broker),'show examples can be restored');
  perform pg_temp.require(exists(select 1 from public.account_connection_list(broker)

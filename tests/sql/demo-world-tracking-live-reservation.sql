@@ -150,6 +150,7 @@ begin
     fixture_id:=gen_random_uuid();
     insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)values(fixture_id,fixture_email,clock_timestamp(),'{}','{"fixture_key":"sql229-registered-customer"}');
     update public.profiles set role='SHIPPER',active=true,full_name='Synthetic reserved customer'where id=fixture_id;
+    perform public.business_workspace_create(fixture_id,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(fixture_id::text,12)));
    end loop;
   end;
   select actor.id into strict owner_id
@@ -364,7 +365,14 @@ begin
   -- Explicit retained pre229 viewer/receipt fixture; no live email command.
   insert into public.provider_tracking_recipients(shipment_id,recipient_role,recipient_email,recipient_email_digest,display_name,shared_by_recipient_id)
   values(target_id,'TRACKING_PARTY','demo.live.viewer@example.test',viewer_digest,'Demo viewer',owner_recipient)returning id into retained_viewer;
-  insert into public.tracking_sharing_controls(shipment_id,owner_recipient_id,revision)values(target_id,owner_recipient,1);
+  -- Migration 394 binds the registered owner when tracking is created.
+  -- Advance only the revision for the retained viewer on that same team.
+  update public.tracking_sharing_controls c set revision=1
+    where c.shipment_id=target_id and c.owner_recipient_id=owner_recipient and c.revision=0
+      and exists(select 1 from public.tracking_sessions s
+        where s.shipment_id=c.shipment_id and s.registered_workspace_id=c.business_workspace_id
+        and s.owner_user_id=c.owner_actor_id);
+  if not found then raise exception 'DEMO_LIVE_REGISTERED_OWNER_SCOPE_CHANGED';end if;
   insert into public.demo_world_tracking_notification_sink(source_kind,source_key,shipment_id,event_kind,recipient_role)
   values('EMAIL','tracking-access:'||target_id::text||':'||retained_viewer::text,target_id,'TRACKING_ACCESS','TRACKING_PARTY');
   if not public.demo_world_tracking_live_scope()

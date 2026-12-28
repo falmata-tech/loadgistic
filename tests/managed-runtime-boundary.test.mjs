@@ -65,7 +65,7 @@ test('every active data facade imports only its managed adapter',()=>{
   for(const relative of [
     'src/lib/access-email.js','src/lib/capacity-market.js','src/lib/place-search.js',
     'src/lib/provider-capacity.js','src/lib/provider-profile.js','src/lib/provider-tracking.js',
-    'src/lib/public-featured.js','src/lib/public-provider.js'
+    'src/lib/public-provider.js'
   ]){
     const source=read(relative);
     assert.doesNotMatch(source,/repository\.js|DATA_BACKEND|usesManagedData|legacy\(/,relative);

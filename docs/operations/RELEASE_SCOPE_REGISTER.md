@@ -1,5 +1,140 @@
 # Release scope and decisions
 
+## December 26 — account entry, email codes and preview speed
+
+The owner removed the signup link from the shared introduction. This replaces
+the December 25 inline link on all six guest workspaces. Keep distinct
+**Sign in** and **Sign up** actions in the public header on web and Expo.
+Sign up selects the audience. The form still offers the other choice.
+In onboarding, check the verified identity before showing the chooser and
+hide guest actions. Keep carrier invitations and customer tracking on their
+original access paths. Never infer a role from an audience parameter.
+
+Validate an invalid code, delivery refusal, a real code received in the local
+inbox, both role choices, expired state, sign-out and denied token reuse.
+Check origin and workspace boundaries, including migration 395 below.
+The development compiler changes only local preview startup. Keep web, Android,
+Auth settings and any production data changes under their existing release
+reviews. No previous exact release approval covers this working tree.
+
+## December 24 — partner workflow in six public views
+
+The Logistics Teams preview now includes Manage partners between Discovery
+and Dispatch. The Transporters preview places Manage partners between
+Manage Fleet and Discover logistics providers. The same vehicle access
+is visible from each side. Account signup starts with a role choice.
+Logistics teams use Assign shipment for a request. Transporters keep
+Start Tracking for agreed loads. Check the return from Vehicle sharing to
+the selected vehicle on the filtered fleet map. This supersedes
+the four-view layout of December 21. Keep Manage partners separate for
+signed-in accounts, retain actual connection checks on profiles and keep
+per-vehicle access independent. Do not infer permissions from an origin link.
+Verify both member roles before the public journey.
+
+Local changes only. The example roster endpoint depends on the existing
+capacity and owner-document functions. This interface adds no new migration.
+For release, verify the managed counts against Dispatch, sign-out, withdrawn
+and pending connections, blocked examples, partner-specific sharing and
+the installed app on both Play testing tracks. Recheck listing screenshots.
+If rolling back, restore the previous compatible web and app clients before
+removing the example roster endpoint. Existing grants need no conversion.
+
+## December 21 — two audiences, four tasks
+
+This replaces the December 20 programme decision. The earlier migrations
+remain in order for existing installations. In an isolated rehearsal, stop
+old programme jobs and callers, then apply 375 and 376 before serving the
+new application. Do not run the December 20 publishing steps. Check for
+stale clients, obsolete cache entries, grants, staff access and directory
+visibility. The old mobile endpoint returns 410 without data or caching.
+Only a database owner can recover the archived records. Run the matching
+rollback files in descending order with the compatible app version before
+allowing any previous callers. Check the restored triggers, grants and staff
+access. Neither rollback changes directory accounts.
+
+Local only. The 12 directory additions use the local fixture provisioner.
+A hosted release needs a reviewed record list and rollback for any data
+refresh. Recheck the Play listing for obsolete navigation, screens or
+claims with the signed build before release. No Android upload, CI run,
+production migration or external messaging is part of this local review.
+
+## December 20 — record badges, mobile layouts and TikTok LIVE
+
+Local follow-up after 371. Apply 372, 373 and 374 in sequence before the new
+server. Confirm the guest programme uses managed profiles, both account
+directory versions respect listing visibility before totals, and private
+dispatch search returns badges without widening vehicle access. Run the
+transactional checks in `tests/sql/partner-directory-visibility.sql` with
+local fixtures. Verify the original directory response on an older app.
+For recovery restore compatible clients and server, review each audience gate,
+then rehearse SQL rollbacks in reverse order on a restored copy. Keep private
+records protected throughout.
+
+The five signed-in Android frames and English copy are candidate review
+material. Capture the approved Play-installed build before publishing new
+media. Web, database, Android and store changes need a new release review.
+
+## December 20 — member profiles and Featured transporters
+
+The previous entry covers 365–368. Apply 369–371 next, before the candidate
+server. These add audience-aware profile and media reads, a service-only
+workspace context including the owner-derived example flag, and a demo phone
+search restriction. The older workspace RPC remains valid. Verify real and
+sample handles, alternate URLs, hidden examples, expired sessions, sign-out,
+image reads, sitemap, both Tracking menus, programme dates and sponsors.
+Check detection of missing or withdrawn profiles from installed apps. Remove
+obsolete profile responses from edge caches and request a crawl refresh
+where appropriate. Old external copies may outlive the change.
+
+For recovery restore a compatible application first. Retain the audience
+protections during rollback. Rehearse the matching SQL rollbacks in reverse
+order on a backup. Avoid reopening real guest access through older clients.
+No hosted data or publication action is included in this local check.
+
+## December 20 — private customer links and audience menus
+
+The local candidate spans migrations 365–368 in order. Preflight 366 on a
+restorable copy. Check terminal link counts, role grants, current partner
+access and older mobile clients. Rehearse completion, cancellation, expiry,
+single-link revocation and the permanent customer cutoff on separate test
+shipments. Confirm that private data clears on recheck and the internal
+shipment remains available. Roll back clients first and retain the database
+cutoff so closed credentials cannot reopen. Review visitor navigation,
+tracking and the fleet screenshots in both Play tracks before release.
+Migrations 367 and 368 enforce transporter and vehicle authorization and
+separate real and example relationships. Before a hosted release, audit
+pending requests, older sharing grants, staff test fixtures and mixed pairs.
+Exercise inbound and outbound invitations and connection decisions. Check
+authorized ongoing shipments after removing a share and after disconnecting.
+Keep the database protections in force during a client rollback.
+No publication or hosted migration has been performed for this scope.
+
+## December 20 — transporter roles and vehicle sharing
+
+Local web and mobile follow-up. Single Owner Operator and Self-Managed Driver
+open the one-vehicle reporting map in the demo. Multi Fleet Operator retains
+the roster and fleet map. Keep sample edits in memory, gate writes at sign-in
+and keep connection management in Manage partners. Check first vehicle setup,
+driver permissions, sharing for the selected vehicle and retired links. Review
+the role picker and both map layouts against the Play listing before release.
+This change adds no migration or production action.
+
+## December 18 — fleet maps and demo directories
+
+Local implementation for web and mobile. Visitors explore managed directory
+examples and a fictional fleet. Members discover eligible real accounts with
+optional examples. No private operational records are generated at signup.
+The default fleet map supersedes the old list-first fleet entry. Preserve the
+single-vehicle reporting home and all owner-only controls. Check the directory
+migration and inverse, signed-out and member scope, phone sheet and desktop
+roster, plus Play listing screenshots before a future release. Earlier release
+approvals apply to their recorded versions.
+
+Coordinate migration 365 with the web and Android updates. Android code 20
+sends anonymous Discovery requests even from signed-in accounts. Those clients
+will see only the demo directory after the server switches. Verify member lookup
+with the new build and keep existing private grants intact during rollout.
+
 ## December 15 — public transporter workspace and launch language release
 
 Release the public transporter workspace, owner-published logistics directory and
@@ -1303,3 +1438,53 @@ submission receipts as timestamped historical evidence.
 - Include installed-link verification and indexing readback in the
   [launch checklist](LAUNCH_CHECKLIST.md). These checks are pending on the
   qualified Play install and published web candidate respectively.
+
+## December 25 · Local map and route changes
+
+The single planned route decision supersedes the December 6 exception for older
+plans. Migration 388 retains the planned route partners could already see and
+archives the previous records outside the API. It rejects a second plan and
+keeps current-route proof separate. Inspect existing route counts, affected
+assignments, proof and preview dependencies and rehearse recovery on the
+intended data before any hosted rollout. Save an approved pre-change backup.
+Check the same partner visibility, route IDs and proof after migration. Use
+[workspace checks](RESPONSIVE_PERFORMANCE.md) before release.
+
+Migration 389 rejects distances outside 5–300 km when saving a lane. It
+removes 1–4 km fields that previously used the default. Confirm the affected
+field count, check for other invalid values and compare saved search results
+and locations before and after the change.
+
+## December 26 — selected team in Tracking
+
+Ship migration 395 before the API that forwards the optional workspace ID
+on customer link creation. It changes one existing service-only function,
+preserves the actor checks, and requires no backfill. Preserve the check
+when reverting clients. Before hosted changes, capture and rehearse restoring
+the target's previous function definition and permissions.
+
+Locally, the wrong-team read returned 200 before the fix. The corrected API
+rejects a mismatch with 404 and an ambiguous team selection with 400.
+The database rejects link creation for the wrong team even when the same
+person owns both. An omitted workspace remains valid for eligible owners.
+The rollback rehearsal checked applying 395 twice, restoring the previous
+routine and preserving service-only execution. Repeat the two-team and driver
+checks in `tests/sql/tracking-single-partner.sql` before release. See NR-99.
+
+Local desktop and phone Chrome completed the team request, customer code,
+driver acceptance, progress update and customer access cutoff. A fresh
+read found no matching synthetic shipment, workspace, manager or session.
+The phone walkthrough included the compact customer summary and 320px
+code entry in all four languages. The final desktop pass verified the same
+summary, customer refresh, status changes and access cutoff while the
+shipment stayed active. Recheck the handoff on the installed Android candidate.
+
+## December 27 · Local release readiness
+
+- The owner subsequently requested the remaining tests and production rollout. Prepare a reviewed PR and the unsigned Android candidate. The previous exact approval covered code 20 only. Require current review for production data, publishing, signing and Play.
+- The latest navigation correction keeps resources below work and account links, then both installation options. Keep these groups together with even dividers and fit the sidebar height to its contents. The tablet and phone menus keep their existing role-based grouping.
+- Reconciled 33 local branch refs, 69 remote heads and 15 worktrees. Main and production point at d67c0dfe. Older diverging heads cover previous releases, experiments and archived work. The three newer Dependabot heads are separate reviews. The pending changes are in this working tree. Do not merge those older heads into the candidate.
+- Preserve the signed-out demonstration, member-only real profiles, optional marketplace examples, one planned trip, driver shipment handoff, tracking permissions and the removal of Featured. The parcel draft and request flows belong to another product.
+- This pass groups navigation by task and role, keeps resources and installation actions separate, updates administration screens, search metadata, social cards, Android links and database regression checks. Compare authenticated navigation with the public shell across phone, tablet and desktop. Include local migrations 365–397 in the database review.
+- Android 1.4.5 code 21 is a development test target. Check a clean installation, links, permission recovery, push, location and background behavior. Review five new Play frames against the installed release before submission. No permission to sign, deliver notifications to external users, change the store, or deploy is inferred from this test pass.
+- Release gates remain open until a reviewed source revision passes CI, its production environment and migration recovery plan are verified, and the matching Play installation passes device and link checks. Keep test evidence for development builds separate.

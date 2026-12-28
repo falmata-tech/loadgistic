@@ -5,7 +5,7 @@ import {ownPracticePreference} from '@/lib/practice-preference';
 import {PracticeWorkspace} from '@/components/practice-workspace';
 
 export const dynamic='force-dynamic';
-export const metadata={title:'Practice workspace',robots:{index:false,follow:false,nosnippet:true},alternates:{canonical:null},openGraph:null,twitter:null};
+export const metadata={title:'Workspace tour',robots:{index:false,follow:false,nosnippet:true},alternates:{canonical:null},openGraph:null,twitter:null};
 
 export default async function PracticePage({searchParams}:{searchParams:Promise<{from?:string}>}){
  const user=await requireUser(['CUSTOMER','TRANSPORTER','DRIVER','SHIPPER','RECEIVER'],{allowLimited:true});

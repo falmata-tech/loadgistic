@@ -15,21 +15,21 @@ import { supportTrackingContextInput } from '../../../../src/lib/support/trackin
 import {ApiError} from '../api/response';
 export default function SupportScreen() {
  const account = useAccount();
- const {category,trackingSession,trackingShipment,trackingCase,page}=useLocalSearchParams<{category?:string;trackingSession?:string;trackingShipment?:string;trackingCase?:string;page?:string}>();
+ const {category,trackingSession,trackingShipment,trackingCase,page,new:start}=useLocalSearchParams<{category?:string;trackingSession?:string;trackingShipment?:string;trackingCase?:string;page?:string;new?:string}>();
  if (account.busy) return <Page><LoadingSkeleton layout="list" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
  const historyPage=Number(supportHistoryPage(page)??1);
- return <MemberSupport key={`${account.session.user.id}:${category||''}:${trackingSession||''}:${trackingShipment||''}:${trackingCase||''}:${historyPage}`}
+ return <MemberSupport startNew={start==='1'} key={`${account.session.user.id}:${category||''}:${trackingSession||''}:${trackingShipment||''}:${trackingCase||''}:${historyPage}:${start==='1'}`}
    initialPage={historyPage} requestedCategory={category} trackingSession={trackingSession} trackingShipment={trackingShipment} trackingCase={trackingCase} />;
 }
 function ChatCard({ item, historyPage }: { item: SupportSummary; historyPage?:number }) {
  const {t,locale}=useLanguage();
  return <Card><Title>{t(supportTopic(item.category))}</Title><Copy>{item.preview}</Copy><Copy>{item.status === 'CLOSED' ? t('Ended') : item.agent ? t('Assigned to {agent}',{agent:item.agent}) : t('Waiting for an available support agent')}</Copy><Copy>{formatDeviceDate(item.updatedAt,locale)}</Copy><Link href={{ pathname: '/support-chat', params: { id: item.id,...(historyPage?{page:String(historyPage)}:{}) } }} style={{ paddingVertical: 12, color: '#155eef' }}>{item.status === 'CLOSED' ? t('View past chat') : t('Continue chat')}</Link></Card>;
 }
-function MemberSupport({initialPage=1,requestedCategory,trackingSession,trackingShipment,trackingCase}:{initialPage?:number;requestedCategory?:string;trackingSession?:string;trackingShipment?:string;trackingCase?:string}) {
+function MemberSupport({initialPage=1,startNew,requestedCategory,trackingSession,trackingShipment,trackingCase}:{initialPage?:number;startNew?:boolean;requestedCategory?:string;trackingSession?:string;trackingShipment?:string;trackingCase?:string}) {
  const {t}=useLanguage();
  const initialCategory=requestedCategory==='GPS_SETUP'||requestedCategory==='LOAD_TRACKING'?requestedCategory:'ACCOUNT';
- const account = useAccount(), [page, setPage] = useState(initialPage), [starting, setStarting] = useState(initialCategory!=='ACCOUNT'), [category, setCategory] = useState(initialCategory), [body, setBody] = useState('');
+ const account = useAccount(), [page, setPage] = useState(initialPage), [starting, setStarting] = useState(startNew===true||initialCategory!=='ACCOUNT'), [category, setCategory] = useState(initialCategory), [body, setBody] = useState('');
  const [choosingTopic, setChoosingTopic] = useState(false);
  const [busy, setBusy] = useState(false), [error, setError] = useState(''),[needsRead,setNeedsRead]=useState(false), lock = useRef(false);
  const requestedTracking=trackingSession!==undefined||trackingShipment!==undefined||trackingCase!==undefined;

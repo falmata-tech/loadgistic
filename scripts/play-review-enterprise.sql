@@ -13,6 +13,7 @@ create or replace function pg_temp.prepare_play_enterprise(members jsonb,trucks 
 returns jsonb language plpgsql set search_path=pg_catalog,public,pg_temp as $$
 declare
  broker uuid; owner_id uuid; enterprise uuid; target_handle text; m record; v record;
+ target_kind text; target_id uuid; review_pair text;
  original uuid; result jsonb; before_team jsonb; after_team jsonb;
  expected_vehicles uuid[]; visible_vehicles uuid[]; grant_ids uuid[]:='{}';
  reviewer uuid; proof record; proof_reference text; document_id uuid; document_status public.verification_status;
@@ -167,7 +168,22 @@ begin
   end if;
  end loop;
  if not public.business_network_active(enterprise) then raise exception 'REVIEW_ENTERPRISE_DOCUMENTS_NOT_CURRENT';end if;
- for v in select * from jsonb_to_recordset(trucks) as x(vehicle_id uuid,controller_id uuid) order by vehicle_id loop
+ for v in select * from jsonb_to_recordset(trucks) as x(vehicle_id uuid,controller_id uuid,
+    organization_id uuid,provider_profile_id uuid) order by vehicle_id loop
+  -- Only the two previously checked, private Play reviewer vehicles. Their
+  -- hidden profiles never participate in public marketplace discovery.
+  target_kind:=case when v.organization_id is null then 'PROVIDER_PROFILE' else 'ORGANIZATION' end;
+  target_id:=coalesce(v.organization_id,v.provider_profile_id);
+  review_pair:='BUSINESS:'||enterprise||'|'||target_kind||':'||target_id;
+  if loadgistic_identity.vehicle_partner_connection(enterprise,v.vehicle_id) is null then
+   if not public.business_vehicle_review_scope(v.vehicle_id)
+     or not public.native_review_account_allowed(v.controller_id)
+     or not exists(select 1 from public.business_workspaces w where w.id=enterprise and w.review_workspace)
+     or exists(select 1 from public.account_connections c where c.pair_key=review_pair)
+   then raise exception 'REVIEW_CONNECTION_SCOPE_CHANGED';end if;
+   insert into public.account_connections(requester_kind,requester_id,recipient_kind,recipient_id,pair_key,status,requested_by,decided_by)
+    values('BUSINESS',enterprise,target_kind,target_id,review_pair,'ACCEPTED',owner_id,v.controller_id);
+  end if;
   result:=public.grant_business_capacity_access(v.controller_id,v.vehicle_id,enterprise);
   if not exists(select 1 from public.business_capacity_grants g where g.id=(result->>'id')::uuid and g.workspace_id=enterprise
    and g.vehicle_id=v.vehicle_id and g.created_by=v.controller_id and g.revoked_at is null) then raise exception 'REVIEW_GRANT_MISMATCH';end if;

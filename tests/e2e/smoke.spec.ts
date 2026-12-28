@@ -3,22 +3,21 @@ import {auditOpenShipmentTask} from './audit-helpers';
 import {capacityRouteStyle} from '../../src/lib/capacity-route-style.js';
 import {expectGeographicCallout} from './map-marker-placement-helper';
 import {expandPhoneDirectoryDetails} from './directory-filter-helper';
-import {capacityIntroduction} from '../../src/lib/platform-copy.js';
+import {workspaceIntroFor} from './workspace-intro-helper';
 import {approximateLocationPlace} from '../../src/lib/place-labels.js';
 import {capacityMapColors,capacityStatusPresentation} from '../../src/lib/capacity-status-presentation.js';
-import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,registeredTrackingOwner,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
+import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,registeredLogisticsOwner,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
 import {auditOpenTrackingProgress} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
-import {capacityDetails,capacityIdentity,expectCapacityDetailLayout,openCapacityFilters,closeCapacityFilters,openCapacityFilterDialog} from './capacity-drawer-helper';
+import {capacityDetails,capacityIdentity,expectCapacityDetailLayout,openCapacityFilters,closeCapacityFilters,openCapacityFilterDialog,openDispatchSignals,dispatchVehicleDetails,closeCompactDispatchSheet} from './capacity-drawer-helper';
 import { test, expect } from './browser-test';
 import type {Locator} from 'playwright-core';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
-import {randomInt,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {localSupportLogin} from './provider-support-helper';
 import {localAuditService,checked,auditLogin,auditTrackingOwnerLogin,acceptAuditContentPolicy,auditProvider,auditFleetProvider,auditDeleteVehicles,auditAssignAndPublishSelfDrivenVehicle} from './audit-helpers';
-import {addLocalSmokeSponsor,temporarilyHideLocalSponsors} from './sponsor-fixture-helper';
 import {getProviderCapacityWorkspace,addProviderRegularCapacity,publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {removePrivateUpload} from '../../src/lib/private-storage.js';
@@ -29,34 +28,6 @@ import {createSmokeDrivingFixture} from './smoke-driving-fixture';
 // Browser launch options belong to the worker. Camera access is still granted
 // only in the test that captures a shipment photo.
 test.use({launchOptions:trackingCameraLaunchOptions});
-
-let cleanupSmokeSponsor:(()=>Promise<void>)|undefined;
-let smokeSponsorName='';
-test.beforeEach(async({},info:{title:string})=>{
-  if(info.title==='public entry makes capacity immediately usable without an account'){
-    smokeSponsorName='Local smoke sponsor '+randomUUID().slice(0,8);
-    cleanupSmokeSponsor=await addLocalSmokeSponsor({name:smokeSponsorName,phone:'+12025550123'});
-  }
-});
-test.afterEach(async()=>{
-  try{await cleanupSmokeSponsor?.();}finally{cleanupSmokeSponsor=undefined;}
-});
-
-test('Featured without sponsors keeps the provider board usable',async({page}:{page:any})=>{
-  const restore=await temporarilyHideLocalSponsors();
-  try{
-    await page.goto('/featured');
-    await expect(page.locator('.featured-truck-tile').first()).toBeVisible();
-    await expect(page.locator('.transport-expo-experience')).toHaveClass(/without-sponsors/);
-    const mobile=(page.viewportSize()?.width||0)<=760;
-    const sponsors=page.locator('.expo-sponsored-rail');
-    await expect(sponsors.locator('.expo-sponsored-card')).toHaveCount(0);
-    if(mobile)await expect(sponsors).toBeHidden();
-    else await expect(sponsors.getByText('No sponsors are scheduled for this programme.',{exact:true})).toBeVisible();
-    const navigation=page.getByRole('navigation',{name:mobile?'Mobile navigation':'Site navigation'});
-    await expect(navigation.getByRole('link',{name:'For Logistics Providers',exact:true})).toBeVisible();
-  }finally{await restore();}
-});
 
 async function login(page:any,email:string,destination?:string){
   // Fixture aliases can be migrated to the owner's deliverable +addresses.
@@ -134,9 +105,8 @@ async function expectPaintedCapacityRoute(signal:Locator,timeout=5_000){
 test('public entry makes capacity immediately usable without an account',async({page}:{page:any})=>{
   test.setTimeout(60_000);
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:capacityIntroduction.title,level:1})).toHaveCount(1);
+  await expect(page.getByRole('heading',{name:workspaceIntroFor(page).title,level:1,exact:true})).toHaveCount(1);
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
-  await expect(page.locator('.featured-provider-section')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();
   await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
@@ -171,108 +141,13 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.locator('.public-capacity-map')).toBeVisible();
   await expect(drawer.getByRole('button',{name:'Use my location',exact:true})).toHaveCount(0);
   await closeCapacityFilters(page);await expect(page.getByRole('button',{name:'Use my location',exact:true})).toBeVisible();
-  await expect(page.locator('.capacity-truck-map-marker[aria-label*="Demo location · Demo location"]')).toHaveCount(0);
-  const phone=(page.viewportSize()?.width||0)<=760;
-  const phoneMore=page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'More',exact:true});
-  const currentPublicNav=phone?page.getByRole('dialog',{name:'More navigation'}):page.getByRole('navigation',{name:'Site navigation'});
-  if(phone)await phoneMore.click();
-  const featuredLink=currentPublicNav.getByRole('link',{name:'Featured',exact:true});
-  await expect(featuredLink).toHaveAttribute('href','/featured');
-  await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:30_000}),featuredLink.click()]);
-  await expect(page.locator('.public-capacity-map')).toHaveCount(0);
-  if(phone)await expect(phoneMore).toHaveAttribute('aria-current','page');
-  else await expect(currentPublicNav.getByRole('link',{name:'Featured',exact:true})).toHaveAttribute('aria-current','page');
-  const featured=page.locator('.featured-provider-section');
-  await expect(featured.locator('.featured-programme-current')).toContainText(/Transporters/i);
-  await expect(featured.locator('.regional-expo-week-panel')).toHaveCount(0);
-  const featuredTrucks=featured.locator('.featured-truck-tile');
-  await expect.poll(()=>featuredTrucks.count()).toBeGreaterThan(1);
-  await expect(featuredTrucks.first()).toHaveAttribute('aria-label',/^Featured account .+, \d+ vehicles$/);
-  const sponsorPanel=featured.locator('.expo-sponsored-rail');
-  await expect(sponsorPanel).toBeVisible();
-  await expect(featured.locator('.expo-sponsored-card').first()).toBeVisible();
-  await expect(featured.getByRole('heading',{name:'Sponsors'})).toBeVisible();
-  // This test owns a contact-ready advertiser. Freeze rotation and choose that
-  // card rather than depending on which unrelated scheduled sponsor is current.
-  const pauseSponsors=sponsorPanel.getByRole('button',{name:'Pause rotation',exact:true});
-  if(await pauseSponsors.count())await pauseSponsors.click();
-  const ownedSponsor=sponsorPanel.locator('.expo-sponsored-card strong').filter({hasText:smokeSponsorName});
-  for(let index=0;index<20&&!(await ownedSponsor.count());index++){
-    const next=sponsorPanel.getByRole('button',{name:'Next sponsor',exact:true});
-    await expect(next).toBeEnabled();await next.click();
-  }
-  await expect(ownedSponsor).toBeVisible();
-  await expect(sponsorPanel.getByRole('link',{name:'Call',exact:true})).toHaveAttribute('href','tel:+12025550123');
+  await expect(page.locator('.capacity-truck-map-marker[aria-label*="Example location · Example location"]')).toHaveCount(0);
+});
 
-  const schedulePanel=featured.locator('.expo-schedule-panel');
-  await expect(schedulePanel).not.toHaveAttribute('open','');
-  await expect(schedulePanel.locator('.expo-programme-strip')).toBeHidden();
-  await expect(featured.locator('.featured-board-surface')).toBeVisible();
-  await expect(featured.locator('.featured-board-stage')).toBeInViewport();
-  await expect(featured.locator('.featured-board-toolbar')).toHaveCount(0);
-  await expect(featured.locator('.expo-pan-hint')).toHaveCount(0);
-  const billboardLayout=await featured.evaluate((section:any)=>{
-    const experience=section.querySelector('.transport-expo-experience');
-    const sectionTop=section.getBoundingClientRect().top;
-    const live=section.querySelector('.expo-live-strip').getBoundingClientRect();
-    const programme=section.querySelector('.expo-programme-strip').getBoundingClientRect();
-    const venue=section.querySelector('.transport-expo-venue').getBoundingClientRect();
-    const grid=section.querySelector('.featured-board-grid');
-    const originalCards=[...grid.querySelectorAll('.featured-provider-tile')];
-    const clones=[];
-    while(grid.children.length<11){const clone:any=originalCards[clones.length%originalCards.length].cloneNode(true);clone.setAttribute('aria-hidden','true');grid.appendChild(clone);clones.push(clone);}
-    const board=section.querySelector('.featured-board-surface').getBoundingClientRect();
-    const sponsor=section.querySelector('.expo-sponsored-rail').getBoundingClientRect();
-    const stage=section.querySelector('.featured-board-stage');
-    const cards=[...section.querySelectorAll('.featured-provider-tile')].map((card:any)=>card.getBoundingClientRect());
-    const rowTops=[...new Set(cards.map((card:any)=>Math.round(card.top)))];
-    const overlaps=cards.some((card:any,index:number)=>cards.slice(index+1).some((other:any)=>card.left<other.right&&card.right>other.left&&card.top<other.bottom&&card.bottom>other.top));
-    const finalCardBottom=Math.max(...cards.map((card:any)=>card.bottom));
-    const result={sectionTop,liveHeight:live.height,programmeHeight:programme.height,programmeVisible:section.querySelector('.expo-programme-strip').checkVisibility(),scheduleHeight:section.querySelector('.expo-schedule-panel').getBoundingClientRect().height,scheduleSummaryHeight:section.querySelector('.expo-schedule-panel>summary').getBoundingClientRect().height,venueWidth:venue.width,boardWidth:board.width,boardRight:board.right,boardTop:board.top,boardBottom:board.bottom,sponsorLeft:sponsor.left,sponsorTop:sponsor.top,sponsorBottom:sponsor.bottom,sponsorHeight:sponsor.height,finalCardBottom,rowCount:rowTops.length,overlaps,overflow:getComputedStyle(stage).overflow,outerOverflow:getComputedStyle(experience).overflowY,experienceBackground:getComputedStyle(experience).backgroundImage,boardBackground:getComputedStyle(section.querySelector('.transport-expo-venue')).backgroundImage,boardTint:getComputedStyle(section.querySelector('.featured-board-surface')).backgroundColor,sponsorTint:getComputedStyle(section.querySelector('.expo-sponsored-rail')).backgroundColor};
-    clones.forEach((clone:any)=>clone.remove());
-    return result;
-  });
-  expect(Math.abs(billboardLayout.venueWidth-billboardLayout.boardWidth)).toBeLessThanOrEqual(2);
-  expect(billboardLayout.rowCount).toBeGreaterThan(1);
-  expect(billboardLayout.overlaps).toBe(false);
-  expect(billboardLayout.boardBottom).toBeGreaterThanOrEqual(billboardLayout.finalCardBottom);
-  expect(billboardLayout.experienceBackground).toBe('none');
-  expect(billboardLayout.boardBackground).toBe('none');
-  expect(billboardLayout.boardTint).not.toBe(billboardLayout.sponsorTint);
-  if((page.viewportSize()?.width||0)>760){
-    expect(billboardLayout.overflow).toBe('auto');
-    expect(billboardLayout.sponsorLeft).toBeGreaterThan(billboardLayout.boardRight);
-  }else {
-    // Phone keeps the board first in one reading scroller, with Sponsors after
-    // the complete board. A second inner scroller would trap this same gesture.
-    expect(billboardLayout.overflow).toBe('visible');
-    expect(billboardLayout.outerOverflow).toBe('auto');
-    expect(billboardLayout.sponsorTop).toBeGreaterThanOrEqual(billboardLayout.boardBottom);
-    expect(billboardLayout.boardTop-billboardLayout.sectionTop).toBeLessThanOrEqual(129+billboardLayout.liveHeight);
-    expect(billboardLayout.liveHeight).toBeLessThanOrEqual(48);
-    // Closed <details> children retain layout boxes in Chromium; assert they
-    // are not painted and that only the summary occupies the closed control.
-    expect(billboardLayout.programmeVisible).toBe(false);
-    expect(Math.abs(billboardLayout.scheduleHeight-billboardLayout.scheduleSummaryHeight)).toBeLessThanOrEqual(1);
-    // Preserve room for the provider board beneath the image, description and touch targets.
-    expect(billboardLayout.sponsorHeight).toBeLessThanOrEqual((page.viewportSize()?.height||0)/3);
-    await sponsorPanel.scrollIntoViewIfNeeded();
-    await expect(sponsorPanel).toBeInViewport();
-    await expect(sponsorPanel.getByRole('link',{name:'Call',exact:true}).first()).toBeInViewport();
-    await featuredTrucks.first().scrollIntoViewIfNeeded();
-  }
-  await featuredTrucks.first().click();
-  const providerDialog=page.locator('.expo-provider-dialog');
-  await expect(providerDialog).toBeVisible();
-  await expect(providerDialog.getByText('Programme time')).toBeVisible();
-  const featuredProfile=providerDialog.getByRole('link',{name:'Transporter profile'});
-  await expect(featuredProfile).toHaveAttribute('href',/^\/@[a-z0-9-]+$/);
-  const featuredMap=providerDialog.getByRole('link',{name:'Explore example vehicles'});
-  if(await featuredMap.count()){
-    await expect(featuredMap).toHaveAttribute('href',/^\/\?view=example&provider=.+$/);
-    await featuredMap.click();
-    await expect(page).toHaveURL(/\?view=example&provider=.+$/);
-    await expect(providerDialog).toBeHidden();
+test('an example dispatch link opens with the chosen fleet in view',async({page}:{page:any})=>{
+    const example=await findCapacitySignal(page,{exampleLocations:'1'},(row:any)=>row.account_is_demo&&Boolean(row.provider_handle));
+    expect(example).toBeTruthy();
+    await page.goto('/?view=example&provider='+encodeURIComponent(example.provider_handle));
     await expect(page.locator('.public-capacity-map')).toBeVisible();
     await expect.poll(()=>page.locator('.capacity-truck-map-marker,.capacity-map-cluster').count()).toBeGreaterThan(0);
     await expect(page.getByText('Loading vehicles in this map area…',{exact:true})).toHaveCount(0,{timeout:20_000});
@@ -298,6 +173,12 @@ test('public entry makes capacity immediately usable without an account',async({
       }
       await page.locator('.capacity-map-cluster:visible').nth(clusterIndex).click();
       await page.waitForTimeout(180);
+      const pins=page.locator('.capacity-truck-map-marker:has([data-capacity-member])');
+      if(await pins.count()){
+        await pins.first().click();
+        selectedFromCluster=true;
+        break;
+      }
       const picker=page.locator('.capacity-cluster-picker:visible');
       if(await picker.count()){
         const preview=picker.getByRole('button',{name:'View list',exact:true});
@@ -314,10 +195,6 @@ test('public entry makes capacity immediately usable without an account',async({
       await page.locator('.capacity-truck-map-marker:visible').nth(markerIndex).click();
     }
     await expect(capacityIdentity(page)).toBeVisible();
-  }else{
-    await expect(providerDialog.getByRole('link')).toHaveCount(1);
-    await providerDialog.getByRole('button',{name:'Close featured account details'}).click();
-  }
 });
 
 test('legacy capacity URL opens an independent transporter search',async({page}:{page:any})=>{
@@ -341,9 +218,10 @@ test('public shell puts audience workspaces first and keeps shipment lookup reac
     await expect(appNav).toBeHidden();
     const workspaceNav=page.getByRole('navigation',{name:'Site navigation'});
     await expect(workspaceNav).toBeVisible();
-    await expect(workspaceNav.getByRole('link',{name:'For Logistics Providers',exact:true})).toHaveAttribute('aria-current','page');
-    await expect(workspaceNav.getByRole('link')).toHaveCount(9);
-    for(const label of ['For Transporters','Featured','Track a shipment','About','Install to desktop','Get it on Google Play','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
+    await expect(workspaceNav.getByRole('link',{name:'Logistics Teams',exact:true})).toHaveAttribute('aria-current','page');
+    const destinations=['Logistics Teams','Transporters','About','Install to desktop','Get it on Google Play','Privacy','Terms'];
+    await expect(workspaceNav.getByRole('link')).toHaveCount(destinations.length);
+    for(const label of destinations)await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
     await expect(workspaceNav.getByRole('link',{name:'Join',exact:true})).toHaveCount(0);
     await Promise.all([
       page.waitForURL(/\/privacy$/),
@@ -358,7 +236,7 @@ test('public shell puts audience workspaces first and keeps shipment lookup reac
 
   await expect(appNav).toBeVisible();
   await expect(appNav.getByRole('link')).toHaveCount(2);
-  for(const label of ['For Logistics Providers','For Transporters']){
+  for(const label of ['Logistics Teams','Transporters']){
     const destination=appNav.getByRole('link',{name:label,exact:true});
     await expect(destination).toBeVisible();
     const box=await destination.boundingBox();
@@ -373,16 +251,11 @@ test('public shell puts audience workspaces first and keeps shipment lookup reac
   const menu=page.getByRole('dialog',{name:'More navigation'});
   await more.click();
   await expect(menu.getByRole('link',{name:'About',exact:true})).toBeVisible();
-  await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:20_000}),menu.getByRole('link',{name:'Featured',exact:true}).click()]);
-  await expect(page.locator('main.featured-workspace-page')).toBeInViewport();
-  await expect(page.locator('.public-capacity-map')).toHaveCount(0);
-  await expect(more).toHaveAttribute('aria-current','page');
-  await more.click();
-  await expect(menu.getByRole('link',{name:'Featured',exact:true})).toHaveAttribute('aria-current','page');
-  await Promise.all([page.waitForURL(/\/track$/,{waitUntil:'domcontentloaded',timeout:20_000}),menu.getByRole('link',{name:'Track a shipment',exact:true}).click()]);
+  await expect(menu.getByRole('link',{name:'Track a shipment',exact:true})).toHaveCount(0);
+  await menu.getByRole('link',{name:'About',exact:true}).click();
+  await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole('navigation',{name:'Mobile navigation'})).toBeVisible();
   await expect(more).toHaveAttribute('aria-current','page');
-  await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();
 });
 
 test('Truck Market profile results focus the provider trucks',async({page}:{page:any})=>{
@@ -464,78 +337,6 @@ test('route filters accept either endpoint without requiring the other',async({p
   await expect.poll(()=>page.locator('.capacity-truck-map-marker,.capacity-map-cluster,.capacity-overview-cell').count(),{timeout:30_000}).toBeGreaterThan(0);
 });
 
-test('administrator can review and publish an ordered daily provider-account roster',async({page}:{page:any})=>{
-  test.setTimeout(90000);
-  const service=localAuditService();
-  const suffix=randomUUID().slice(0,8),headline=`Featured roster test ${suffix}`;
-  const firstWeek=randomInt(0,4);
-  let featureDate='';
-  // Keep the weekday's vehicle theme while staying outside automatic selection's
-  // seven-day window. Never edit an existing administrator's programme.
-  for(let offset=0;offset<4;offset++){
-    const candidate=new Date();candidate.setUTCDate(candidate.getUTCDate()+7*(2+(firstWeek+offset)%4));
-    const iso=candidate.toISOString().slice(0,10);
-    if(checked(await service.from('featured_provider_days').select('id').eq('feature_date',iso)).length===0){featureDate=iso;break;}
-  }
-  expect(featureDate,'No unused Featured test date exists within the calendar range.').not.toBe('');
-  try{
-  await login(page,'admin@loadgistic.local');
-  await page.goto('/admin/featured');
-  await expect(page.getByRole('heading',{name:'Daily Featured on TikTok LIVE'})).toBeVisible();
-  await page.getByRole('link',{name:'Edit programme',exact:true}).click();
-  await expect(page.locator('.featured-admin-status')).toContainText('Eligible accounts:');
-  await expect(page.getByRole('heading',{name:"Choose today’s transporters"})).toBeVisible();
-  await expect(page.getByText('10:30 PM–11:59 PM EAT',{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Automatic'})).toHaveClass(/active/);
-  await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('link',{name:'Sponsors',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Sponsors'})).toBeVisible();
-  const sponsorDialog=page.getByRole('dialog',{name:'Schedule sponsor'});
-  await expect(sponsorDialog.getByRole('button',{name:'Save sponsor',exact:true})).toBeVisible();
-  await sponsorDialog.getByRole('button',{name:'Cancel',exact:true}).click();
-  // Sponsors is a focused workspace. Return through its canonical programme
-  // breadcrumb before choosing the day whose roster this case will publish.
-  const sponsorDate=new URL(page.url()).searchParams.get('date');expect(sponsorDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  const programmeBack=page.locator('.featured-admin-page .page-header').getByRole('link',{name:'Featured',exact:true});
-  await expect(programmeBack).toHaveAttribute('href',`/admin/featured?date=${sponsorDate}`);
-  await programmeBack.click();
-  await expect(page.getByRole('heading',{name:'Daily programme',exact:true})).toBeVisible();
-  await chooseDate(page,'Feature date',featureDate);
-  await page.getByRole('button',{name:'Load day'}).click();
-  await expect(page).toHaveURL(new RegExp(`date=${featureDate}`));
-  await page.getByRole('link',{name:'Edit programme',exact:true}).click();
-  await expect(page).toHaveURL(/edit=day/);
-  await expect(page.getByLabel('Add transporter')).toBeEnabled();
-  await expect.poll(()=>page.getByLabel('Add transporter').locator('option').count()).toBeGreaterThan(1);
-  // A streamed URL can arrive before the saved roster. Wait for the hydrated
-  // editor, then prepare a known three-account roster without relying on today
-  // already having a schedule or appending another account on every test run.
-  const remove=page.locator('.featured-roster-actions button.danger');
-  while(await remove.count())await remove.first().click();
-  for(let count=1;count<=3;count++){
-    await page.getByLabel('Add transporter').selectOption({index:1});
-    await page.getByRole('button',{name:'Add',exact:true}).click();
-    await expect(page.locator('.featured-roster-list>li')).toHaveCount(count);
-  }
-  await page.getByLabel('Featured accounts').selectOption('3');
-  await page.getByLabel('Sponsor mentions').selectOption('2');
-  await expect(page.locator('.featured-schedule-timeline .programme-break').first()).toBeVisible();
-  await page.getByLabel('Headline').fill(headline);
-  await page.getByLabel('Short introduction').fill('Meet today’s featured Transport Providers and the vehicles they publish.');
-  expect(checked(await service.from('featured_provider_days').select('id').eq('feature_date',featureDate))).toHaveLength(0);
-  await page.getByRole('button',{name:'Publish this day'}).click();
-  await expect(page.getByText('Daily feature published.')).toBeVisible();
-  await expect(page.locator('.featured-admin-status').getByText('Published',{exact:true})).toBeVisible();
-  }finally{
-    // Manual publication creates no rotation history. Remove only this test's
-    // uniquely titled row and its audit events; slots cascade with the day.
-    const owned=checked(await service.from('featured_provider_days').select('id').eq('feature_date',featureDate).eq('public_headline',headline));
-    for(const row of owned){
-      checked(await service.from('audit_logs').delete().eq('entity_id',row.id));
-      checked(await service.from('featured_provider_days').delete().eq('id',row.id).eq('public_headline',headline));
-    }
-  }
-});
-
 test('capacity Market keeps truck markers and bounded map batches alongside search results',async({page}:{page:any})=>{
   await page.goto('/capacity');
   const phone=(page.viewportSize()?.width??1280)<=760,map=page.locator('.leaflet-container');
@@ -586,7 +387,7 @@ test('heavy rigid trailer trucks keep their own recognizable map artwork',async(
   const marker=page.locator('.capacity-truck-map-marker.selected.trailer-configuration');
   await expect(marker).toBeVisible();
   await expect(marker.locator('img')).toHaveAttribute('src','/vehicle-configurations/heavy-rigid-stake-body-truck-trailer.jpg');
-  await expect(capacityIdentity(page)).toContainText('Trailer');
+  await expect(await dispatchVehicleDetails(page)).toContainText('Trailer');
 });
 
 test('map clusters dense capacity and keeps truck and overlapping signal dialogs within the viewport',async({page}:{page:any},info:any)=>{
@@ -658,14 +459,15 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(legendColors.privacy.border).toContain('rgb(47, 112, 218)');
   const routeKeys=legend.locator('.capacity-route-key svg path');
   expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke')))).toEqual([capacityRouteStyle('current'),capacityRouteStyle('leg',0),capacityRouteStyle('regular')].map(route=>route.color));
-  expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).toEqual([capacityRouteStyle('current'),capacityRouteStyle('leg',0),capacityRouteStyle('regular')].map(route=>route.dash.map(value=>value*3).join(' ')||null));
+  expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).toEqual(
+    (['current','leg','regular'] as const).map(kind=>capacityRouteStyle(kind).dash.map(value=>value*(kind==='regular'?3.5:3)).join(' ')||null));
   expect(new Set(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).size).toBe(3);
   const partialTruck=await findCapacitySignal(page,{status:'PARTIAL',routeScope:'CURRENT',exampleLocations:'1'},
     (item:any)=>item.status==='PARTIAL'&&item.current_signal_geometry_visible!==false&&routeVisibleInOverview(item)&&item.location_lat!=null);
   expect(partialTruck).toBeTruthy();
   await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(partialTruck.id)}`);
   const location=page.getByRole('button',{name:'Current Location',exact:true});
-  await location.click();
+  await openDispatchSignals(page);await location.click();
   await expect(capacityDetails(page,'Current Location')).toContainText('Approximate, not live');
   await expect(page.locator('.public-capacity-map .leaflet-container')).toBeVisible();
   const selectedMapCanvas=page.locator('.public-map-canvas');
@@ -703,9 +505,10 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.capacity-map-cluster')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker:not(.selected)')).toHaveCount(0);
   await page.getByRole('button',{name:'Close map signal details'}).click();
-  await expect(selectedIdentity.getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
-  await expect(selectedIdentity.getByRole('link',{name:/^Call(?: driver)?$/})).toHaveCount(0);
-  await location.click();
+  await expect((await dispatchVehicleDetails(page)).getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
+  await closeCompactDispatchSheet(page);
+  await expect(selectedIdentity.getByRole('link',{name:/^Call (driver|transporter)$/})).toHaveAttribute('href','/login?from=shared-capacity');
+  await openDispatchSignals(page);await location.click();
   const sheetMetrics=await page.locator('.capacity-info-content').evaluate((element:any)=>({clientHeight:element.clientHeight,scrollHeight:element.scrollHeight,height:element.getBoundingClientRect().height,viewport:window.innerHeight,overflow:getComputedStyle(element).overflowY}));
   expect(sheetMetrics.overflow).toBe('auto');
   // The drawer scrolls independently; it must not forward wheel input to the map.
@@ -719,12 +522,13 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   const truckSummaryTargets=await selectedIdentity.locator('button,a').evaluateAll((elements:any[])=>elements.map(element=>{const box=element.getBoundingClientRect();return {width:box.width,height:box.height};}));
   for(const target of truckSummaryTargets){expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);}
   await expect(capacityDetails(page,'Current Location')).toBeVisible();
+  await expect(page.locator('.map-current-route')).toHaveCount(0);
+  await page.getByRole('button',{name:'Close map signal details'}).click();
   const partialAvailabilitySignal=page.locator('.map-current-route.capacity-partial');
   await expectPaintedCapacityRoute(partialAvailabilitySignal);
-  await expect(partialAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
+  await expect(partialAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.current);
   const interactiveSignal=partialAvailabilitySignal.and(page.locator('.map-interactive-signal'));
   await expect(interactiveSignal).toBeAttached();
-  await page.getByRole('button',{name:'Close map signal details'}).click();
   await interactiveSignal.focus();await page.keyboard.press('Enter');
   const signalInspector=page.locator('.capacity-info-card');
   await expect(signalInspector).toBeVisible();
@@ -744,18 +548,20 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(new Set(signalBorderColors).size).toBe(1);
   await signalInspector.getByRole('button',{name:'Close map signal details'}).click();
   await expect(signalInspector).toBeHidden();
-  await location.click();
+  await openDispatchSignals(page);await location.click();
   await expect(capacityDetails(page,'Current Location')).toBeVisible();
-  await expect(page.locator('.public-map-legend .radius')).toHaveCount(0);
-  await expect(page.locator('.public-map-legend .capacity-route-key').first()).toHaveText('Current route');
-  await expect(page.locator('.public-map-legend .preferred-area')).toHaveText('Preferred area');
-  await expect(page.locator('.public-map-legend .capacity-route-key').last()).toHaveText('Preferred route');
-  await expect(page.locator('.public-map-legend')).not.toContainText('Next trip');
   await page.screenshot({path:path.join(captures,`${info.project.name}-selected-truck.png`),scale:'css'});
   const closeCard=page.getByRole('button',{name:'Close map signal details'});
   await expect(closeCard).toBeVisible();
   await closeCard.click();
   await expect(capacityDetails(page)).toHaveCount(0);
+  if(compact)await page.getByRole('button',{name:'Map key',exact:true}).click();
+  await expect(page.locator('.public-map-legend .radius')).toHaveCount(0);
+  await expect(page.locator('.public-map-legend .capacity-route-key').first()).toHaveText('Current route');
+  await expect(page.locator('.public-map-legend .preferred-area')).toHaveText('Preferred area');
+  await expect(page.locator('.public-map-legend .capacity-route-key').last()).toHaveText('Preferred route');
+  await expect(page.locator('.public-map-legend')).not.toContainText('Next trip');
+  await closeCompactDispatchSheet(page);
   await page.getByRole('button',{name:'Back to map',exact:true}).click();
   await expect.poll(async()=>Math.round((await page.locator('.public-map-canvas').boundingBox())?.width||0)).toBe(Math.round(initialMapCanvasBox!.width));
   await expect.poll(async()=>page.locator('.public-map-canvas,.leaflet-container').evaluateAll((elements:any[])=>{const [map,leaflet]=elements.map(element=>element.getBoundingClientRect().width);return Math.abs(map-leaflet);})).toBeLessThanOrEqual(2);
@@ -767,7 +573,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await page.goto(`/capacity?truck=${encodeURIComponent(emptyTruck.id)}`);
   const emptyAvailabilitySignal=page.locator('.map-current-route.capacity-empty');
   await expectPaintedCapacityRoute(emptyAvailabilitySignal,30_000);
-  await expect(emptyAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
+  await expect(emptyAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.current);
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveClass(/\bempty\b/);
   await expect(page.locator('.capacity-truck-map-marker.selected strong')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',/Available space: 100%/);
@@ -846,7 +652,7 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   await expect(returnTrail.getByRole('button',{name:'Find transporters',exact:true})).toBeInViewport();
   await expect(facts.getByText(/Based in /)).toBeInViewport();
   await expect(facts.getByRole('heading',{name:'Reviewed transporter documents'})).toBeInViewport();
-  await expect(facts.getByText('Connected logistics providers',{exact:true})).toBeInViewport();
+  await expect(facts.getByText('Connected logistics teams',{exact:true})).toBeInViewport();
   const [factsBox,fleetBox]=await Promise.all([facts.boundingBox(),publicFleet.boundingBox()]);
   expect(factsBox!.y+factsBox!.height).toBeLessThanOrEqual(fleetBox!.y);
   const publicTruck=publicFleet.getByRole('button').first();
@@ -886,7 +692,7 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   const number=await truck.locator('small').textContent();
   await truck.click();
   await expect(card).toContainText(number!.split(' · ')[0]);
-  await expect(page.locator('.provider-profile-facts')).toContainText('Connected logistics providers');
+  await expect(page.locator('.provider-profile-facts')).toContainText('Connected logistics teams');
   await expect(card.getByRole('button',{name:'BlueLine Transport PLC',exact:true})).toBeVisible();
   await expect(card.getByTestId('directory-provider-facts')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker')).toHaveCount(0);
@@ -956,7 +762,7 @@ test('provider edits business facts without designing the Loadgistic microsite',
   await page.waitForURL(imageDestination.href,{waitUntil:'domcontentloaded'});
   await expect(page.getByText('Transporter photo updated.')).toBeVisible();
   const publicImageLoaded=page.waitForResponse((response:any)=>new URL(response.url()).pathname===`/api/public/providers/smoke-profile-${actor.suffix}/image`&&response.request().method()==='GET');
-  await Promise.all([page.waitForURL(new RegExp(`/@smoke-profile-${actor.suffix}$`),{waitUntil:'domcontentloaded'}),page.getByRole('link',{name:'Open public page'}).click()]);
+  await Promise.all([page.waitForURL(new RegExp(`/@smoke-profile-${actor.suffix}$`),{waitUntil:'domcontentloaded'}),page.getByRole('link',{name:'View profile'}).click()]);
   await expect(page.getByRole('heading',{name:accountName,exact:true,level:1})).toBeVisible();
   const publicImage=await publicImageLoaded;expect(publicImage.status()).toBe(200);await publicImage.finished();
   const photo=page.getByRole('img',{name:`${accountName} transporter profile`,exact:true});await expect(photo).toBeVisible();
@@ -1046,10 +852,10 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   await expect(page.getByRole('combobox',{name:'Passing through city (optional)',exact:true})).not.toHaveAttribute('required','');
   await expect(page.locator('input[name="passingPlaceRef"]')).toHaveValue('');
   await choosePlace(page,'Destination','Adama',/Adama, Ethiopia/i);
-  ownerEmail=`owner-${provider.suffix}@example.test`;await registeredTrackingOwner(service,ownerEmail);
+  ownerEmail=`owner-${provider.suffix}@example.test`;await registeredLogisticsOwner(service,ownerEmail);
   trackingPartyEmail=`dispatch-${provider.suffix}@example.test`;
   await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));
-  await page.getByLabel('Shipment owner email').fill(ownerEmail);
+  await page.getByLabel('Logistics team email').fill(ownerEmail);
   await expect(page.getByLabel('Additional tracking emails')).toHaveCount(0);
   const createResponse=page.waitForResponse((response:any)=>response.url().endsWith('/api/provider-shipments')&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Start Tracking'}).click();
@@ -1143,9 +949,9 @@ test('assigned Driver shares only an approximate location during travel',async({
   await choosePlace(page,'Origin','Addis',/Addis Ababa, Ethiopia/i);
   await choosePlace(page,'Passing through city (optional)','Dire',/Dire Dawa, Ethiopia/i);
   await choosePlace(page,'Destination','Adama',/Adama, Ethiopia/i);
-  const ownerEmail=`location.owner.${Date.now()}@example.test`;await registeredTrackingOwner(pair.service,ownerEmail);
+  const ownerEmail=`location.owner.${Date.now()}@example.test`;await registeredLogisticsOwner(pair.service,ownerEmail);
   await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));
-  await page.getByLabel('Shipment owner email').fill(ownerEmail);
+  await page.getByLabel('Logistics team email').fill(ownerEmail);
   await page.getByLabel('Status and approximate location').check();
   const started=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/provider-shipments'&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Start Tracking'}).click();
@@ -1235,7 +1041,14 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
     page.waitForURL(/\/app\/provider-shipments$/,{waitUntil:'domcontentloaded'}),
     primaryNavigation.getByRole('link',{name:'Tracking',exact:true}).click()
   ]);
-  await expect(page.getByText('Share private shipment updates with logistics teams and customers.')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Tracking',exact:true})).toBeVisible();
+  const assigned=page.locator('.provider-shipment-list .tracking-row').filter({hasText:trackingCode});
+  await expect(assigned).toBeVisible();
+  await expect(assigned).toContainText('Fabricated window frames');
+  expect(new URL(await assigned.getAttribute('href'),page.url()).pathname).toBe('/app/provider-shipments/'+shipmentId);
+  if((page.viewportSize()?.width||0)>760){
+    await expect(page.getByText('Share private shipment updates with logistics teams and customers.')).toBeVisible();
+  }
   }catch(error){primaryFailure=error;await page.screenshot({path:info.outputPath('driver-failed-before-cleanup.png'),fullPage:true}).catch(()=>{});throw error;}finally{
    try{await pair.cleanup(page);}catch(cleanupError){if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'SMOKE_DRIVER_HOME_AND_CLEANUP_FAILED');throw cleanupError;}
   }
@@ -1273,20 +1086,25 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(summary.locator('.capacity-setting-truck-marker + [data-source="MOBILE"]')).toBeVisible();
   await expect(summary.locator('.capacity-summary-map-header')).toBeVisible();
   await expect(summary.getByRole('navigation',{name:'Capacity signals'})).toBeVisible();
-  await expect(summary.locator('.capacity-map-key')).toContainText('Preferred route');
+  const mapKey=summary.getByRole('button',{name:'Map key',exact:true});
+  await expect(mapKey).toBeVisible();
+  const keyDialog=summary.getByRole('dialog',{name:'Map key',exact:true});
+  await expect(keyDialog).toHaveCount(0);
   await expect(summary.getByRole('region',{name:'Approximate vehicle location controls'})).toBeVisible();
   const zones=await summary.evaluate((root:HTMLElement)=>{
     const box=(selector:string)=>{const rect=(root.querySelector(selector) as HTMLElement|null)?.getBoundingClientRect();return rect?{left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom}:null;};
     const overlaps=(first:ReturnType<typeof box>,second:ReturnType<typeof box>)=>Boolean(first&&second&&first.left<second.right-1&&first.right>second.left+1&&first.top<second.bottom-1&&first.bottom>second.top+1);
     const selectedTruck=box('.capacity-summary-map-header');
-    const editRail=box('.capacity-summary-toolrail');
-    const legend=box('.capacity-map-key');
+    const editRail=box('[data-driver-tools]');
+    const legend=box('[data-map-key]');
     const locationDock=box('.capacity-location-dock');
     const attribution=box('.leaflet-control-attribution');
     const zoom=box('.leaflet-control-zoom');
     return {
       selectedTruck,editRail,legend,locationDock,
       selectedTruckOverlapsRail:overlaps(selectedTruck,editRail),
+      railOverlapsZoom:overlaps(editRail,zoom),
+      railOverlapsVehicle:overlaps(editRail,box('.capacity-setting-truck-marker')),
       selectedTruckOverlapsZoom:overlaps(selectedTruck,zoom),
       legendOverlapsDock:overlaps(legend,locationDock),
       legendOverlapsAttribution:overlaps(legend,attribution),
@@ -1302,6 +1120,8 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   expect(zones.selectedTruck!.top).toBeLessThan(zones.legend!.top);
   expect(zones.editRail!.top).toBeLessThan(zones.locationDock!.top);
   expect(zones.selectedTruckOverlapsRail).toBe(false);
+  expect(zones.railOverlapsZoom).toBe(false);
+  expect(zones.railOverlapsVehicle).toBe(false);
   expect(zones.selectedTruckOverlapsZoom).toBe(false);
   expect(zones.legendOverlapsDock).toBe(false);
   expect(zones.legendOverlapsAttribution).toBe(false);
@@ -1310,10 +1130,14 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   const availabilityText=await availabilityControl.textContent();
   const emptyAvailability=Boolean(availabilityText?.includes('Available space: 100%'));
   const expectedCapacityColor=capacityStatusPresentation[emptyAvailability?'EMPTY':'PARTIAL'].color;
-  await expect(summary.locator('.capacity-setting-current-route')).toHaveAttribute('stroke',capacityMapColors.planned);
+  await expect(summary.locator('.capacity-setting-current-route')).toHaveAttribute('stroke',capacityMapColors.current);
   await expect(summary.locator('.capacity-setting-truck-marker-halo')).toHaveAttribute('stroke',expectedCapacityColor);
   await expect(summary.locator(".capacity-location-radius")).toHaveAttribute("fill",capacityMapColors.selectedLocation);
-  await expect(summary.locator('.capacity-map-key')).toContainText(emptyAvailability?'Empty vehicle':'Partly loaded');
+  await mapKey.click();
+  await expect(keyDialog).toContainText('Preferred route');
+  await expect(keyDialog).toContainText(emptyAvailability?'Empty vehicle':'Partly loaded');
+  await keyDialog.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(mapKey).toBeFocused();
   await summary.locator('.capacity-radius-action').click();
   const privacyDialog=page.getByRole('dialog',{name:'Approximate location',exact:true});
   await privacyDialog.getByRole('button',{name:'Edit',exact:true}).click();
@@ -1339,9 +1163,10 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(page.getByRole('heading',{name:'Available by radius or corridor'})).toHaveCount(0);
   await expect(summary).toContainText('Location updated: Today');
   await expect(summary).not.toContainText('Next trip');
-  await expect(summary).toContainText('Preferred route');
+  const preferred=summary.getByRole('navigation',{name:'Capacity signals'}).getByRole('button',{name:'Preferred route',exact:true});
+  await expect(preferred).toBeInViewport();
   await expect(page.locator('.capacity-market-planning')).toHaveCount(0);
-  await page.getByRole('button',{name:'Preferred route',exact:true}).click();
+  await preferred.click();
   await page.getByRole('dialog').getByRole('button',{name:'Edit',exact:true}).click();
   const planningEditor=page.getByTestId('capacity-planning-editor');
   await expect(planningEditor).toBeVisible();

@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {capacityLoadPreference} from '../src/lib/capacity-load-preferences.js';
@@ -13,13 +14,23 @@ import {capacityMatchMessages} from '../src/lib/capacity-offer-decision.js';
 import {localizedSavedUpdate,localizedUpdateLabel} from '../src/lib/i18n/update-label.js';
 
 const t=(message,values={})=>message.replace(/\{([^}]+)\}/g,(_,key)=>String(values[key]??''));
+const badge={};
+const badgeCode=ts.transpileModule(readFileSync('src/components/example-badge.tsx','utf8'),{
+ compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
+}).outputText;
+const badgeImports={'react/jsx-runtime':jsxRuntime,'./localization':{Text:({message})=>message},'./example-badge.module.css':{badge:'badge'}};
+new Function('require','exports',badgeCode)(key=>badgeImports[key],badge);
 const dependencies={
+ react:{__esModule:true,default:React},
+ './dispatch-vehicle-card.module.css':{__esModule:true,default:{}},
+ './tracking-detail-dialog':{TrackingDetailDialog:()=>null},
+ '@/components/example-badge':badge,
  '@/lib/vehicle-number.js':vehicleNumbers,
  '@/lib/directory-contact.js':{directoryContactLinks},
  './profile-origin-navigation':{ProfileOriginLink:({href,children})=>jsxRuntime.jsx('a',{href,children})},
  '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'./capacity-coverage-indicators':{CapacityCoverageIndicators:()=>null},
  'react/jsx-runtime':jsxRuntime,'next/link':{__esModule:true,default:'a'},
- 'lucide-react':{ArrowUpRight:()=>null,ClipboardCheck:()=>null,FileText:()=>null,Phone:()=>null,Truck:()=>null},
+ 'lucide-react':{ArrowLeft:()=>null,X:()=>null,Gauge:()=>null,ChevronRight:()=>null,LockKeyhole:()=>null,ArrowUpRight:()=>null,ClipboardCheck:()=>null,FileText:()=>null,Phone:()=>null,Truck:()=>null},
  './localization':{Text:({message,values})=>t(message,values),useTranslation:()=>({t})},
  '@/lib/capacity-sharing':{capacitySharingLabel:()=>''},'@/lib/i18n/update-label.js':{localizedUpdateLabel,localizedSavedUpdate},'@/lib/capacity-offer-decision.js':{capacityMatchMessages},
  '@/lib/capacity-load-preferences':{capacityLoadPreference},'@/lib/capacity-space-estimate.js':capacitySpace,
@@ -31,6 +42,12 @@ const dependencies={
  './capacity-map-inspector.module.css':{__esModule:true,default:{vehicleHeader:'header'}},
  './partial-load-warning':{PartialLoadWarning:()=>null},'./truck-authority':{TruckAuthorityBadges:()=>null},'./example-cargo-photo':{ExampleCargoPhoto:()=>null},'./cargo-space-photo-panel':{BusinessCargoSpacePhoto:()=>null}
 };
+const summary={};
+const summaryCode=ts.transpileModule(readFileSync('src/components/map-vehicle-summary.tsx','utf8'),{
+ compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
+}).outputText;
+new Function('require','exports',summaryCode)(key=>key==='./example-badge'?badge:dependencies[key],summary);
+dependencies['./map-vehicle-summary']=summary;
 const compiled=ts.transpileModule(readFileSync('src/components/map-truck-details.tsx','utf8'),{
  compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
 }).outputText;
@@ -38,35 +55,36 @@ const exported={};
 new Function('require','exports',compiled)(name=>{
  assert.ok(Object.hasOwn(dependencies,name),'Unexpected component dependency '+name);return dependencies[name];
 },exported);
+const actions={compact:false,dismiss:()=>{},signals:null,inspecting:false};
 const base={provider_name:'Public provider',provider_handle:'public-provider',status:'EMPTY',assigned_driver_first_name:'Assigned',capacity_updated_label:'Updated today',location_updated_label:'Location updated today'};
 
 test('web details label example vehicles and suppress their contact actions',()=>{
  const contacts={assigned_driver_phone:'+12025550100',contact_phone:'+12025550101'};
- const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts,account_is_demo:true,location_is_demo:false}}));
+ const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{actions,truck:{...base,...contacts,account_is_demo:true,location_is_demo:false}}));
  assert.match(html,/>Example vehicle</);assert.match(html,/>Transporter profile</);assert.match(html,/Public provider/);assert.match(html,/Assigned/);
  assert.doesNotMatch(html,/tel:|1202555010[01]/);
- const disclosed=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts,account_is_demo:true},examplesDisclosed:true}));
- assert.doesNotMatch(disclosed,/>Example vehicle</);
+ const disclosed=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{actions,truck:{...base,...contacts,account_is_demo:true},examplesDisclosed:true}));
+ assert.match(disclosed,/data-example="vehicle"/);
  assert.match(disclosed,/aria-label="Public provider vehicle summary"/);
- assert.doesNotMatch(disclosed,/Example vehicle/);
+ assert.match(disclosed,/>Example vehicle</);
  assert.doesNotMatch(disclosed,/tel:/);
  for(const account_is_demo of [false,undefined,null,'true',1]){
-  const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{privateProfile:true,truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
+  const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{actions,privateProfile:true,truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
   assert.doesNotMatch(normal,/Example vehicle/);
   assert.match(normal,/href="tel:\+12025550100"/);
   assert.match(normal,/Call driver/);
   assert.doesNotMatch(normal,/tel:\+12025550101|Call transporter/);
  }
- const fallback=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,contact_phone:contacts.contact_phone}}));
+ const fallback=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{actions,truck:{...base,contact_phone:contacts.contact_phone}}));
  assert.match(fallback,/href="tel:\+12025550101"/);
  assert.match(fallback,/Call transporter/);
  assert.doesNotMatch(fallback,/Call driver/);
- const publicContact=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts}}));
+ const publicContact=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{actions,truck:{...base,...contacts}}));
  assert.doesNotMatch(publicContact,/12025550100|Call driver/);
 });
 
 test('identity details point to the provider and keep route estimates and proof in the route inspector',()=>{
- const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,id:'signal',capacity_confirmation_needed:true,location_is_last_reported:true},privateProfile:true}));
+ const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{actions,truck:{...base,id:'signal',capacity_confirmation_needed:true,location_is_last_reported:true},privateProfile:true}));
  assert.match(html,/href="\/@public-provider\?truck=signal#vehicle"/);
  assert.doesNotMatch(html,/\/\@Assigned|Available space|Current route|Current trip photo|Last reported area/);
 });
@@ -84,4 +102,37 @@ test('only the two trusted fixture namespaces identify an example account',async
  for(const flag of ['true',1,false,null]){
   assert.equal(nativePublicProvider({account_is_demo:flag}).exampleAccount,false);
  }
+});
+
+test('compact example Dispatch offers partner actions without exposing a telephone number',()=>{
+ const previewDispatchHref='/login?from=shared-capacity';
+ const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{
+  actions:{...actions,compact:true,signals:'Current route'},previewDispatchHref,
+  truck:{...base,account_is_demo:true,assigned_driver_phone:'+12025550100',contact_phone:'+12025550101'}
+ }));
+ assert.equal(html.split('href="'+previewDispatchHref+'"').length-1,2);
+ for(const label of ['Vehicle details','Call driver','Assign shipment','Capacity signals'])assert.ok(html.includes(label),label);
+ assert.doesNotMatch(html,/tel:|1202555010|Connect with Transporter|Add to Network|Current route/);
+});
+
+test('a shared vehicle keeps the authorized tracking handoff and respects missing permissions',()=>{
+ const truck={...base,id:'signal',platform_number:'LG-VEH-F0203',assigned_driver_phone:'+12025550100'};
+ const props={truck,privateProfile:true,actions:{...actions,compact:true,signals:'Current route'}};
+ const render=extra=>renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{...props,...extra}));
+ const readOnly=render({previewDispatchHref:'/login?from=shared-capacity'});
+ assert.match(readOnly,/href="tel:\+12025550100"/);
+ assert.doesNotMatch(readOnly,/Start Tracking|Assign shipment|login\?|Connect with Transporter|Add to Network/);
+ const authorized=render({startTrackingHref:'/app/business/tracking?vehicle=LG-VEH-F0203'});
+ assert.match(authorized,/href="\/app\/business\/tracking\?vehicle=LG-VEH-F0203"/);
+ assert.match(authorized,/Back to map/);
+ assert.match(authorized,/Assign shipment/);
+ assert.doesNotMatch(authorized,/Start Tracking/);
+ const inspecting=render({startTrackingHref:'/app/business/tracking?vehicle=LG-VEH-F0203',actions:{...actions,compact:false,inspecting:true,routeTrackingVisible:true}});
+ assert.doesNotMatch(inspecting,/Start Tracking|Assign shipment/);
+ assert.match(inspecting,/href="tel:\+12025550100"/);
+ const standalone=render({onProfile:true});
+ assert.doesNotMatch(standalone,/Back to map|Back to results|Vehicle capacity profile/);
+ const noPhone=render({truck:base});
+ assert.match(noPhone,/Phone not published/);
+ assert.doesNotMatch(noPhone,/tel:/);
 });

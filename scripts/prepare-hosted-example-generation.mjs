@@ -185,14 +185,15 @@ function checkedBefore(plan,receipt){
    &&r.active===entry.active&&r.publication_status===entry.publication_status&&catalogFields.every(k=>JSON.stringify(r.catalog?.[k])===JSON.stringify(entry.catalog[k]))&&r.status===entry.status&&r.sharing_mode===entry.sharing_mode&&r.available_percent===entry.available_percent&&
    /^[a-f0-9]{64}$/.test(r.report_digest)&&/^[a-f0-9]{64}$/.test(r.protected_digest)&&r.report&&Object.keys(r.report).every(k=>reportColumns.includes(k)),
    'BEFORE_RECEIPT_SCOPE_CHANGED '+entry.vehicle);
-  requireValue(r.trip===null||(r.trip.assignment_id===r.assignment_id&&Number.isInteger(r.trip.revision)&&Array.isArray(r.trip.legs)&&r.trip.legs.length<=2),'LEGACY_TRIP_REQUIRES_RECOVERY_REVIEW '+entry.vehicle);
+  requireValue(r.trip===null||(r.trip.assignment_id===r.assignment_id&&Number.isInteger(r.trip.revision)&&Array.isArray(r.trip.legs)&&r.trip.legs.length<=1),'PLANNED_ROUTE_LIMIT '+entry.vehicle);
   requireValue(r.preview===null||(r.preview.vehicle_id===id.vehicle&&r.preview.assignment_id===r.assignment_id&&r.preview.driver_id===id.driver),'UNBOUND_EXAMPLE_PREVIEW '+entry.vehicle);
   return {...entry,before:r,intent:digest([plan.version,plan.asOf,plan.releaseId,entry])};
  });
 }
-// Capture and execute this release after the complete transition through 363.
-// Earlier packets remain in protected release receipts; never broaden this guard.
-const requiredSchema=363;
+// Keep the approved packet pinned even if more migrations land while it is reviewed.
+// A high watermark alone misses skipped migrations, including the single-trip constraint.
+const firstReleaseMigration=365;
+const requiredSchema=397;
 const hashState=alias=>stateDigest(`jsonb_build_array(${alias}.report_digest,${alias}.protected_digest,${alias}.catalog,${alias}.trip,${alias}.preview)`);
 const scopeCompare=(alias,entry)=>`(${alias}.vehicle_id,${alias}.organization_id,${alias}.profile_id,${alias}.owner_id,${alias}.driver_id,${alias}.assignment_id,${alias}.audience,${alias}.active,${alias}.publication_status::text,${alias}.status,${alias}.sharing_mode,${alias}.report_visibility,${alias}.available_percent,${alias}.location_precision_km)
  is not distinct from ((${entry}#>>'{ids,vehicle}')::uuid,(${entry}#>>'{ids,organization}')::uuid,(${entry}#>>'{ids,profile}')::uuid,(${entry}#>>'{ids,owner}')::uuid,
@@ -204,12 +205,16 @@ set local statement_timeout='120s';
 set local lock_timeout='5s';
 set local time zone 'UTC';
 set local search_path=pg_catalog,public,extensions,pg_temp;
+do $schema$ begin
+ if (select max(version::integer) from supabase_migrations.schema_migrations) is distinct from ${requiredSchema}
+   or exists (
+    select generate_series(${firstReleaseMigration},${requiredSchema})::text
+    except select version from supabase_migrations.schema_migrations
+   ) then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED';end if;
+end $schema$;
 select pg_advisory_xact_lock(hashtextextended('loadgistic-hosted-example-generations',0));
 -- Use the same leading lock as the simulator claim and execution commands.
 select id as simulator_control from public.demo_world_control where id=1 for update;
-do $schema$ begin
- if (select max(version)::integer from supabase_migrations.schema_migrations) is distinct from ${requiredSchema} then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED';end if;
-end $schema$;
 create temporary table release_examples(entry jsonb not null) on commit drop;
 insert into release_examples select * from jsonb_array_elements(${json(entries)});
 create temporary table release_outbound on commit drop as
@@ -298,9 +303,6 @@ function routePostconditions(anchor){
 export function hostedGenerationSql(plan,before,{commit=false,restore=false}={}){
  const prefix=setup(plan,before),key=quote(plan.releaseId),anchor=quote(plan.asOf);
  const operations=restore?`
--- The exact protected snapshot can contain pre-limit plans. Hold the table
--- lock through the scoped restore and re-enable its guard before commit.
-alter table public.vehicle_trip_plans disable trigger check_upcoming_route_limit;
 do $revert$ declare w record;prev jsonb;begin
  for w in select * from release_work order by key loop
   if (w.entry->>'skip')::boolean then continue;end if;
@@ -318,8 +320,7 @@ do $revert$ declare w record;prev jsonb;begin
     assignment_id=excluded.assignment_id,driver_id=excluded.driver_id,plan_revision=excluded.plan_revision,legs=excluded.legs;end if;
  end loop;
 end $revert$;
-set constraints public.retire_route_photos_after_plan immediate;
-alter table public.vehicle_trip_plans enable trigger check_upcoming_route_limit;`:`
+set constraints public.retire_route_photos_after_plan immediate;`:`
 do $apply$ declare w record;new_report uuid;begin
  for w in select * from release_work order by key loop
   if (w.entry->>'skip')::boolean or w.journal is not null then continue;end if;

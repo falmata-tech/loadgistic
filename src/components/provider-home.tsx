@@ -4,7 +4,8 @@ import {Text,Localized} from './localization';
 import {requireUser} from '@/lib/auth';
 import {getWorkspaceAccess} from '@/lib/workspace.js';
 import {readCapacityReviews} from '@/lib/capacity-reviews';
-import {getProviderCapacityWorkspace} from '@/lib/provider-capacity.js';
+import {CapacityWorkspaceRetry} from './capacity-workspace-retry';
+import {capacityReadUnavailable,getProviderCapacityWorkspace} from '@/lib/provider-capacity.js';
 import {providerHomeTab,providerHomeTabs,providerWorkspaceCapabilities} from '@/lib/provider-workspace.js';
 import {DriverCapacityHome} from './driver-capacity-home';
 import {FleetWorkspace} from './provider-fleet-workspace';
@@ -30,10 +31,25 @@ export async function ProviderHome({requested,searchParams}:{requested?:'vehicle
  let body:React.ReactNode;
  if(selected==='capacity'){
   const plain=(value:unknown)=>JSON.parse(JSON.stringify(value));
-  const [workspace,reviews]=await Promise.all([getProviderCapacityWorkspace(user),readCapacityReviews(user.id)]);
+  const snapshot=await Promise.all([getProviderCapacityWorkspace(user),readCapacityReviews(user.id)])
+   .catch((error:unknown)=>capacityReadUnavailable(error));
+  if(!snapshot)return <CapacityWorkspaceRetry/>;
+  const [workspace,reviews]=snapshot;
   const vehicles=workspace.vehicles.filter((vehicle:any)=>(!capabilities.currentDrivenVehicleId||vehicle.id===capabilities.currentDrivenVehicleId)&&vehicle.assigned_driver?.id===(capabilities.currentDriverId||user.id));
   const ids=new Set(vehicles.map((vehicle:any)=>vehicle.id));
-  body=<DriverCapacityHome practice={vehicles.length?null:<PracticeEntry actorId={user.id} source="driver"/>} review={reviews.find(review=>ids.has(review.vehicleId))} vehicles={plain(vehicles)} capacities={plain(workspace.capacities.filter((capacity:any)=>ids.has(capacity.vehicle_id)))} preferredCoverage={plain(workspace.preferredCoverage.filter((signal:any)=>ids.has(signal.vehicle_id)))} access={plain(workspace.access)} ownsFleet={capabilities.canManageFleet} canUploadPhoto={['DRIVER','TRANSPORTER'].includes(user.role)} query={query as Record<string,string|undefined>} renderedAt={Date.now()}/>;
+  // The driving pair is a subset of the owner's roster. Drafts count even
+  // before the owner chooses a driver, including on a one-vehicle account.
+  const setup=!vehicles.length&&capabilities.canManageFleet
+   ?workspace.vehicles.length
+    ?{action:'assign' as const,href:`/app/home/vehicles?view=drivers&driver=${user.id}`}
+    :{action:'add' as const,href:'/app/fleet/new'}
+   :undefined;
+  // Capacity access intentionally has no tracking grant. A fleet driver
+  // may be authorized to update shipments even when only the owner sets space.
+  const trackingActorId=capabilities.drivesTruck&&capabilities.currentDriverId===user.id&&
+   vehicles.length===1&&vehicles[0].id===capabilities.currentDrivenVehicleId&&
+   (capabilities.ownsProviderAccount||user.can_manage_tracking===true)?user.id:undefined;
+  body=<DriverCapacityHome trackingActorId={trackingActorId} setup={setup} practice={vehicles.length?null:<PracticeEntry actorId={user.id} source="driver"/>} review={reviews.find(review=>ids.has(review.vehicleId))} vehicles={plain(vehicles)} capacities={plain(workspace.capacities.filter((capacity:any)=>ids.has(capacity.vehicle_id)))} preferredCoverage={plain(workspace.preferredCoverage.filter((signal:any)=>ids.has(signal.vehicle_id)))} access={plain(workspace.access)} ownsFleet={capabilities.canManageFleet} canUploadPhoto={['DRIVER','TRANSPORTER'].includes(user.role)} query={query as Record<string,string|undefined>} renderedAt={Date.now()}/>;
  }else if(selected==='vehicles'){
   body=<FleetWorkspace searchParams={Promise.resolve(query as Record<string,string|undefined>)} basePath={tabPath.vehicles} embedded/>;
  }else{

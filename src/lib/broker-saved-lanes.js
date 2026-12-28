@@ -20,13 +20,11 @@ export function savedLaneFilters(value,{strict=false}={}) {
   }
   const hasPlace=place=>Boolean(filters[place]||filters[`${place}PlaceRef`]);
   for(const [place,radius] of places){
-    if(!hasPlace(place))delete filters[radius];
-    else if(filters[radius]){
+    if(filters[radius]){
       const value=Number(filters[radius]);
-      if(!/^\d{1,3}$/.test(filters[radius])||value<1||value>300)invalid();
-      // Older records accepted 1–4 km, which Dispatch interpreted as its default radius.
-      if(value<5)delete filters[radius];
+      if(!/^\d{1,3}$/.test(filters[radius])||value<5||value>300)invalid();
     }
+    if(!hasPlace(place))delete filters[radius];
   }
   if(!hasPlace('origin')&&!hasPlace('destination'))delete filters.directionMode;
   if(filters.directionMode&&!['DIRECT','EITHER'].includes(filters.directionMode))invalid();

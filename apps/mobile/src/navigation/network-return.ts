@@ -1,4 +1,4 @@
-import {networkPartnersIntent,networkReturnIntent,networkVehicleIntent} from '../../../../src/lib/network-return-intent.js';
+import {networkPartnersIntent,networkProviderIntent,networkReturnIntent} from '../../../../src/lib/network-return-intent.js';
 import type {AccountSession} from '../session/contract';
 import {normalizeNativeLink} from './native-link.ts';
 
@@ -29,27 +29,17 @@ export function nativeNetworkDestination(session:AccountSession,value:unknown):s
  return withNetworkReturn('/workspaces',target);
 }
 
-const dispatchAccountPath='/account?from=capacity';
-
-function managingCapacityWorkspace(session:AccountSession){
- if(session.state!=='ACTIVE'||session.user.role!=='CUSTOMER')return null;
+/** Example profiles never send a synthetic handle through sign-in or into a real request. */
+export function addTransporterToNetworkHref(session:AccountSession|null,provider:string|null,example?:boolean):string{
+ if(!session){
+  const intent=networkProviderIntent(example?null:provider);
+  return intent?withNetworkReturn('/account?from=capacity',intent):'';
+ }
+ if(!provider||session.state!=='ACTIVE'||session.user.role!=='CUSTOMER')return '';
  const workspace=session.user.selectedBusinessWorkspace;
- return workspace?.permissions.capacity&&workspace.permissions.team?workspace:null;
-}
-
-export function addTransporterToNetworkHref(session:AccountSession|null,provider:string,example=false):string{
- const intent=example?'':networkPartnersIntent('private','find','@'+provider);
- if(!example&&!intent)return '';
- if(!session)return withNetworkReturn(dispatchAccountPath,intent);
- const workspace=managingCapacityWorkspace(session);
- if(!workspace)return '';
- return example?'/?view=private':nativePartnersHref('find','@'+provider,workspace.id);
-}
-
-export function dispatchDirectoryVehicleHref(session:AccountSession|null,provider:string,vehicle:string,example=false):string{
- const intent=example?'':networkVehicleIntent(provider,vehicle,'');
- if(!example&&!intent)return '';
- if(!session)return withNetworkReturn(dispatchAccountPath,intent);
- if(!managingCapacityWorkspace(session))return '';
- return example?'/?view=private':nativeNetworkDestination(session,intent)+'&origin=directory';
+ if(!workspace?.permissions.capacity||!workspace.permissions.team||workspace.kind==='RECEIVER')return '';
+ // Older sessions have no workspace scope. Wait for an authenticated refresh
+ // and never infer it from the user's email or their example visibility setting.
+ if(typeof example!=='boolean'||workspace.example!==example||example&&session.user.hideExamples)return '';
+ return nativeNetworkDestination(session,networkProviderIntent(provider,workspace.id));
 }

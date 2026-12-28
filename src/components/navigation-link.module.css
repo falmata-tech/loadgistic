@@ -1,0 +1,23 @@
+/* Leave the old task mounted until Next commits, so an interrupted
+   transition does not lose drafts, selection or map state. */
+:global([data-navigation-results]):has(> .page) > :not(.page),
+:global(main):has(> .page) > :not(.page),
+:global([data-navigation-tabs]):has(~ .tab) ~ :not(.tab) {
+  display: none !important;
+}
+.page, .tab {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.page {
+  grid-row: 1 / -1;
+  flex: 1;
+  margin: 8px;
+  min-height: min(64dvh, 600px);
+}
+.page > section, .tab > section {
+  min-height: min(48dvh, 340px);
+}

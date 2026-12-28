@@ -9,8 +9,8 @@ export async function GET(request:Request,{params}:Context){
  try{
   const actorId=await businessActor(request);
   await businessLimit(actorId,'public-logistics-settings-read',120);
-  logisticsProfileParams(request,[]);
-  return businessJson(await readLogisticsProfileSettings(actorId,(await params).workspaceId));
+  const structured=logisticsProfileParams(request,['structured']).has('structured');
+  return businessJson(await readLogisticsProfileSettings(actorId,(await params).workspaceId,undefined,structured));
  }catch(error){return logisticsProfileFailure(error);}
 }
 
@@ -18,8 +18,8 @@ export async function PUT(request:Request,{params}:Context){
  try{
   const actorId=await businessActor(request);
   await businessLimit(actorId,'public-logistics-settings-write');
-  logisticsProfileParams(request,[]);
-  return businessJson(await updateLogisticsProfileSettings(actorId,(await params).workspaceId,await businessBody(request)));
+  const structured=logisticsProfileParams(request,['structured']).has('structured');
+  return businessJson(await updateLogisticsProfileSettings(actorId,(await params).workspaceId,await businessBody(request),undefined,structured));
  }catch(error){return logisticsProfileFailure(error);}
 }
 

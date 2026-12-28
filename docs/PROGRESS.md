@@ -1,5 +1,512 @@
 # Current work and release status
 
+## December 27 — navigation, shared links and release checks
+
+The owner requested production preparation and publication after the remaining checks. The candidate is local until the release gates pass. The [release scope](operations/RELEASE_SCOPE_REGISTER.md) tracks the remaining approval and installation checks.
+
+Work appears first for each role. More keeps the other tasks reachable on tablets and phones. About, Privacy and Terms stay together above the installation options on the web. The sidebar fits its contents with compact, evenly divided groups. Administration now shows the GPS assignment and last report up front. Web and Android hide invitation links when the matching invitation has expired, was used or was revoked.
+
+The local production build returned all 22 sitemap pages with their intended title, language, canonical and social card. Eleven restricted entries stayed out of search and social previews. Android now handles the localized home and About pages. Consent screens can open browser policy pages without returning immediately to the same dialog.
+
+The clean SQL rehearsal applied 391 files through migration 397. The local upgrade, access and missing-migration checks passed. CI now includes six previously omitted database cases. The installed app and store listing still require release-specific verification. See the [security review](SECURITY_REGRESSION_REGISTER.md) for the optional SVG dependency checks.
+
+The local Android 1.4.5 (21) development install covered sign-in for a logistics team, fleet operator and assigned driver. I opened the active shipment from Home, verified a background report in the database, and checked lease revocation on sign-out. Returning from Android permission settings now retries a due capacity report without prompting again. A specific push delivery status replaces the generic connection advice. Both changes passed an emulator retest and 938 mobile tests. Phone registration and the ongoing Android service notification worked. Remote message delivery and taps remain unverified. The development key does not establish Play domain verification.
+
+## December 27 — from the driver map to an assigned shipment
+
+Local work. An assigned driver, self-managed driver or driving owner can
+open an active shipment from Home. Several loads open a five-row chooser.
+Each agreement keeps its own progress, evidence and location rules. The
+vehicle retains its capacity estimate and map route. Incoming requests
+belong in Updates. Completed and cancelled shipments remain in Tracking.
+See [the Tracking rules](../specs/features/FEAT-TRK-001.md).
+
+The web and Expo maps group the available space and location source on
+the vehicle. On a narrow screen the stop sequence wraps with the arrows.
+This leaves space for location warnings, map controls and active work.
+See [the interaction guide](operations/UI_CONSISTENCY.md) and the
+[notification coverage by role](operations/NOTIFICATION_REVIEW.md).
+A pending photo alert follows the driver's permission to upload the
+requested photo, independently of who can edit capacity.
+
+Local checks included the database access and paging scenarios, the full
+web and Expo automated suites, saved shipment detail and return to Home,
+an interface fixture with six loads and withdrawn access, compact route
+layouts, and selected fleet, logistics, driver, support and admin screens.
+The local review gallery separates route inventory from observed screens.
+It includes 74 phone and desktop views. The inventory contains 87 web
+pages, 42 Expo routes, 263 route handlers and 19 shell or fallback files.
+Both gallery layouts and the assigned-shipment round trip passed in
+Chrome. The 2,413 web tests and 931 mobile tests passed with no skips.
+
+The managed local preview had run for about 35 hours. The final Home
+reload after returning On Duty once took 30.7 seconds. After restarting
+that preview, this reload took about one second and both driver location
+journeys passed. Keep the original 30-second reload limit. These are
+development observations. Production latency needs separate measurement.
+Support and fleet navigation initially logged intermittent hydration errors.
+Fresh ordinary and fast-resize reruns passed with error assertions. The
+original cause is still unconfirmed.
+
+Expo browser checks do not cover Android delivery, native map gestures or
+background location. Review migrations 395–397 against the release target
+before deployment. No production data, hosted delivery or store changes
+were part of this pass.
+
+## December 26 — driver controls and workspace checks
+
+The web and Expo driver maps now put signal actions on a single floating
+strip. On web, photo requests and arrival reviews stay on their respective
+controls. A driver can select an inherited route separately from the editable
+preference. The fleet editor still targets the saved assignment record.
+Tablet fleet navigation and narrow invitation controls received layout fixes.
+
+The account security screen accepts renewed email-change state on refresh.
+Opening Tracking from a partner keeps the shipment list workspace-wide.
+Only a new request carries the selected partner into vehicle search.
+Verification expiry pickers use the server's UTC date. Staff attention links
+open the authorized case or document without silently taking a waiting chat.
+
+Phone fleet editors on web and Expo use the same compact controls as
+Driver Home. At 390 × 844, the signed-in driver map grew from 399 to
+606 CSS pixels high. The web fleet editor grew from 270 to 402 pixels.
+A landscape guest can reach the map and task switcher in the same view.
+The desktop editor reports mapped fleet preferences even when the pair
+has no separate preference.
+
+Local checks covered 72 browser states and 475 visible control instances.
+Additional journeys exercised four languages, large text, rotation, phone
+location refresh and persistence, route selection, access withdrawal,
+current-trip camera requests with simulated input, and the return from
+driver Home to the correct shipment. Expo web covered fleet, assignment
+and employee screens. These checks exclude an installed Android build,
+production delivery and services. Source inventory and browser captures
+are separate in `.local/map-controls-dec26/MAP-REVIEW.html`.
+
+On http://127.0.0.1:3100 the local fleet manager opened driver assignment,
+cancelled a GPS source change, opened current capacity and reviewed the
+vehicle and its documents. The saved location source was unchanged.
+The photo and radius controls were reachable at 320, 390, 900 and 1440px.
+Web and mobile suites passed (2,389 and 909 tests). A local repeat request
+took 550 ms for Discovery, 885 ms for Dispatch and 504 ms for Manage Fleet.
+These measure HTML responses only. Production rendering and map tile
+timings still need separate evidence.
+
+## December 26 — signed-in maps and driver route choices
+
+The web and Expo introductions now cover both fleet management and dispatch.
+On vehicle maps, current routes use solid cobalt, planned trips use deep blue
+dashes and preferred routes use thicker slate dashes. The location circle
+retains the authorized radius even at wide zoom. Opening a route isolates it.
+Closing returns to the vehicle. The web map now fits the actual width beside
+the inspector. Driver Home on Expo lists multiple preferences by their stops,
+keeps the selected geometry through refresh and prevents edits to inherited
+coverage.
+
+Local verification used a fleet owner and a logistics team on desktop and
+narrow phone layouts, plus an assigned driver in Expo web. Two private
+browser tests now establish an accepted relationship and grant instead of
+expecting temporary vehicles in the fixed guest roster. The live update test
+observed 80% change to 60% without reloading, then cleared the selection on
+revocation. The shared section test measures the screen position of the
+vehicle and both route anchors after each inspection at two zoom levels.
+
+The local guest roster check returned 19 vehicles from eight transporters.
+Web quality passed 2,379 tests and type checking. The focused mobile map
+run passed 179 tests and the mobile typecheck passed. Installed Android and
+hosted services were outside this local pass.
+
+## December 26 — account entry and customer tracking
+
+The six guest workspaces keep **Sign in** and **Sign up** in the header on
+web and Expo. The introduction no longer repeats Sign up. The account form
+keeps the relevant audience selected and lets the visitor change it. Private
+invitations and tracking links keep their own access steps.
+
+Local Chrome and Mailpit checks covered rejected and accepted codes, consent,
+both onboarding choices, partner return, sign-out and token renewal. The
+Expo check used a browser. Production email delivery and installed Android
+remain open. The local preview uses Turbopack. Compare cold compilation
+and repeat requests separately before making any production speed claim.
+
+Migration 395 validates the requesting workspace under the tracking link
+issuance lock. The local rehearsal included reapplication and rollback.
+Desktop and phone browser checks covered shipment access and revocation.
+An early location-radius assertion failed once. Repeated local checks
+passed without disclosing the more precise capacity point. Keep the
+strengthened radius regression in the release run. This work is local.
+
+## December 26 — map selection, Discovery and shipment permissions
+
+Local changes only. Expanded groups use individual pins and connector lines.
+Use List to compare members. Large groups retain a fallback. Guest Dispatch
+and Partners share a 19-vehicle roster from eight example transporters.
+Discovery shows preferred coverage and explains protected signals in place.
+
+Migrations 390–394 are applied locally. Keep 392–394 together for rollout.
+The [role guide](operations/TRANSPORTER_ACCESS.md) describes the three-vehicle
+minimum, the assigned driver's permission to add a logistics team, and the
+effect on existing customer links. Native installed checks and hosted rollout
+remain separate.
+
+A late map mount now waits for bounds before unfiltered network polling.
+Profile recovery in the mobile client preserves the signed-in scope. A
+status-only shipment has no location switch in the customer link form.
+
+The local review covered 14 browser map scenarios and six signed-in browser
+walkthroughs on desktop and phone-sized viewports, including opening and
+revoking a customer link. The signed-in Expo web profile walkthrough used
+simulated pending and accepted relationships. Guest roster verification
+matched 19 vehicles across eight transporters. Local type, mobile lint,
+spec, source and workflow checks passed. This is local evidence only.
+
+## December 25 — map space and one planned route
+
+Local only. Reviewed the [workspace sizes and loading](operations/RESPONSIVE_PERFORMANCE.md).
+Selecting a signal isolates it on the map and opens its own details. Vehicle
+previews keep the current space and route. The signed-in and guest workspaces
+use the available window size and show pending content at its destination.
+
+Migration 388 keeps one planned route, separately from the current trip.
+The app no longer offers an older multi-trip editor or a numbered plan selector.
+Existing history stays protected. Cargo photos require the current trip.
+Migration 389 aligns saved lane distances with the Dispatch search range of
+5–300 km. Both migrations have been applied locally. The signed-out data
+check covered 27 example transporters and 88 vehicles. Hosted rollout and
+installed Android verification are separate.
+
+## December 25 — previews, records and workspace navigation
+
+Local candidate. See the [interaction guide](operations/UI_CONSISTENCY.md),
+[signed-in workflows](operations/UI_SIGNED_IN_REVIEW.md) and
+[public and Expo workflows](operations/UI_PUBLIC_AND_APP_REVIEW.md).
+The review indexes 87 Next.js pages and 42 Expo route entries, including
+aliases. Browser checks cover selected journeys. The shared map preview,
+record feedback, document controls and guest entry changes have no schema
+or hosted rollout in this pass.
+
+## December 24 — shipment requests and vehicle access
+
+In Dispatch, **Assign shipment** opens a request for the selected vehicle.
+The logistics team can leave without sending it. Tracking starts when the
+transporter accepts. A transporter recording an agreed load keeps **Start
+Tracking**. Tracking stays in the signed-in navigation for both audiences.
+
+Manage Fleet handles drivers, location sources and capacity. **Who can see
+it?** shows the existing access policy without a capacity Save action.
+Owners can open **Manage partners** with the vehicle selected and return
+to the filtered map or capacity form. The assigned driver’s capacity sheet
+is read-only for sharing. Existing server permissions still apply.
+Partner-first sharing shows effective access by vehicle and avoids claiming
+a vehicle is unshared when legacy grants cannot be attributed.
+
+The transporter preview adds **Manage partners** alongside Manage Fleet
+and Discovery. Visitors can explore sharing from either direction.
+The common introduction uses a shorter phone layout and a Sign up link
+that preselects the audience. Visitors can change the selection.
+
+Local checks covered logistics, fleet, owner, self-managed and assigned
+driver paths, mobile web and Expo browser views. Four languages were
+checked at 320, 360 and 412 pixels on web. The local roster matched
+27 transporters and 88 vehicles. The role walkthrough stopped before
+sending a request or changing a grant. No installed Android or production
+release was performed in this pass.
+
+## December 24 — partner profiles, fleet sharing and dispatch
+
+The signed-in partner list opens the transporter profile. An accepted
+relationship shows **Connected** and **Shared vehicles**. A profile opened
+from Dispatch returns to the selected vehicle. On mobile the vehicle
+summary opens a sheet. Discovery uses the same pattern for public coverage,
+while Dispatch and fleet tools use their own authorized actions.
+
+A transporter can choose a partner first and keep that partner selected
+while reviewing a vehicle share. The web confirmation names the vehicle
+and recipient. The general Vehicle sharing tab clears the partner filter.
+The signed-out **Manage partners** preview reads managed dispatch examples
+only. Its count comes from visible vehicles, never from all listed vehicles.
+No production data, release or access grants changed in this review.
+
+Local readback matched all 27 managed transporters and 88 visible vehicles
+between the preview roster and Dispatch. A cross-transporter vehicle query
+returned no match. Desktop and narrow Chromium checks followed partner
+profiles, selected vehicles, return navigation, sharing confirmation and
+recovery after an unavailable roster. The 320-pixel partner preview was
+reviewed in English, Amharic, Afaan Oromo and Somali. Expo web checks covered
+both signed-in roles, the visitor round trip and compact partner actions
+in English and Afaan Oromo. No installed Android check or live grant was
+performed. The preview roster may take several seconds to load. One local
+read returned 503 during heavy development load. Retry kept the search.
+
+## December 23 — partner vehicles and signed-in map review
+
+Dispatch Vehicles assumes a partner already shares the vehicle. Discovery owns
+connection requests. A visitor can inspect a vehicle and its signals. Call and
+Start Tracking lead to sign-in without carrying over an example identity.
+Signed-in members keep their permissions. An open route has one Tracking
+action with the route and vehicle IDs. Returning from Tracking or the private
+vehicle profile brings the dispatcher back to the same vehicle.
+
+On phones, open the vehicle for documents or use Capacity signals for the
+location and trips. Saved lanes stays alongside the tabs even when a partner
+filter is active. Fleet managers can open the vehicle, check its assigned
+driver and source, and manage capacity from the map. The driver map keeps
+the privacy radius and cargo photo reachable. Planned route editing starts
+at the cities. The location editor distinguishes the last saved radius
+when it differs from the next update.
+
+Local walkthroughs used logistics team, fleet manager, solo owner and
+self-managed driver sessions. The screenshot index is
+`.local/dispatch-partners/review.html`. Web checks included the return
+from Tracking and the partner's shared vehicle list. Expo web covered
+signed-in logistics and fleet controls. The mobile Tracking handoff was
+checked through the destination URL. Confirm the loaded form and device Back
+on an installed build before release. No live calls or shipment requests
+were made.
+
+A busy development machine triggered read timeouts and a database
+cancellation. Retry now keeps the current vehicle context. A temporary
+mobile session error must not switch a member to the signed-out preview.
+Production performance cannot be inferred from this local run.
+
+## December 23 — smaller controls and direct record views
+
+Local changes only. Phone fleet maps now open a selected vehicle with its
+driver, source and first actions together. The map key and capacity signals
+each have a separate, dismissible view. Dispatch and Discovery keep space
+for the map. A transporter with one available vehicle can inspect who sees
+it directly. A filtered fleet still has a vehicle chooser. An unavailable
+vehicle link must never switch silently to a different vehicle.
+
+Account tasks keep document status and renewal actions together. Driver
+assignment limits are visible when changing driving mode. Tracking and
+Support keep the active record or conversation in view. In the mobile app,
+Tracking opens with search collapsed. Refresh on a transporter’s unfiltered
+list also checks pending requests. The logistics team’s Shared shipments
+tab includes shipments shared with the individual account. Admin records
+put less frequent actions under More and preserve the queue search when
+opening unloading appeals. Document review keeps expiry and replacement
+warnings visible with licensing guidance at the decision.
+
+The local review index at `.local/fleet-clarity/review.html` separates
+route inventory, browser captures and focused task checks. Recheck native
+gestures, safe areas and hardware Back on an installed build before release.
+No production rollout is part of this review.
+
+## December 23 — profiles, renewals and mobile tasks
+
+Local migrations 384–387 add structured services, vehicle needs, service
+areas and ordered routes. A business can submit a later-dated replacement
+before approval expires. Staff see the business identity when reviewing it.
+The existing approval remains effective only until replacement or expiry.
+Visitors see managed examples. Members can find active business identities
+without gaining private contact details or permission to connect.
+
+A known-account search opens the same logistics team profile as Discovery.
+Filters and short tasks leave their original screen visible. Driver controls,
+saved lanes, shipment search and staff review have narrower layouts for phones.
+See [the implementation and pilot checks](operations/PROVIDER_AND_PLATFORM_AUDIT_2026-12-23.md#follow-up-implementation-in-local-development).
+These changes have been tested locally. Hosted migrations and store releases
+are separate.
+
+## December 23 — member discovery and business verification
+
+Local migrations 378–381 add discovery by city and service coverage, protect
+replacement documents and allow signed-in discovery of active business names
+and handles. Publishing contact details and becoming eligible for partnerships
+are separate decisions. See [the workflow review](operations/PROVIDER_AND_PLATFORM_AUDIT_2026-12-23.md).
+The change also corrects planned-route results, staff interruption visibility,
+account timeout feedback and native fleet and support links. Migrations
+382–383 narrow partner and capacity lookups before eligibility checks.
+An ordered comparison preserved all 88 rows in the local snapshot.
+No hosted changes.
+
+## December 23 — browsing the map and comparing vehicles
+
+Local work only. Discovery has a collapsible search panel. Dispatch reuses
+the visible map's authorized results for browsing, keeps transporter search
+and returns to the chosen vehicle. Fleet managers can find unlocated vehicles
+through the list. Phone sheets leave the map visible when space permits.
+The visitor directories and member permissions are unchanged.
+
+See `tests/e2e/map-list-return.spec.ts` for web coverage. Expo browser checks
+are separate from the installed Android release checks.
+
+## December 22 — vehicle selection and assignments
+
+The signed-out fleet map and vehicle list open the same vehicle. Manage vehicle
+shows its assigned driver, location source and documents. The visitor can read
+assignment permissions before signing in to make changes. Sharing stays with
+capacity. The preview uses synthetic GPS names and never loads device commands.
+
+The signed-in fleet keeps Drivers and GPS devices for work that starts with an
+unassigned driver or device. Solo owners can open those tools from Drivers & GPS.
+Vehicle details open the assigned driver and selected location source. The last
+reported source can differ after a switch. An old location stays marked even
+when the space estimate is fresh. The driver can refresh a phone report, and a
+denied permission gives a next step without publishing a new report.
+
+The Review Center separates the four review queues on narrow screens. The local
+web preview uses the standard Next.js development compiler after repeated missing
+module errors during navigation with Turbopack.
+
+Migration 377 looks up the selected vehicle's current location source directly.
+The web and mobile clients use the vehicle ID even if the device is beyond the
+first inventory page. The local database test used 101 vehicles and 21 devices,
+reassigned a tracker, checked access from a different fleet and rolled back.
+
+Local checks include the web quality gate (2,285 passed, one skipped),
+mobile lint, type checks, 836 mobile tests and all 1,253 mobile message keys.
+The fleet walkthrough includes map selection, driver access, phone and GPS
+sources, the sign-in boundary and permission denial. At 320 pixels the fleet
+tabs keep translated words intact in all four languages. GPS retains its full
+accessible name. The signed-in mobile walkthrough used the Expo browser preview.
+
+On the Android development build, selecting the Hino 500 in the list opened its
+map details. Manage vehicle showed the driver and phone source. Editing driver
+access opened sign-in. Android System UI stalled during the cold boot and
+MapLibre logged a missing native view around the display change. The walkthrough
+passed at the restored screen size. Recheck display changes on an installed
+build before release. The emulator was shut down. Local work only.
+
+## December 22 — workspace names and navigation
+
+Local preview only. Visitors choose Logistics Teams or Transporters. Manage Fleet
+and Find logistics teams are the two transporter tasks. The Solo Owner Operator
+label preserves the existing role and saved owner filters. Phones show a short
+introduction above each pair of tabs. About shows two summaries and links guests
+to the right signup choice. A signed-in fleet owner opening a demo link returns
+to their own vehicles. Other roles return to their own workspace.
+
+Manage partners opens the logistics directory, with a separate lookup for known
+accounts. The directory and profile keep Manage partners selected. Company drivers
+can browse and account owners can request a connection. Published describes a
+listing. Device timestamps remain independent of the capacity report. Admin
+account labels and search hints now reflect the records and fields being searched.
+
+Checked local desktop and phone flows for guests, logistics teams, fleet owners,
+solo owners, self-managed and company drivers, plus admin and support views.
+Verified the localized About and directory paths, keyboard signup, direct links,
+slow tab changes and persisted connection requests. Rechecked narrow Afaan Oromo
+tabs with and without a vehicle count. Captured the Android development build on
+the dedicated emulator and closed it. The final four-pixel map spacing adjustment
+was checked on Expo web. The local refresh read back 143 current example reports
+for 143 distinct vehicles and 12 logistics team listings. No production changes.
+
+## December 21 — navigation and loading
+
+Local changes keep the navigation visible during Discovery, Dispatch and
+directory search. An authorized Dispatch map and its empty-state actions
+share one read. A pending directory search temporarily blocks the previous
+links so a quick tap cannot lose the query when returning from a profile.
+Fleet, admin and support views show progress on the selected control.
+Shared shipments load separately from the Tracking list. Account and
+workspace transitions still resolve access before showing private data.
+
+The local quality gate passed 2,273 tests and TypeScript. All 834 mobile
+tests, mobile typecheck and lint passed. Delayed-response checks covered
+signed-in and signed-out tab changes, search, Back, staff and fleet filters,
+and the Expo web roster and profile. Desktop and narrow Chrome also covered
+the fleet map, list and Tracking handoff. The Pixel development client opened
+both workspaces, a logistics profile and Back. Android System UI stalled on
+boot, then recovered. Emulator DNS failed for some map tiles. Native checks
+used a development client and ended with that emulator shut down.
+No production or Play change.
+
+## December 21 — public workspaces and business directory
+
+This local change supersedes the December 20 decision about Featured. Both
+audiences share one short introduction above two task tabs. Compact screens
+lead with the tabs and keep the introduction available to assistive technology.
+About, account forms, profiles and shipment links retain their own titles.
+The directory now has 12 additional local profiles across brokerage, freight
+forwarding and third-party logistics. The managed refresh covered 143 vehicles.
+Guests see managed records only. Signing in does not copy records into a live
+workspace or establish connections.
+
+Web and mobile no longer offer Featured. Staff tooling, placements, jobs and
+public data paths were removed. Migration 375 preserves old records outside
+application access. Migration 376 adds service search aliases. Local review
+included desktop and phone Chrome, Expo web, search, permissions and
+migration recovery. No hosted database, Play listing or production changes.
+
+The local quality gate passed with 2,271 tests and TypeScript. Mobile passed
+831 tests, lint and TypeScript. The screen review captured 86 role and route
+combinations at 1,300 and 360 pixels. A fresh server resolved stale generated
+route references. The retired brokerage URL returned its recovery page.
+Browser checks covered guest navigation, directory visibility and paging,
+profile return, permissions, fleet selection and active versus delivered
+shipment links. The project Pixel emulator ran the local development client
+through all four guest views. Android Back now closes a selected vehicle
+before leaving Dispatch. The emulator was stopped and its absence verified.
+
+The source inventory and private captures are under
+`.local/business-focus/` on the review Mac. They do not certify all possible
+data combinations or the published Play build. The shared database includes
+11 vehicles outside the managed refresh, so the strict empty-import count
+was checked separately for the 143 managed records. Do not reset other work
+to make the local development database match a pristine CI import.
+
+## December 20 — Featured, mobile workspaces and public search
+
+The local candidate restores the Daily Featured on TikTok LIVE programme.
+Navigation says Featured. Marketplace records carry their own localized
+badge. The Account preference covers partner and dispatch searches before
+pagination, with compatibility for the previous directory response.
+Supabase changes 372–374 have local checks and rollback files. Web and Expo
+layouts prioritize maps, reporting tools and accessible touch targets.
+
+See the [screen review](operations/PROFILE_AUDIENCE_REVIEW_20261220.md)
+and [Play capture plan](../resources/marketing/google-play/drafts/next-release/ASSET_REVIEW.md).
+The five Android captures use signed-in local roles. Hosted verification,
+release-build checks and store submission remain separate release steps.
+
+## December 20 — profile access and Featured transporters
+
+Local changes extend managed demo browsing across both directory profiles,
+photos, Featured transporters and direct links. A member can see eligible
+profiles and choose whether to see examples. The Featured card has one
+**View profile** action. Connection controls respect the selected workspace,
+including when its owner differs from the current user. Staff keep programme
+and sponsor management. Both operational workspaces keep Tracking.
+
+Migrations 369–371 were applied and reversed on local fixtures. The local
+preview has all three applied. Hosted rollout and installed-build checks are
+separate. See the release scope register for their order and recovery.
+The [profile and Tracking review](operations/PROFILE_AUDIENCE_REVIEW_20261220.md)
+records checks, recovery paths and remaining installed-build work.
+
+## December 20 — public navigation and customer tracking
+
+Local web and mobile now use **Logistics providers** and **Transporters** as
+the two audience destinations. Each demo introduces its task once. A customer
+opens a private tracking link and enters the separate code. Team Tracking
+stays in signed-in navigation. Local migration 366 closes customer access
+on completion, cancellation or explicit confirmation by an authorized party.
+Migrations 367 and 368 require an accepted transporter relationship and
+shared vehicle for new dispatch assignments, and isolate example connections.
+Discovery uses Add to Network for accounts and Connect with Transporter for
+vehicles. The guest sign-up handoff resumes Discovery. See FEAT-UIX-001,
+FEAT-MKT-001 and FEAT-TRK-001. No hosted changes in this pass.
+
+## December 20 — personal driver and fleet previews
+
+The local transporter demo opens on a fleet map. Both driving roles switch
+to one vehicle, with the reporting controls and a temporary capacity editor.
+Vehicle visibility and connection management are separate. Signed-in drivers
+can go directly to the correct setup task and authorized vehicle sharing.
+See FEAT-UIX-001 and FEAT-FLT-001. Account types and verification rules
+are unchanged. This work has no new migration or hosted rollout.
+
+## December 18 — local fleet map and visitor discovery work
+
+Guest discovery and logistics search are scoped to managed examples. Signed-in
+discovery can include real profiles and honors the member's example preference.
+The signed-out transporter preview and fleet manager workspace open on a map.
+Deep management requires an authorized account. First-time workspaces receive
+no demo inventory or grants. See FEAT-UIX-001, FEAT-MKT-001 and FEAT-FLT-001.
+This entry records local work. Production rollout requires separate release review.
+
 ## December 15 — launch terminology and language
 
 Use **transporter** for the general carrier role. **Logistics provider** means

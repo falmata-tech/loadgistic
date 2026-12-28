@@ -5,7 +5,7 @@ import styles from './private-capacity-entry.module.css';
 
 export function PrivateCapacityEntry({children,returnHref}:{children:ReactNode;returnHref?:string}){
  return <div className={styles.workspace} data-testid="private-capacity-entry">
-  <Localized as="section" copy={['aria-label']} className={styles.map} aria-label="Example Network">{children}</Localized>
+  <Localized as="section" copy={['aria-label']} className={styles.map} aria-label="Dispatch map">{children}</Localized>
   {returnHref&&<div className={styles.card}><Link className="button small" href={returnHref}><Text message="Back to your workspace"/></Link></div>}
  </div>;
 }

@@ -2,14 +2,17 @@
 id: FEAT-PRV-001
 title: Truck-linked public transporter microsites
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-CAP-001, FEAT-MKT-001, FEAT-VER-001, FEAT-REV-001, FEAT-LST-001, FEAT-FLT-001]
-problem: Transport providers need to be represented as credible businesses, while visitors need rich public context before making contact.
-behavior: Fleet transporters and self-managed providers with current public trucks receive canonical `/@handle` microsites reached from truck details rather than a Provider Market, provider map, Area Market, or provider list. Providers manage accurate public contacts, business content, one general base region or federal city, and one validated profile image. Every microsite uses one Loadgistic-controlled white-space template and presents each active truck through a detailed safe card with a lazily opened relative map when that truck has current public capacity.
+problem: Visitors need to understand how transporter profiles work. Members need to evaluate potential partners without revealing real vehicle, contact or driver details outside the marketplace.
+behavior: Visitors can open eligible managed demo profiles. Members use `/@handle` links to see approved directory details and listed vehicles. Each profile has one fleet map. Private capacity and dispatch require separate grants. Demo contacts stay hidden. Direct profile and photo requests enforce the same audience as the directory.
 contracts: [ProviderMicrosite, MicrositeTruckCard, MicrositeTruckMap, PublicProviderHandle, ProviderBaseRegion, ProviderOperatingModel, ProviderProfileImage, SeededTransporterPortrait, SharedProviderTemplate, PublicContactPolicy, YouTubeVideoReference, ProviderPageCommand, PublicFleetProjection]
 observability: [provider_page_view, provider_profile_update, public_contact_click, video_open, handle_resolution]
-rollout: Add profile presentation fields and actor-scoped managed profile commands additively, reserve and validate handles, keep legacy provider URLs as redirects, and exclude all capacity-seeking Business profiles from public projections.
+rollout: Apply migration 369 before switching profile readers. Preserve legacy links through the same privacy checks. Withdraw cached public responses at release and retain member access checks on rollback.
 ---
 
-# Transporter public presence
+# Transporter directory profiles
+
+The December 20 access rules below supersede earlier references to public
+profiles, public capacity and anonymous contact details.
 
 ## November 23 Profile layout and Open Market return — implemented locally
 
@@ -530,3 +533,36 @@ the profile's site navigation also load a new document so the destination
 receives its own policy. The document response and a real link click are the
 browser acceptance checks. The saved cover and market API contracts are
 unchanged. Rollout and rollback use the web artifact.
+
+## December 20 · Guest demo and member profile access
+
+This replaces earlier anonymous profile, contact, media and search-index rules.
+BASE-BE-001, BASE-FE-001, FEAT-IAM-001, FEAT-MKT-001, FEAT-MOB-001 and
+FEAT-FTR-001 share this boundary.
+
+- Given no verified session, when a visitor opens an eligible managed
+  transporter, then the profile, its vehicle list and approved image may be
+  shown. Real, hidden, reviewer and missing profiles resolve identically.
+  Adding the account opens sign-in without requesting a demo relationship.
+- Given a verified active member, when the account opens the same links,
+  then the directory audience, example preference and existing publication
+  restrictions apply. The member sees only the published fields. A capacity
+  link still requires a separate current workspace and vehicle grant.
+- Given a portrait ID or image URL, when requested directly, then member
+  authorization and the same example classification apply before storage
+  reads. Recheck member identity, consent and the exact upload after a slow
+  read. Release no bytes if any changed. The driver can still see their own
+  approved photo. Responses must not enter a shared cache.
+- Given a profile URL or an old alias, when requested by a crawler, then no
+  real profile identity, canonical URL or social preview may appear. Marketing
+  pages remain in the sitemap. A member's profile is never in the sitemap.
+
+Migration 369 adds scoped service-only readers for profiles and driver photos,
+plus a bounded Featured demo image projection. Install these before the web
+and mobile readers. Audit aggregate 401/404/503 counts without recording
+identifiers, credentials or media paths. On rollback preserve the gates and
+disable legacy public endpoints before switching clients. Prior caches and
+search listings need separate expiry or removal at release. Verify direct
+guest URLs, member cookies and bearer reads, withdrawal, hidden examples,
+unpublished owners, invalid viewers and expired sessions. Keep NR-18 checks
+for ownership and assignment and the November 24 profile-document policy.

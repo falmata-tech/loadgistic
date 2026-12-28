@@ -6,7 +6,7 @@ import {projectVerificationSubject} from '../verification-summary.js';
 import {getTruckAuthorities} from '../provider-authority.js';
 
 const ERRORS=['FORBIDDEN','SUBSCRIPTION_ACCESS_REQUIRED','INVALID_VERIFICATION_TYPE','TRUCK_AUTHORIZATION_DETAILS_REQUIRED','BUSINESS_MANAGER_NAME_REQUIRED','VERIFICATION_SUBJECT_CHANGED','VERIFICATION_REVIEW_NOTE_REQUIRED',
-  'VERIFICATION_DOCUMENT_REQUIRED','VERIFICATION_ALREADY_SUBMITTED','VERIFICATION_ALREADY_REVIEWED','INVALID_STATUS','NOT_FOUND'];
+  'VERIFICATION_DOCUMENT_REQUIRED','VERIFICATION_RENEWAL_CHANGED','VERIFICATION_ALREADY_SUBMITTED','VERIFICATION_ALREADY_REVIEWED','INVALID_STATUS','NOT_FOUND'];
 
 function managedError(fallback,error){
   const message=String(error?.message||'');
@@ -40,6 +40,7 @@ export async function submitSupabaseVerification(user,input,file){
     const {data,error}=await client.rpc('submit_managed_verification',{actor_user_id:user.id,command:{
     subject_type:String(input.subjectType||''),subject_id:String(input.subjectId||''),
     verification_type:String(input.verificationType||''),related_vehicle_id:String(input.relatedVehicleId||''),
+    ...(input.subjectType==='BUSINESS_WORKSPACE'&&input.renewingExpiresOn?{renewing_expires_on:input.renewingExpiresOn}:{}),
     expires_on:String(input.expiresOn||''),document_name:String(input.documentName||''),
     storage_path:stored.path,original_name:stored.originalName,mime_type:stored.mimeType
   }});
@@ -81,15 +82,9 @@ export async function listSupabaseVerificationRequests(user,options={}){
   const {data,error}=await client.rpc('managed_provider_authority_review_context',{actor_user_id:user.id,requested_request_ids:ids});
   if(error)throw managedError('SUPABASE_VERIFICATION_REVIEW_CONTEXT_FAILED',error);
   const byRequest=new Map((data||[]).map(item=>[item.requestId,item]));
-  const businessIds=[...new Set(result.items.filter(item=>item.subject_type==='BUSINESS_WORKSPACE'&&item.verification_type==='BUSINESS_LICENSE').map(item=>item.subject_id))];
-  const registrations=new Map(await Promise.all(businessIds.map(async workspaceId=>{
-    const registration=await client.rpc('business_logistics_provider_registration',{target_workspace_id:workspaceId});
-    return [workspaceId,registration.error||typeof registration.data!=='boolean'?null:registration.data];
-  })));
-  return {...result,items:result.items.map(item=>({...item,
-    authority_context:byRequest.get(item.id)||null,
-    ...(registrations.has(item.subject_id)?{logistics_registration:registrations.get(item.subject_id)}:{})
-  }))};
+  // The Trust-scoped page resolves business identity and registration in
+  // one read. The separate authority context applies to vehicle proofs.
+  return {...result,items:result.items.map(item=>({...item,authority_context:byRequest.get(item.id)||null}))};
 }
 
 export async function reviewSupabaseVerification(user,id,status,note=''){

@@ -1,4 +1,5 @@
 import {networkTrackingOrigin} from '../../../../src/lib/tracking-sessions/network-origin.js';
+import {supportHistoryPage} from '../api/support.ts';
 import type {AccountSession} from '../session/contract';
 import {hasPersonalTrackingAccount,hasWorkspace,workspaceCapabilities} from './destinations.ts';
 
@@ -10,6 +11,14 @@ const originKeys=['connection','report','route','vehicle','vehicleId'];
 export function customerFleetSelection(id:unknown,view:unknown){
  if(typeof id!=='string'||!customerLinkUuid.test(id)||view!==undefined&&(typeof view!=='string'||!fleetViews.has(view)))return null;
  return {id:id.toLowerCase(),view:typeof view==='string'?view:'signals'};
+}
+
+export function customerFleetRoster(view:unknown,driver:unknown){
+ if(view==='drivers'&&(driver===undefined||typeof driver==='string'&&customerLinkUuid.test(driver))){
+  return {view:'DRIVERS',driver:typeof driver==='string'?driver.toLowerCase():''};
+ }
+ if(driver!==undefined||view!=='devices'&&view!=='trucks')return null;
+ return {view:view==='devices'?'DEVICES':'TRUCKS',driver:''};
 }
 
 export function customerTrackingPage(value:unknown){
@@ -32,7 +41,9 @@ export function customerAppLinkTask(value:unknown){
  if(id!==null)params.set('id',id.toLowerCase());
  if(workspace!==null)params.set('workspace',workspace.toLowerCase());
 
- if(path==='/business-tracking'||path==='/business-shipment'){
+ if(path==='/transporter'){
+  if(!only('handle')||!(/^[a-z0-9][a-z0-9_-]{1,63}$/).test(params.get('handle')||''))return '';
+ }else if(path==='/business-tracking'||path==='/business-shipment'){
   if(!only('id','workspace','page',...originKeys)||(path==='/business-shipment')!==Boolean(id))return '';
   const page=params.get('page');
   if(page!==null&&(!/^\d{1,5}$/.test(page)||Number(page)<1||Number(page)>10000))return '';
@@ -50,10 +61,18 @@ export function customerAppLinkTask(value:unknown){
   const sessionId=params.get('sessionId');
   if(!only('sessionId')||!sessionId||!customerLinkUuid.test(sessionId))return '';
   params.set('sessionId',sessionId.toLowerCase());
- }else if(path==='/shipment-detail'||path==='/support-chat'){
+ }else if(path==='/shipment-detail'){
   if(!id||!only('id'))return '';
+ }else if(path==='/support-chat'){
+  if(!id||!only('id','page')||params.has('page')&&!supportHistoryPage(params.get('page')))return '';
  }else if(path==='/fleet'){
-  if(!only('id','view')||keys.length&&!customerFleetSelection(id,params.get('view')??undefined))return '';
+  if(id){
+   if(!only('id','view')||!customerFleetSelection(id,params.get('view')??undefined))return '';
+  }else if(keys.length){
+   const roster=customerFleetRoster(params.get('view'),params.get('driver')??undefined);
+   if(!only('view','driver')||!roster)return '';
+   if(roster.driver)params.set('driver',roster.driver);
+  }
  }else if(path==='/support'){
   const category=params.get('category');
   if(category==='LOAD_TRACKING'){
@@ -62,7 +81,9 @@ export function customerAppLinkTask(value:unknown){
     ||!customerLinkUuid.test(session??shipment??'')||supportCase!==null&&(!session||!customerLinkUuid.test(supportCase)))return '';
    params.set(session?'trackingSession':'trackingShipment',(session??shipment??'').toLowerCase());
    if(supportCase)params.set('trackingCase',supportCase.toLowerCase());
-  }else if(!only('category')||keys.length&&category!=='GPS_SETUP')return '';
+  }else if(category!==null){
+   if(!only('category')||category!=='GPS_SETUP')return '';
+  }else if(!only('new','page')||params.has('new')&&params.get('new')!=='1'||params.has('page')&&!supportHistoryPage(params.get('page')))return '';
  }else if(!['/shipments','/documents','/practice'].includes(path)||keys.length)return '';
  return path+(params.size?'?'+params:'');
 }
@@ -81,6 +102,7 @@ export function customerAppLinkDestination(session:AccountSession,value:unknown,
  if(session.state!=='ACTIVE')return '';
  const url=new URL(task,'https://loadgistic.com'),path=url.pathname;
  const choose=()=>allowWorkspaceChoice?customerAppLinkHref('/workspaces',task):customerLinkUnavailable;
+ if(path==='/transporter')return task;
  if(path==='/practice'){
   if(!hasWorkspace(session))return customerLinkUnavailable;
   return ['DRIVER','TRANSPORTER'].includes(user.role)&&user.usernameChosen===false?'':task;

@@ -6,7 +6,7 @@ import {supportCategoryName} from '@/lib/support-policy.js';
 import {Text,Localized} from '@/components/localization';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, BadgeCheck, CircleHelp, Headphones, History, MessageCircle, MessagesSquare, PackageSearch, Plus, Satellite, Send, Truck, UserRound } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, CircleHelp, Headphones, History, MessageCircle, MessagesSquare, PackageSearch, Plus, Satellite, Truck, UserRound } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { getOpenMemberSupportConversation, getSupportConversation, getSupportTrackingPreview, listMemberSupportConversations } from '@/lib/support.js';
 import { PageHeader } from '@/components/page-header';
@@ -17,6 +17,7 @@ import { Pagination } from '@/components/pagination';
 import { StatusPill } from '@/components/status-pill';
 import { supportTrackingContextInput,supportTrackingPreview } from '@/lib/support/tracking-context';
 import { memberSupportHref,memberSupportPage } from '@/lib/support-history.js';
+import styles from './member-support.module.css';
 
 const categories=[
   {value:'ACCOUNT',label:'Account',icon:UserRound},
@@ -55,7 +56,7 @@ export default async function MemberSupportPage({searchParams}:{searchParams:Pro
     ? <Link className="button secondary icon-button-label" href={memberSupportHref({page})}><ArrowLeft aria-hidden="true"/><Text message="Support home"/></Link>
     : undefined;
 
-  return <div className="page support-page">
+  return <div className={`page support-page ${styles.member}`}>
     <PageHeader icon={Headphones} title={<Text message="Support"/>} subtitle={viewingHistory?<Text message="Past chat"/>:conversation?<Text message="Your conversation"/>:<Text message="Get help from Loadgistic."/>} action={action}/>
     <Flash error={query.error} success={viewingHistory?undefined:query.success}/>
     {requestedTracking&&!shipment&&<p className="alert error" role="alert"><Text message="This shipment is unavailable. Open Tracking to try again."/></p>}
@@ -66,7 +67,7 @@ export default async function MemberSupportPage({searchParams}:{searchParams:Pro
         <legend><span className="step-number">1</span><Text message="Choose a topic"/></legend>
         <div className="support-category-grid">{categories.map(category=>{const Icon=category.icon;return <label key={category.value}><input type="radio" name="category" value={category.value} defaultChecked={category.value===selectedCategory}/><span><Icon aria-hidden="true"/><strong><Text message={category.label}/></strong></span></label>;})}</div>
       </fieldset>}
-      <div className="form-group"><label htmlFor="support-message">{!shipment&&<span className="step-number">2</span>}<Send aria-hidden="true"/><Text message="What do you need?"/></label><Localized as="textarea" copy={["placeholder"]} id="support-message" name="body" maxLength={2000} rows={5} required placeholder="Describe the problem"/></div>
+      <div className="form-group"><label htmlFor="support-message">{!shipment&&<span className="step-number">2</span>}<Text message="What do you need?"/></label><Localized as="textarea" copy={["placeholder"]} id="support-message" name="body" maxLength={2000} rows={4} required placeholder="Describe the problem"/></div>
     </SupportWriteForm>:<section className="support-member-home">
       {open?<article className="support-active-chat"><div className="support-active-icon"><MessagesSquare aria-hidden="true"/></div><div><span className="meta"><Text message="Active chat"/></span><h2><Text message={supportCategoryName(open.category)}/></h2><p>{open.last_message_preview||<Text message="Waiting for the conversation to begin."/>}</p><small>{open.assigned_agent_name?<><Text message="Assigned to"/> {open.assigned_agent_name}</>:<Text message="Waiting for an available support agent"/>}</small></div><StatusPill status={open.status}/><Link className="button icon-button-label" href={memberSupportHref({conversation:open.id,page})}><MessageCircle aria-hidden="true"/><Text message="Continue chat"/></Link></article>:<article className="support-new-chat-card"><div className="support-active-icon"><Headphones aria-hidden="true"/></div><div><h2><Text message="How can we help?"/></h2><p><Text message="Choose one topic and send one clear message."/></p></div><Link className="button icon-button-label" href={memberSupportHref({start:true,page})}><Plus aria-hidden="true"/><Text message="New chat"/></Link></article>}
       {open?<p className="support-one-chat-note"><MessageCircle aria-hidden="true"/><Text message={shipment?"You already have an active chat. End it to start a separate request for this shipment.":"One active chat at a time. End it when the issue is finished."}/></p>:null}

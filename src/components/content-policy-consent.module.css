@@ -17,3 +17,19 @@
 .dialog :global(.support-terms-links) { flex-wrap: wrap; gap: 10px 20px; }
 .dialog :global(.support-terms-links) a { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 420px) { .dialog { padding: 16px; } }
+
+.retry {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 10px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: .82rem;
+  line-height: 1.35;
+  background: var(--surface);
+}
+.retry :global(.button) { min-height: 44px; max-width: 46%; white-space: normal; }

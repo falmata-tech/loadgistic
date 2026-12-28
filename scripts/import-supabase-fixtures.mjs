@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import {
   applyManagedFixtureMarketPolicy,applyManagedFixtureVehicleCatalog,ensureIndependentVehicleAssignments,
-  managedFixtureSharingPolicies,excludeRetiredGuestFixtureTables,managedFixtureFeaturedSchedule
+  managedFixtureSharingPolicies,excludeRetiredGuestFixtureTables
 } from './fixture-market-policy.mjs';
 import {importableFixtureCapacity} from './fixture-capacity-plans.mjs';
 import {assignFixtureDriverPortraits} from './fixture-driver-portraits.mjs';
@@ -39,8 +39,6 @@ if(!url||!serviceRoleKey)throw new Error('SUPABASE_FIXTURE_CONFIG_MISSING');
 assertLocalAuthorityFixtureTarget(url);
 if(!resetRequested)throw new Error('LOCAL_FIXTURE_RESET_CONFIRMATION_REQUIRED');
 
-const {regionalExpoGroupForDate,regionalExpoWeekForDate}=await import('../src/lib/provider-regions.js');
-const {FEATURED_PROVIDER_DAY,selectFeaturedProviderAccountRows}=await import('../src/lib/featured-trucks.js');
 const {ETHIOPIA_PLACES,getPlaceCoordinate}=await import('../src/lib/ethiopia-places.js');
 const {normalizePlace}=await import('../src/lib/route-matching.js');
 const today=new Intl.DateTimeFormat('en-CA',{
@@ -90,78 +88,7 @@ fixtureTables.vehicles=applyManagedFixtureVehicleCatalog(
 );
 fixtureTables.capacities=applyManagedFixtureMarketPolicy(fixtureTables.capacities||[],fixtureTables.vehicles||[]).map(importableFixtureCapacity);
 
-function buildFeaturedFixtureTables(){
-  const iso=new Date().toISOString();
-  const expo=regionalExpoGroupForDate(today);
-  const theme=FEATURED_PROVIDER_DAY;
-  const organizations=new Map((fixtureTables.organizations||[]).map(row=>[row.id,row]));
-  const profiles=new Map((fixtureTables.provider_profiles||[]).map(row=>[row.id,row]));
-  const ownerByOrganization=new Map((fixtureTables.memberships||[])
-    .filter(row=>row.membership_role==='OWNER').map(row=>[row.organization_id,row.user_id]));
-  const candidates=(fixtureTables.company_pages||[]).filter(page=>Number(page.published)===1
-    &&(String(page.id).startsWith('page-public-fleet-')||String(page.id).startsWith('page-public-owner-')))
-    .map(page=>{
-      const organization=page.organization_id?organizations.get(page.organization_id):null;
-      const profile=page.provider_profile_id?profiles.get(page.provider_profile_id):null;
-      return {
-        organization_id:organization?.id||null,profile_id:profile?.id||null,
-        owner_user_id:organization?ownerByOrganization.get(organization.id):profile?.user_id,
-        name:organization?.name||profile?.business_name||'',base_region_code:page.base_region_code
-      };
-    }).filter(candidate=>candidate.owner_user_id&&candidate.name).sort((first,second)=>first.name.localeCompare(second.name));
-  const candidateByOwner=new Map(candidates.map(candidate=>[candidate.organization_id?`organization:${candidate.organization_id}`:`profile:${candidate.profile_id}`,candidate]));
-  const assignmentByVehicle=new Map((fixtureTables.driver_vehicle_assignments||[]).filter(assignment=>Number(assignment.active)!==0).map(assignment=>[assignment.vehicle_id,assignment]));
-  const eligible=(fixtureTables.vehicles||[]).filter(vehicle=>Number(vehicle.active)!==0&&theme.configurations.includes(vehicle.cargo_configuration))
-    .map(vehicle=>{const owner=candidateByOwner.get(vehicle.organization_id?`organization:${vehicle.organization_id}`:`profile:${vehicle.provider_profile_id}`);const assignment=assignmentByVehicle.get(vehicle.id);return owner&&assignment?{vehicle,owner,assignment}:null;})
-    .filter(Boolean).sort((first,second)=>String(first.vehicle.platform_number||first.vehicle.id).localeCompare(String(second.vehicle.platform_number||second.vehicle.id)));
-  const featured=selectFeaturedProviderAccountRows(eligible,8);
-  if(!featured.length)throw new Error('MANAGED_FIXTURE_FEATURED_CANDIDATES_MISSING');
-  const dayId=`featured-demo-${today}`;
-  const featuredDay={
-    id:dayId,feature_date:today,base_place_ref:`featured:${theme.key}`,base_place_label:theme.label,
-    expo_group_key:theme.key,expo_group_label:theme.label,expo_region_codes:[],
-    public_headline:'Daily Featured Transporters',
-    public_introduction:'Meet the transport accounts in today’s showcase and explore the vehicles they publish.',
-    tiktok_url:null,...managedFixtureFeaturedSchedule(featured.length),
-    manual_schedule_json:[],target_count:featured.length,status:'PUBLISHED',created_by:'user-admin',
-    published_by:'user-admin',created_at:iso,updated_at:iso,published_at:iso
-  };
-  const slots=featured.map((candidate,index)=>({
-    id:`featured-demo-slot-${today}-${index+1}`,day_id:dayId,slot_position:index+1,
-    provider_organization_id:candidate.owner.organization_id,provider_profile_id:candidate.owner.profile_id,
-    vehicle_id:candidate.vehicle.id,driver_user_id:candidate.assignment.driver_user_id,
-    created_by:'user-admin',created_at:iso
-  }));
-  const sponsors=candidates.map(candidate=>({
-    id:candidate.organization_id?`sponsor-organization-${candidate.organization_id}`:`sponsor-profile-${candidate.profile_id}`,
-    sponsor_kind:'TRANSPORTER',provider_organization_id:candidate.organization_id,
-    provider_profile_id:candidate.profile_id,business_name:null,description:null,website_url:null,phone:null,
-    active:1,created_by:'user-admin',updated_by:'user-admin',created_at:iso,updated_at:iso
-  }));
-  const examples=JSON.parse(fs.readFileSync(new URL('../resources/fixtures/industrial-sponsors.json',import.meta.url),'utf8'));
-  const endsOn=new Date(Date.parse(today+'T12:00:00Z')+29*86400000).toISOString().slice(0,10);
-  const week=regionalExpoWeekForDate(today);
-  const placements=examples.flatMap((example,index)=>{
-    const sponsorId='sponsor-demo-'+example.artwork;
-    sponsors.push({id:sponsorId,sponsor_kind:'ADVERTISER',provider_organization_id:null,provider_profile_id:null,
-      business_name:example.name,description:example.description,website_url:example.website,phone:example.phone,
-      active:1,created_by:'user-admin',updated_by:'user-admin',created_at:iso,updated_at:iso});
-    return week.map(group=>({
-      id:`placement-demo-${today}-${group.key}-${example.artwork}`,sponsor_id:sponsorId,artwork_key:example.artwork,
-      expo_group_key:group.key,starts_on:today,ends_on:endsOn,position:index+1,active:1,
-      created_by:'user-admin',updated_by:'user-admin',created_at:iso,updated_at:iso
-    }));
-  });
-  for(const [index,candidate] of candidates.slice(0,3).entries()){
-    placements.push({id:`placement-featured-demo-${today}-${index+1}`,
-      sponsor_id:candidate.organization_id?`sponsor-organization-${candidate.organization_id}`:`sponsor-profile-${candidate.profile_id}`,
-      expo_group_key:expo.key,starts_on:today,ends_on:today,position:index+3,active:1,
-      created_by:'user-admin',updated_by:'user-admin',created_at:iso,updated_at:iso});
-  }
-  return {featured_provider_days:[featuredDay],featured_provider_slots:slots,sponsors,sponsor_placements:placements};
-}
 
-Object.assign(fixtureTables,buildFeaturedFixtureTables());
 const supabase=createClient(url,serviceRoleKey,{auth:{autoRefreshToken:false,persistSession:false}});
 
 const definitions=await readFixtureSchema(url,serviceRoleKey,{requireUsernames:true});
@@ -185,10 +112,6 @@ const plan=[
   ['verification_requests','verification_requests'],
   ['capacities','capacities'],
   ['support_agent_profiles','support_agent_profiles'],
-  ['featured_provider_days','featured_provider_days'],
-  ['featured_provider_slots','featured_provider_slots'],
-  ['sponsors','sponsors'],
-  ['sponsor_placements','sponsor_placements'],
   ['notifications','notifications']
 ].filter(([source,target])=>Array.isArray(fixtureTables[source])&&definitions[target]);
 
@@ -198,8 +121,8 @@ const localResetTables=[
   'partner_relationships','profile_routes','service_areas','capacities','shipments','shipment_events',
   'shipment_interests','business_reviews','proof_files','provider_shipments','provider_shipment_events',
   'shipment_party_grants','email_deliveries','provider_reviews','verification_requests','support_agent_profiles',
-  'support_conversations','support_messages','support_events','featured_provider_days','featured_provider_slots',
-  'provider_sponsorships','sponsors','sponsor_placements','capacity_access_grants','shared_capacity_email_otps',
+  'support_conversations','support_messages','support_events',
+  'capacity_access_grants','shared_capacity_email_otps',
   'provider_tracking_recipients','provider_tracking_email_otps',
   'access_email_deliveries','guest_support_conversations','guest_support_messages','guest_support_attachments',
   'guest_support_events','notifications','audit_logs','vehicle_capacity_sharing',

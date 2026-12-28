@@ -11,11 +11,6 @@ import {BUSINESS_SEARCH_PRIVACY_KM,possibleDistanceRange} from '../location-priv
 import {resolveCapacityFilterPlaces} from '../capacity-filter-places.js';
 import {capacityGeographicMatch} from '../capacity-geographic-match.js';
 import {offerNeedsConfirmation} from '../capacity-offer-decision.js';
-import {buildFeaturedDaySchedule,DEFAULT_FEATURED_SCHEDULE_CONFIG} from '../expo-broadcast.js';
-import {PROVIDER_REGIONS,providerRegionLabel,regionalExpoGroupForDate,regionalExpoWeekForDate} from '../provider-regions.js';
-import {FEATURED_PROVIDER_DAY} from '../featured-trucks.js';
-import {visibleFeaturedProgramme} from '../featured-visible-programme.js';
-import {readFeaturedRows} from '../featured-truck-candidates.js';
 import {capacityUpdatePresentation,distanceBetweenKm} from '../domain.js';
 
 const PLACE_TYPE_ORDER=new Map([
@@ -112,10 +107,6 @@ function publicBoardTime(value){
   return formatWeekdayDate(date,'en-US',{time:true});
 }
 
-function ethiopiaDate(){
-  return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Addis_Ababa',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-}
-
 function encodePublicCursor(row){
   return Buffer.from(JSON.stringify([row.updated_at,row.id]),'utf8').toString('base64url');
 }
@@ -167,16 +158,13 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
     provider_organization_id:filters.providerOrganizationId||null,provider_profile_id:filters.providerProfileId||null};}
   catch{return {items:[],hasMore:false,nextCursor:null,pageSize,filterError:'Map bounds are invalid. Move the map and try again.'};}
   const hasNear=query.near_lat!==null&&query.near_lng!==null;
-  if(options.overview&&query.viewport){
-    const {data,error}=await client.rpc('public_capacity_clusters',{query});
-    if(error)throw new Error('SUPABASE_PUBLIC_CAPACITY_FAILED',{cause:error});
-    return {items:[],clusters:(data||[]).map(row=>row.payload||row),nextCursor:null,hasMore:false,pageSize};
-  }
+  // Cluster the same bounded guest roster on the client. A separate aggregate
+  // over all market records would reveal unrelated vehicles through counts.
   const rows=[];
   const ownerEvidence=new Map();
   let scanCursor=cursor,scanComplete=false,scanPages=0;
   while(rows.length<=pageSize&&!scanComplete&&scanPages<25){
-    const {data,error}=await client.rpc('public_capacity_page',{
+    const {data,error}=await client.rpc('demo_dispatch_page',{
       query,cursor_updated_at:scanCursor?.updatedAt||null,cursor_id:scanCursor?.id||null,requested_page_size:pageSize
     });
     if(error)throw new Error('SUPABASE_PUBLIC_CAPACITY_FAILED',{cause:error});
@@ -405,25 +393,25 @@ function seededTransporterPortraitUrl(filename){
   return /^[a-z0-9-]+\.png$/.test(value)?`/marketing/transporters/${value}`:null;
 }
 
-async function findPublicProviderOwner(client,handle){
+export async function findPublicProviderOwner(client,handle,viewerId){
   const normalized=String(handle||'').trim().toLowerCase();
   if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(normalized))return null;
-  const result=await client.rpc('resolve_public_provider_handle',{requested_handle:normalized});
+  const result=await client.rpc('directory_provider_handle',{requested_handle:normalized,viewer_id:viewerId??null});
   if(result.error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED',{cause:result.error});
   const owner=result.data;
-  if(!owner||!['ORGANIZATION','PROVIDER_PROFILE'].includes(owner.kind))return null;
+  if(!owner||!['ORGANIZATION','PROVIDER_PROFILE'].includes(owner.kind)||typeof owner.example!=='boolean'||(!viewerId&&!owner.example))return null;
   const company=owner.kind==='ORGANIZATION';
   const query=company?client.from('organizations').select('id,name,handle,city,type').eq('type','TRANSPORT_COMPANY')
     :client.from('provider_profiles').select('id,user_id,handle');
   const {data,error}=await query.eq('id',owner.id).eq('public_visibility','PUBLIC').eq('content_hidden',false).eq('review_workspace',false).maybeSingle();
   if(error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED',{cause:error});
   if(!data||data.handle!==owner.handle)return null;
-  return {kind:owner.kind,id:owner.id,organization:company?data:null,profile:company?null:data};
+  return {kind:owner.kind,id:owner.id,example:owner.example,organization:company?data:null,profile:company?null:data};
 }
 
-export async function getSupabasePublicProviderProfileImage(handle){
+export async function getSupabasePublicProviderProfileImage(handle,viewerId=null){
   const client=createSupabaseAdminClient();
-  const owner=await findPublicProviderOwner(client,handle);
+  const owner=await findPublicProviderOwner(client,handle,viewerId);
   if(!owner)return null;
   const ownerColumn=owner.kind==='ORGANIZATION'?'organization_id':'provider_profile_id';
   const {data,error}=await client.from('company_pages')
@@ -435,19 +423,15 @@ export async function getSupabasePublicProviderProfileImage(handle){
 
 export async function getSupabasePublicProvider(handle,options={}){
   const client=createSupabaseAdminClient();
-  const owner=await findPublicProviderOwner(client,handle);
+  const owner=await findPublicProviderOwner(client,handle,options.viewerId);
   if(!owner)return null;
   const reviewOwner=owner.kind==='ORGANIZATION'
     ?{requested_organization_id:owner.id,requested_provider_profile_id:null}
     :{requested_organization_id:null,requested_provider_profile_id:owner.id};
-  const [pageResult,vehicleResult,reviewSummaryResult,ownerEvidence,providerVerificationResult]=await Promise.all([
+  const [pageResult,vehicleResult,reviewSummaryResult,providerVerificationResult]=await Promise.all([
     client.rpc('public_provider_page_details',reviewOwner),
     loadPublicProviderFleet(client,owner,options.truckPage),
     client.rpc('public_provider_review_summary',reviewOwner),
-    capacityOwnerEvidence(client,[{
-      provider_organization_id:reviewOwner.requested_organization_id,
-      provider_profile_id:reviewOwner.requested_provider_profile_id
-    }]),
     client.from('verification_requests').select('subject_type,subject_id,verification_type,reviewed_at,expires_on,related_vehicle_id')
       .eq('subject_type',owner.kind).eq('subject_id',owner.id).eq('status','APPROVED')
       .order('reviewed_at',{ascending:false,nullsFirst:false})
@@ -472,7 +456,7 @@ export async function getSupabasePublicProvider(handle,options={}){
   if(secondaryError)throw new Error('SUPABASE_PUBLIC_PROVIDER_DETAIL_FAILED',{cause:secondaryError});
   const vehicleDocuments=vehicleDocumentResult.data||[],authorizations=authorizationDocumentResult.data||[];
   const providerKind=transporterKind(page.operating_model)||(owner.kind==='ORGANIZATION'?'FLEET_TRANSPORTER':'SELF_MANAGED_DRIVER');
-  const accountIsDemo=ownerEvidence.get(owner.id)?.accountIsDemo===true;
+  const accountIsDemo=owner.example;
   const trucks=vehicles.map(vehicle=>{
     const personalOwner=owner.kind==='PROVIDER_PROFILE'&&owner.profile.user_id===vehicle.assigned_driver_id;
     const currentPairings=authorizations.filter(doc=>doc.related_vehicle_id===vehicle.id&&
@@ -502,212 +486,4 @@ export async function getSupabasePublicProvider(handle,options={}){
     regular_service:null,
     verification_badges:providerBadges,review_count:Number(reviewSummary.review_count||0),
     average_rating:reviewSummary.average_rating==null?null:Number(reviewSummary.average_rating)};
-}
-
-function featuredScheduleValue(value,fallback){
-  if(value&&typeof value==='object')return value;
-  try{return JSON.parse(String(value||''));}catch{return fallback;}
-}
-
-function featuredSchedule(day,featureDate,keys,keyAliases){
-  const mode=String(day?.schedule_mode||'AUTO').toUpperCase();
-  const config=featuredScheduleValue(day?.schedule_config_json,{});
-  let manualSchedule=featuredScheduleValue(day?.manual_schedule_json,[]);
-  if(mode==='MANUAL'){
-    const allowed=new Set(keys);
-    manualSchedule=(Array.isArray(manualSchedule)?manualSchedule:[]).map(item=>({
-      ...item,providerKey:keyAliases.get(String(item?.providerKey||''))||String(item?.providerKey||'')
-    })).filter(item=>allowed.has(item.providerKey));
-  }
-  try{return buildFeaturedDaySchedule(featureDate,keys,{mode,config,manualSchedule,allowLegacyWindow:true});}
-  catch(error){
-    if(mode==='MANUAL')return buildFeaturedDaySchedule(featureDate,keys,{mode:'AUTO',config,allowLegacyWindow:true});
-    throw error;
-  }
-}
-
-function assignFeaturedSponsors(schedule,sponsors,hiddenPositions=new Set()){
-  const placements=sponsors.filter(sponsor=>sponsor.name);
-  let index=0;
-  return {...schedule,entries:schedule.entries.map(entry=>{
-    if(entry.type!=='PROGRAMME_BREAK'||!placements.length)return entry;
-    const sponsor=placements[index%placements.length];index+=1;
-    if(hiddenPositions.has(sponsor.sponsor_position))return entry;
-    const name=sponsor.name;
-    return {...entry,sponsor_name:name,label:`Sponsor · ${name}`};
-  })};
-}
-
-function featuredPortraitUrl(candidate){
-  return candidate.has_profile_image
-    ?`/api/public/providers/${encodeURIComponent(candidate.handle)}/image?v=${encodeURIComponent(candidate.profile_image_updated_at||'1')}`
-    :seededTransporterPortraitUrl(candidate.profile_image_preset);
-}
-
-function decorateFeaturedCandidate(candidate){
-  return {...candidate,services:'',regular_signal:null,profile_image_url:featuredPortraitUrl(candidate),base_region:providerRegionLabel(candidate.base_region_code),
-    provider_kind_label:transporterKindLabel(candidate.provider_kind),
-    corridors:[]};
-}
-
-export async function getSupabaseDailyFeaturedProviders(date=ethiopiaDate()){
-  const featureDate=String(date||'');
-  const expo=regionalExpoGroupForDate(featureDate);
-  const client=createSupabaseAdminClient();
-  const [dayResult,candidateRows]=await Promise.all([
-    client.from('featured_provider_days').select('id,feature_date,expo_group_key,public_headline,public_introduction,tiktok_url,schedule_mode,schedule_config_json,manual_schedule_json,status')
-      .eq('feature_date',featureDate).eq('status','PUBLISHED').maybeSingle(),
-    readFeaturedRows(()=>client.rpc('public_featured_provider_candidates',{requested_region_codes:expo.regionCodes}),
-      'SUPABASE_PUBLIC_FEATURED_FAILED')
-  ]);
-  if(dayResult.error)throw new Error('SUPABASE_PUBLIC_FEATURED_FAILED',{cause:dayResult.error});
-  const day=dayResult.data;
-  const empty=()=>({feature_date:featureDate,base_place:expo.title,expo_group:expo,week:regionalExpoWeekForDate(featureDate),
-    headline:'Daily Featured Transporters',introduction:`Today’s ${expo.title} transporter roster is being prepared.`,
-    tiktok_url:null,broadcast_start_time:DEFAULT_FEATURED_SCHEDULE_CONFIG.dayStart,
-    broadcast_end_time:DEFAULT_FEATURED_SCHEDULE_CONFIG.dayEnd,schedule:buildFeaturedDaySchedule(featureDate,0),
-    walkthroughs:[],sponsored_providers:[],providers:[],published:false});
-  if(!day||day.expo_group_key!==expo.key)return empty();
-  const candidates=candidateRows.map(row=>decorateFeaturedCandidate(row.payload||row));
-  const candidateByKey=new Map(candidates.map(candidate=>[
-    candidate.provider_organization_id?`organization:${candidate.provider_organization_id}`:`profile:${candidate.provider_profile_id}`,candidate
-  ]));
-  const {data:slots,error:slotError}=await client.from('featured_provider_slots')
-    .select('slot_position,provider_organization_id,provider_profile_id').eq('day_id',day.id).order('slot_position');
-  if(slotError)throw new Error('SUPABASE_PUBLIC_FEATURED_SLOTS_FAILED',{cause:slotError});
-  const providers=[];const providerKeys=[];const aliases=new Map();
-  for(const slot of slots||[]){
-    const key=slot.provider_organization_id?`organization:${slot.provider_organization_id}`:`profile:${slot.provider_profile_id}`;
-    const candidate=candidateByKey.get(key);
-    if(!candidate?.eligible)continue;
-    const {provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,eligible:unusedEligibility,
-      base_region_code:unusedRegion,has_profile_image:unusedImage,profile_image_preset:unusedPreset,
-      profile_image_updated_at:unusedImageUpdated,regular_signal:unusedSignal,...safe}=candidate;
-    providers.push({...safe,position:slot.slot_position});providerKeys.push(candidate.handle);aliases.set(key,candidate.handle);
-  }
-  const {data:placements,error:placementError}=await client.from('sponsor_placements')
-    .select('sponsor_id,position').eq('expo_group_key',expo.key).eq('active',true)
-    .lte('starts_on',featureDate).gte('ends_on',featureDate).order('position').limit(5);
-  if(placementError)throw new Error('SUPABASE_PUBLIC_SPONSORS_FAILED',{cause:placementError});
-  const sponsorIds=(placements||[]).map(placement=>placement.sponsor_id);
-  const sponsorResult=sponsorIds.length?await client.from('sponsors')
-    .select('id,sponsor_kind,provider_organization_id,provider_profile_id,business_name,description,website_url,phone')
-    .in('id',sponsorIds).eq('active',true):{data:[],error:null};
-  if(sponsorResult.error)throw new Error('SUPABASE_PUBLIC_SPONSORS_FAILED',{cause:sponsorResult.error});
-  const sponsorById=new Map((sponsorResult.data||[]).map(sponsor=>[sponsor.id,sponsor]));
-  const sponsoredProviders=[];
-  for(const placement of placements||[]){
-    const sponsor=sponsorById.get(placement.sponsor_id);if(!sponsor)continue;
-    if(sponsor.sponsor_kind==='ADVERTISER'){
-      sponsoredProviders.push({sponsor_kind:'ADVERTISER',name:sponsor.business_name,description:sponsor.description,
-        website_url:sponsor.website_url||null,phone:sponsor.phone||null,sponsor_position:placement.position,sponsored:true});
-      continue;
-    }
-    const key=sponsor.provider_organization_id?`organization:${sponsor.provider_organization_id}`:`profile:${sponsor.provider_profile_id}`;
-    const candidate=candidateByKey.get(key);if(!candidate?.eligible)continue;
-    const {provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,eligible:unusedEligibility,
-      base_region_code:unusedRegion,has_profile_image:unusedImage,profile_image_preset:unusedPreset,
-      profile_image_updated_at:unusedImageUpdated,regular_signal:unusedSignal,...safe}=candidate;
-    sponsoredProviders.push({...safe,sponsor_kind:'TRANSPORTER',sponsor_position:placement.position,sponsored:true});
-  }
-  const schedule=assignFeaturedSponsors(featuredSchedule(day,featureDate,providerKeys,aliases),sponsoredProviders);
-  return {feature_date:featureDate,base_place:expo.title,expo_group:expo,week:regionalExpoWeekForDate(featureDate),
-    headline:day.public_headline||'Daily Featured Transporters',
-    introduction:day.public_introduction||'Meet the transport accounts in today’s showcase.',
-    tiktok_url:day.tiktok_url,broadcast_start_time:schedule.config.dayStart,broadcast_end_time:schedule.config.dayEnd,
-    schedule,walkthroughs:schedule.walkthroughs,sponsored_providers:sponsoredProviders,providers,published:true};
-}
-
-function featuredProviderKey(row){
-  return row.provider_organization_id?`organization:${row.provider_organization_id}`:`profile:${row.provider_profile_id}`;
-}
-
-async function exampleFeaturedProviderKeys(client,rows,providerByKey){
-  const keys=[...new Set(rows.map(featuredProviderKey))];
-  const checks=await Promise.all(keys.map(async key=>{
-    const provider=providerByKey.get(key);
-    if(!provider?.eligible)return null;
-    const {data,error}=await client.rpc('capacity_example_account',{
-      owner_org:provider.provider_organization_id||null,owner_profile:provider.provider_profile_id||null
-    });
-    if(error||typeof data!=='boolean')throw new Error('SUPABASE_PUBLIC_FEATURED_FAILED',{cause:error});
-    return data?key:null;
-  }));
-  return new Set(checks.filter(Boolean));
-}
-
-async function featuredExampleMapHref(candidate){
-  // Only advertise the link when its actual public destination includes a vehicle.
-  try{
-    const {items}=await listSupabasePublicCapacityCursor({provider:candidate.handle});
-    return items.some(item=>item.provider_handle===candidate.handle)
-      ?`/?view=example&provider=${encodeURIComponent(candidate.handle)}`:null;
-  }catch{return null;}
-}
-
-export async function getSupabaseDailyFeaturedTrucks(date=ethiopiaDate(),{hideExamples=false}={}){
-  const featureDate=String(date||'');const theme=FEATURED_PROVIDER_DAY;const sponsorGroup=regionalExpoGroupForDate(featureDate);
-  const client=createSupabaseAdminClient();
-  const [dayResult,{data:placements,error:placementError}]=await Promise.all([
-    client.from('featured_provider_days').select('id,feature_date,expo_group_key,public_headline,public_introduction,tiktok_url,tiktok_broadcast_status,schedule_mode,schedule_config_json,manual_schedule_json,target_count,status').eq('feature_date',featureDate).eq('status','PUBLISHED').maybeSingle(),
-    client.from('sponsor_placements').select('sponsor_id,position,artwork_key').eq('expo_group_key',sponsorGroup.key).eq('active',true).lte('starts_on',featureDate).gte('ends_on',featureDate).order('position').limit(5)
-  ]);
-  if(dayResult.error)throw new Error('SUPABASE_PUBLIC_FEATURED_FAILED',{cause:dayResult.error});
-  if(placementError)throw new Error('SUPABASE_PUBLIC_SPONSORS_FAILED',{cause:placementError});
-  const day=dayResult.data,sponsorIds=(placements||[]).map(item=>item.sponsor_id);
-  const [sponsorResult,slotsResult]=await Promise.all([
-    sponsorIds.length?client.from('sponsors').select('id,sponsor_kind,provider_organization_id,provider_profile_id,business_name,description,website_url,phone').in('id',sponsorIds).eq('active',true):{data:[],error:null},
-    day?client.from('featured_provider_slots').select('slot_position,provider_organization_id,provider_profile_id,vehicle_id,driver_user_id').eq('day_id',day.id).order('slot_position'):{data:[],error:null}
-  ]);
-  if(sponsorResult.error)throw new Error('SUPABASE_PUBLIC_SPONSORS_FAILED',{cause:sponsorResult.error});
-  if(slotsResult.error)throw new Error('SUPABASE_PUBLIC_FEATURED_SLOTS_FAILED',{cause:slotsResult.error});
-  const slots=slotsResult.data||[];
-  const sponsors=sponsorResult.data||[],transporterSponsors=sponsors.filter(sponsor=>sponsor.sponsor_kind==='TRANSPORTER');
-  const sponsorById=new Map(sponsors.map(sponsor=>[sponsor.id,sponsor]));const sponsoredProviders=[];
-  const providerRows=slots.length||transporterSponsors.length
-    ?await readFeaturedRows(()=>client.rpc('public_featured_provider_candidates',{requested_region_codes:PROVIDER_REGIONS.map(region=>region.code)}),
-      'SUPABASE_PUBLIC_FEATURED_FAILED')
-    :[];
-  const providers=providerRows.map(row=>decorateFeaturedCandidate(row.payload||row));
-  const providerByKey=new Map(providers.map(provider=>[featuredProviderKey(provider),provider]));
-  const exampleScope=hideExamples?[...slots,...transporterSponsors]:slots;
-  const exampleKeys=await exampleFeaturedProviderKeys(client,exampleScope,providerByKey);
-  const hiddenKeys=hideExamples?exampleKeys:new Set();
-  const exampleMaps=new Map(hideExamples?[]:await Promise.all([...exampleKeys].map(async key=>[
-    key,await featuredExampleMapHref(providerByKey.get(key))
-  ])));
-  const hiddenSponsorPositions=new Set();
-  for(const placement of placements||[]){const sponsor=sponsorById.get(placement.sponsor_id);if(!sponsor)continue;if(sponsor.sponsor_kind==='ADVERTISER'){sponsoredProviders.push({sponsor_kind:'ADVERTISER',name:sponsor.business_name,description:sponsor.description,profile_image_url:['machining','motors'].includes(placement.artwork_key)?`/marketing/sponsors/${placement.artwork_key}.webp`:null,website_url:sponsor.website_url||null,phone:sponsor.phone||null,sponsor_position:placement.position,sponsored:true});continue;}
-    const key=featuredProviderKey(sponsor);const provider=providerByKey.get(key);if(!provider?.eligible)continue;
-    if(hiddenKeys.has(key))hiddenSponsorPositions.add(placement.position);
-    const {provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,eligible:unusedEligibility,base_region_code:unusedRegion,has_profile_image:unusedImage,profile_image_preset:unusedPreset,profile_image_updated_at:unusedUpdated,regular_signal:unusedSignal,active_capacity_count:unusedCapacity,...safe}=provider;
-    sponsoredProviders.push({...safe,sponsor_kind:'TRANSPORTER',sponsor_position:placement.position,sponsored:true});
-  }
-  const visibleSponsors=sponsoredProviders.filter(sponsor=>!hiddenSponsorPositions.has(sponsor.sponsor_position));
-  const empty=()=>({feature_date:featureDate,base_place:theme.label,expo_group:theme,week:[],theme,
-    headline:'Daily Featured Transporters',introduction:'Meet the transport accounts in today’s showcase.',tiktok_url:null,
-    broadcast_start_time:DEFAULT_FEATURED_SCHEDULE_CONFIG.dayStart,broadcast_end_time:DEFAULT_FEATURED_SCHEDULE_CONFIG.dayEnd,tiktok_broadcast_status:'NOT_SCHEDULED',schedule:buildFeaturedDaySchedule(featureDate,0),walkthroughs:[],sponsored_providers:visibleSponsors,providers:[],published:false});
-  if(!day)return empty();
-  const featured=[];const providerKeys=[];const aliases=new Map();const seen=new Set();
-  for(const slot of slots){
-    const key=featuredProviderKey(slot);
-    const candidate=providerByKey.get(key);
-    if(!candidate?.eligible||seen.has(key))continue;
-    seen.add(key);
-    const {provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,eligible:unusedEligibility,
-      base_region_code:unusedRegion,has_profile_image:unusedImage,profile_image_preset:unusedPreset,
-      profile_image_updated_at:unusedUpdated,regular_signal:unusedSignal,active_capacity_count:unusedCapacity,...safe}=candidate;
-    const mapHref=exampleMaps.get(key)||null;
-    featured.push({...safe,provider_key:key,truck_key:key,
-      public_capacity_available:Boolean(mapHref),map_href:mapHref,
-      position:slot.slot_position});
-    providerKeys.push(key);aliases.set(`vehicle:${slot.vehicle_id}`,key);aliases.set(key,key);
-  }
-  const publishedSchedule=assignFeaturedSponsors(featuredSchedule(day,featureDate,providerKeys,aliases),sponsoredProviders,hiddenSponsorPositions);
-  const visibleProviders=featured.filter(provider=>!hiddenKeys.has(provider.provider_key));
-  const schedule=hiddenKeys.size?visibleFeaturedProgramme(publishedSchedule,visibleProviders.map(provider=>provider.provider_key),visibleSponsors,featureDate):publishedSchedule;
-  return {feature_date:featureDate,base_place:theme.label,expo_group:theme,week:[],theme,
-    headline:day.public_headline||'Daily Featured Transporters',
-    introduction:day.public_introduction||'Meet the transport accounts in today’s showcase.',
-    tiktok_url:day.tiktok_url,tiktok_broadcast_status:day.tiktok_broadcast_status||'NOT_SCHEDULED',broadcast_start_time:schedule.config.dayStart,broadcast_end_time:schedule.config.dayEnd,schedule,walkthroughs:schedule.walkthroughs,sponsored_providers:visibleSponsors,providers:visibleProviders,published:true};
 }

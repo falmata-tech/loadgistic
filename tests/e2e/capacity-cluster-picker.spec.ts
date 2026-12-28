@@ -11,7 +11,7 @@ test('public entry keeps ordinary vehicle markers round with compact location ba
  await expectGeographicCallout(page.locator('.capacity-map-cluster').first());
  const readMarkers=()=>page.evaluate(()=>{
   return [...document.querySelectorAll<HTMLElement>('.capacity-truck-map-marker:not(.selected) .vehicle-marker-image')].flatMap(frame=>{
-   const badge=frame.querySelector<HTMLElement>(':scope > [title]');
+   const badge=frame.querySelector<HTMLElement>(':scope > .capacity-marker-source[data-source]');
    const icon=badge?.querySelector('svg');
    const picture=frame.querySelector('.vehicle-marker-content');
    if(!icon||!badge||!picture||!frame.offsetWidth)return [];
@@ -34,10 +34,11 @@ test('public entry keeps ordinary vehicle markers round with compact location ba
   await expect.poll(async()=>(await readMarkers()).length,{timeout:30_000}).toBeGreaterThan(0);
   const markers=await readMarkers();
   expect(markers.length).toBeGreaterThan(0);
+  const phone=await page.evaluate(()=>matchMedia('(max-width:760px)').matches);
   for(const marker of markers){
    expect(marker).toEqual({
     roundFrame:true,roundPicture:true,badgePosition:'absolute',
-    badgeSize:[22,22],iconSize:[14,14],intrinsicIconSize:['14','14'],percentageAttached:true,
+    badgeSize:phone?[18,18]:[22,22],iconSize:phone?[12,12]:[14,14],intrinsicIconSize:['14','14'],percentageAttached:true,
    });
   }
   await page.screenshot({path:info.outputPath(name+'.png'),scale:'css'});
@@ -51,14 +52,14 @@ test('public entry keeps ordinary vehicle markers round with compact location ba
  await check('ordinary-capacity-markers-after-zoom');
 });
 
-test('two colocated vehicles immediately offer a picker with ordinary vehicle details',async({page}:{page:any},info:any)=>{
+test('colocated vehicles separate without a duplicate count or automatic picker',async({page}:{page:any},info:any)=>{
  test.setTimeout(90_000);
  const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
  expect(response.status()).toBe(200);
  const result=await response.json();
  const original=result.items?.find((item:{location_lat:number|null;location_lng:number|null})=>item.location_lat!=null&&item.location_lng!=null);
  expect(original,'The local demo must contain one located vehicle').toBeTruthy();
- const names=['Synthetic overlap one','Synthetic overlap two'];
+ const names=['Synthetic overlap one','Synthetic overlap two','Synthetic overlap three'];
  const ids=names.map(()=>randomUUID());
  let anchor:{lat:number;lng:number}|null=null;
  let releaseSynthetic:()=>void=()=>{};
@@ -69,7 +70,7 @@ test('two colocated vehicles immediately offer a picker with ordinary vehicle de
   if(!anchor){
    anchor={lat:(bounds[1]+bounds[3])/2,lng:(bounds[0]+bounds[2])/2};
   }
-  // Give both colocated vehicles a matching local plan. A seeded route on
+  // Give all colocated vehicles a matching local plan. A seeded route on
   // the other side of the map would change the selected vehicle's camera.
   const {lat,lng}=anchor;
   const routePoints=[{label:'Test route origin',lat,lng},{label:'Test route destination',lat:lat+.005,lng:lng+.005}];
@@ -108,26 +109,40 @@ test('two colocated vehicles immediately offer a picker with ordinary vehicle de
  const clusterColor=await cluster.evaluate((node:Element)=>getComputedStyle(node).backgroundColor);
  await cluster.focus();
  await page.keyboard.press('Space');
- await expect(picker).toBeVisible();
+ const split=page.locator('.capacity-truck-map-marker:has([data-capacity-member])');
+ const list=page.locator('[data-cluster-list]');
+ await expect(split).toHaveCount(names.length);
+ await expect(cluster).toHaveCount(0);
+ await expect(picker).toHaveCount(0);
+ await expect(list).toBeVisible();
  expect(await zoomIn.getAttribute('aria-disabled')).toBe(originalZoomEnabled);
- if(info.project.name==='mobile-chromium'){
-  await expect(picker.getByRole('button',{name:/Synthetic overlap/})).toHaveCount(0);
-  await picker.getByRole('button',{name:'View list',exact:true}).tap();
- }
- await expect(picker.getByRole('button',{name:/Synthetic overlap/})).toHaveCount(2);
- await page.screenshot({path:info.outputPath('coincident-truck-picker.png'),scale:'css'});
- await picker.getByRole('button',{name:/Synthetic overlap one/}).click();
+ for(const pin of await split.all())await pin.click({trial:true});
+ await page.mouse.move(0,0);
+ if(info.project.name==='mobile-chromium')await expect(page.locator('.capacity-marker-tooltip:visible')).toHaveCount(0);
+ await page.screenshot({path:info.outputPath('separated-vehicle-markers.png'),scale:'css'});
+ await split.and(page.locator('[aria-label*="Synthetic overlap one"]')).click();
  await expect(page.locator('.capacity-truck-map-marker.selected[aria-label*="Synthetic overlap one"]')).toBeVisible();
  await expect(page.locator('.capacity-truck-map-marker.selected .vehicle-marker-image')).toHaveCSS('background-color',clusterColor);
- await page.locator('.capacity-truck-exit').click();
+ await page.getByRole('button',{name:'Back to map',exact:true}).click();
  await expect(cluster).toBeVisible();
- await expect(cluster.locator('span').first()).toHaveText('2');
+ await expect(cluster.locator('span').first()).toHaveText('3');
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0);
  await expect(picker).toHaveCount(0);
  if(info.project.name==='mobile-chromium')await cluster.tap();else await cluster.click();
- await expect(picker).toBeVisible();
+ await expect(split).toHaveCount(3);
+ await list.click();
+ await expect(picker.getByRole('button',{name:/Synthetic overlap/})).toHaveCount(3);
  await page.keyboard.press('Escape');
  await expect(picker).toHaveCount(0);
+ await expect(split).toHaveCount(3);
+ await page.keyboard.press('Escape');
+ await expect(cluster).toBeVisible();
+ await expect(split).toHaveCount(0);
+ await cluster.click();
+ await expect(split).toHaveCount(3);
+ await zoomIn.click();
+ await expect(split).toHaveCount(0);
+ await expect(cluster).toBeVisible();
 });
 
 for(const shortViewport of [false,true])test(`a larger colocated group keeps a bounded, selectable fallback${shortViewport?' in a short viewport':' on phone and desktop'}`,async({page}:{page:any},info:any)=>{
@@ -140,7 +155,7 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
  const result=await response.json();
  const original=result.items?.find((item:{location_lat:number|null;location_lng:number|null})=>item.location_lat!=null&&item.location_lng!=null);
  expect(original,'The local demo must contain one located vehicle').toBeTruthy();
- const groupSize=phone&&!shortViewport?12:5;
+ const groupSize=12;
  const ids=Array.from({length:groupSize},()=>randomUUID());
  let anchor:{lat:number;lng:number}|null=null;
  await page.route('**/api/public/capacity?**',(route:any)=>{
@@ -177,6 +192,7 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
   await picker.getByRole('button',{name:'View list',exact:true}).tap();
  }
  await expect(options).toHaveCount(groupSize);
+ if(phone)await expect(page.locator('.public-map-canvas .leaflet-control-zoom')).toBeHidden();
  await expect(page.locator('.public-map-legend')).toBeHidden();
  await expect.poll(async()=>{const box=await picker.boundingBox(),filter=await page.locator('.capacity-filter-trigger').boundingBox();return box&&filter?box.y-filter.y-filter.height:-1000;},{timeout:10000}).toBeGreaterThanOrEqual(-1);
  await expect.poll(async()=>{
@@ -196,5 +212,6 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
  await page.screenshot({path:info.outputPath(`large-group-${viewport.width}.png`),scale:'css'});
  if(compactCamera!==undefined)expect(await pane.evaluate((el:HTMLElement)=>el.style.transform)).toBe(compactCamera);
  await options.last().click();
+ if(phone)await expect(page.locator('.public-map-canvas .leaflet-control-zoom')).toBeVisible();
  await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
 });

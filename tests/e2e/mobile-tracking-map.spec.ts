@@ -90,8 +90,37 @@ test('Expo provider Tracking separates current status, route map, update, and ve
   expect(bindingRequests).toBe(0);
   await page.locator('.maplibregl-canvas:visible').evaluate(node=>node.setAttribute('data-task-map','same-record'));
   await page.screenshot({path:info.outputPath('native-provider-overview.png')});
+  // A customer link issued by the registered owner is the prerequisite.
+  // The fleet manager can end it but cannot issue one on the owner's behalf.
+  await issueNativeTrackingLink(page,data.email,data.shipment);
+  let commands=0;
+  page.on('request',request=>{
+   if(request.method()==='POST'&&new URL(request.url()).pathname==='/api/tracking/customer-access')commands++;
+  });
+  const endAccess=page.getByRole('button',{name:'End customer access',exact:true});
+  await expect(endAccess).toHaveCount(0);
   await page.getByRole('button',{name:'Shipment details',exact:true}).click();
   await expect(page.getByRole('button',{name:'Tracking update',exact:true})).toHaveCount(0);
+  await expect(endAccess).toBeEnabled();await endAccess.click();
+  const confirmation=page.getByTestId('action-confirmation');
+  await expect(confirmation.getByText('End customer access?',{exact:true})).toBeVisible();
+  await expect(confirmation).toContainText('The tracking agreement and team access stay in place.');
+  await confirmation.evaluate(async element=>{
+   for(let node:Element|null=element;node;node=node.parentElement){
+    await Promise.allSettled(node.getAnimations().map(animation=>animation.finished));
+   }
+  });
+  await page.screenshot({path:info.outputPath('native-customer-access-confirmation.png'),scale:'css'});
+  await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(confirmation).toHaveCount(0);expect(commands).toBe(0);
+  await expect(endAccess).toBeEnabled();await endAccess.click();
+  const cutoff=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/customer-access'&&response.request().method()==='POST',{timeout:20000});
+  await confirmation.getByRole('button',{name:'End customer access',exact:true}).click();
+  const response=await cutoff;
+  expect(response.request().postDataJSON()).toEqual({shipmentId:data.shipment});expect(response.status()).toBe(200);
+  await expect(page.getByText('Customer access ended',{exact:true})).toBeVisible();
+  await expect(endAccess).toHaveCount(0);expect(commands).toBe(1);
+  await expect(page.getByRole('button',{name:'Create customer link',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Shipment owner',exact:true}).click();
   await expect(page.getByText(data.email,{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Shipment details',exact:true}).click();
@@ -170,6 +199,13 @@ test('Expo phone link shows only the reported radius; private proof requires the
   await page.getByRole('button',{name:'Overview',exact:true}).click();
   await page.getByRole('button',{name:'Customer links',exact:true}).click();
   await expect(page.getByRole('radio',{name:'14 days',exact:true})).toHaveAttribute('aria-checked','true');
+  const endCustomer=page.getByRole('button',{name:'End customer access',exact:true});
+  await expect(endCustomer).toBeEnabled();await endCustomer.click();
+  const cutoff=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/customer-access'&&response.request().method()==='POST',{timeout:20000});
+  await page.getByTestId('action-confirmation').getByRole('button',{name:'End customer access',exact:true}).click();
+  expect((await cutoff).status()).toBe(200);
+  await expect(page.getByText('Customer access ended',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Create customer link',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Overview',exact:true}).click();
   await page.getByRole('button',{name:'Shipment progress',exact:true}).click();
   const proofAction=page.getByRole('button',{name:'Open proof',exact:true});await expect(proofAction).toBeVisible();

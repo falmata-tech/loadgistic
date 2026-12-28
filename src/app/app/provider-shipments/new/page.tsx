@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/page-header';
 import { ProviderShipmentForm } from '@/components/provider-shipment-form';
 import {FleetSetupEmpty} from '@/components/fleet-setup-empty';
 import {providerWorkspaceCapabilities} from '@/lib/provider-workspace.js';
+import styles from '../history.module.css';
 
 export default async function NewProviderShipmentPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const user=await requireUser();
@@ -24,5 +25,5 @@ export default async function NewProviderShipmentPage({searchParams}:{searchPara
   const invalidSelection=Boolean(query.vehicleId&&!initialVehicleId);
   const returnTo=fleetReturnPath(query.returnTo,'');
   const capabilities=providerWorkspaceCapabilities(user);
-  return <div className="page"><PageHeader icon={ClipboardPlus} title={<Text message="Start Tracking"/>} subtitle={<Text message="Share tracking for an agreed shipment."/>} action={<Link className="button secondary" href={returnTo||"/app/provider-shipments"}><ArrowLeft aria-hidden="true"/><Text message={returnTo?"Manage vehicles":"Tracking"}/></Link>}/>{invalidSelection?<p role="alert" className="alert error"><Text message="This vehicle is no longer available for Tracking."/></p>:vehicles.length?<ProviderShipmentForm vehicles={vehicles} initialVehicleId={initialVehicleId} returnTo={returnTo} lockVehicleSelection={!capabilities.canManageFleet}/>:<FleetSetupEmpty companyDriver={user.driver_kind==='COMPANY'} fleetOwner={capabilities.canManageFleet}/>}</div>;
+  return <div className={`page ${styles.history}`}><PageHeader icon={ClipboardPlus} title={<Text message="Start Tracking"/>} action={<Link className="button secondary" href={returnTo||"/app/provider-shipments"}><ArrowLeft aria-hidden="true"/><Text message={returnTo?"Manage vehicles":"Tracking"}/></Link>}/>{invalidSelection?<p role="alert" className="alert error"><Text message="This vehicle is no longer available for Tracking."/></p>:vehicles.length?<ProviderShipmentForm fleetOwner={capabilities.ownsProviderAccount&&user.provider_operating_model==='FLEET_TRANSPORTER'} vehicles={vehicles} initialVehicleId={initialVehicleId} returnTo={returnTo} lockVehicleSelection={!capabilities.canManageFleet}/>:<FleetSetupEmpty companyDriver={user.driver_kind==='COMPANY'} fleetOwner={capabilities.canManageFleet}/>}</div>;
 }

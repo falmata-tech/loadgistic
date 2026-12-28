@@ -8,8 +8,8 @@ test('public account access stays unified and follows session state',async({page
   const desktop=(page.viewportSize()?.width||0)>760;
   const publicNavigation=page.getByRole('navigation',{name:desktop?'Site navigation':'Mobile navigation'});
   const signIn=page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true});await expect(signIn).toBeVisible();await expect(signIn).toHaveAttribute('href','/login');
-  await expect(publicNavigation.getByRole('link',{name:'For Logistics Providers',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(publicNavigation.getByRole('link',{name:'For Transporters',exact:true})).toHaveAttribute('href','/for-transporters');
+  await expect(publicNavigation.getByRole('link',{name:'Logistics Teams',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(publicNavigation.getByRole('link',{name:'Transporters',exact:true})).toHaveAttribute('href','/for-transporters');
   await expect(publicNavigation.getByRole('link',{name:'Home',exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Join',exact:true})).toHaveCount(0);
 
@@ -51,7 +51,7 @@ test('company Driver identity names the role and employing fleet',async({page}:{
   await expect(account.getByText('Driver',{exact:true})).toBeVisible();
   const fact=(name:string)=>account.locator('dl > div').filter({has:page.getByText(name,{exact:true})}).getByRole('definition');
   await expect(fact('First name')).toHaveText(saved.first_name||saved.full_name.split(/\s+/)[0]);await expect(fact('Last / father name')).toHaveText(saved.last_name||'Not set');await expect(fact('Account email')).toHaveText(saved.email);await expect(fact('Account phone')).toHaveText(saved.phone||'Not set');
-  await expect(account.getByText('Your login email stays private.',{exact:true})).toBeVisible();
+  await expect(account.getByText('Your sign-in email stays private.',{exact:true})).toBeVisible();
   await page.goto('/app/verification',{waitUntil:'domcontentloaded'});
   await expect(page.getByText('Fleet driver · BlueLine Transport PLC',{exact:true}).first()).toBeVisible();
 });

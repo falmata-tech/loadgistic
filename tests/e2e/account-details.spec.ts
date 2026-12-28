@@ -174,12 +174,12 @@ test('providers and Company drivers save private account phones even with limite
     for(const identity of [company,independent]){
       await login(page,identity.email);await page.goto('/app/more?tab=details',{waitUntil:'domcontentloaded',timeout:60000});
       let form=await openAccountDetails(page);
-      await form.getByLabel('Public contact phone',{exact:true}).fill('+251900222333');
+      await form.getByLabel('Contact phone',{exact:true}).fill('+251900222333');
       await saveAccountDetails(page,form);await page.reload();form=await openAccountDetails(page);
-      await expect(form.getByLabel('Public contact phone',{exact:true})).toHaveValue('+251900222333');
+      await expect(form.getByLabel('Contact phone',{exact:true})).toHaveValue('+251900222333');
       expect((await service.from('profiles').select('phone,public_callback_phone').eq('id',identity.id).single()).data).toEqual({phone:null,public_callback_phone:'+251900222333'});
-      await form.getByLabel('Public contact phone',{exact:true}).fill('');await saveAccountDetails(page,form);await page.reload();form=await openAccountDetails(page);
-      await expect(form.getByLabel('Public contact phone',{exact:true})).toHaveValue('');
+      await form.getByLabel('Contact phone',{exact:true}).fill('');await saveAccountDetails(page,form);await page.reload();form=await openAccountDetails(page);
+      await expect(form.getByLabel('Contact phone',{exact:true})).toHaveValue('');
       expect((await service.from('profiles').select('phone,public_callback_phone').eq('id',identity.id).single()).data).toEqual({phone:null,public_callback_phone:null});
     }
     const companyPageAfterCallbacks=await service.from('company_pages').select('*').eq('organization_id',orgId).single();

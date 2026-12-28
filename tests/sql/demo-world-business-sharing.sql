@@ -19,7 +19,7 @@ do $scenario$
 #variable_conflict use_variable
 declare provider_id uuid;broker_id uuid:=gen_random_uuid();real_id uuid:=gen_random_uuid();
  vehicle_id uuid:='2f22cc5a-d654-4405-98b7-9a1a9cf42fe3';
- workspace_id uuid;other_workspace_id uuid;result jsonb;
+ workspace_id uuid;other_workspace_id uuid;result jsonb;connection_id uuid;
  grant_job bigint;grant_token uuid;revoke_job bigint;revoke_token uuid;
  grant_id uuid;grant_revision integer;capacity_id uuid;source_value text;status_value text;
  before_email_count integer;before_access_email_count integer;other_grant_revision_sum bigint;reviewer uuid;licence uuid;
@@ -87,6 +87,11 @@ begin
  perform pg_temp.assert_demo_share(public.business_workspace_permission(broker_id,workspace_id,'CAPACITY'),
   'BROKER_PERMISSION_MISSING');
 
+ -- The simulator may grant access only inside an accepted partnership.
+ perform public.business_workspace_select(broker_id,workspace_id);
+ connection_id:=(public.request_account_connection(broker_id,'PROVIDER_PROFILE',
+  (select v.provider_profile_id from public.vehicles v where v.id=vehicle_id))->>'id')::uuid;
+ perform public.decide_account_connection(provider_id,connection_id,'ACCEPT');
  insert into public.business_workspace_members(workspace_id,user_id,role,can_view_capacity)
  values(workspace_id,real_id,'STAFF',true);
  perform pg_temp.expect_demo_share_denial(format(

@@ -78,7 +78,7 @@ test('the pinned linter accepts a valid workflow and rejects broken job dependen
 
 test('all browser-install jobs pin their qualified Ubuntu image rather than floating latest',()=>{
  const expected=new Map([
-  ['.github/workflows/ci.yml',['e2e-shards','featured-prepare']],
+  ['.github/workflows/ci.yml',['e2e-shards']],
   ['.github/workflows/focused-browser-diagnosis.yml',['diagnosis-only']],
   ['.github/workflows/operations-proof.yml',['proof','simulator-db']],
  ]);

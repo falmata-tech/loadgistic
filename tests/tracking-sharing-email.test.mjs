@@ -35,3 +35,19 @@ test('registered-owner completion delivery builds the account URL without anonym
   assert.deepEqual(records,[['completed',{sent:true}]]);
  }finally{if(original===undefined)delete process.env.APP_URL;else process.env.APP_URL=original;}
 });
+
+test('a lost email status write never records the opposite result or strands other leased recipients',async()=>{
+ for(const failSend of [false,true]){
+  const records=[],sent=[];
+  await assert.rejects(deliverPendingShipmentEmails(2,{
+   deliveryStatus:()=>({configured:true,provider:'test'}),
+   listDeliveries:async()=>[delivery('first','COMPLETION'),delivery('second','COMPLETION')],
+   send:async message=>{sent.push(message.to);if(failSend&&sent.length===1)throw Error('EMAIL_TIMEOUT');},
+   recordAttempt:async(id,result)=>{records.push([id,result]);if(id==='first')throw Error('private database response');}
+  }),{message:'SHIPMENT_EMAIL_RECORD_FAILED'});
+  assert.deepEqual(sent,['first@example.test','second@example.test']);
+  assert.deepEqual(records,[
+    ['first',failSend?{sent:false,error:'EMAIL_TIMEOUT'}:{sent:true}],['second',{sent:true}]
+  ]);
+ }
+});

@@ -23,7 +23,7 @@ test('admin support and Team controls fit desktop and phones while brokerage sta
    await capture(page,info,`admin-provider-support-${width}.png`);
    await page.getByRole('navigation',{name:'Support workspace',exact:true}).getByRole('link',{name:'Team',exact:true}).click();
    const form=page.locator('form[action="/api/admin/support-agents"]');await expect(form).toHaveCount(0);await page.getByRole('button',{name:'Add member',exact:true}).click();await expect(page.getByRole('dialog',{name:'Add member',exact:true})).toBeVisible();
-   for(const label of['Customers','Operations','Trust','Support','Featured'])await expect(form.getByRole('checkbox',{name:label,exact:true})).toBeVisible();
+   for(const label of['Customers','Operations','Trust','Support'])await expect(form.getByRole('checkbox',{name:label,exact:true})).toBeVisible();
    await expect(form.getByRole('checkbox',{name:'Brokerage',exact:true})).toHaveCount(0);
    await expect(form.getByLabel('Max open chats')).toHaveCount(0);
    if(width===1440){watchTeam=true;await form.getByLabel('Name',{exact:true}).fill('Unsaved synthetic draft');await page.waitForTimeout(6500);await expect(form.getByLabel('Name',{exact:true})).toHaveValue('Unsaved synthetic draft');evidence.teamDraftKept=true;watchTeam=false;}
@@ -56,6 +56,16 @@ test('Support staff can reach sign-out from the phone header without additional 
   await expect(page.getByRole('link',{name:'Guest support',exact:true})).toHaveCount(0);
   const account=page.locator('.public-session-compact summary[aria-label="Account"]');await expect(account).toHaveCount(1);await expect(account).toBeVisible();
   await account.click();const signOut=page.getByRole('button',{name:'Sign out',exact:true});
+  await expect(signOut).toBeVisible();
+  await signOut.focus();
+  await page.keyboard.press('Escape');
+  await expect(signOut).toBeHidden();
+  await expect(account).toBeFocused();
+  await account.click();
+  await expect(signOut).toBeVisible();
+  await nav.getByRole('link',{name:'Support',exact:true}).focus();
+  await expect(signOut).toBeHidden();
+  await account.click();
   await expect(signOut).toBeVisible();await signOut.click({trial:true});await capture(page,info,'staff-phone-account.png');
   const signOutForm=signOut.locator('..');await expect(signOutForm).toHaveAttribute('action','/api/auth/logout');await expect(signOutForm).toHaveAttribute('method','post');diagnostic.nativeFormReady=true;
   const signedOut=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/auth/logout'&&response.request().method()==='POST',{timeout:20000});

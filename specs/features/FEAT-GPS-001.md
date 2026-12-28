@@ -11,6 +11,24 @@ rollout: Prepare additive RLS-enabled private schema and pinned isolated server 
 
 # Fleet GPS integration and location signals
 
+## Selected vehicle assignment
+
+Given a signed-in fleet owner opening a vehicle from the map or list, when
+the web or mobile GPS endpoint receives a single vehicleId, then it reads only
+that active vehicle, its current device and activity since that assignment.
+An empty assignment has no device or command rows. A device on a later page
+and a vehicle after the first 100 must work. Ordinary device inventory
+requests retain their existing pagination and reassignment controls.
+
+Given another owner, a retired vehicle or a malformed selection, when the same
+request is made, then no other vehicle or fleet inventory is returned. A late
+response for a previous vehicle cannot replace the current selection. The
+server derives the actor from the session. Only the service role can execute
+vehicle_telematics_workspace. Check status and duration without logging fixes,
+phone identifiers or tracker serial numbers. Apply migration 377 before the
+API and clients. Roll back consumers first, retaining the additive read until
+all clients stop using it. No assignment or telemetry changes are needed.
+
 ## Admin enrollment availability
 
 Add GPS device lists only configured tracker modes. With no configured mode,

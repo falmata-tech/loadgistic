@@ -160,7 +160,7 @@ function signup(){
   '@/lib/fleet-driver-management':{hasJoinableFleetInvitation:async()=>false},'@/lib/auth-flow.js':{...authFlow,localAuthInboxUrl:()=>null},
   '@/lib/provider-signup.js':{MANAGED_SIGNUP_COOKIE:'fixture-handoff',readProviderSignupHandoff:()=>({email:'synthetic@example.test'}),maskedProviderSignupEmail:()=> 'synthetic masked address',managedProviderSignupEligible:async()=>false},
   '@/lib/identity/supabase':{getManagedCurrentUser:async()=>null},'@/lib/supabase/server':{createSupabaseServerClient:async()=>({auth:{getUser:async()=>({data:{user:null},error:null})}})},
-  '@/lib/signup-audience.js':{signupAudience},'@/lib/platform-copy.js':{platformAbout:{title:'',body:''},signupBenefits:{business:[],provider:[]}}
+  '@/lib/signup-audience.js':{signupAudience},'@/lib/platform-copy.js':{publicWorkspaceIntro:{title:''},platformAbout:{title:'',body:''},signupBenefits:{business:[],provider:[]}}
  });return query=>page.default({searchParams:Promise.resolve(query)});
 }
 

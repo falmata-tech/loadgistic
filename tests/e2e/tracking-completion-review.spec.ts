@@ -1,5 +1,5 @@
 import {createProviderShipment} from '../../src/lib/provider-tracking.js';
-import {registeredTrackingOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
+import {registeredLogisticsOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {auditOpenTrackingProgress,auditOpenShipmentTask} from './audit-helpers';
 import {auditDeleteVehicles} from './audit-helpers';
 import {test,expect} from './browser-test';
@@ -55,14 +55,14 @@ test('completed delivery notifies its registered owner and accepts exactly one a
     const origin=checked(await service.from('place_catalog').select('id').eq('normalized_name','addis ababa').limit(1).single());
     const destination=checked(await service.from('place_catalog').select('id').eq('normalized_name','adama').limit(1).single());
     const email=`completion-${randomUUID()}@example.test`;
-    const trackingOwner=await registeredTrackingOwner(service,email);
+    const trackingOwner=await registeredLogisticsOwner(service,email);
     owned.ownerId=trackingOwner.id;owned.ownerCreated=trackingOwner.created;recordOwned();
     const shipment=await createProviderShipment(actor,{expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),vehicleId,originPlaceRef:origin.id,destinationPlaceRef:destination.id,passingPlaceRef:checked(await service.from('place_catalog').select('id').eq('normalized_name','dire dawa').limit(1).single()).id,cargoSummary:'Synthetic demo completion',customerEmail:'',trackingMode:'STATUS_ONLY'});
     shipmentId=shipment.id;
     owned.shipmentId=shipmentId;recordOwned();
     await auditLogin(page,actor.email);await page.goto(`/app/provider-shipments/${shipmentId}`);
     await auditOpenShipmentTask(page,'Shipment details');
-    await page.getByLabel('Shipment owner email',{exact:true}).fill(email);
+    await page.getByLabel('Logistics team email',{exact:true}).fill(email);
     const attachment=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/tracking/sessions/partner'&&r.request().method()==='POST');
     await page.getByRole('button',{name:'Add partner',exact:true}).click();
     expect((await attachment).status()).toBe(200);

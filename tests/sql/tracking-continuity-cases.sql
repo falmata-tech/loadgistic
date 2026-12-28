@@ -56,6 +56,8 @@ begin
     perform accept_content_policy(actor, '2026-10-09');
   end loop;
 
+  perform public.business_workspace_create(short_owner,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(short_owner::text,12)));
+  perform public.business_workspace_create(long_owner,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(long_owner::text,12)));
   insert into provider_profiles(id, user_id, business_name, handle)
   values(provider, driver, 'Continuity report fixture', 'continuity307-' || driver);
   vehicle := (create_provider_vehicle(driver, '{"make":"Test","model":"Van","plate":"CONTINUITY-307","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}') ->> 'id')::uuid;

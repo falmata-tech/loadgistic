@@ -14,9 +14,9 @@ begin
  update public.profiles set role='SHIPPER',active=true,first_name='Target' where id=target_owner;
  update public.profiles set role='SHIPPER',active=true,first_name='Viewer' where id=viewer;
  update public.profiles set role='DRIVER',active=true,first_name='Provider',drives_truck=true where id=provider_owner;
- insert into public.business_workspaces(id,name,handle,kind) values
-  (target_workspace,'Network target','network-target-'||substr(target_owner::text,1,10),'BROKER'),
-  (viewer_workspace,'Network viewer','network-viewer-'||substr(viewer::text,1,10),'SHIPPER');
+ insert into public.business_workspaces(id,name,handle,kind,city_place_ref) values
+  (target_workspace,'Network target','network-target-'||substr(target_owner::text,1,10),'BROKER','builtin:addis ababa'),
+  (viewer_workspace,'Network viewer','network-viewer-'||substr(viewer::text,1,10),'SHIPPER',null);
  insert into public.business_workspace_members(workspace_id,user_id,role,can_view_capacity) values
   (target_workspace,target_owner,'OWNER',true),(viewer_workspace,viewer,'OWNER',true);
  -- Eligible fixture: current owner ID, business license and address evidence.
@@ -52,6 +52,10 @@ begin
  result:=public.set_business_network_visibility(target_owner,target_workspace,1,true);
  perform pg_temp.assert_visible((result->>'visible')::boolean=true and (result->>'version')::bigint=2,'OWNER_ENABLE_FAILED');
  select network_size into visible_count from public.account_directory_network_sizes(viewer,array['BUSINESS'],array[target_workspace]);
+ perform pg_temp.assert_visible(visible_count is null,'BASIC_ACCOUNT_NETWORK_SIZE_EXPOSED');
+ perform public.save_logistics_public_profile(target_owner,target_workspace,
+  (public.logistics_public_profile_settings(target_owner,target_workspace)->>'version')::bigint,true,'Freight service.','',null);
+ select network_size into visible_count from public.account_directory_network_sizes(viewer,array['BUSINESS'],array[target_workspace]);
  perform pg_temp.assert_visible(visible_count=0,'VISIBLE_ZERO_NOT_RETURNED');
  insert into public.provider_profiles(id,user_id,business_name,handle)
  values(provider_id,provider_owner,'Network provider','network-provider-'||substr(provider_owner::text,1,10));
@@ -70,11 +74,17 @@ begin
  insert into public.business_capacity_grants(vehicle_id,workspace_id,created_by)
  values(vehicle_id,target_workspace,provider_owner) returning id into grant_id;
  select network_size into visible_count from public.account_directory_network_sizes(viewer,array['BUSINESS'],array[target_workspace]);
+ perform pg_temp.assert_visible(visible_count=0,'UNCONNECTED_LEGACY_GRANT_COUNTED');
+ insert into public.account_connections(requester_kind,requester_id,recipient_kind,recipient_id,pair_key,status,requested_by,decided_by)
+ values('PROVIDER_PROFILE',provider_id,'BUSINESS',target_workspace,'BUSINESS:'||target_workspace||'|PROVIDER_PROFILE:'||provider_id,
+  'ACCEPTED',provider_owner,target_owner);
+ select network_size into visible_count from public.account_directory_network_sizes(viewer,array['BUSINESS'],array[target_workspace]);
  perform pg_temp.assert_visible(visible_count=1,'CURRENT_GRANT_NOT_COUNTED');
  update public.business_capacity_grants set revoked_at=clock_timestamp() where id=grant_id;
  select network_size into visible_count from public.account_directory_network_sizes(viewer,array['BUSINESS'],array[target_workspace]);
  perform pg_temp.assert_visible(visible_count=0,'REVOKED_GRANT_STILL_COUNTED');
- perform public.set_business_network_visibility(target_owner,target_workspace,2,false);
+ perform public.set_business_network_visibility(target_owner,target_workspace,
+  (public.business_network_preference(target_owner,target_workspace)->>'version')::bigint,false);
  select network_size into visible_count from public.account_directory_network_sizes(viewer,array['BUSINESS'],array[target_workspace]);
  perform pg_temp.assert_visible(visible_count is null,'COUNT_NOT_REMOVED_IMMEDIATELY');
  perform pg_temp.assert_visible(not has_function_privilege('anon','public.account_directory_network_sizes(uuid,text[],uuid[])','EXECUTE')

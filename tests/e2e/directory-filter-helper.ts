@@ -1,17 +1,43 @@
 import type {Locator,Page} from 'playwright-core';
 import {expect} from './browser-test';
 
-const publicFacets=['Transporter type','Base city or town','Reviewed transporter documents','Listed fleet size','From','To','Connected logistics providers','Deliveries completed on Loadgistic','Vehicle types offered'];
+const publicFacets=['Transporter type','Base city or town','Reviewed transporter documents','Listed fleet size','From','To','Connected logistics teams','Deliveries completed on Loadgistic','Vehicle types offered'];
 
 export function directoryResultsButton(directory:Locator){
  return directory.locator('[data-directory-tools],[data-testid="directory-map-toolbar"]').getByRole('button',{name:/^(Results|Find transporters)$/});
 }
 
+// A wide directory already exposes search in its roster. A phone or a
+// collapsed roster offers one button for opening it.
+export function directorySearchEntry(directory:Locator){
+ return directoryResultsButton(directory).or(directory.getByRole('textbox',{name:'Search transporters',exact:true}));
+}
+
 export async function expandPhoneDirectoryDetails(card:Locator,translate=(message:string)=>message){
  await expect(card).toBeVisible();
- if(await card.getByText(translate('Details'),{exact:true}).isVisible()){
-  await card.getByRole('button',{name:translate('Expand details'),exact:true}).click();
- }
+ const expand=card.getByRole('button',{name:translate('Expand details'),exact:true});
+ if(await expand.isVisible())await expand.click();
+}
+
+// A selected vehicle keeps the same compact summary and detail sheet in the
+// public directory and the map embedded in a transporter profile.
+export async function openDirectoryVehicle(card:Locator){
+ const trigger=card.getByRole('button',{name:'Vehicle details',exact:true});
+ const vehicle=card.locator('header');
+ await expect(vehicle).toBeVisible();
+ if(!await trigger.isVisible())return card;
+ await trigger.click();
+ const sheet=card.getByRole('dialog',{name:'Vehicle details',exact:true});
+ await expect(sheet).toBeVisible();
+ return sheet;
+}
+
+export async function closeDirectoryVehicleSheet(card:Locator){
+ const sheet=card.getByRole('dialog',{name:'Vehicle details',exact:true});
+ if(!await sheet.isVisible())return;
+ await sheet.getByRole('button',{name:'Close',exact:true}).click();
+ await expect(sheet).toHaveCount(0);
+ await expect(card.getByRole('button',{name:'Vehicle details',exact:true})).toBeFocused();
 }
 
 export async function exercisePublicDirectoryFilters(page:Page,native=false){

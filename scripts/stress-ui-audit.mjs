@@ -10,7 +10,7 @@ const personas=[
   {name:'fleet-transporter',email:'transporter@loadgistic.local',home:'/app/home',routes:['/app/home','/app/fleet','/app/provider-shipments','/app/provider-shipments/new','/app/company-page','/app/verification','/app/support','/app/more']},
   {name:'self-managed-driver',email:'driver@loadgistic.local',home:'/app/home',routes:['/app/home','/app/provider-shipments','/app/provider-shipments/new','/app/company-page','/app/verification','/app/support','/app/more']},
   {name:'company-driver',email:'company-driver@loadgistic.local',home:'/app/home',routes:['/app/home','/app/provider-shipments','/app/verification','/app/support','/app/more']},
-  {name:'admin',email:'admin@loadgistic.local',home:'/admin',routes:['/admin/operations','/admin/operations?view=WORKSPACES&page=2','/admin/operations?view=TRUCKS&page=2','/admin/operations?view=DRIVERS','/admin/operations?view=TRACKING','/admin/operations?view=CAPACITY&page=2','/admin/featured','/admin/reviews?tab=documents','/admin/reviews?tab=ratings','/admin/support']},
+  {name:'admin',email:'admin@loadgistic.local',home:'/admin',routes:['/admin/operations','/admin/operations?view=WORKSPACES&page=2','/admin/operations?view=TRUCKS&page=2','/admin/operations?view=DRIVERS','/admin/operations?view=TRACKING','/admin/operations?view=CAPACITY&page=2','/admin/reviews?tab=documents','/admin/reviews?tab=ratings','/admin/support']},
   {name:'support-agent',email:'support@loadgistic.local',home:'/support',routes:['/support','/support?view=WAITING','/support?view=CLOSED']}
 ];
 
@@ -80,7 +80,7 @@ try{
     const publicMetrics=await metrics(publicPage);
     await publicPage.screenshot({path:path.join(outputDir,`${viewport.name}-public-capacity-map.png`),fullPage:false});
     results.push({viewport:viewport.name,persona:'public',route:'/#capacity-market-map',status:publicNavigation.response?.status()||null,elapsedMs:publicNavigation.elapsedMs,...publicMetrics,horizontalOverflow:publicMetrics.scrollWidth>publicMetrics.clientWidth,browserErrors:actionableBrowserErrors(publicErrors.splice(0))});
-    for(const route of ['/featured','/about','/track','/login','/apply','/providers/blueline-transport']){
+    for(const route of ['/about','/track','/login','/apply','/providers/blueline-transport']){
       const navigation=await gotoReady(publicPage,route);const pageMetrics=await metrics(publicPage);
       results.push({viewport:viewport.name,persona:'public',route,status:navigation.response?.status()||null,elapsedMs:navigation.elapsedMs,...pageMetrics,horizontalOverflow:pageMetrics.scrollWidth>pageMetrics.clientWidth,browserErrors:actionableBrowserErrors(publicErrors.splice(0))});
     }

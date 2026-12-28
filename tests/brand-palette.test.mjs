@@ -155,8 +155,15 @@ test('route strokes use the established web palette',async()=>{
  const css=readFileSync('src/app/globals.css','utf8');
  const token=name=>new RegExp('--'+name+':\\s*(#[0-9a-f]{6})','i').exec(css)?.[1];
  assert.equal(capacityRouteStyle('current').color,token('blue'));
- assert.equal(capacityRouteStyle('leg',0).color,token('capacity-partial'));
- assert.equal(capacityRouteStyle('leg',1).color,token('capacity-empty-text'));
+ assert.equal(capacityRouteStyle('leg',0).color,token('capacity-empty-text'));
+ // There is one planned trip. Repeated route and area preferences have
+ // distinct swatches and line patterns, including in grayscale.
+ assert.deepEqual(capacityRouteStyle('leg',1),capacityRouteStyle('leg',0));
+ assert.equal(capacityRouteStyle('area',1).color,token('capacity-partial'));
  assert.equal(capacityRouteStyle('regular').color,token('capacity-selected-preferred'));
- assert.notDeepEqual(capacityRouteStyle('leg',0).dash,capacityRouteStyle('leg',1).dash);
+ for(const kind of ['regular','area']){
+  const styles=[0,1,2].map(index=>capacityRouteStyle(kind,index));
+  assert.equal(new Set(styles.map(s=>s.color)).size,3);
+  assert.equal(new Set(styles.map(s=>s.dash.join(','))).size,3);
+ }
 });

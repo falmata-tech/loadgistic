@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {directoryCalloutLayout} from '../src/lib/directory-callout-layout.js';
-import {clusterExpansionOffsets} from '../src/lib/map-cluster-expansion.js';
+import {clusterExpansionOffsets,expandedClusterLayout} from '../src/lib/map-cluster-expansion.js';
 
 const group=(key,x,y,count=1)=>({key,point:[x,y],count});
 const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
@@ -94,4 +94,27 @@ test('an unplaced group does not reserve bottom space from other markers',()=>{
  const result=directoryCalloutLayout(records,view,controls);
  assert.deepEqual(result.unplaced,['covered']);
  assert.deepEqual(result.pins.flatMap(pin=>pin.keys),['bottom']);
+});
+
+test('expanded map groups retain complete, separate hit targets and an optional list at a free edge',()=>{
+ const points=Array.from({length:3},()=>[160,215]);
+ const controls=[
+  {left:0,top:0,right:320,bottom:60},
+  {left:255,top:360,right:320,bottom:420},
+  {left:0,top:400,right:320,bottom:420},
+  {left:110,top:110,right:170,bottom:165},
+ ];
+ const expanded=expandedClusterLayout(points,[320,420],54,controls);
+ assert.ok(expanded);
+ const {offsets,control:{left,top}}=expanded;
+ const list={left,right:left+44,top,bottom:top+44};
+ const pins=offsets.map(([dx,dy])=>({left:160+dx-27,right:160+dx+27,top:215+dy-27,bottom:215+dy+27}));
+ assert.equal(pins.length,points.length);
+ const targets=[list,...pins];
+ for(const [index,target] of targets.entries()){
+  assert.ok(target.left>=0&&target.right<=320&&target.top>=0&&target.bottom<=420);
+  assert.ok([...controls,...targets.slice(index+1)].every(other=>!intersects(target,other)));
+ }
+ assert.equal(expandedClusterLayout([...points,...points,...points],[320,420],54,controls),null);
+ assert.equal(expandedClusterLayout(points,[90,100],54,[]),null);
 });

@@ -49,9 +49,10 @@ export async function removeDriverPortrait(actor){
   await cleanupDriverPortraitUploads().catch(()=>undefined);
 }
 
-export async function getPublicDriverPortraitFile(id){
+/** @param {string} id @param {string|null} viewerId */
+export async function getPublicDriverPortraitFile(id,viewerId=null){
   if(!uploadedDriverPortraitUrl(id))return null;
-  const data=await command('public_driver_portrait_file',{portrait_id:id});
+  const data=await command('directory_driver_portrait_file',{portrait_id:id,viewer_id:viewerId});
   return data?z.object({file_path:z.string(),mime_type:z.literal('image/jpeg')}).parse(data):null;
 }
 

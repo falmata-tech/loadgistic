@@ -1,0 +1,21 @@
+.panel {
+  width: min(100%, 960px);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 10px;
+  padding: 6px 0;
+}
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.bar > label { flex: 1; max-width: 440px; }
+.bar > label input { padding-inline: 12px 38px; }
+.records { overflow: auto; overscroll-behavior: contain; min-height: 0; }
+.records :global([data-example]) { white-space: normal; }
+@media (max-width: 760px) {
+  .panel { padding: 0 4px; gap: 6px; }
+  .bar { gap: 10px; }
+  .bar > a { flex: 0 1 auto; max-width: 42%; font-size: .81rem; line-height: 1.24; }
+  .bar > label input { font-size: 1rem; min-width: 0; }
+  .records article { padding-block: 5px 0; }
+}

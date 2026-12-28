@@ -4,12 +4,22 @@ Use the same example accounts that visitors and signed-in testers will open. Aft
 
 ## Local development
 
-Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in Discover Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted vehicle in Dispatch Vehicles. Check that a new customer can start with an empty network. Only published preferred coverage belongs on a vehicle's directory card. Cargo-space photos belong to the current route only and require the appropriate grant; Loading/Unloading evidence remains tied to its shipment.
+Run `npm run db:examples:refresh` on the existing local stack. A fresh
+`npm run supabase:local:configure` also runs the refresh. Sign in as a logistics
+team member, a fleet manager and a driver through the normal local sign-in flow.
+Check a Multi Fleet Operator, a Solo Owner Operator and a Self-Managed Driver in
+Discover Transporters. Check current and planned trips in the visitor preview
+and compare a granted and an ungranted vehicle in Dispatch Vehicles. Confirm
+that a new customer can start with an empty network. Only published preferred
+coverage belongs on a vehicle's directory card. Cargo-space photos belong to
+the current route and require the appropriate grant. Loading and unloading
+evidence stays with its shipment.
 
 Check a basic listing alongside a published full profile and a marked example.
-Every eligible transporter has a basic directory listing. Full-profile vehicle
-identity, service coverage and chosen contacts follow the published profile.
-Only trusted example capacity appears in the visitor preview. Confirm that
+Every eligible transporter has a basic listing in signed-in Discovery. Signed-out
+directories and profiles show managed examples only. The signed-out Dispatch map
+shows only eligible examples on the roster in migration 391. Check that a
+private reviewer and an example outside that roster stay off the map. Confirm that
 **Hide example accounts** removes examples from signed-in browse and partner
 screens while leaving existing Tracking reachable.
 
@@ -42,20 +52,24 @@ in the protected release folder. Use the reviewed UTC timestamp and generation
 ID for every command in the same release. Refresh the evidence and review if
 the planned departures would already have passed at publication.
 
-The current release compiler requires hosted ledger **363** for the refresh
-and scoped recovery. After the approved migrations 346–363 and private reviewer
-workspace conversion, capture the dedicated reviewer workspace by its exact ID.
+The current compiler checks every migration from **365 through 397** and requires
+**397** as the latest version before rehearsing, applying or restoring a
+generation. Run any scoped data recovery before rolling back that schema.
+Capture new before-images after migration 388 archives older multi-trip plans.
+The route archive belongs to schema recovery and must stay separate from the
+example refresh. Identify the dedicated reviewer workspace by its exact ID.
 It shares an owner with another reviewer workspace. Use the converted workspace's
 two exact vehicle grants and close managed reviewer test activity before capture.
 Practice remains separate from the marketplace example cohort.
-The earlier clarity and Android 18 packets retain their ledger **350** and
-**345** bindings in the protected release records. The historical
+Prior packets retain their own approved migration and data scope. The historical
 [corridor compiler](../../scripts/prepare-hosted-example-corridors.mjs) retains its
 **344** execution gate and **327** inspection baseline; it is outside this packet.
-Do not rebind or run it as part of the current generation. Historical packets
-remain bound to their original source and ledger. Prepare
-the current hosted scope independently: 143 standard examples plus two private
-Play review vehicles is not the same inventory as the 143 local examples.
+Do not rebind or run it as part of the current generation. The full hosted
+inventory contains 143 standard examples and two private Play review vehicles.
+The local inventory contains 143 examples. Obtain fresh approval for the exact
+hosted records and recovery plan. If reviewers or continuously reporting
+vehicles must be excluded, stop and prepare a separately reviewed scoped
+packet. Do not trim the compiler's inventory or reuse a prior approval.
 Capture current phone/GPS custody, retain every actual observation, and verify
 that the packet itself writes none of the observation, binding, assignment or
 selected-source tables. New real device observations may legitimately arrive

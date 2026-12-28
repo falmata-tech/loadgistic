@@ -138,7 +138,7 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   const guestVisibilityAfterAttention=await guestPage.evaluate(()=>({visibility:document.visibilityState,focused:document.hasFocus()}));
   const deniedGuest=guestPage.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/tracking/sessions/${ownerSession.id}`&&response.request().method()==='GET');
   await guestPage.goto(guestUrl);expect((await deniedGuest).status()).toBe(401);
-  const endedCopy='Tracking access ended. Open the link and enter its code again.';
+  const endedCopy='This tracking view has closed. If the link no longer works, contact the sender.';
   const ended=guestPage.getByRole('status').filter({hasText:endedCopy});
   const reenter=guestPage.getByRole('button',{name:'Enter code again',exact:true});
   const codeEntry=guestPage.getByLabel('Tracking code',{exact:true});

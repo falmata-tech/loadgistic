@@ -4,7 +4,7 @@ import path from 'node:path';
 import {createClient} from '@supabase/supabase-js';
 import {assignFixtureDriverPortraits} from './fixture-driver-portraits.mjs';
 import {requireFixtureUsernameSchema,seedAuthoredFixtureUsernames} from './fixture-usernames.mjs';
-import {applyManagedFixtureMarketPolicy,applyManagedFixtureVehicleCatalog,ensureIndependentVehicleAssignments,managedFixtureFeaturedSchedule} from './fixture-market-policy.mjs';
+import {applyManagedFixtureMarketPolicy,applyManagedFixtureVehicleCatalog,ensureIndependentVehicleAssignments} from './fixture-market-policy.mjs';
 import {
   PRODUCTION_PILOT_SOURCE,assertPilotRouteBindingReady,pilotEmail,pilotUuid,validateProductionPilotTarget
 } from './production-pilot-policy.mjs';
@@ -47,62 +47,10 @@ fixtureTables.vehicles=applyManagedFixtureVehicleCatalog(
 );
 fixtureTables.capacities=applyManagedFixtureMarketPolicy(fixtureTables.capacities||[],fixtureTables.vehicles||[]);
 
-const {regionalExpoGroupForDate}=await import('../src/lib/provider-regions.js');
-const {FEATURED_PROVIDER_DAY,selectFeaturedProviderAccountRows}=await import('../src/lib/featured-trucks.js');
 const {ETHIOPIA_PLACES,getPlaceCoordinate}=await import('../src/lib/ethiopia-places.js');
 const {normalizePlace}=await import('../src/lib/route-matching.js');
-const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Addis_Ababa',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 
-function buildFeaturedFixtureTables(){
-  const iso=new Date().toISOString();const expo=regionalExpoGroupForDate(today);const theme=FEATURED_PROVIDER_DAY;
-  const organizations=new Map((fixtureTables.organizations||[]).map(row=>[row.id,row]));
-  const profiles=new Map((fixtureTables.provider_profiles||[]).map(row=>[row.id,row]));
-  const ownerByOrganization=new Map((fixtureTables.memberships||[]).filter(row=>row.membership_role==='OWNER').map(row=>[row.organization_id,row.user_id]));
-  const candidates=(fixtureTables.company_pages||[]).filter(page=>Number(page.published)===1)
-    .map(page=>{const organization=page.organization_id?organizations.get(page.organization_id):null;const profile=page.provider_profile_id?profiles.get(page.provider_profile_id):null;return {
-      organization_id:organization?.id||null,profile_id:profile?.id||null,
-      owner_user_id:organization?ownerByOrganization.get(organization.id):profile?.user_id,
-      name:organization?.name||profile?.business_name||''
-    };}).filter(candidate=>candidate.owner_user_id&&candidate.name).sort((first,second)=>first.name.localeCompare(second.name));
-  const candidateByOwner=new Map(candidates.map(candidate=>[candidate.organization_id?`organization:${candidate.organization_id}`:`profile:${candidate.profile_id}`,candidate]));
-  const assignmentByVehicle=new Map((fixtureTables.driver_vehicle_assignments||[]).filter(row=>Number(row.active)!==0).map(row=>[row.vehicle_id,row]));
-  const eligible=(fixtureTables.vehicles||[]).filter(vehicle=>Number(vehicle.active)!==0&&theme.configurations.includes(vehicle.cargo_configuration))
-    .map(vehicle=>{const owner=candidateByOwner.get(vehicle.organization_id?`organization:${vehicle.organization_id}`:`profile:${vehicle.provider_profile_id}`);const assignment=assignmentByVehicle.get(vehicle.id);return owner&&assignment?{vehicle,owner,assignment}:null;})
-    .filter(Boolean).sort((first,second)=>String(first.vehicle.platform_number||first.vehicle.id).localeCompare(String(second.vehicle.platform_number||second.vehicle.id)));
-  const featured=selectFeaturedProviderAccountRows(eligible,8);
-  if(!featured.length)throw new Error('PRODUCTION_PILOT_FEATURED_CANDIDATES_MISSING');
-  const dayId=`featured-pilot-${today}`;
-  const featuredDay={
-    id:dayId,feature_date:today,base_place_ref:`featured:${theme.key}`,base_place_label:theme.label,
-    expo_group_key:theme.key,expo_group_label:theme.label,expo_region_codes:[],public_headline:'Daily Featured Transporters',
-    public_introduction:'Meet the transport accounts in today’s showcase and explore the vehicles they publish.',tiktok_url:null,
-    ...managedFixtureFeaturedSchedule(featured.length),
-    manual_schedule_json:[],target_count:featured.length,status:'PUBLISHED',created_by:'user-admin',published_by:'user-admin',
-    created_at:iso,updated_at:iso,published_at:iso
-  };
-  const slots=featured.map((candidate,index)=>({
-    id:`featured-pilot-slot-${today}-${index+1}`,day_id:dayId,slot_position:index+1,
-    provider_organization_id:candidate.owner.organization_id,provider_profile_id:candidate.owner.profile_id,
-    vehicle_id:candidate.vehicle.id,driver_user_id:candidate.assignment.driver_user_id,created_by:'user-admin',created_at:iso
-  }));
-  const sponsors=candidates.map(candidate=>({
-    id:candidate.organization_id?`sponsor-organization-${candidate.organization_id}`:`sponsor-profile-${candidate.profile_id}`,
-    sponsor_kind:'TRANSPORTER',provider_organization_id:candidate.organization_id,provider_profile_id:candidate.profile_id,
-    business_name:null,description:null,website_url:null,phone:null,active:1,created_by:'user-admin',updated_by:'user-admin',created_at:iso,updated_at:iso
-  }));
-  const advertiser={id:'sponsor-advertiser-alem-freight-supplies',sponsor_kind:'ADVERTISER',provider_organization_id:null,
-    provider_profile_id:null,business_name:'Alem Freight Supplies',description:'Tyres, straps, and roadside essentials for commercial vehicles.',
-    website_url:null,phone:'+251900000000',active:1,created_by:'user-admin',updated_by:'user-admin',created_at:iso,updated_at:iso};
-  sponsors.push(advertiser);
-  const placements=candidates.slice(0,4).map((candidate,index)=>({
-    id:`placement-featured-pilot-${today}-${index+1}`,
-    sponsor_id:candidate.organization_id?`sponsor-organization-${candidate.organization_id}`:`sponsor-profile-${candidate.profile_id}`,
-    expo_group_key:expo.key,starts_on:today,ends_on:today,position:index+1,active:1,
-    created_by:'user-admin',updated_by:'user-admin',created_at:iso,updated_at:iso
-  }));
-  return {featured_provider_days:[featuredDay],featured_provider_slots:slots,sponsors,sponsor_placements:placements};
-}
-Object.assign(fixtureTables,buildFeaturedFixtureTables());
+
 
 const openApiResponse=await fetch(`${url}/rest/v1/`,{headers:{apikey:serviceRoleKey,authorization:`Bearer ${serviceRoleKey}`}});
 if(!openApiResponse.ok)throw new Error(`PRODUCTION_PILOT_SCHEMA_READ_FAILED:${openApiResponse.status}`);
@@ -147,10 +95,6 @@ async function preflightPilotCollisions(){
     const expected=new Map(rows.map(row=>[String(row[column]),pilotUuid(row.id)]));
     for(const row of data||[])if(row.id!==expected.get(String(row[column])))throw new Error(`PRODUCTION_PILOT_COLLISION:${table}:${column}`);
   }
-  const dayId=pilotUuid(`featured-pilot-${today}`);
-  const {data:day,error:dayError}=await supabase.from('featured_provider_days').select('id').eq('feature_date',today).maybeSingle();
-  if(dayError)throw new Error(`PRODUCTION_PILOT_PREFLIGHT_FAILED:featured_provider_days:${dayError.message}`);
-  if(day&&day.id!==dayId)throw new Error('PRODUCTION_PILOT_FEATURED_DAY_EXISTS');
 }
 await preflightPilotCollisions();
 
@@ -193,8 +137,6 @@ const plan=[
   ['drivers','drivers'],['driver_permissions','driver_permissions'],['driver_vehicle_assignments','driver_vehicle_assignments'],
   ['subscriptions','subscriptions'],['profile_routes','profile_routes'],['service_areas','service_areas'],
   ['capacities','capacities'],['verification_requests','verification_requests'],
-  ['featured_provider_days','featured_provider_days'],['featured_provider_slots','featured_provider_slots'],
-  ['sponsors','sponsors'],['sponsor_placements','sponsor_placements']
 ].filter(([source,targetTable])=>Array.isArray(fixtureTables[source])&&definitions[targetTable]);
 
 async function existingPlans(){

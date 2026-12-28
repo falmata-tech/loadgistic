@@ -23,7 +23,6 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
       canManageBilling:checked(form,'canManageBilling'),
       canManageSupport:checked(form,'canManageSupport'),
       canManageBrokerage:false,
-      canManageFeatured:checked(form,'canManageFeatured')
     });
     return redirectWith(request,path,'success','Support agent updated.');
   } catch(error) {

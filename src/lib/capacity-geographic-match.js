@@ -33,7 +33,8 @@ export function capacityGeographicMatch(item,filters={},originPlace=null,destina
   const statuses=String(filters.status||'').split(',').filter(Boolean);
   const routes=[];
   if(filters.routeScope!=='PLANNED')routes.push({id:'current',points:item.current_route_points,status:item.status,free:item.available_percent,starts:item.journey_start_at,ends:item.journey_end_at});
-  if(filters.routeScope!=='CURRENT')for(const leg of item.planned_legs||[]){
+  const leg=item.planned_legs?.[0];
+  if(filters.routeScope!=='CURRENT'&&leg){
     const free=leg.reserved==null?null:100-leg.reserved;
     routes.push({id:leg.route_id,points:leg.route_points,free,status:free===null?'UNKNOWN':free===0?'FULL':free===100?'EMPTY':'PARTIAL',starts:leg.starts,ends:leg.ends});
   }

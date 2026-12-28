@@ -7,6 +7,26 @@ import {localSupportLogin} from './provider-support-helper';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 
+test('one vehicle opens its sharing detail directly and a stale link never substitutes it',async({page})=>{
+ test.setTimeout(90000);
+ const path='/app/network?view=vehicles';
+ await page.setViewportSize({width:320,height:650});
+ await auditLogin(page,'driver@loadgistic.local',path);
+ const main=page.getByRole('main');
+ const access=main.getByRole('heading',{name:'Who can see this vehicle'});
+ for(const width of [320,1280]){
+  await page.setViewportSize({width,height:700});
+  await expect(access).toBeVisible();
+  await expect(main.getByRole('textbox',{name:'Find a vehicle'})).toHaveCount(0);
+  await expect(main.getByRole('button',{name:'Back to vehicles'})).toHaveCount(0);
+ }
+ await page.goto(path+'&vehicle=00000000-0000-4000-8000-000000000000');
+ await expect(main.getByText('This vehicle is no longer available in your workspace.')).toBeVisible();
+ await expect(access).toHaveCount(0);
+ await main.locator('button[data-vehicle-sharing]').click();
+ await expect(access).toBeVisible();
+});
+
 test('fleet vehicle sharing opens one vehicle and restores the filtered picker',async({page},info)=>{
  test.setTimeout(90_000);
  await page.setViewportSize({width:320,height:740});
@@ -48,6 +68,34 @@ test('fleet vehicle sharing opens one vehicle and restores the filtered picker',
  await expect(input).toHaveValue('LG-VEH-F0102');
  await expect(result).toBeFocused();
  await expect(access).toBeHidden();
+});
+
+test('a fleet manager reviews both the vehicle and the chosen partner before granting access',async({page},info)=>{
+ test.setTimeout(90_000);
+ await auditLogin(page,'owner-01@providers.loadgistic.test','/app/network');
+ const share=page.getByRole('button',{name:'Share vehicles',exact:true});
+ const partner=page.locator('article').filter({has:share}).first();
+ const name=await partner.locator('h2').innerText();
+ const writes:string[]=[];
+ page.on('request',request=>{
+  if(request.method()!=='GET'&&new URL(request.url()).pathname==='/api/account-vehicle-shares')writes.push(request.method());
+ });
+ await partner.getByRole('button',{name:'Share vehicles',exact:true}).click();
+ const choice=page.locator('[data-vehicle-sharing]').filter({hasText:'LG-VEH-F0101'});
+ await expect(page.getByRole('main')).toContainText(name);
+ await choice.click();
+ await page.getByRole('button',{name:'Share with connection',exact:true}).click();
+ const review=page.getByRole('dialog',{name:'Share vehicle',exact:true});
+ await expect(review).toContainText(name);
+ await expect(review).toContainText('LG-VEH-F0101');
+ await expect(review.getByRole('combobox')).toHaveCount(0);
+ await expect(review.getByRole('button',{name:'Share vehicle',exact:true})).toBeInViewport();
+ await page.screenshot({path:info.outputPath('review-vehicle-and-recipient.png')});
+ await review.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(review).toHaveCount(0);
+ await page.getByRole('tab',{name:'Connections',exact:true}).click();
+ await expect(share.first()).toBeVisible();
+ expect(writes).toEqual([]);
 });
 
 test('a transporter can end exclusive sharing while a vehicle is paused',async({page,browser,baseURL},info)=>{

@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {selectedCapacityFix} from './capacity-location-selection.js';
+import {capacityLocationSource,selectedCapacityFix} from './capacity-location-selection.js';
 import {isValidCoordinate} from './location-privacy.js';
 import {locationSourceKind} from './location-source.js';
 import {profileVehicleNumber} from './vehicle-number.js';
@@ -20,15 +20,13 @@ function location(value,published=false){
  return {coordinate:[Number(lng),Number(lat)],area:text(published?row.location_area:row.area),radiusKm:radius,updatedAt};
 }
 function plannedRoutes(value){
- return list(value).map((value,index)=>({value,index})).sort((a,b)=>(Date.parse(a.value?.starts)||Infinity)-(Date.parse(b.value?.starts)||Infinity)||a.index-b.index).slice(0,1).flatMap(({value})=>{
-  const leg=object(value),route=points(leg.route_points);
+  const leg=object(list(value)[0]),route=points(leg.route_points);
   if(route.length<2)return [];
   const percent=leg.reserved;
   return [{...(text(leg.route_id)?{route_id:leg.route_id}:{}),route_points:route,
    starts:date(leg.starts),ends:date(leg.ends),inquiries:leg.inquiries===true,
    reserved:typeof percent==='number'&&Number.isFinite(percent)&&percent>=0&&percent<=100?percent:null,
    space_updated_at:date(leg.space_updated_at)}];
- });
 }
 
 const key=z.string().refine(value=>Boolean(value.trim()));
@@ -41,14 +39,15 @@ const coverage=z.array(z.object({id:key,geometry:z.enum(['ROUTE','RADIUS']),rout
 const fleetMapRows=z.array(z.object({
  id:key,label:z.string(),number:z.string(),plate:z.string().optional(),configuration:z.string(),publicationState:z.string(),
  driver:z.object({id:key,name:z.string(),phone:z.string().nullable()}).nullable(),
+ locationSource:z.enum(['GPS','MOBILE']).nullable().optional(),
  canStartTracking:z.boolean(),reportedSpace:z.boolean().optional(),
  location:z.object({coordinate:z.tuple([longitude,latitude]),area:z.string(),radiusKm:z.number().positive(),updatedAt:timestamp,source:z.enum(['GPS','MOBILE']).nullable(),simulated:z.boolean()}).nullable(),
  capacity:z.object({
   id:z.string(),status:z.enum(['EMPTY','PARTIAL','FULL','OFF_DUTY']),availablePercent:percentage,availablePercentReportedAt:timestamp.nullable(),updatedAt:timestamp.nullable(),
   acceptsMultiPick:z.boolean(),acceptsMultiDrop:z.boolean(),acceptsFullLoad:z.boolean(),acceptsPartialLoad:z.boolean(),
   currentRoute:z.object({id:z.string(),points:stops,...journeyTimes}).nullable(),
-  plannedRoutes:z.array(z.object({route_id:key.optional(),route_points:stops,...journeyTimes,inquiries:z.boolean(),reserved:percentage,space_updated_at:timestamp.nullable()})),
-  needsPlanReview:z.boolean(),preferredCoverage:coverage,proofAvailable:z.boolean(),
+  plannedRoutes:z.array(z.object({route_id:key.optional(),route_points:stops,...journeyTimes,inquiries:z.boolean(),reserved:percentage,space_updated_at:timestamp.nullable()})).max(1),
+  preferredCoverage:coverage,proofAvailable:z.boolean(),
  }).nullable(),
  preferredCoverage:coverage,
 }));
@@ -102,13 +101,15 @@ export function projectFleetMap(workspace){
    driver:driverId?{id:driverId,name:text(driver.name),phone:text(driver.phone)||null}:null,
    reportedSpace:['EMPTY','PARTIAL'].includes(cap?.status),
    canStartTracking:vehicle.publication_status==='LIVE'&&Boolean(driverId)&&data.access?.can_manage_tracking!==false,
+   // Configured source is independent of the last fix, which can predate a switch.
+   locationSource:capacityLocationSource(vehicle.location_selection),
    location:chosen?{...chosen,source:source==='GPS'||source==='MOBILE'?source:null,
     simulated:chosen===phone?object(vehicle.driver_location).location_is_demo===true:fix.simulated}:null,
    capacity:status?{id:text(current.id),status,availablePercent:percent,availablePercentReportedAt:date(current.available_percent_reported_at),updatedAt:date(current.updated_at),
     acceptsMultiPick:current.accepts_multi_pick===true,acceptsMultiDrop:current.accepts_multi_drop===true,
     acceptsFullLoad:current.accepts_full_load===true||current.accepts_full_load===1,acceptsPartialLoad:current.accepts_partial_load===true||current.accepts_partial_load===1,
     currentRoute:current.availability_geometry==='ROUTE'&&route.length>=2&&status!=='OFF_DUTY'?{id:text(current.current_route_id),points:route,starts:date(current.journey_start_at),ends:date(current.journey_end_at)}:null,
-    plannedRoutes:plannedRoutes(current.planned_legs),needsPlanReview:list(current.planned_legs).length>1,preferredCoverage:coverage,proofAvailable:current.proof_available===true}:null,
+    plannedRoutes:plannedRoutes(current.planned_legs),preferredCoverage:coverage,proofAvailable:current.proof_available===true}:null,
    preferredCoverage:coverage};
  });
 }

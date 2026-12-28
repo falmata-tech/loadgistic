@@ -16,15 +16,15 @@ export default async function AddDriverPage({searchParams}:{searchParams:Promise
   const query=await searchParams;
   const returnTo=fleetReturnPath(query.returnTo,'/app/home/vehicles?view=drivers');
   return <div className="page vehicle-registration-page">
-    <PageHeader icon={UserRound} title={<Text message="Add driver"/>} subtitle={<Text message="Add a driver and assign their vehicle right away."/>} action={<Link className="button secondary small" href={returnTo}><ArrowLeft aria-hidden="true"/><Text message="Manage vehicles"/></Link>}/>
+    <PageHeader icon={UserRound} title={<Text message="Add driver"/>} action={<Link className="button secondary small" href={returnTo}><ArrowLeft aria-hidden="true"/><Text message="Manage vehicles"/></Link>}/>
     <Flash error={query.error}/>
     <FleetRegistrationForm kind="driver" returnTo={returnTo}>
       <div className="form-grid">
         <div className="form-group full"><label htmlFor="driver-name"><Text message="Driver name"/></label><input id="driver-name" name="name" autoComplete="name" required minLength={2} maxLength={100}/></div>
-        <div className="form-group"><label htmlFor="driver-email"><Text message="Email"/></label><input id="driver-email" name="email" type="email" autoComplete="email" required maxLength={254}/><small><Text message="The driver uses this email to receive their login code."/></small></div>
+        <div className="form-group"><label htmlFor="driver-email"><Text message="Email"/></label><input id="driver-email" name="email" type="email" autoComplete="email" required maxLength={254} aria-describedby="driver-email-help"/><small id="driver-email-help"><Text message="The driver uses this email to receive their sign-in code."/></small></div>
         <div className="form-group"><label htmlFor="driver-phone"><Text message="Contact phone"/></label><input id="driver-phone" name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={32}/></div>
       </div>
-      <p className="meta"><Text message="You can assign a vehicle before the driver verifies their email. Their first email-code login verifies it. Driver documents are optional."/></p>
+      <p className="meta"><Text message="You can assign a vehicle before the driver signs in. Driver documents are optional."/></p>
     </FleetRegistrationForm>
   </div>;
 }

@@ -12,23 +12,33 @@ do $test$
 declare
   broker uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); provider_actor uuid:=gen_random_uuid();
   support_actor uuid:=gen_random_uuid(); admin_actor uuid:=gen_random_uuid(); actor uuid;
-  workspace uuid; other_workspace uuid; provider uuid:=gen_random_uuid(); vehicle uuid; shipment uuid:=gen_random_uuid();
+  workspace uuid; other_workspace uuid; provider uuid:=gen_random_uuid(); vehicle uuid; shipment uuid;
+  document_type text; verification_id uuid; connection_id uuid;
   session_id uuid; conversation_id uuid; provider_conversation uuid; session_reference text; result jsonb; original_count int;
   personal_shipment uuid:=gen_random_uuid(); personal_session uuid:=gen_random_uuid(); personal_conversation uuid;
-  places text[];
+  places text[]:=array['builtin:addis ababa','builtin:adama'];
 begin
   foreach actor in array array[broker,outsider,provider_actor,support_actor,admin_actor] loop
     insert into auth.users(id,email,email_confirmed_at,last_sign_in_at) values(actor,'support-context-'||actor||'@example.test',now(),now());
   end loop;
   update profiles set active=true,role='SHIPPER' where id in(broker,outsider);
-  update profiles set active=true,role='DRIVER',drives_truck=true where id=provider_actor;
+  update profiles set first_name='Support',last_name='Owner' where id=broker;
+  update profiles set active=true,role='DRIVER',first_name='Synthetic',drives_truck=true where id=provider_actor;
   update profiles set active=true,role='SUPPORT' where id=support_actor;
   update profiles set active=true,role='ADMIN' where id=admin_actor;
   insert into support_agent_profiles(user_id,active,available,max_open_conversations,can_manage_support,can_manage_operations)
   values(support_actor,true,true,20,true,false);
-  workspace:=(business_workspace_create(broker,jsonb_build_object('name','Synthetic support broker','handle','support-context-'||left(broker::text,12),'kind','BROKER'))->>'id')::uuid;
   perform accept_content_policy(broker,'2026-10-09');
-  select array_agg(id order by id) into places from(select id from place_catalog where latitude is not null and longitude is not null order by id limit 2)cities;
+  perform accept_content_policy(provider_actor,'2026-10-09');
+  workspace:=(business_workspace_create(broker,jsonb_build_object('name','Synthetic support broker','handle','support-context-'||left(broker::text,12),
+    'kind','BROKER','cityPlaceRef',places[1]))->>'id')::uuid;
+  foreach document_type in array array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'] loop
+    verification_id:=submit_managed_verification(broker,jsonb_build_object(
+      'subject_type','BUSINESS_WORKSPACE','subject_id',workspace,'verification_type',document_type,
+      'document_name','Synthetic '||document_type,'storage_path','supabase://verification/verification/support-'||workspace||'-'||document_type||'.pdf',
+      'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30));
+    perform review_managed_verification(admin_actor,verification_id,'APPROVED','Synthetic support fixture evidence.');
+  end loop;
   result:=create_tracking_session(broker,jsonb_build_object('workspaceId',workspace,
     'route',jsonb_build_array(jsonb_build_object('placeRef',places[1]),jsonb_build_object('placeRef',places[2])),
     'cargoDescription','Synthetic cargo must not appear in Support context','deliveryDate',current_date+1));
@@ -57,21 +67,25 @@ begin
   if result is distinct from jsonb_build_object('reference',session_reference,'status','PENDING_PROVIDER') then raise exception 'SUPPORT_TRACKING_CONTEXT_OVEREXPOSED'; end if;
 
   insert into provider_profiles(id,user_id,business_name,handle) values(provider,provider_actor,'Synthetic support provider','support-context-'||left(provider_actor::text,12));
+  insert into company_pages(provider_profile_id,published,account_name) values(provider,true,'Synthetic support provider');
   vehicle:=(create_provider_vehicle(provider_actor,'{"make":"Synthetic","model":"Support vehicle","plate":"SUPPORT-328","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
   perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',provider_actor,'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
-  insert into provider_shipments(id,code,provider_profile_id,assigned_vehicle_id,assigned_driver_user_id,origin,origin_place_ref,origin_lat,origin_lng,
-    destination,destination_place_ref,destination_lat,destination_lng,cargo_summary,shipper_email,receiver_email,operational_status,created_by,review_code_hash)
-  select shipment,'LGX-'||upper(substr(md5(shipment::text),1,8)),provider,vehicle,provider_actor,
-    o.name,o.id,o.latitude,o.longitude,d.name,d.id,d.latitude,d.longitude,
-    'Synthetic data stays out of Support','shipper@example.test','receiver@example.test','CREATED',provider_actor,md5(shipment::text)||md5(shipment::text)
-  from place_catalog o,place_catalog d where o.id=places[1] and d.id=places[2];
-  update tracking_sessions set shipment_id=shipment,state='CONNECTED' where id=session_id;
+  -- Dispatch binds the pending request to the partner, grant and active driver
+  -- before the transporter can accept it and create the linked shipment.
+  perform set_provider_vehicle_publication(provider_actor,vehicle,'LIVE');
+  connection_id:=(request_account_connection(broker,'PROVIDER_PROFILE',provider)->>'id')::uuid;
+  perform decide_account_connection(provider_actor,connection_id,'ACCEPT');
+  perform grant_account_capacity_access(provider_actor,connection_id,vehicle);
+  result:=manage_tracking_request(broker,session_id,'{"action":"SEARCH","query":""}');
+  result:=manage_tracking_request(broker,session_id,jsonb_build_object('action','SELECT','vehicleId',vehicle,'driverId',provider_actor,'revision',result->'revision'));
+  result:=accept_tracking_request(provider_actor,session_id,(result->>'revision')::bigint,'{"trackingMode":"STATUS_ONLY"}');
+  shipment:=(result->>'shipmentId')::uuid;
+  if shipment is null then raise exception 'SUPPORT_FIXTURE_SHIPMENT_NOT_CREATED';end if;
   result:=managed_support_thread(support_actor,conversation_id,null,50)->'trackingContext';
   if result is distinct from jsonb_build_object('reference',session_reference,'status','CREATED') then raise exception 'SUPPORT_ONLY_RECEIVED_OPERATIONS_LINK'; end if;
   if support_tracking_preview(provider_actor,null,shipment)->>'status' is distinct from 'CREATED' then raise exception 'ASSIGNED_DRIVER_PREVIEW_UNAVAILABLE';end if;
   if support_tracking_preview(provider_actor,session_id,null) is distinct from jsonb_build_object('reference',session_reference,'status','CREATED')
     then raise exception 'BROKER_SESSION_UNAVAILABLE_TO_ASSIGNED_PROVIDER';end if;
-  perform accept_content_policy(provider_actor,'2026-10-09');
   provider_conversation:=create_managed_tracking_support_conversation(provider_actor,'{"category":"LOAD_TRACKING","body":"Assigned provider continuity question."}',session_id,null);
   if not exists(select 1 from support_conversations c join support_case_contexts context on context.conversation_id=c.id
      where c.id=provider_conversation and c.customer_user_id=provider_actor and c.member_workspace_id is null and context.tracking_session_id=session_id)

@@ -18,4 +18,4 @@ export async function GET(request:Request,{params}:{params:Promise<{workspaceId:
  }
  return businessJson({...guestTrackingDetail(visible),workspaceId:id,isOwner:result.isOwner,
   canViewLocation:result.shipment.can_view_location,partialLoadOwners:result.partialLoadOwners});
-}catch(error){return trackingSharingFailure(error)||businessFailure(error);}}
+}catch(error){return trackingSharingFailure(error,'shipment')||businessFailure(error);}}

@@ -3,6 +3,7 @@
 import {FeedbackText,Localized,Text} from '@/components/localization';
 import React from 'react';
 import Link from 'next/link';
+import {Mail,Power} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {WorkspaceTaskDialog} from './workspace-task-dialog';
 import {accountClosureBlockers} from '@/lib/account-security-copy';
@@ -38,11 +39,11 @@ export function AccountSecurityControls({blockers,available,pendingEmail}:{block
    <button className="button" disabled={busy}>{busy?<Text message="Checking…"/>:<Text message="Verify current email"/>}</button>
    <button type="button" className="button secondary" disabled={busy} onClick={()=>{setStage('REQUEST');setOperation(null);setError('');}}><Text message="Start again"/></button>
   </form>:stage==='EMAIL_PENDING'&&operation?<div className="stack"><p><Text message="Open the confirmation links in your current and new email inboxes. Keep this browser available until the change is complete."/></p><button className="button secondary" disabled={busy} onClick={()=>void send('check',operation)}>{busy?<Text message="Checking…"/>:<Text message="Check email change"/>}</button><button className="button secondary" disabled={busy} onClick={()=>{setStage('REQUEST');setOperation(null);setError('');}}><Text message="Request a fresh verification"/></button></div>:<>
-  <WorkspaceTaskDialog title="Change login email" triggerLabel="Change login email">{error&&feedbackAction==='EMAIL'?<p role="alert" className="alert error">{failure}</p>:null}<form className="stack" aria-busy={busy} onSubmit={event=>begin(event,'EMAIL')}>
-   <label><Text message="New login email"/><input name="email" type="email" autoComplete="email" maxLength={254} required disabled={busy}/></label>
+  <WorkspaceTaskDialog title="Change sign-in email" triggerLabel="Change sign-in email" icon={<Mail aria-hidden="true"/>}>{error&&feedbackAction==='EMAIL'?<p role="alert" className="alert error">{failure}</p>:null}<form className="stack" aria-busy={busy} onSubmit={event=>begin(event,'EMAIL')}>
+   <label><Text message="New sign-in email"/><input name="email" type="email" autoComplete="email" maxLength={254} required disabled={busy}/></label>
    <p className="meta"><Text message="Verify your current email first. Your public business contacts stay separate."/></p><button className="button secondary" disabled={busy}>{busy?<Text message="Sending…"/>:<Text message="Send verification code"/>}</button>
   </form></WorkspaceTaskDialog>
-  <WorkspaceTaskDialog title="Deactivate account" triggerLabel="Deactivate account" variant="danger">{error&&feedbackAction==='DEACTIVATE'?<p role="alert" className="alert error">{failure}</p>:null}<p><Text message="Your access and public business visibility end. Shipment, Support, audit and file history are retained. Contact Support if you later need the account reopened."/></p>
+  <WorkspaceTaskDialog title="Deactivate account" triggerLabel="Deactivate account" variant="danger" icon={<Power aria-hidden="true"/>}>{error&&feedbackAction==='DEACTIVATE'?<p role="alert" className="alert error">{failure}</p>:null}<p><Text message="Your access and public business visibility end. Shipment, Support, audit and file history are retained. Contact Support if you later need the account reopened."/></p>
    {currentBlockers.length?<ul>{currentBlockers.map(key=>{const blocker=accountClosureBlockers[key as keyof typeof accountClosureBlockers];return blocker?<li key={key}><Link href={blocker.href}><Text message={blocker.text}/></Link></li>:<li key={key}><Text message="Resolve outstanding account work with Support."/></li>;})}</ul>:<form className="stack" aria-busy={busy} onSubmit={event=>begin(event,'DEACTIVATE')}>
     <label><input type="checkbox" required disabled={busy}/><Text message="I want to deactivate this account and retain its history."/></label>
     <button className="button danger" disabled={busy}>{busy?<Text message="Sending…"/>:<Text message="Verify email to deactivate"/>}</button>

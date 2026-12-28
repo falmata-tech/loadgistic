@@ -1,0 +1,13 @@
+.list { min-width:0; display:grid; flex:none; }
+.row {
+  display:grid; grid-template-columns:44px minmax(0,1fr) 18px; align-items:center; gap:10px;
+  background:var(--surface); border:0; border-bottom:1px solid var(--line); padding:10px 4px;
+  scroll-margin-top:72px; cursor:pointer; color:var(--blue-dark,#1245ac); text-align:start; font:inherit;
+}
+.row img { object-fit:contain; }
+.row:focus-visible { border-radius:8px; }
+.identity { display:grid; color:var(--muted); font-size:.8rem; line-height:1.35; overflow-wrap:anywhere; gap:2px; }
+.identity strong { color:var(--ink); font-size:.92rem; }
+.status { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:2px; }
+.route { color:var(--ink); }
+.space { width:fit-content; color:#1245ac; font-weight:750; padding:2px 7px; border-radius:6px; background:var(--accent-soft,#eaf1ff); }

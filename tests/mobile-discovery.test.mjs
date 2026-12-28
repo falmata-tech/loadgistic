@@ -19,6 +19,10 @@ test('profile projection cannot leak private source fields or return standalone 
  const result=discoveryProfiles({items:[{key:'a',kind:'COMPANY',title:'A',matching_trucks:2,capacity_id:'not-company-marker',email:'private',staff_notes:'secret'}, {key:'driver',kind:'COMPANY_DRIVER',title:'Employee',capacity_id:'private-pair',matching_trucks:1},{kind:'TRUCK',matching_trucks:1},{kind:'COMPANY',matching_trucks:0}],total:1,page:1,pageSize:15,hasMore:false});
  assert.equal(result.items.length,1);assert.equal(result.items[0].capacityId,'');assert.equal(result.items[0].matchingTrucks,2);assert.equal(JSON.stringify(result).includes('secret'),false);assert.equal('email' in result.items[0],false);
  assert.throws(()=>discoveryProfiles({filterError:'bad place'}));
+ for(const example of [true,false,'true',1,null]){
+  const [profile]=discoveryProfiles({items:[{kind:'COMPANY',matching_trucks:1,example}]}).items;
+  assert.equal(profile.example,typeof example==='boolean'?example:undefined);
+ }
 });
 
 test('discovery permits valid OR groups while preserving scalar and invalid-filter denial',()=>{

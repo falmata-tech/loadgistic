@@ -15,8 +15,11 @@ import {supabaseBusinessWorkspacePort} from '@/lib/business-workspaces/supabase'
 export const dynamic='force-dynamic';
 export default async function BusinessAccountPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  const {user,workspace}=await requireBusinessWorkspace(),query=await searchParams;
- const client=await createSupabaseServerClient(),auth=await client.auth.getUser();
- let blockers:string[]=[],securityAvailable=true;try{blockers=await accountDeactivationBlockers(user.id);}catch{securityAvailable=false;}
- const directory=await businessWorkspaceService(supabaseBusinessWorkspacePort()).directory(user.id,workspace.id);
- return <div className="page"><PageHeader icon={Building2} title={<Text message="Account"/>} subtitle={'@'+workspace.handle} action={<PracticeLink/>}/>{query.access==='restricted'?<p role="status" className="alert"><Text message="Your team access does not include that page. Contact your workspace admin."/></p>:null}<BusinessAccount key={`${user.id}:${workspace.id}:${workspace.membershipRevision}`} initial={directory} initialPersonal={query.edit==='personal'} accountId={user.id} name={user.name} firstName={user.firstName||undefined} lastName={user.lastName||''} phone={user.phone} email={user.email} exampleAccount={user.exampleAccount} hideExamples={user.hide_examples}/><div className={businessStyles.securityCard} style={{marginTop:24}}><AccountSecurityControls blockers={blockers} available={securityAvailable} pendingEmail={auth.data.user?.new_email||''}/></div></div>;
+ const client=await createSupabaseServerClient();
+ const [auth,security,directory]=await Promise.all([
+  client.auth.getUser(),
+  accountDeactivationBlockers(user.id).then(blockers=>({available:true,blockers})).catch(()=>({available:false,blockers:[]})),
+  businessWorkspaceService(supabaseBusinessWorkspacePort()).directory(user.id,workspace.id)
+ ]);
+ return <div className={`page ${businessStyles.accountPage}`}><PageHeader icon={Building2} title={<Text message="Account"/>} action={<PracticeLink/>}/>{query.access==='restricted'?<p role="status" className="alert"><Text message="Your team access does not include that page. Contact your workspace admin."/></p>:null}<BusinessAccount key={`${user.id}:${workspace.id}:${workspace.membershipRevision}`} initial={directory} initialPersonal={query.edit==='personal'} accountId={user.id} name={user.name} firstName={user.firstName||undefined} lastName={user.lastName||''} phone={user.phone} email={user.email} exampleAccount={user.exampleAccount} hideExamples={user.hide_examples}/><div className={businessStyles.securityCard} style={{marginTop:24}}><AccountSecurityControls {...security} pendingEmail={auth.data.user?.new_email||''}/></div></div>;
 }

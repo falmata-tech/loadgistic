@@ -9,7 +9,7 @@ export {locationAreaLabel} from '../../../../src/lib/i18n/location-area-label.js
 
 export function trackingLocationCopy(location:Pick<TrackingLocation,'area'|'radius'|'updatedAt'|'source'|'demo'>,t:Translate,locale:string){
  const place=approximateLocationPlace(location.area);
- const approximation=t(location.demo?'Demo location':'Approximate location');
+ const approximation=t(location.demo?'Example location':'Approximate location');
  const source=locationSourceLabel(location.source);
  const name=place?t('Around {place}',{place}):location.demo?approximation:t('Reported approximate area');
  const radius=t('Within {distance} km of the map pin',{distance:location.radius});

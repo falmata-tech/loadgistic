@@ -51,14 +51,18 @@ test('failed managed revocation still clears this browser and never claims remot
 });
 test('logout redirect honestly distinguishes managed success from unconfirmed revocation',async()=>{
  for(const confirmed of[true,false]){
-  const response={headers:new Headers()},route=load('src/app/api/auth/logout/route.ts',{
+  const response={headers:new Headers(),cookies:jar()},route=load('src/app/api/auth/logout/route.ts',{
    'next/server.js':{NextResponse:class{constructor(_body,{status,headers}){response.headers=new Headers(headers);response.status=status;return response;}}},
+   '@/lib/provider-signup.js':{MANAGED_SIGNUP_COOKIE:'signup'},
+   '@/lib/managed-oauth-flow.js':{MANAGED_OAUTH_COOKIE:'oauth'},
    '@/lib/supabase/logout':{signOutSupabaseRoute:async()=>({remoteRevocationConfirmed:confirmed})}
   });
   await route.POST({url:'http://internal-next:3100/api/auth/logout',headers:new Headers({origin:'https://loadgistic.com'})});
   assert.ok(response.headers.get('Location').startsWith('/?'));
   const destination=new URL(response.headers.get('Location'),'https://loadgistic.com');assert.equal(destination.origin,'https://loadgistic.com');assert.equal(response.status,303);assert.equal(destination.pathname,'/');assert.equal(response.headers.get('Cache-Control'),'no-store');
   assert.equal(destination.searchParams.has('success'),confirmed);assert.equal(destination.searchParams.has('error'),!confirmed);
+  if(confirmed)assert.equal(destination.searchParams.get('success'),'You’re signed out.');
+  assert.deepEqual(response.cookies.getAll().map(({name,value,maxAge})=>[name,value,maxAge]),[['signup','',0],['oauth','',0]]);
   if(!confirmed)assert.match(destination.searchParams.get('error'),/could not confirm sign-out on other devices/);
  }
 });

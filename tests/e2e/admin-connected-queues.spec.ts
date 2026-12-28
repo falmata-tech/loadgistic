@@ -126,7 +126,7 @@ test('Content and deletion overflow pages recover saved synthetic cases with unc
   stage='WORKSPACE_CORRECTION';
   const workspaceList='/admin/operations?'+new URLSearchParams({view:'WORKSPACES',q:owner.suffix,page:'1'});
   await page.goto(workspaceList);
-  await expect(page.getByLabel('Search Workspaces',{exact:true})).toHaveValue(owner.suffix);
+  await expect(page.getByLabel('Search organizations and profiles',{exact:true})).toHaveValue(owner.suffix);
   const workspace=page.locator('.admin-record-list article').filter({hasText:owner.suffix});
   await workspace.getByRole('link',{name:'Open',exact:true}).click();
   const edit=page.getByRole('button',{name:'Edit account name',exact:true});

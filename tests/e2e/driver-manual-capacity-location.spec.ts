@@ -69,9 +69,13 @@ test('retired selection stays unselected with owner lock until the assigned driv
 
   const places=await Promise.all(['addis ababa','adama'].map(async name=>checked(await db.from('place_catalog').select('id,name').eq('normalized_name',name).order('population',{ascending:false}).limit(1).single())));
   await ownerPage.goto(`/app/fleet/${vehicles[0]}?view=details`,{waitUntil:'domcontentloaded'});
-  const published=ownerPage.waitForResponse(response=>new URL(response.url()).pathname===`/api/fleet/vehicles/${vehicles[0]}/publication`&&response.request().method()==='POST');
-  await ownerPage.getByRole('button',{name:'Go live',exact:true}).click({noWaitAfter:true});
-  expect((await published).status()).toBe(303);
+  const goLive=ownerPage.getByRole('button',{name:'Go live',exact:true});
+  await expect(goLive).toBeEnabled();
+  const [published]=await Promise.all([
+   ownerPage.waitForResponse(response=>new URL(response.url()).pathname===`/api/fleet/vehicles/${vehicles[0]}/publication`&&response.request().method()==='POST',{timeout:30000}),
+   goLive.click({noWaitAfter:true}),
+  ]);
+  expect(published.status()).toBe(303);
   await expect(ownerPage.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible({timeout:30000});
   expect(checked(await db.from('vehicles').select('publication_status').eq('id',vehicles[0]).single()).publication_status).toBe('LIVE');
   checked(await db.from('company_pages').update({published:true}).eq('organization_id',owner.organization_id));
@@ -119,7 +123,7 @@ test('retired selection stays unselected with owner lock until the assigned driv
   await expect(page.getByRole('button',{name:'Go On Duty',exact:true})).toBeEnabled();
   await Promise.all([page.waitForURL(url=>url.pathname==='/app/home'&&url.searchParams.get('success')==='Vehicle is On Duty.',{waitUntil:'domcontentloaded',timeout:30_000}),page.getByRole('button',{name:'Go On Duty',exact:true}).click()]);
   expect(new URL(page.url()).searchParams.get('success')).toBe('Vehicle is On Duty.');
-  await expect(page.locator('.capacity-summary-map-header')).toContainText('Available space',{timeout:15_000});
+  await expect(page.locator('.capacity-setting-truck-marker')).toHaveAccessibleName(/Available space: [0-9]+%/,{timeout:15_000});
   const capacity=checked(await db.from('capacities').select('location_source,location_updated_at,availability_geometry,current_route_points_json').eq('vehicle_id',vehicles[0]).order('updated_at',{ascending:false}).limit(1).single());expect(capacity.location_source).toBe('DEVICE_OBSCURED');expect(Number.isFinite(Date.parse(capacity.location_updated_at))).toBe(true);
   expect(capacity.availability_geometry).toBe('ROUTE');expect(capacity.current_route_points_json.map((point:{place_ref:string})=>point.place_ref)).toEqual(places.map(place=>place.id));
   const manualAfter=await page.request.get(`/api/public/capacity?locationSource=MANUAL&viewport=-106,39,-104,41`);expect(manualAfter.status()).toBe(400);

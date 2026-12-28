@@ -58,7 +58,7 @@ async function showVehicleDetails(page:any){
   await page.getByRole('navigation',{name:'Vehicle',exact:true}).getByRole('link',{name:'Vehicle details',exact:true}).click();
 }
 
-fleetTest('fleet assigns an unverified driver, then email-code login unlocks the same assignment',async({page,browser,registerFleetCleanup},info)=>{
+fleetTest('fleet assigns an unverified driver, then email-code sign-in unlocks the same assignment',async({page,browser,registerFleetCleanup},info)=>{
   fleetTest.setTimeout(info.project.name==='mobile-chromium'?540_000:420_000);
   const started=Date.now();
   page.setDefaultNavigationTimeout(45_000);
@@ -189,7 +189,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await page.getByLabel('Contact phone',{exact:true}).fill('+251900000022');
     await page.screenshot({path:info.outputPath('add-driver-form.png')});
     await page.getByRole('button',{name:'Add driver',exact:true}).click();
-    await expect(page.getByText('Driver added. You can assign a vehicle now; email verification happens when they log in.')).toBeVisible();
+    await expect(page.getByText('Driver added. You can assign a vehicle now; email verification happens when they sign in.')).toBeVisible();
     await expect(page.locator('.fleet-invitation-row')).toHaveCount(0);
     const identity=await service.from('profiles').select('id').eq('email',driverEmail).single();
     expect(identity.error).toBeNull();owned.employeeId=identity.data!.id;checkpoint('EMPLOYEE_ASSIGNMENT');
@@ -608,15 +608,14 @@ for(const useBasis of ['OWNED','PERMISSION']){
    workflowStage='ADD_VEHICLE';
    await expect(page).toHaveURL(/\/app\/home$/);
    await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','capacity');
-   await expect(page.getByText('Choose the vehicle you drive under Manage vehicles.',{exact:true})).toBeVisible();
+   await expect(page.getByText('Add your vehicle to start reporting available space.',{exact:true})).toBeVisible();
    const identity=await service.from('profiles').select('id,role').eq('email',email).single();
    expect(identity.error).toBeNull();userId=identity.data!.id;expect(identity.data!.role).toBe('DRIVER');
    const provider=await service.from('provider_profiles').select('id').eq('user_id',userId).single();expect(provider.error).toBeNull();providerId=provider.data!.id;
    const independentSubscriptions=await service.from('subscriptions').select('id',{count:'exact',head:true}).eq('provider_profile_id',providerId);
    expect(independentSubscriptions.error).toBeNull();expect(independentSubscriptions.count).toBe(0);
-   await page.locator('.driver-empty-fleet').getByRole('link',{name:'Manage vehicles',exact:true}).click();
-   await page.getByRole('navigation',{name:'Manage vehicles',exact:true}).getByRole('link',{name:/^Vehicles/}).click();
-   await page.getByRole('link',{name:'Add vehicle',exact:true}).first().click();
+   await page.locator('.driver-empty-fleet').getByRole('link',{name:'Add vehicle',exact:true}).click();
+   await expect(page).toHaveURL(/\/app\/fleet\/new$/);
    await page.getByRole('radio',{name:useBasis==='OWNED'?'I own this vehicle':'I rent it or have permission to use it',exact:true}).check();
    await page.getByLabel('Make',{exact:true}).fill('Isuzu');await page.getByLabel('Model',{exact:true}).fill('Independent mini');
    await page.getByLabel('Vehicle configuration',{exact:true}).selectOption('Mini Box Truck');await page.getByLabel('Plate number',{exact:true}).fill(`IND-${suffix}`);

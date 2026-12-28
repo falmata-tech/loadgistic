@@ -16,7 +16,7 @@ function harness(fetcher){
  const file=readFileSync('src/components/fleet-devices.tsx','utf8'),parsed=ts.createSourceFile('fleet-devices.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))))+'\nexport {useFleetDevices,SourceForm,SourceSummary,DeviceRow};';
  const exports={},code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText;
- const ports={SurfaceSkeleton:"SurfaceSkeleton",React,formatWeekdayDate,window:{setInterval:fn=>{timers.add(fn);return fn;},clearInterval:fn=>timers.delete(fn)},document,fetch:fetcher,browserRequest:async(url,options)=>{const response=await fetcher(url,options);return {response,data:await response.json()};},parseFleetDeviceWorkspace,nextCapacityPrivacyRadius,isDemoAdminSpare,gpsDeviceDisplayLabel,useTranslation:()=>({t:value=>value,locale:'en'}),Text:'Text',Link:'Link',ManualTruckLocation:'ManualTruckLocation',Satellite:'Satellite',Smartphone:'Smartphone',Pencil:'Pencil',RefreshCw:'RefreshCw',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Truck:'Truck',CapacityEditDialog:'CapacityEditDialog',styles:new Proxy({},{get:(_target,key)=>String(key)}),telematicsAlarmLabel,commandStateLabel,exports};
+ const ports={SurfaceSkeleton:"SurfaceSkeleton",React,formatWeekdayDate,window:{setInterval:fn=>{timers.add(fn);return fn;},clearInterval:fn=>timers.delete(fn)},document,fetch:fetcher,browserRequest:async(url,options)=>{const response=await fetcher(url,options);return {response,data:await response.json()};},parseFleetDeviceWorkspace,nextCapacityPrivacyRadius,isDemoAdminSpare,gpsDeviceDisplayLabel,useTranslation:()=>({t:value=>value,locale:'en'}),Text:'Text',FeedbackText:'FeedbackText',Link:'Link',ManualTruckLocation:'ManualTruckLocation',Satellite:'Satellite',Smartphone:'Smartphone',Pencil:'Pencil',RefreshCw:'RefreshCw',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Truck:'Truck',CapacityEditDialog:'CapacityEditDialog',styles:new Proxy({},{get:(_target,key)=>String(key)}),telematicsAlarmLabel,commandStateLabel,exports};
  new Function(...Object.keys(ports),code)(...Object.values(ports));
  return {document,host,render(name='useFleetDevices',props){cursor=0;const value=exports[name](props);if(value?.host)value.host.current=host;while(effects.length)effects.shift()();return value;},tick(){for(const fn of timers)fn();},close(){for(const slot of slots)slot?.cleanup?.();}};
 }
@@ -152,4 +152,76 @@ test('web legacy Manual is read-only until an allowed source is deliberately sel
  let tree=h.render('SourceForm',props);assert.equal(control(tree,'ManualTruckLocation',()=>true),undefined);assert.equal(control(tree,'label',p=>treeNodes(p.children).some(n=>n.props?.message==='Manually entered')),undefined);
  assert.equal(control(tree,'input',p=>p.checked),undefined);control(tree,'select',()=>true).props.onChange({target:{value:'10'}});tree=h.render('SourceForm',props);assert.equal(button(tree,'Save location source').props.disabled,true);await tree.props.onSubmit({preventDefault(){}});assert.deepEqual(saves,[]);
  control(tree,'label',p=>treeNodes(p.children).some(n=>n.props?.message==='Driver’s phone')).props.children.find(n=>n.type==='input').props.onChange();tree=h.render('SourceForm',props);await tree.props.onSubmit({preventDefault(){}});assert.deepEqual(saves,[{action:'SOURCE',input:{vehicleId:'truck',source:'MOBILE',precisionKm:10,expectedRevision:'r1'}}]);h.close();
+});
+
+
+const truckA='00000000-0000-4000-8000-000000000011';
+const truckB='00000000-0000-4000-8000-000000000012';
+function scopedVehicle(vehicleId){
+ const device=reportDevice({vehicleId});
+ return {...workspace(1),devices:[device],vehicles:[{id:vehicleId,label:'Box truck',selection:{source:'GPS',
+  deviceId:device.id,revision:device.revision,precisionKm:5,selectedAt:device.revision,canChangeLocationSource:true},published:null}]};
+}
+test('scoped reads target the selected vehicle on first load, refresh, timer and source confirmation',async()=>{
+ const calls=[];
+ const h=harness(async(url,options)=>{
+  calls.push([options.method||'GET',url]);
+  return response(options.method==='POST'?{ok:true}:scopedVehicle(truckA));
+ });
+ const render=()=>h.render('useFleetDevices',truckA);
+ let state=render();await settle();state=render();
+ assert.equal(state.data.vehicles[0].id,truckA);
+ assert.equal(await state.reload(),true);
+ h.tick();await settle();state=render();
+ assert.equal(await state.save('SOURCE',{vehicleId:truckA,source:'GPS'}),true);
+ const read=['GET','/api/fleet/devices?vehicleId='+truckA];
+ assert.deepEqual(calls,[read,read,read,['POST','/api/fleet/devices'],read]);
+ h.close();
+});
+test('a replaced vehicle cannot inherit stale reads or overlapping device results',async()=>{
+ const calls=[];
+ const h=harness((url,options)=>new Promise(resolve=>calls.push({url,options,resolve})));
+ const render=id=>h.render('useFleetDevices',id);
+ render(truckA);calls[0].resolve(response(scopedVehicle(truckA)));await settle();
+ const old=render(truckA);void old.reload();
+ assert.equal(render(truckB).data,null);
+ assert.equal(calls[1].options.signal.aborted,true);
+ calls[2].resolve(response(scopedVehicle(truckB)));await settle();
+ calls[1].resolve(response(scopedVehicle(truckA)));await settle();
+ assert.equal(render(truckB).data.vehicles[0].id,truckB);
+ assert.equal(await old.reload(),false);assert.equal(calls.length,3);
+ void render(truckB).reload();
+ const wrong=scopedVehicle(truckB);wrong.devices[0].vehicleId=truckA;
+ calls[3].resolve(response(wrong));await settle();
+ assert.equal(render(truckB).data,null);
+ assert.equal(render(truckB).error,'Vehicle unavailable');
+ h.close();
+});
+test('the vehicle panel can recover from a timeout and sends reassignment to full inventory',async()=>{
+ let count=0;
+ const h=harness(async(url)=>{
+  assert.equal(url,'/api/fleet/devices?vehicleId='+truckA);
+  if(!count++)throw new DOMException('private transport detail','TimeoutError');
+  return response(scopedVehicle(truckA));
+ });
+ const devicesHref='/app/home/vehicles?layout=list&view=devices';
+ const render=()=>h.render('TruckLocationSource',{vehicleId:truckA,devicesHref});
+ render();await settle();let panel=render();
+ assert.ok(control(panel,'FeedbackText',p=>p.message==='The connection took too long. Try again.'));
+ button(panel,'Refresh').props.onClick();await settle();panel=render();
+ button(panel,'View device').props.onClick();panel=render();
+ const device=treeNodes(panel).find(n=>n.type?.name==='DeviceRow');
+ assert.equal(device.props.devicesHref,devicesHref);
+ const row=harness(async()=>response(workspace(1)));
+ const details=row.render('DeviceRow',device.props);
+ assert.equal(button(details,'Change assignment'),undefined);
+ assert.ok(control(details,'Link',p=>p.href===devicesHref));
+ h.close();row.close();
+});
+test('fleet inventory keeps paged reads without a vehicle filter',async()=>{
+ const urls=[];
+ const h=harness(async url=>{urls.push(url);return response({...workspace(urls.length),pageCount:2});});
+ let state=h.render();await settle();state=h.render();state.setPage(2);h.render();await settle();
+ assert.deepEqual(urls,['/api/fleet/devices?page=1','/api/fleet/devices?page=2']);
+ h.close();
 });

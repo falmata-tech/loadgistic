@@ -27,3 +27,30 @@ export function chatAlertPresenceSequence(change){
  if(change.event==='RESOLVED'&&change.item.kind==='SUPPORT')return 0;
  return null;
 }
+
+// The authorized feed is newest first and limited to 25 unread cases. A case
+// appearing when an older page moves up is not a new interruption.
+export function createContinuityAlertTracker(client){
+ const path=client==='expo-web'?'/tracking-update?sessionId=':'/app/tracking/';
+ const seen=new Set();
+ let newest=null;
+ return {
+  reset(){seen.clear();newest=null;},
+  next(feed,delivery,body){
+   if(!feed||!delivery)return;
+   void delivery.reconcile('continuity',feed.items.map(item=>path+item.sessionId));
+   const prior=newest;
+   newest=prior??0;
+   for(const item of feed.items){
+    const opened=Date.parse(item.openedAt);
+    newest=Math.max(newest,opened);
+    if(seen.has(item.caseId))continue;
+    seen.add(item.caseId);
+    if(seen.size>200)seen.delete(seen.values().next().value);
+    if(prior!==null&&opened>=prior){
+     void delivery.deliver({eventKey:'continuity:'+item.caseId,body,href:path+item.sessionId});
+    }
+   }
+  }
+ };
+}

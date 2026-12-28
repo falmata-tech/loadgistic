@@ -3,7 +3,7 @@ id: FEAT-CON-001
 title: Account directory, connections and shared capacity
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-IAM-001, FEAT-ENT-001, FEAT-SHR-001, FEAT-FLT-001, FEAT-VER-001, FEAT-FTR-001, FEAT-UIX-001, FEAT-TRK-001]
 problem: People need one clear place to find transport accounts and manage connections, plus a Capacity map that can show only the vehicles shared with them. Email-only private Capacity makes the boundary and team experience unclear.
-behavior: Enterprise shipper and brokerage workspaces require current approved business-owner National ID, business licence and location proof for network activation before they can request connections or use private vehicle Capacity. Transporters receive requests and manage vehicle grants. Discover Transporters shows basic public provider information, while Dispatch Vehicles uses exact private vehicle grants for signed-in workspaces and operator-managed examples for signed-out visitors. Authorized customer Tracking links remain separate. Account and driver labels derive from current relationships and reviewed evidence. Featured rotates eligible provider accounts.
+behavior: Enterprise shipper and brokerage workspaces require current approved business-owner National ID, business licence and location proof for network activation before they can request connections or use private vehicle Capacity. Transporters receive requests and manage vehicle grants. Signed-out directories and Dispatch Vehicles use operator-managed examples. Members discover active logistics team and transporter identities and Dispatch Vehicles requires private vehicle grants. Authorized customer Tracking links remain separate. Account and driver labels derive from current relationships and reviewed evidence. Featured rotates eligible provider accounts.
 contracts: [AccountDirectory, ConnectionRequest, ConnectionDecision, AccountCapacityGrant, DriverVehicleShare, SharedCapacityProjection, AccountStatusBadge, ProviderFeaturedRound]
 observability: [connection_requested, connection_approved, connection_declined, connection_revoked, account_capacity_denied, directory_count_visibility_changed, provider_featured_selected]
 rollout: Introduce account-bound grants and requests. Remove obsolete demo email Capacity grants, challenges and their delivery jobs; constrain those legacy tables against new email access and exclude that path from private Capacity reads. Keep the visitor's Shared with you entry as a sign-in invitation; it never opens private rows anonymously. Keep public Tracking untouched. Convert Featured selection only after account eligibility, history and saved/manual-day rehearsals pass. Back up and rehearse the demo-data removal before any hosted rollout; roll back UI and new commands without deleting account request, grant or roster history. Never expose private rows through public discovery.
@@ -15,31 +15,134 @@ The owner approved agent-led local visual review. This spec does not authorize a
 hosted database write or a release. Implementation and test evidence belong in
 `specs/TRACEABILITY.md` when they exist.
 
-## Opt-in public logistics provider directory
+## December 23 — private Play reviewer access
+
+Given an ordinary active member, including eligible platform staff, the
+same member directory remains available. Given a registered private Play
+reviewer, browsing, searches, direct handles and structured filtering use
+only the published guest examples. Do not return ordinary teams or details
+of incomplete businesses. Hiding examples results in an empty directory.
+A disabled reviewer cannot regain member scope. Connections stay blocked.
+
+Apply migration 386 after 384 and rerun public-logistics-directory.sql,
+play-review-business-isolation.sql and the partner and business visibility
+tests. Monitor counts of authorization denials without logging search input.
+Retain the guard on client rollback. Correct any regression in place without
+restoring the unscoped reader. See NR-98.
+
+## December 23 — services, requested vehicles and areas
+
+Given a logistics owner saves their profile, when they choose services,
+vehicle configurations and up to eight service cities and eight directional
+routes, store only the submitted catalogue choices. Resolve city labels on
+read. Reject invalid choices, duplicate places, self-routes, stale versions
+and edits by another account. A draft stays private. Publish and withdrawal
+cover all optional details together. Earlier clients retain their original
+response shape and cannot erase the new details or republish a hidden
+structured draft.
+
+Given an active published team, when a member or visitor narrows Discovery,
+match any selected service, any requested vehicle and a selected area or
+pickup-to-delivery pair together before handle pagination. An area includes
+declared cities and route endpoints. A route requires that exact direction
+on one lane. Nearby catalogue duplicates of the same locality can match.
+Do not infer routes from office locations, shipments, personal saved lanes,
+marketing text or adjacent cities. A missing declaration cannot meet a
+structured filter. The signed-in basic identity remains discoverable without
+those filters. The visitor and hide-examples policies are unchanged.
+
+Apply migration 384 before opting clients into structured=1 and rechecking
+the owner, guest, member, authorization, consent and filtering scenarios in
+public-logistics-directory.sql. Monitor validation failures, revision
+conflicts and query time without recording contact or payload contents.
+To roll back the UI, remove the opt-in and retain the database protections
+and owner data. Old clients can edit visible text and hide details. Reopen
+a hidden structured draft using a client that can display it before publishing.
+
+## December 23 — Discover logistics providers
+
+Given a transporter searches for a partner by area, when the published office
+city, coverage or introduction contains that term, both the website and app
+return matching eligible profiles in the existing handle order. A phrase is
+a literal substring. This is not an inferred route or an available load.
+Given a visitor, a member hiding examples, a withdrawn listing or a private
+phone, when a user searches or opens a handle, apply the existing audience
+and document gates before paging. Keep @ searches limited to handles. Retain
+exact opt-in phone matching for genuine member profiles. A connection status
+failure offers retry without an actionable request until status is known.
+
+For detailed cards the response and cursor are unchanged. Roll out migration 378
+before both clients. Check search empty states, errors and latency without
+logging entered phone numbers. Restore the previous five-argument function
+definition from the pre-release backup to roll back the extra text matches.
+
+## Automatic member listings and optional profile details
+
+Given an active logistics business with a current owner and reserved handle,
+members can browse or search its business name and @username immediately.
+A missing city, draft profile or outstanding verification cannot hide this
+basic identity. No contact, manager, document status, network count, coverage
+or draft text can be inferred from a basic match. Review workspaces, inactive
+accounts, hidden examples and mixed example partnerships retain their guards.
+The member directory uses includeBasic=1. Older clients keep their published
+cards until upgraded. The legacy four-argument reader uses the guest scope.
+
+Deploy migrations 380 and 381 together before clients. If the new presentation
+needs reverting, use the published-only API request and keep the narrowed
+search permissions in place. Rehearse business-directory-privacy and
+public-logistics-directory with a disposable business and transporter.
 
 Given an active Logistics provider workspace has current owner identity,
 business licence and location approvals, and a catalogue business city, its
-owner can explicitly publish a public profile. The preview and directory expose
-only the business name, @username, city label, short bio and coverage entered
+owner can publish a profile for signed-in members. The preview and directory expose
+only the business name, @username, city label, short bio, services, requested
+vehicle types and coverage entered
 for publication, and an optional business phone entered separately by the owner.
-Profiles are private by default. Removing publication or losing eligibility
-removes the profile from directory pages, searches, and exact handle reads. No
-manager identity, private phone, documents, relationship details, job or vehicle
-location is assigned to the public profile.
+Details are private by default. Hiding them or losing eligibility restores the
+basic listing, including on direct links. Search matches the same visible
+fields. The primary directory contains no manager, personal contact, review
+files, relationship history, live shipments or truck locations.
 
-Visitors can find opted-in businesses by name, @username or public business
-phone. A bounded handle cursor keeps results stable in the same search. The
-example filter removes positively identified examples. Internal test review
-workspaces stay private. Public browse and signed-in profile control use
-separate service-only projections with responses that are never shared caches.
+Visitors explore only managed demo logistics providers. The server checks
+owner provenance before handle pagination, direct profile reads and searches
+by name or @username. Demo callback numbers are excluded from results and
+phone matching. Members can search by a published business phone to find real
+businesses that chose to publish. A saved hide-examples preference takes
+priority over query parameters. Review workspaces stay private. The server
+verifies the cookie or bearer identity and prevents shared response caching.
+Sign-in, a connection request and acceptance each preserve an empty private
+dispatch network until a transporter explicitly grants access.
 
-Given a signed-in eligible transporter opens a published logistics profile, a
+Given a signed-in eligible transporter opens a verified logistics account, a
 connection request resolves that exact public handle in the database and enters
 the existing pending connection workflow. An incoming or existing connection
-keeps its state. Unpublishing removes the public entry point and preserves
+keeps its state. Hiding details leaves network eligibility unchanged and preserves
 existing requests and authorized partner records. Viewing or requesting a
 connection grants no capacity, location, Tracking or account access. Older
 business-to-transporter connection commands keep their current authority.
+
+## Marketplace examples and private partnerships
+
+Members can browse example profiles and hide them in their own marketplace.
+The actionable partner search, direct request, acceptance and vehicle sharing
+require both accounts to be real or both to be managed examples. Check this
+before counting and paging results, and again at each write. Public visibility,
+client filters and knowing a username never grant access. The private reviewer
+boundary remains in place. Email invitations require real accounts on both
+sides, including at preview and redemption.
+
+Keep historical connections, grants and shipment records when an account
+changes category. Allow decline, cancellation and revocation. Exclude mixed
+accounts from private vehicle lists and new dispatch requests. The accepted
+partnership and a current vehicle grant are both required, whichever side
+initiated the connection. A link to a driver alone cannot expose fleet vehicles.
+
+Apply migrations 367 and 368 before releasing either client. Verify that a
+mixed pair cannot be found through an exact handle in the actionable search,
+while the approved public listing remains visible. Existing clients can use
+the same RPCs. If new requests must be paused, the 368 rollback script
+temporarily removes service access to new request and invitation entry points.
+Retain the scope guards and restore execution only after checking both roles.
 
 ## The two daily destinations
 
@@ -157,8 +260,10 @@ ability to clear or revoke the share. Existing Tracking agreements keep their
 independent permissions.
 
 New sharing requests from older clients use the same accepted connection.
-Historical direct grants remain visible to the provider for removal and continue
-under their existing recipient permissions. Apply migrations 334 and 335 before
+Historical direct grants remain visible to the transporter for removal.
+Recipients require a current accepted partnership with the same transporter,
+the same account category and the original grantor's continuing authority.
+Apply migrations 334 and 335 before
 the clients. Preserve grant revisions and audit records during rollback. If the
 client rolls back before the schema, old clients still honor exclusivity.
 
@@ -370,3 +475,27 @@ route on an example vehicle, then the notice describes the example and the live
 signals available in their own network. An eligible signed-in broker can still
 request a connection with an ordinary, unconnected provider. Example profiles
 continue to suppress contact and connection writes.
+
+## Workspace audience on both clients
+
+Given the selected workspace is a managed example, its operators can connect
+only to eligible examples. Real workspaces connect only to real partners.
+The authenticated workspace context returns this flag for each membership
+from the same owner classification used by the write rules. A missing flag
+does not enable a connection. Revalidate scope and authority on every write.
+Opening a guest demo never sends a request or preselects its account.
+
+## Partner lookup in a large dispatch network
+
+Given a logistics team has many accepted partners, when a dispatcher filters
+vehicles by location, then a matching vehicle beyond the first thousand
+records remains reachable. Resolve the connection to the active vehicle's
+owning fleet or individual transporter before checking account scopes.
+Either party may have initiated the relationship. An unrelated connection,
+a driver-only connection or a mixed real and example pair never grants access.
+
+Migration 382 changes query evaluation order only. Existing callers,
+permissions and response fields stay unchanged. Run the capacity viewport,
+example isolation and private grant checks. Observe elapsed time separately
+from the number of records returned. For rollback restore the function body
+from 367 including the scope check introduced in 368. Keep all existing ACLs.

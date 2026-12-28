@@ -114,7 +114,7 @@ test('Play reviewer owner and teammate use one private business workspace throug
   // A provider with no current business workspace enters the creation flow.
   await owner.goto('/workspaces');
   await expect(owner.getByText('Your workspaces',{exact:true})).toBeVisible();
-  await owner.getByRole('button',{name:/Logistics provider/}).click();
+  await owner.getByRole('button',{name:/Logistics team/}).click();
   await owner.getByLabel('Business name',{exact:true}).fill(`Play review ${nonce}`);
   await owner.getByLabel('Business username',{exact:true}).fill(`play-review-${nonce}`);
   const createdResponse=owner.waitForResponse(response=>new URL(response.url()).pathname==='/api/business-workspaces'&&response.request().method()==='POST');

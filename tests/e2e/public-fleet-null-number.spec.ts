@@ -4,10 +4,10 @@ type PublicFleet={handle:string;trucks:{number:string;capacity:unknown|null}[]};
 test('existing local numbered and legacy null-number trucks keep a usable profile map',async({page})=>{
  test.skip(process.env.CHECK_EXISTING_NULL_FLEET!=='1','Read-only check of existing local legacy records');
  test.setTimeout(90000);
- const featureResponse=await page.request.get('/api/mobile/public/featured');expect(featureResponse.ok()).toBe(true);
- const feature=await featureResponse.json() as {trucks:{handle:string}[]};
+ const directoryResponse=await page.request.get('/api/public/transporter-directory');expect(directoryResponse.ok()).toBe(true);
+ const directory=await directoryResponse.json() as {items:{handle:string}[]};
  const fleets:PublicFleet[]=[];
- for(const handle of [...new Set(feature.trucks.map(truck=>truck.handle))].slice(0,8)){
+ for(const handle of [...new Set(directory.items.map(provider=>provider.handle))].slice(0,8)){
   const response=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(handle)}`);expect(response.ok()).toBe(true);fleets.push(await response.json() as PublicFleet);
  }
  const capacityResponse=await page.request.get('/api/public/capacity');expect(capacityResponse.ok()).toBe(true);

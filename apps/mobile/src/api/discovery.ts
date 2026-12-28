@@ -98,7 +98,7 @@ export function filterCount(filters:TruckFilters){
 }
 export function changeSpace(filters:TruckFilters,loadType:TruckFilters['loadType']):TruckFilters {return {...filters,loadType,...(loadType==='FTL'&&filters.status==='PARTIAL'?{status:''}:{})};}
 export function changeAvailability(filters:TruckFilters,status:TruckFilters['status']):TruckFilters{return {...filters,status,...(status==='PARTIAL'&&filters.loadType==='FTL'?{loadType:''}:{})};}
-export type ProfileResult = {key:string;kind:'COMPANY'|'OWNER_OPERATOR'|'SELF_MANAGED_DRIVER';title:string;accountName?:string;managerName?:string;description:string;handle:string;city:string;matchingTrucks:number;capacityId:string};
+export type ProfileResult = {key:string;example?:boolean;kind:'COMPANY'|'OWNER_OPERATOR'|'SELF_MANAGED_DRIVER';title:string;accountName?:string;managerName?:string;description:string;handle:string;city:string;matchingTrucks:number;capacityId:string};
 export type DiscoveryResult={items:ProfileResult[];total:number;page:number;hasMore:boolean;configurations:{name:string;image:string}[]};
 const kinds=new Set(['COMPANY','OWNER_OPERATOR','SELF_MANAGED_DRIVER']);
 export function parseDiscovery(value:unknown):DiscoveryResult {
@@ -108,8 +108,9 @@ export function parseDiscovery(value:unknown):DiscoveryResult {
  const items=result.items.map((raw:unknown)=>{
   if(!raw||typeof raw!=='object')throw new Error('Invalid search result');
   const row=raw as Record<string,unknown>;
+  if('example' in row&&typeof row.example!=='boolean')throw new Error('Invalid search result');
   if(!kinds.has(String(row.kind))||!['key','title','description','handle','city','capacityId'].every(key=>typeof row[key]==='string')||!Number.isInteger(row.matchingTrucks)||Number(row.matchingTrucks)<1)throw new Error('Invalid search result');
-  return {accountName:typeof row.accountName==='string'?row.accountName:String(row.title),managerName:typeof row.managerName==='string'?row.managerName:'',key:row.key,kind:row.kind,title:row.title,description:row.description,handle:row.handle,city:row.city,capacityId:row.capacityId,matchingTrucks:row.matchingTrucks} as ProfileResult;
+  return {...(typeof row.example==='boolean'?{example:row.example}:{}),accountName:typeof row.accountName==='string'?row.accountName:String(row.title),managerName:typeof row.managerName==='string'?row.managerName:'',key:row.key,kind:row.kind,title:row.title,description:row.description,handle:row.handle,city:row.city,capacityId:row.capacityId,matchingTrucks:row.matchingTrucks} as ProfileResult;
  });
  const configurations=result.configurations.flatMap((raw:unknown)=>{
   if(!raw||typeof raw!=='object')return[];const row=raw as Record<string,unknown>;

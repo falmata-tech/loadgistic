@@ -1,6 +1,7 @@
 import { useEffect,useState } from 'react';
-import { AccessibilityInfo,Animated,View } from 'react-native';
+import { Animated,View } from 'react-native';
 import {useLanguage} from '../localization/provider';
+import {useReducedMotion} from './motion-preference';
 import {palette} from './ui';
 
 export function MapLoadingBar({label}:{label:string}) {
@@ -10,14 +11,7 @@ export function MapLoadingBar({label}:{label:string}) {
 export function LoadingBar({label}:{label:string}) {
  const {t}=useLanguage();
  const [progress]=useState(()=>new Animated.Value(0));
- // Stay static until the preference is known, including on a failed read.
- const [reduceMotion,setReduceMotion]=useState(true);
- useEffect(()=>{
-  let active=true,changed=false;
-  const listener=AccessibilityInfo.addEventListener('reduceMotionChanged',value=>{changed=true;if(active)setReduceMotion(value);});
-  void AccessibilityInfo.isReduceMotionEnabled().then(value=>{if(active&&!changed)setReduceMotion(value);}).catch(()=>{});
-  return()=>{active=false;listener.remove();};
- },[]);
+ const reduceMotion=useReducedMotion();
  useEffect(()=>{
   if(reduceMotion){progress.setValue(.5);return;}
   const animation=Animated.loop(Animated.sequence([Animated.timing(progress,{toValue:1,duration:900,useNativeDriver:true}),Animated.timing(progress,{toValue:0,duration:900,useNativeDriver:true})]));

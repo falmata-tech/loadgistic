@@ -34,30 +34,32 @@ export default async function LoginPage({
   const localInbox=localAuthInboxUrl();
   const fixturePassword=localFixturePasswordLoginEnabled();
   const sharedEntry=from==='shared-capacity';
+  const profileEntry=sharedEntry&&continuation.startsWith('/@')&&!continuation.includes('?');
+  const connectEntry=sharedEntry&&continuation.startsWith('/?view=private&partners=find');
   // A new business first connects with the provider. An existing business
   // resumes the exact vehicle and has its grant checked after sign-in.
   const signupIntent=continuation.startsWith('/@')?networkProviderIntent(continuation.slice(2).split('?')[0]):continuation;
 
   return <>
-    <PublicHeader hideSignInAction/>
+    <PublicHeader user={user} hideSignInAction/>
     <PublicAuthShell
       variant="login"
       signInStep={codeStep?'code':'email'}
-      taskKicker={from==='tracking'?<Text message="Tracking"/>:from==='support'?<Text message="Support"/>:sharedEntry?<Text message="Dispatch Vehicles"/>:null}
+      taskKicker={from==='tracking'?<Text message="Tracking"/>:from==='support'?<Text message="Support"/>:profileEntry?<Text message="Transporter profile"/>:connectEntry?<Text message="Connect with transporters"/>:sharedEntry?<Text message="Dispatch Vehicles"/>:null}
       title={codeStep?'Enter your code':'Sign in'}
       description={codeStep
         ?<Text message="We sent a six-digit code to {email}." values={{email:maskedProviderSignupEmail(handoff?.email||'')}}/>
-        :<Text message={sharedEntry?'Sign in to see vehicles your transport partners share with you.':'Enter your email to sign in securely.'}/>}
-      feedback={<Flash error={query.error} success={query.success}/>}
+        :<Text message={profileEntry?'Sign in to view this profile.':connectEntry?'Sign in to add transporters to your network.':sharedEntry?'Sign in to see vehicles your transport partners share with you.':'Enter your email to sign in securely.'}/>}
+      feedback={<Flash error={query.error} success={codeStep?undefined:query.success}/>}
     >
       <div className="managed-login-stack">
         {codeStep?<EmailCodeForm localInbox={localInbox} from={from} continuation={continuation}/>:<EmailRequestForm localInbox={localInbox} from={from} continuation={continuation}/>}
       </div>
       <div className="auth-sign-in-guidance">
-        <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href={sharedEntry?networkBusinessSignupHref(signupIntent):from==='partner-discovery'?'/signup?audience=PROVIDER':'/signup'}><Text message="Sign up"/></Link></p>
+        <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href={profileEntry?'/signup':sharedEntry?networkBusinessSignupHref(signupIntent):from==='partner-discovery'?'/signup?audience=PROVIDER':'/signup'}><Text message="Sign up"/></Link></p>
         {!codeStep?<p className="auth-driver-hint"><Text message="Added as a driver? Use the email your transporter registered."/></p>:null}
       </div>
-      <p className="auth-privacy-note"><LockKeyhole aria-hidden="true"/><Text message="Your login email stays private."/></p>
+      <p className="auth-privacy-note"><LockKeyhole aria-hidden="true"/><Text message="Your sign-in email stays private."/></p>
       {fixturePassword?<LocalFixtureLogin from={from} continuation={continuation}/>:null}
     </PublicAuthShell>
   </>;
@@ -103,7 +105,7 @@ function LocalFixtureLogin({from,continuation}:{from:string;continuation:string}
       {continuation&&<input type="hidden" name="continue" value={continuation}/>}
       <div className="form-group"><label htmlFor="fixture-email"><Mail aria-hidden="true"/><Text message="Email"/></label><input id="fixture-email" name="email" type="email" autoComplete="email" required/></div>
       <div className="form-group"><label htmlFor="fixture-password"><LockKeyhole aria-hidden="true"/><Text message="Password"/></label><input id="fixture-password" name="password" type="password" autoComplete="current-password" required/></div>
-      <button className="button secondary" type="submit"><LogIn aria-hidden="true"/><Text message="Log in"/></button>
+      <button className="button secondary" type="submit"><LogIn aria-hidden="true"/><Text message="Sign in"/></button>
     </form>
   </details>;
 }

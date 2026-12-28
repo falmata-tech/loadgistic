@@ -199,7 +199,8 @@ await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,'COMPLE
 await expectCode(rpc('approve_tracking_session_handover',{...owned,actor_user_id:driver.id}),/TRACKING_APPROVAL_FORBIDDEN/);
 await rpc('approve_tracking_session_handover',owned);
 assert.equal((await tracking.getProviderShipment(driver,created.id)).operational_status,'COMPLETED');
-assert.equal((await guest(shared)).shipment.current_location,null);
+assert.equal(await guest(shared),null);
+assert.deepEqual(await rpc('tracking_customer_access',{...owned,target_shipment_id:null,end_access:false}),{ended:true,canEnd:false});
 const reviewArgs={...owned,command:{rating:3,note:'Updates could have been clearer.',termsAccepted:true}};
 await rpc('review_tracking_session_provider',reviewArgs);
 await expectCode(rpc('review_tracking_session_provider',reviewArgs),/REVIEW_NOT_ALLOWED/);

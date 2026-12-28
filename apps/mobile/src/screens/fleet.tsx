@@ -1,20 +1,21 @@
+import {locationWarning} from '../location/freshness';
 import {PracticeEntry} from '../components/practice-entry';
 import {fleetRosterFilters,fleetVehicleMatches} from '../../../../src/lib/fleet-roster.js';
 import type {FleetMapVehicle} from '../../../../src/lib/fleet-map.js';
 import {fleetMapItem} from '../api/fleet-map';
 import {useLanguage} from '../localization/provider';
-import {WorkspaceTabs,WorkspaceTaskHeader,WorkspaceFact,WorkspaceTaskPane} from '../components/workspace-task';
+import {WorkspaceTabs,WorkspaceTaskHeader,WorkspaceFact,WorkspaceAction,WorkspaceTaskPane} from '../components/workspace-task';
 import {workspaceCapabilities} from '../navigation/destinations';
-import {customerFleetSelection,customerLinkUuid} from '../navigation/customer-app-link';
+import {customerFleetRoster,customerFleetSelection,customerLinkUuid} from '../navigation/customer-app-link';
 import {fleetDriverEditorKey} from '../navigation/current-driving-pair';
 import {TruckAuthorityBadges,TruckPublicationControl} from '../components/truck-authority';
 import CapacityManagement from '../screens/manage-capacity';
 import Documents from '../screens/documents';
 import { TruckControls, VehicleLifecycle, DriverContact, TrailerSetup, FleetInvitation, type ManagedTruck } from '../components/fleet-management';
 import { useEffect,useMemo,useRef,useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import {Switch} from '../components/branded-switch';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ConfigurationSheet } from '../components/configuration-sheet';
 import { Redirect,router,useLocalSearchParams } from 'expo-router';
 import { apiOrigin } from '../api/http';
 import {ApiError} from '../api/response';
@@ -24,32 +25,47 @@ import { Page, Card, Title, Copy, Field, Button, ErrorText, palette, LoadingSkel
 import {AppIcon} from '../components/app-icon';
 import {FleetDevices,TruckLocationSource} from '../components/fleet-devices';
 import {FleetDispatchMap,type FleetMapCamera} from '../components/fleet-dispatch-map';
-type Truck = ManagedTruck&{capacityStatus?:string|null;sharingMode?:string|null;externallyShareable?:boolean};
+type Truck = ManagedTruck&{driverId?:string|null;locationSource?:'GPS'|'MOBILE'|null;locationUpdatedAt?:string|null;capacityStatus?:string|null;sharingMode?:string|null;externallyShareable?:boolean};
 type VehicleChoice = Pick<Truck,'id'|'make'|'model'|'platformNumber'|'plate'>;
 type Driver = { isOwner:boolean; id: string; name: string; email: string; phone: string; vehicleId: string; assignedVehicle?:string|null; canManageCapacity: boolean; canManageTracking: boolean };
 type Fleet = {currentDriverId:string|null;currentDrivenVehicleId:string|null;canAddTruck:boolean;singleTruck?:boolean;retired: { id: string; label: string }[]; retiredPage: number; retiredPageCount: number; invitations: { id: string; name: string; email: string; expiresAt: string; sentAt: string | null }[]; canManage: boolean; canManageDrivers: boolean; vehicles: Truck[]; dispatch?:FleetMapVehicle[]; drivers: Driver[]; configurations: { name: string; image: string }[]; driverPage: number; driverPageCount: number; activeTotal?:number; vehiclePage?:number;vehiclePageCount?:number;mapAvailable?:boolean;hasRetiredVehicles?:boolean };
 export default function FleetScreen({embeddedHome=false,active=true}:{embeddedHome?:boolean;active?:boolean}={}) {
  const account=useAccount();
- const {id,view}=useLocalSearchParams<{id?:string;view?:string}>();
- const selection=embeddedHome?null:customerFleetSelection(id,view);
+ const {id,view,setup,driver}=useLocalSearchParams<{id?:string;view?:string;setup?:string;driver?:string}>();
+ const selection=embeddedHome||driver!==undefined?null:customerFleetSelection(id,view);
+ const rosterTarget=embeddedHome||id!==undefined?null:customerFleetRoster(view,driver);
+ const capabilities=workspaceCapabilities(account.session);
+ const firstTask=embeddedHome&&active&&capabilities.canManageFleet&&capabilities.drivesTruck
+  &&(setup==='assign-self'||setup==='add-vehicle')?setup:null;
+ useEffect(()=>{
+  if(firstTask)router.setParams({setup:undefined});
+ },[firstTask]);
  if(account.busy)return <Page><LoadingSkeleton layout="list"/></Page>;
- if(!account.session||!workspaceCapabilities(account.session).canManageFleet)return <Redirect href="/account"/>;
- if(!embeddedHome&&(id!==undefined||view!==undefined)&&!selection)return <Redirect href="/link-unavailable"/>;
- return <OwnerFleet key={`${account.session.user.id}:${selection?.id||''}:${selection?.view||''}`} embeddedHome={embeddedHome} active={active} selection={selection}/>;
+ if(!account.session||!capabilities.canManageFleet)return <Redirect href="/account"/>;
+ if(!embeddedHome&&(id!==undefined||view!==undefined||driver!==undefined)&&!selection&&!rosterTarget)return <Redirect href="/link-unavailable"/>;
+ // An explicit Home action opens a fresh task. Resolve the assignment only
+ // from this signed-in identity, never from an ID supplied by a link.
+ return <OwnerFleet initialTask={firstTask} key={`${account.session.user.id}:${selection?.id||''}:${selection?.view||''}:${rosterTarget?.view||''}:${rosterTarget?.driver||''}`} embeddedHome={embeddedHome} active={active} selection={selection} rosterTarget={rosterTarget}/>;
 }
-function OwnerFleet({embeddedHome,active,selection}:{embeddedHome:boolean;active:boolean;selection:ReturnType<typeof customerFleetSelection>}){
+function OwnerFleet({embeddedHome,active,selection,rosterTarget,initialTask}:{initialTask:'assign-self'|'add-vehicle'|null;embeddedHome:boolean;active:boolean;selection:ReturnType<typeof customerFleetSelection>;rosterTarget?:ReturnType<typeof customerFleetRoster>}){
  const {t}=useLanguage();
  const account = useAccount(), lock = useRef(false); const [retiredPage, setRetiredPage] = useState(1), [supported, setSupported] = useState<string[]>([]); const [error, setError] = useState(''), [page, setPage] = useState(1), [mode, setMode] = useState<'truck' | 'driver' | null>(null), [saving, setSaving] = useState(false);
  const [make, setMake] = useState(''), [model, setModel] = useState(''), [plate, setPlate] = useState(''), [configuration, setConfiguration] = useState('');
  const [useBasis,setUseBasis]=useState<''|'OWNED'|'FINANCED'|'PERMISSION'>('');
  const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [choosing, setChoosing] = useState(false);
  const [creationReadback,setCreationReadback]=useState<''|'SAVED'|'UNKNOWN'>(''),[creationNotice,setCreationNotice]=useState('');
- const [selected,setSelected]=useState(selection?`truck:${selection.id}`:''),[view,setView]=useState('TRUCKS'),[archive,setArchive]=useState(false);
- const [presentation,setPresentation]=useState('LIST'),[showMapFilters,setShowMapFilters]=useState(false);
+ const [pendingAdd,setPendingAdd]=useState(initialTask==='add-vehicle');
+ const ownAssignment=initialTask==='assign-self'?account.session?.user.id:null;
+ const firstDriver=ownAssignment||rosterTarget?.driver;
+ const [selected,setSelected]=useState(selection?`truck:${selection.id}`:firstDriver?`driver:${firstDriver}`:'');
+ const [driverOrigin,setDriverOrigin]=useState<{vehicleId:string;list:boolean}|null>(null);
+ const [view,setView]=useState(firstDriver?'DRIVERS':rosterTarget?.view||'TRUCKS'),[archive,setArchive]=useState(false);
+ const fleetHome=embeddedHome&&account.session?.user.operatingModel==='FLEET_TRANSPORTER';
+ const [presentation,setPresentation]=useState(fleetHome&&!initialTask?'MAP':'LIST'),[showFilters,setShowFilters]=useState(false);
  const [compactInspection,setCompactInspection]=useState(false);
  const [mapCamera,setMapCamera]=useState<FleetMapCamera|null>(null);
  const [mapSelection,setMapSelection]=useState('');
- const [openedFromLink,setOpenedFromLink]=useState(Boolean(selection));
+ const [mapEntry,setMapEntry]=useState<'SIGNALS'|'DETAILS'>('DETAILS');
  const [vehicleQuery,setVehicleQuery]=useState(''),[publication,setPublication]=useState(''),[reportedSpace,setReportedSpace]=useState(false);
  const [vehicleRequest,setVehicleRequest]=useState({query:'',page:1});
  const [vehicleListPosition,resetVehicleListPosition]=useState(0);
@@ -72,16 +88,33 @@ function OwnerFleet({embeddedHome,active,selection}:{embeddedHome:boolean;active
   if(roster.space)params.set('space',roster.space);
  }
  const {data,error:loadError,reload,reloadConfirmed,loading,refreshing}=useAccountQuery<Fleet>(`/api/mobile/fleet?${params}`);
+ // A new fleet needs its roster to assign a location source before the map is useful.
+ const [initialMapPending,setInitialMapPending]=useState(fleetHome);
+ if(initialMapPending&&requestView==='map'&&data?.dispatch){
+  setInitialMapPending(false);
+  if(data.activeTotal&&!data.dispatch.some(item=>item.location))setPresentation('LIST');
+ }
  const [knownTotal,setKnownTotal]=useState<number|undefined>(undefined);
  const activeTotal=data?.activeTotal??(data&&data.mapAvailable===undefined?data.vehicles.length:undefined);
  if(activeTotal!==undefined&&activeTotal!==knownTotal)setKnownTotal(activeTotal);
  const singleTruckOccupied=Boolean(data?.canManage&&activeTotal&& (data.singleTruck||account.session?.user.operatingModel==='SELF_MANAGED_DRIVER'));
  const canAddTruck=Boolean(data?.canAddTruck&&!singleTruckOccupied);
+ // Await the authorized roster before offering creation, including if a
+ // second device added the first vehicle since the driver viewed Home.
+ if(pendingAdd&&data&&!loading&&!refreshing&&!loadError){
+  setPendingAdd(false);
+  if(canAddTruck&&activeTotal===0&&!mode)setMode('truck');
+ }
  const canSwitchArchive=archive||Boolean(data?.canManage&&(data.hasRetiredVehicles||data.retired.length>0||data.retiredPage>1));
  const confirmReload=async()=>{if(!await reloadConfirmed())throw Error('Your change is saved. Refresh to load the updated details.');};
  const uncertainCreation='Could not confirm the fleet change. Check the roster before adding again.';
  const openTruckForm=()=>{if(!canAddTruck)return;setSelected('');setUseBasis('');setMake('');setModel('');setPlate('');setConfiguration('');setSupported([]);setError('');setCreationNotice('');setMode('truck');};
  function finishCreation(receipt:typeof creationReadback){
+  if(mode==='truck'&&receipt==='SAVED'){
+   setPresentation('LIST');
+   setArchive(false);
+   clearFilters();
+  }
   setMode(null);setCreationReadback('');setError('');
   setCreationNotice(receipt==='UNKNOWN'?uncertainCreation:'');
   setMake('');setModel('');setPlate('');setName('');setEmail('');setPhone('');
@@ -127,58 +160,134 @@ function OwnerFleet({embeddedHome,active,selection}:{embeddedHome:boolean;active
   const visibleIds=new Set(listedVehicles?.map(vehicle=>vehicle.id));
   return dispatch.filter(vehicle=>visibleIds.has(vehicle.id)).map(fleetMapItem);
  },[mapView,dispatch,listedVehicles]);
- const closeRecord=()=>{setOpenedFromLink(false);setSelected('');};
+ const operatingModel=account.session?.user.operatingModel;
+ const solo=operatingModel==='SELF_MANAGED_DRIVER'||(operatingModel==='OWNER_OPERATOR'&&(activeTotal??knownTotal??0)<=1);
+ const openMapVehicle=(id:string,tab:'DETAILS'|'SIGNALS'='DETAILS')=>{
+  setMapEntry(tab);
+  setSelected('truck:'+id);
+ };
+ const returnToVehicle=()=>{
+  if(!driverOrigin)return;
+  setMapEntry('DETAILS');
+  setSelected('truck:'+driverOrigin.vehicleId);
+  setView('TRUCKS');
+  setDriverOrigin(null);
+ };
+ const openAssignment=()=>{
+  if(!truck||!data?.canManageDrivers)return;
+  const id=truck.driverId;
+  setDriverOrigin({vehicleId:truck.id,list:!id});
+  if(id)setSelected('driver:'+id);
+  else{setPage(1);setSelected('');setView('DRIVERS');}
+ };
+ const closeRecord=()=>{
+  if(driverOrigin){
+   if(driverOrigin.list)setSelected('');
+   else returnToVehicle();
+   return;
+  }
+  setMapEntry('DETAILS');
+  if(selection)router.replace('/account?tab=vehicles');
+  else setSelected('');
+ };
  const setVehiclePage=(next:number)=>setVehicleRequest(current=>({...current,page:next}));
  const clearFilters=()=>{setVehicleQuery('');setPublication('');setReportedSpace(false);setVehicleRequest({query:'',page:1});};
- if(truck&&data)return <Page key={selected}><TruckWorkspace key={truck.id} truck={truck} data={data} reload={confirmReload} loadError={loadError} initialTab={openedFromLink?selection?.view.toUpperCase():undefined} onBack={closeRecord}/></Page>;
- if(driver&&data)return <Page key={selected}><DriverWorkspace key={fleetDriverEditorKey(driver)} driver={driver} legacyChoices={data.mapAvailable===undefined?data.vehicles:undefined} onSaved={confirmReload} loadError={loadError} onBack={closeRecord}/></Page>;
- if(selected)return <Page key={selected}><WorkspaceTaskHeader title={t(selectedKind==='vehicle'?'Vehicle details':'Driver')} backMessage={selectedKind==='vehicle'?'Back to vehicles':'Back to drivers'} hardwareBack onBack={closeRecord}/>{loading?<LoadingSkeleton/>:loadError?<><ErrorText message={loadError}/><Button secondary message="Try again" onPress={()=>void reload()}/></>:<Copy message="This link cannot be opened"/>}</Page>;
- return <Page key={requestView+':'+(requestView==='vehicles'?vehicleListPosition:requestView==='drivers'?page:requestView==='archive'?retiredPage:1)}>{mode?<WorkspaceTaskHeader title={t(mode==='truck'?'Add vehicle':'Add driver')} backMessage={mode==='truck'?'Back to vehicles':'Back to drivers'} hardwareBack disabled={saving} onBack={leaveCreation}/>:embeddedHome?null:<Title message="Manage vehicles"/>}<ErrorText message={error || loadError} />
-  {!data&&!loadError&&<LoadingSkeleton layout="list"/>}{!mode&&!!loadError&&<Button compact secondary message="Try again" busy={refreshing} onPress={()=>void reload()}/>}
-  {!!creationNotice&&!mode&&<Copy>{t(creationNotice)}</Copy>}
+ const filterableList=(activeTotal??knownTotal??0)>1||filteredByRoster;
+ const filteringAvailable=mapView?Boolean(data?.vehicles.length||filteredByRoster):filterableList;
+ const mapFilters=filteringAvailable&&<Button compact secondary message={showFilters?'Hide filters':'Filters'} onPress={()=>setShowFilters(value=>!value)}/>;
+ const adding=canAddTruck&&<Button compact message="Add vehicle" onPress={openTruckForm}/>;
+ const mapTools=!compactInspection&&<>{adding}{mapFilters}</>;
+ const addDriver=data?.canManageDrivers&&<Button secondary={solo} message="Add driver" onPress={()=>{setSelected('');setMode('driver');setError('');}}/>;
+ const rosterActions=!compactInspection&&!mapView&&(canAddTruck||canSwitchArchive||filterableList)&&<View style={fleetStyles.mapActions}>
+  {adding}
+  {!archive&&mapFilters}
+  {!archive&&filteredByRoster&&!showFilters&&<Button compact secondary message="Clear filters" onPress={clearFilters}/>}
+  {canSwitchArchive&&<Button compact secondary message={archive?'Active vehicles':'Retired vehicles'} onPress={()=>setArchive(value=>!value)}/>}
+ </View>;
+ if(truck&&data)return <Page key={selected}><TruckWorkspace key={truck.id} truck={truck} data={data} reload={confirmReload} loadError={loadError} initialTab={selection?.view.toUpperCase()??mapEntry} onAssignment={openAssignment} onBack={closeRecord}/></Page>;
+ if(driver&&data)return <Page key={selected}><DriverWorkspace key={fleetDriverEditorKey(driver)} driver={driver} fromVehicle={!!driverOrigin&&!driverOrigin.list} legacyChoices={data.mapAvailable===undefined?data.vehicles:undefined} onSaved={confirmReload} loadError={loadError} onBack={closeRecord}/></Page>;
+ if(selected)return <Page key={selected}><WorkspaceTaskHeader title={t(selectedKind==='vehicle'?'Vehicle details':'Driver')} backMessage={selectedKind==='vehicle'?'Back to vehicles':driverOrigin&&!driverOrigin.list?'Back to vehicle':'Back to drivers'} hardwareBack onBack={closeRecord}/>{loading?<LoadingSkeleton/>:loadError?<><ErrorText message={loadError}/><Button secondary message="Try again" onPress={()=>void reload()}/></>:<Copy message="This link cannot be opened"/>}</Page>;
+ // Keep the tab strip and roster controls in place when a new request
+ // replaces a page of results. Never reuse another view's records.
+ const feedback=<>
+  <ErrorText message={error || loadError}/>
+  {!!loadError&&<Button compact secondary message="Try again" busy={refreshing} onPress={()=>void reload()}/>}
+  {!!creationNotice&&<Copy>{t(creationNotice)}</Copy>}
+  {!data&&!loadError&&<LoadingSkeleton layout={mapView?'map':'list'}/>}
+ </>;
+ const position=requestView==='vehicles'?vehicleListPosition:requestView==='drivers'?page-1:requestView==='archive'?retiredPage-1:0;
+ return <Page compact={!mode} key={position}>
+  {mode?<><WorkspaceTaskHeader title={t(mode==='truck'?'Add vehicle':'Add driver')} backMessage={mode==='truck'?'Back to vehicles':'Back to drivers'} hardwareBack disabled={saving} onBack={leaveCreation}/><ErrorText message={error || loadError}/></>:embeddedHome?null:<Title message="Manage vehicles"/>}
    {mode&&creationReadback ? <Card><Button secondary message="Refresh" busy={saving} onPress={save}/></Card>
   : mode === 'truck'&&singleTruckOccupied ? <Card><Copy message="Retire your active vehicle before adding or restoring another one."/></Card>
   : mode === 'truck' ? <Card><Copy message="New vehicles start as drafts."/><Copy message="How do you use this vehicle?"/><Button secondary={useBasis!=='OWNED'} message="I own this vehicle" busy={saving} onPress={()=>setUseBasis('OWNED')}/><Button secondary={useBasis!=='FINANCED'} message="I am buying this vehicle through financing" busy={saving} onPress={()=>setUseBasis('FINANCED')}/><Button secondary={useBasis!=='PERMISSION'} message="I rent it or have permission to use it" busy={saving} onPress={()=>setUseBasis('PERMISSION')}/><Field message="Make" value={make} onChangeText={setMake} editable={!saving}/><Field message="Model" value={model} onChangeText={setModel} editable={!saving}/><Field message="Plate number" value={plate} onChangeText={setPlate} editable={!saving}/><Button secondary label={configuration?t(configuration):t('Choose vehicle type')} busy={saving} onPress={() => setChoosing(true)} />{configuration.startsWith('Tractor + ') && <TrailerSetup configuration={configuration} configurations={data?.configurations || []} supported={supported} onChange={setSupported} disabled={saving} />}<Button message="Add vehicle" busy={saving} disabled={!validCreation} onPress={save} /><Button secondary message="Cancel" busy={saving} onPress={leaveCreation} /></Card>
   : mode === 'driver' ? <Card><Copy message="You can assign a vehicle immediately. The driver verifies their email when signing in."/><Field message="Driver name" value={name} onChangeText={setName} editable={!saving}/><Field message="Driver email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={!saving}/><Field message="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={!saving}/><Button message="Add driver" busy={saving} disabled={!validCreation} onPress={save} /><Button secondary message="Cancel" busy={saving} onPress={leaveCreation} /></Card>
   : <>
-   <WorkspaceTabs value={view} items={[{id:'TRUCKS',message:'Vehicles',count:activeTotal??knownTotal},{id:'DRIVERS',message:'Drivers'},...(data?.canManage||view==='DEVICES'||knownTotal!==undefined?[{id:'DEVICES',message:'GPS devices'}]:[])]} onChange={setView}/>
+   {view!=='TRUCKS'&&(solo||driverOrigin)?<WorkspaceTaskHeader title={t(view==='DRIVERS'?'Drivers':'GPS devices')}
+    hardwareBack backMessage={driverOrigin?'Back to vehicle':'Back to vehicles'} onBack={driverOrigin?returnToVehicle:()=>setView('TRUCKS')}/>
+    :!solo&&!compactInspection&&<WorkspaceTabs balanced compact value={view}
+      items={[{id:'TRUCKS',message:'Vehicles',count:activeTotal??knownTotal},{id:'DRIVERS',message:'Drivers'},{id:'DEVICES',message:'GPS devices'}]} onChange={setView}/>}
+   {view!=='TRUCKS'&&feedback}
    {view==='TRUCKS'&&<>
-    {!compactInspection&&(canAddTruck||canSwitchArchive)&&<View style={mapView&&!archive?fleetStyles.mapActions:fleetStyles.contextActions}>{canAddTruck&&<Button compact={mapView&&!archive} message="Add vehicle" onPress={openTruckForm}/ >}{canSwitchArchive&&<Button compact={mapView&&!archive} secondary message={archive?'Active vehicles':'Retired vehicles'} onPress={()=>setArchive(value=>!value)}/>}</View>}
-    {!compactInspection&&singleTruckOccupied&&<Copy message="Retire your active vehicle before adding or restoring another one."/>}
-    {!archive&&mayShowMap&&!compactInspection&&<WorkspaceTabs value={presentation} items={[{id:'LIST',message:'List'},{id:'MAP',message:'Map'}]} onChange={setPresentation} balanced compact/>}
-    {archive?data?.retired.map(item=><Card key={item.id}><Text style={fleetStyles.name}>{item.label}</Text>{!singleTruckOccupied&&<VehicleLifecycle id={item.id} retired reload={confirmReload}/>}</Card>):<>{mapView&&!compactInspection&&(data?.vehicles.length||filteredByRoster)?<View style={fleetStyles.mapActions}><Button compact secondary message={showMapFilters?'Hide filters':'Filters'} onPress={()=>setShowMapFilters(value=>!value)}/>{filteredByRoster&&!showMapFilters&&<Button compact secondary message="Clear filters" onPress={clearFilters}/>}</View>:null}
-     {!compactInspection&&(mapView?showMapFilters:(activeTotal??knownTotal??0)>1||filteredByRoster)?<View style={fleetStyles.rosterFilters}>
+    {!archive&&mayShowMap&&!compactInspection&&(!mapView||!listedVehicles?.length)&&!!(activeTotal??knownTotal)&&<WorkspaceTabs value={presentation} items={[{id:'MAP',message:'Map'},{id:'LIST',message:'List'}]} onChange={next=>{setInitialMapPending(false);setPresentation(next);}} balanced compact/>}
+    {mapView&&!compactInspection&&!listedVehicles?.length&&<View style={fleetStyles.mapActions}>
+     {mapTools}
+     {canSwitchArchive&&<Button compact secondary message="Retired vehicles" onPress={()=>setArchive(true)}/>}
+    </View>}
+    {archive&&<>{rosterActions}{feedback}</>}
+    {archive?data?.retired.map(item=><Card key={item.id}><Text style={fleetStyles.name}>{item.label}</Text>{!singleTruckOccupied&&<VehicleLifecycle id={item.id} retired reload={confirmReload}/>}</Card>):<>
+     {mapView&&!compactInspection&&filteredByRoster&&!showFilters&&<Button compact secondary message="Clear filters" onPress={clearFilters}/>}
+     {rosterActions}
+     {!compactInspection&&(mapView?showFilters:filterableList)?<View style={fleetStyles.rosterFilters}>
       <Field message="Search vehicles" placeholder={t('Number, model, driver')} value={vehicleQuery} onChangeText={setVehicleQuery} maxLength={80} autoCapitalize="none"/>
+      {showFilters&&<>
       <Text style={fleetStyles.filterLabel}>{t('Publication status')}</Text>
       <View style={fleetStyles.filterChoices} accessibilityRole="radiogroup" accessibilityLabel={t('Publication status')}>
-       {[{value:'',label:t('Any')},{value:'LIVE',label:t('Live')},{value:'DRAFT',label:t('Draft')}].map(option=><Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{checked:publication===option.value}} onPress={()=>{setPublication(option.value);setVehiclePage(1);}} style={[fleetStyles.filterChoice,publication===option.value&&fleetStyles.filterSelected]}><Text style={fleetStyles.filterLabel}>{option.label}</Text></Pressable>)}
+       {[{value:'',label:t('Any')},{value:'LIVE',label:t('Published')},{value:'DRAFT',label:t('Draft')}].map(option=><Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{checked:publication===option.value}} onPress={()=>{setPublication(option.value);setVehiclePage(1);}} style={[fleetStyles.filterChoice,publication===option.value&&fleetStyles.filterSelected]}><Text style={fleetStyles.filterLabel}>{option.label}</Text></Pressable>)}
       </View>
       <View style={fleetStyles.rosterSpace}><Text style={fleetStyles.filterLabel}>{t('Reported space only')}</Text><Switch accessibilityLabel={t('Reported space only')} value={reportedSpace} onValueChange={value=>{setReportedSpace(value);setVehiclePage(1);}}/></View>
       {filteredByRoster?<Button compact secondary message="Clear filters" onPress={clearFilters}/>:null}
+      </>}
      </View>:null}
+     {feedback}
      {listedVehicles?.length===0&&<Card><Copy message={activeTotal?'No vehicles match your filters.':'No vehicles added yet.'}/>{activeTotal===0?<PracticeEntry/>:null}</Card>}
-     {mapView?active&&!!listedVehicles?.length&&<FleetDispatchMap vehicles={mappedVehicles} actorId={account.session?.user.id} initialCamera={mapCamera} initialSelected={mapSelection} onSelection={setMapSelection} onCompactInspection={setCompactInspection} onCamera={setMapCamera} onManage={id=>setSelected(`truck:${id}`)} onTracking={id=>router.push({pathname:'/shipments',params:{fleetVehicle:id}})} onList={()=>setPresentation('LIST')}/>:listedVehicles?.map(truck=><Pressable key={truck.id} accessibilityRole="button" accessibilityLabel={t('Manage vehicle: {truck}',{truck:`${truck.make} ${truck.model} · ${truck.platformNumber||truck.plate}`})} onPress={()=>setSelected(`truck:${truck.id}`)} style={fleetStyles.summary}><Image source={{uri:apiOrigin+truck.image}} style={fleetStyles.thumbnail} resizeMode="contain" accessibilityLabel={t(truck.configuration)}/><View style={fleetStyles.identity}><Text style={fleetStyles.name}>{truck.make} {truck.model}</Text><Text style={fleetStyles.meta}><Text style={truck.platformNumber?fleetStyles.vehicleNumber:undefined}>{truck.platformNumber||truck.plate}</Text>{truck.platformNumber||truck.plate?' · ':''}{t(truck.configuration)}</Text><Text style={fleetStyles.meta}>{truck.driver?t('Driver: {name}',{name:truck.driver}):t('No driver assigned')}</Text><View style={fleetStyles.facts}><Text style={fleetStyles.fact}>{t(truck.publicationState==='LIVE'?'Live':'Draft')}</Text><Text style={fleetStyles.fact}>{t(truck.capacityStatus==='EMPTY'?'Empty':truck.capacityStatus==='PARTIAL'?'Partial':truck.capacityStatus==='FULL'?'Full':truck.capacityStatus==='OFF_DUTY'?'Off Duty':'No capacity published yet')}</Text></View></View><AppIcon name="next" size={20}/></Pressable>)}</>}
+     {mapView?active&&!!listedVehicles?.length&&<FleetDispatchMap vehicles={mappedVehicles} filtered={filteredByRoster} tools={mapTools} actorId={account.session?.user.id} initialCamera={mapCamera} initialSelected={mapSelection} onSelection={setMapSelection} onCompactInspection={setCompactInspection} onCamera={setMapCamera} onManage={openMapVehicle} onSharing={id=>router.push({pathname:'/network',params:{view:'vehicles',vehicle:id}})} onTracking={id=>router.push({pathname:'/shipments',params:{fleetVehicle:id}})} onList={()=>setPresentation('LIST')}/>:listedVehicles?.map(truck=><Pressable key={truck.id} accessibilityRole="button" accessibilityLabel={t('Manage vehicle: {truck}',{truck:`${truck.make} ${truck.model} · ${truck.platformNumber||truck.plate}`})} onPress={()=>setSelected(`truck:${truck.id}`)} style={fleetStyles.summary}><Image source={{uri:apiOrigin+truck.image}} style={fleetStyles.thumbnail} resizeMode="contain" accessibilityLabel={t(truck.configuration)}/><View style={fleetStyles.identity}><Text style={fleetStyles.name}>{truck.make} {truck.model}</Text><Text style={fleetStyles.meta}><Text style={truck.platformNumber?fleetStyles.vehicleNumber:undefined}>{truck.platformNumber||truck.plate}</Text>{truck.platformNumber||truck.plate?' · ':''}{t(truck.configuration)}</Text><Text style={fleetStyles.meta}>{truck.driver?t('Driver: {name}',{name:truck.driver}):t('No driver assigned')}</Text><View style={fleetStyles.facts}><Text style={fleetStyles.fact}>{t(truck.publicationState==='LIVE'?'Published':'Draft')}</Text><Text style={fleetStyles.fact}>{t(truck.capacityStatus==='EMPTY'?'Empty':truck.capacityStatus==='PARTIAL'?'Partial':truck.capacityStatus==='FULL'?'Full':truck.capacityStatus==='OFF_DUTY'?'Off Duty':'No capacity published yet')}</Text></View></View><AppIcon name="next" size={20}/></Pressable>)}</>}
     {requestView==='vehicles'&&data?.vehiclePage!==undefined&&<VehiclePager page={data.vehiclePage} pageCount={data.vehiclePageCount??1} disabled={refreshing||roster.query!==vehicleRequest.query} onPage={next=>{setVehiclePage(next);resetVehicleListPosition(current=>current+1);}}/>}
     {archive&&data&&<>{data.retiredPage>1&&<Button secondary message="Previous retired vehicles" onPress={()=>setRetiredPage(data.retiredPage-1)}/ >}{data.retiredPage<data.retiredPageCount&&<Button secondary message="More retired vehicles" onPress={()=>setRetiredPage(data.retiredPage+1)}/ >}</>}
    </>}
-   {view==='DRIVERS'&&<>{data?.canManageDrivers&&<Button message="Add driver" onPress={()=>{setSelected('');setMode('driver');setError('');}}/>}{data?.drivers.map(driver=><Pressable key={driver.id} accessibilityRole="button" accessibilityLabel={t('Manage driver: {name}',{name:driver.name})} onPress={()=>setSelected(`driver:${driver.id}`)} style={fleetStyles.summary}><View style={fleetStyles.driverIcon}><AppIcon name="user" color={palette.blue}/></View><View style={fleetStyles.identity}><Text style={fleetStyles.name}>{driver.name}{driver.isOwner?` · ${t('You')}`:''}</Text><Text style={fleetStyles.meta}>{data.vehicles.find(truck=>truck.id===driver.vehicleId)?.plate||t(driver.vehicleId&&data.mapAvailable?'Assigned vehicle':'No vehicle assigned')}</Text>{!!driver.phone&&<Text style={fleetStyles.meta}>{driver.phone}</Text>}</View><AppIcon name="next" size={20}/></Pressable>)}{data?.invitations.length? <><Text style={fleetStyles.heading}>{t('Invitations')}</Text>{data.invitations.map(item=><FleetInvitation key={item.id} item={item} reload={confirmReload}/>)}</>:null}{!!data&&data.driverPage>1&&<Button secondary message="Previous drivers" onPress={()=>setPage(data.driverPage-1)}/ >}{!!data&&data.driverPage<data.driverPageCount&&<Button secondary message="More drivers" onPress={()=>setPage(data.driverPage+1)}/ >}</>}
+   {solo&&view==='TRUCKS'&&!archive&&!compactInspection&&data?.canManage&&<View style={fleetStyles.contextActions}>
+    {data.canManageDrivers&&<View style={fleetStyles.contextItem}><Button compact secondary message="Drivers" onPress={()=>setView('DRIVERS')}/></View>}
+    <View style={fleetStyles.contextItem}><Button compact secondary message="GPS devices" onPress={()=>setView('DEVICES')}/></View>
+   </View>}
+   {view==='DRIVERS'&&<>{!solo&&addDriver}{data?.drivers.map(driver=><Pressable key={driver.id} accessibilityRole="button" accessibilityLabel={t('Manage driver: {name}',{name:driver.name})} onPress={()=>setSelected(`driver:${driver.id}`)} style={fleetStyles.summary}><View style={fleetStyles.driverIcon}><AppIcon name="user" color={palette.blue}/></View><View style={fleetStyles.identity}><Text style={fleetStyles.name}>{driver.name}{driver.isOwner?` · ${t('You')}`:''}</Text><Text style={fleetStyles.meta}>{data.vehicles.find(truck=>truck.id===driver.vehicleId)?.plate||t(driver.vehicleId&&data.mapAvailable?'Assigned vehicle':'No vehicle assigned')}</Text>{!!driver.phone&&<Text style={fleetStyles.meta}>{driver.phone}</Text>}</View><AppIcon name="next" size={20}/></Pressable>)}{solo&&addDriver}{data?.invitations.length? <><Text style={fleetStyles.heading}>{t('Invitations')}</Text>{data.invitations.map(item=><FleetInvitation key={item.id} item={item} reload={confirmReload}/>)}</>:null}{!!data&&data.driverPage>1&&<Button secondary message="Previous drivers" onPress={()=>setPage(data.driverPage-1)}/ >}{!!data&&data.driverPage<data.driverPageCount&&<Button secondary message="More drivers" onPress={()=>setPage(data.driverPage+1)}/ >}</>}
    {data?.canManage&&<WorkspaceTaskPane active={view==='DEVICES'}><FleetDevices active={active&&view==='DEVICES'}/></WorkspaceTaskPane>}
   </>}
-  <Modal visible={choosing} animationType="slide" onRequestClose={() => setChoosing(false)}><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}><Title message={"Vehicle type"}/><Button secondary message="Close" onPress={() => setChoosing(false)} />{data?.configurations.map(item => <Pressable key={item.name} accessibilityRole="button" accessibilityLabel={t(item.name)} onPress={() => { setConfiguration(item.name); setChoosing(false); }} style={{ flexDirection: 'row', alignItems: 'center', padding: 12, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, gap: 12 }}><Image source={{ uri: apiOrigin + item.image }} style={{ width: 90, height: 70 }} resizeMode="contain" /><Text style={{ flex: 1 }}>{t(item.name)}</Text></Pressable>)}</ScrollView></SafeAreaView></Modal>
+  {choosing && <ConfigurationSheet title={t('Vehicle type')} options={data?.configurations??[]} selected={configuration}
+    onSelect={setConfiguration} onClose={() => setChoosing(false)}/>}
  </Page>;
 }
-function TruckWorkspace({truck,data,reload,loadError,initialTab='SIGNALS',onBack}:{truck:Truck;data:Fleet;reload:()=>Promise<void>;loadError:string;initialTab?:string;onBack:()=>void}){
+function TruckWorkspace({truck,data,reload,loadError,initialTab='DETAILS',onAssignment,onBack}:{truck:Truck;data:Fleet;reload:()=>Promise<void>;loadError:string;initialTab?:string;onAssignment:()=>void;onBack:()=>void}){
  const [tab,setTab]=useState(initialTab==='LOCATION'&&!data.canManage?'SIGNALS':initialTab),[blocked,setBlocked]=useState(false),{t}=useLanguage();
- return <><WorkspaceTaskHeader title={`${truck.make} ${truck.model}`} subtitle={[truck.platformNumber||truck.plate,t(truck.configuration)].filter(Boolean).join(' · ')} backMessage="Back to vehicles" hardwareBack disabled={blocked} onBack={()=>{if(!blocked)onBack();}}/><ErrorText message={loadError}/><WorkspaceTabs value={tab} items={[{id:'SIGNALS',message:'Capacity'},{id:'DETAILS',message:'Details'},{id:'DOCUMENTS',message:'Documents'},...(data.canManage?[{id:'LOCATION',message:'Location source'}]:[])]} onChange={setTab}/>
+ const source=truck.locationSource;
+ const device=source==='GPS'?'GPS device':source==='MOBILE'?'Driver’s phone':source===null?'Choose GPS or Phone':'Location source';
+ const dateNotice=truck.locationUpdatedAt?locationWarning(truck.locationUpdatedAt):null;
+ const [sourceBusy,setSourceBusy]=useState(false);
+ return <><WorkspaceTaskHeader title={`${truck.make} ${truck.model}`} subtitle={[truck.platformNumber||truck.plate,t(truck.configuration)].filter(Boolean).join(' · ')} backMessage="Back to vehicles" hardwareBack disabled={blocked||sourceBusy} onBack={()=>{if(!blocked&&!sourceBusy)onBack();}}/><ErrorText message={loadError}/><WorkspaceTabs balanced compact value={tab} items={[{id:'DETAILS',message:'Details'},{id:'SIGNALS',message:'Capacity'},{id:'DOCUMENTS',message:'Documents'},...(data.canManage?[{id:'LOCATION',message:'Location source'}]:[])]} onChange={setTab}/>
   <WorkspaceTaskPane active={tab==='SIGNALS'}><CapacityManagement embedded vehicleId={truck.id} active={tab==='SIGNALS'}/></WorkspaceTaskPane>
-  <WorkspaceTaskPane active={tab==='DETAILS'}><Card><WorkspaceFact message="Driver" value={truck.driver||t('No driver assigned')}/><WorkspaceFact message="Vehicle type" value={t(truck.configuration)}/><WorkspaceFact message="Plate" value={truck.plate}/><TruckAuthorityBadges authority={truck.authority}/>{data.canManage&&<TruckPublicationControl vehicleId={truck.id} state={truck.publicationState} externallyShareable={truck.externallyShareable??truck.authority?.externallyShareable} openDocuments={()=>setTab('DOCUMENTS')} onSaved={reload}/>}</Card>{data.canManage&&<TruckControls truck={truck} configurations={data.configurations} reload={reload} onReadbackPending={setBlocked} onRetired={onBack}/>}</WorkspaceTaskPane>
+  <WorkspaceTaskPane active={tab==='DETAILS'}><Card>
+   {data.canManageDrivers&&!blocked&&!sourceBusy?
+    <WorkspaceAction icon="user" label={truck.driver||t('No driver assigned')} detail={t(truck.driverId?'Assigned driver':'Manage drivers')} onPress={onAssignment}/>
+    :<WorkspaceFact message="Driver" value={truck.driver||t('No driver assigned')}/>}
+   {data.canManage&&<WorkspaceAction icon={source==='GPS'?'gps':source==='MOBILE'?'phone':'pin'} label={t(device)}
+    detail={t(dateNotice||(source&&truck.locationUpdatedAt===null?'Not reported yet':'Location source'))} onPress={()=>setTab('LOCATION')}/>}
+   <WorkspaceFact message="Plate" value={truck.plate}/><TruckAuthorityBadges authority={truck.authority}/>{data.canManage&&<TruckPublicationControl vehicleId={truck.id} state={truck.publicationState} externallyShareable={truck.externallyShareable??truck.authority?.externallyShareable} openDocuments={()=>setTab('DOCUMENTS')} onSaved={reload}/>}</Card>{data.canManage&&<TruckControls truck={truck} configurations={data.configurations} reload={reload} onReadbackPending={setBlocked} onRetired={onBack}/>}</WorkspaceTaskPane>
   <WorkspaceTaskPane active={tab==='DOCUMENTS'}><Documents embedded scope={{kind:'ENTITY',subjectKind:'VEHICLE',id:truck.id}}/></WorkspaceTaskPane>
-  {data.canManage&&<WorkspaceTaskPane active={tab==='LOCATION'}><TruckLocationSource vehicleId={truck.id}/></WorkspaceTaskPane>}
+  {data.canManage&&<WorkspaceTaskPane active={tab==='LOCATION'}><TruckLocationSource vehicleId={truck.id} onBusy={setSourceBusy} onSaved={()=>{void reload();}}/></WorkspaceTaskPane>}
  </>;
 }
-function DriverWorkspace({driver,legacyChoices,onSaved,loadError,onBack}:{driver:Driver;legacyChoices?:VehicleChoice[];onSaved:()=>Promise<void>;loadError:string;onBack:()=>void}){
+function DriverWorkspace({driver,legacyChoices,onSaved,loadError,onBack,fromVehicle}:{driver:Driver;fromVehicle:boolean;legacyChoices?:VehicleChoice[];onSaved:()=>Promise<void>;loadError:string;onBack:()=>void}){
  const [tab,setTab]=useState('ASSIGNMENT'),[blocked,setBlocked]=useState(false);
- return <><WorkspaceTaskHeader title={driver.name} subtitle={driver.email} backMessage="Back to drivers" hardwareBack disabled={blocked} onBack={()=>{if(!blocked)onBack();}}/><ErrorText message={loadError}/><WorkspaceTabs value={tab} items={[{id:'ASSIGNMENT',message:'Vehicle and access'},...(!driver.isOwner?[{id:'CONTACT',message:'Contact'}]:[]),{id:'DOCUMENTS',message:'Documents'}]} onChange={setTab}/><WorkspaceTaskPane active={tab==='ASSIGNMENT'}><DriverAssignment driver={driver} legacyChoices={legacyChoices} onSaved={onSaved} onReadbackPending={setBlocked}/ ></WorkspaceTaskPane>{!driver.isOwner&&<WorkspaceTaskPane active={tab==='CONTACT'}><DriverContact driver={driver} reload={onSaved} onRemoved={onBack}/ ></WorkspaceTaskPane>}<WorkspaceTaskPane active={tab==='DOCUMENTS'}><Documents embedded scope={{kind:'ENTITY',subjectKind:'DRIVER',id:driver.id}}/></WorkspaceTaskPane></>;
+ return <><WorkspaceTaskHeader title={driver.name} subtitle={driver.email} backMessage={fromVehicle?'Back to vehicle':'Back to drivers'} hardwareBack disabled={blocked} onBack={()=>{if(!blocked)onBack();}}/><ErrorText message={loadError}/><WorkspaceTabs balanced compact value={tab} items={[{id:'ASSIGNMENT',message:'Vehicle and access'},...(!driver.isOwner?[{id:'CONTACT',message:'Contact'}]:[]),{id:'DOCUMENTS',message:'Documents'}]} onChange={setTab}/><WorkspaceTaskPane active={tab==='ASSIGNMENT'}><DriverAssignment driver={driver} legacyChoices={legacyChoices} onSaved={onSaved} onReadbackPending={setBlocked}/ ></WorkspaceTaskPane>{!driver.isOwner&&<WorkspaceTaskPane active={tab==='CONTACT'}><DriverContact driver={driver} reload={onSaved} onRemoved={onBack}/ ></WorkspaceTaskPane>}<WorkspaceTaskPane active={tab==='DOCUMENTS'}><Documents embedded scope={{kind:'ENTITY',subjectKind:'DRIVER',id:driver.id}}/></WorkspaceTaskPane></>;
 }
 function VehiclePager({page,pageCount,disabled,onPage}:{page:number;pageCount:number;disabled:boolean;onPage:(page:number)=>void}){
  const {t}=useLanguage();
@@ -196,7 +305,7 @@ const fleetStyles=StyleSheet.create({
  rosterSpace:{flexDirection:'row',minHeight:44,alignItems:'center',justifyContent:'space-between',gap:8},
  filterChoice:{flex:1,minWidth:0,minHeight:44,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:palette.border,borderRadius:8,padding:6},
  filterSelected:{backgroundColor:palette.blueSoft,borderColor:palette.blue},
- vehicleNumber:{fontWeight:'700',color:palette.blue},contextActions:{gap:10},heading:{fontSize:18,fontWeight:'700',color:palette.ink,marginTop:6},summary:{flexDirection:'row',alignItems:'center',gap:10,padding:14,minHeight:88,borderBottomWidth:1,borderBottomColor:palette.border},thumbnail:{width:68,height:58},identity:{flex:1,minWidth:0,gap:3},name:{fontSize:16,lineHeight:22,fontWeight:'700',color:palette.ink},meta:{fontSize:12,lineHeight:18,color:palette.muted},facts:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:3},fact:{fontSize:11,fontWeight:'600',color:palette.ink,backgroundColor:palette.blueSoft,borderRadius:6,paddingHorizontal:7,paddingVertical:3},driverIcon:{width:42,height:42,borderRadius:12,backgroundColor:palette.blueSoft,alignItems:'center',justifyContent:'center'}});
+ vehicleNumber:{fontWeight:'700',color:palette.blue},contextActions:{flexDirection:'row',flexWrap:'wrap',gap:8},contextItem:{flexBasis:125,flexGrow:1},heading:{fontSize:18,fontWeight:'700',color:palette.ink,marginTop:6},summary:{flexDirection:'row',alignItems:'center',gap:10,padding:14,minHeight:88,borderBottomWidth:1,borderBottomColor:palette.border},thumbnail:{width:68,height:58},identity:{flex:1,minWidth:0,gap:3},name:{fontSize:16,lineHeight:22,fontWeight:'700',color:palette.ink},meta:{fontSize:12,lineHeight:18,color:palette.muted},facts:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:3},fact:{fontSize:11,fontWeight:'600',color:palette.ink,backgroundColor:palette.blueSoft,borderRadius:6,paddingHorizontal:7,paddingVertical:3},driverIcon:{width:42,height:42,borderRadius:12,backgroundColor:palette.blueSoft,alignItems:'center',justifyContent:'center'}});
 function choiceLabel(truck:VehicleChoice){return [`${truck.make} ${truck.model}`,truck.platformNumber,truck.plate].filter(Boolean).join(' · ');}
 function AssignmentVehicleChoices({busy,onChoose}:{busy:boolean;onChoose:(truck:VehicleChoice|null)=>void}){
  const [draft,setDraft]=useState(''),[search,setSearch]=useState({query:'',page:1});

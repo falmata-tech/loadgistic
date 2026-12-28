@@ -103,7 +103,7 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
       precisionKm:typeof row.location_precision_km==='number'&&Number.isFinite(row.location_precision_km)&&row.location_precision_km>0?row.location_precision_km:20,
       currentRouteId:currentVisible?routeIdentifier(row.current_route_id):'',
       matchedRoutes:currentVisible&&(privateNetwork||row.example_itinerary===true)&&Array.isArray(row.matched_routes)?row.matched_routes.filter((id:unknown)=>id==='current'||Boolean(routeIdentifier(id))):[],
-      plannedLegs:!currentVisible||(!privateNetwork&&row.example_itinerary!==true)||!Array.isArray(row.planned_legs)?[]:row.planned_legs.flatMap(raw=>{
+      plannedLegs:!currentVisible||(!privateNetwork&&row.example_itinerary!==true)||!Array.isArray(row.planned_legs)||row.planned_legs.length!==1?[]:row.planned_legs.flatMap(raw=>{
        if(!raw||typeof raw!=='object')return [];
        const route=points(raw.route_points),starts=publicDate(raw.starts),ends=publicDate(raw.ends);
        return route.length>=2&&Boolean(starts)===Boolean(ends)?[{points:route,starts,ends,inquiries:raw.inquiries===true,routeId:routeIdentifier(raw.route_id),
@@ -132,6 +132,15 @@ export function capacityUrl(baseUrl: string, query: string, cursor = '', filters
   url.searchParams.set('exampleLocations','1');
   if (cursor) url.searchParams.set('cursor', cursor);
   return url.toString();
+}
+
+// A profile only needs an exact match, never a walk through the whole roster.
+export async function hasPreviewDispatchVehicle(baseUrl:string, handle:string, signal:AbortSignal, request:typeof fetch=fetch):Promise<boolean>{
+ if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(handle))return false;
+ const response=await request(capacityUrl(baseUrl,'','',{provider:handle}),{signal,credentials:'omit',redirect:'error',headers:{Accept:'application/json'}});
+ if(!response.ok)throw Error('Capacity is temporarily unavailable. Please try again.');
+ const page=parseCapacityPage(await response.json());
+ return !signal.aborted&&page.items.some(row=>row.handle===handle&&row.accountIsDemo&&row.currentVisible&&Boolean(row.vehicleId));
 }
 
 export async function loadCapacity(baseUrl: string, query: string, signal: AbortSignal,

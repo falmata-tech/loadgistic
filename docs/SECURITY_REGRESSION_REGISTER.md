@@ -1,5 +1,102 @@
 # Security failures we must not repeat
 
+## NR-99 — A Tracking session could appear under the wrong team
+
+On December 26 the local manager API returned a session despite a different
+selected workspace. It also accepted duplicate workspace IDs. Link creation
+dropped the selected team before the database call. The actor still needed
+authority over the real session. No unauthorized account access or hosted
+disclosure was established.
+
+The Tracking maintainer owns the [manager request checks](../tests/tracking-session-access.test.mjs)
+and [database checks](../tests/sql/tracking-single-partner.sql). Reject wrong
+team reads, check any selected workspace under the issuance lock and verify
+that a refusal creates no link. Before release run both paths with two teams,
+then verify eligible fleet owners can still issue links without a team.
+
+## NR-98 — Private Play reviewers inherited signed-in business listings
+
+A local rollback exercise on December 23 used an isolated Play identity
+and a synthetic business outside the review workspace. Despite review-owned
+businesses being hidden from ordinary members, the reverse lookup returned a
+member listing to the Play identity. This is a local reproduction. No hosted
+disclosure was established.
+
+The directory maintainer owns [migration 386](../supabase/migrations/386_logistics_reviewer_scope.sql)
+and the [directory regression](../tests/sql/public-logistics-directory.sql).
+Apply the reviewer guard before matching and paging for each supported client.
+Eligible Play accounts see the same published examples as visitors. Disabled
+review accounts and those hiding examples receive an empty page. A registered
+Play identity cannot look up or request a business connection. Keep normal
+member and staff reads unchanged.
+
+Before release repeat the direct handle, search, service and vehicle filters,
+hidden examples, disabled reviewer, account-lookup and connection checks.
+Keep this database restriction through any client rollback.
+
+## NR-97 — Secondary searches exposed private business details
+
+On December 23, the local signed-in transporter search returned manager names,
+office cities and document badges for teams without a current published
+profile. The account and recipient lookups could also reveal details outside
+the discovery screen. This was found with synthetic data. No hosted disclosure
+was established.
+
+The directory maintainer owns [migration 380](../supabase/migrations/380_business_directory_privacy.sql)
+and the [secondary search regression](../tests/sql/business-directory-privacy.sql).
+A basic listing may show a business name and @username. Filter eligible
+identities and remove private fields before matching, counting and paging.
+Restrict older full-card clients to published profiles. Check the separate
+network-size query too. Do not change the relationship, permission or
+invitation rules to implement listing privacy.
+
+The local rollback rehearsal covered unverified, verified but unpublished,
+published, expired and withdrawn profiles. Before release, repeat those tests
+and check a real signed-in client with examples hidden. Retain these filters
+during rollback to an older client.
+
+## NR-96 — A replaced business document could still activate Dispatch
+
+On December 23, a rollback-only local test gave an authorized Trust reviewer
+two versions of a licence. The owner had supplied a replacement after a request
+for more information. Approving the original activated all three badges,
+network and Dispatch permissions, and eligibility to publish a profile, even
+when the replacement was pending or rejected. This required a review decision.
+The test used fictional documents and established no incident on hosted data.
+
+The business verification maintainer owns [migration 379](../supabase/migrations/379_business_document_supersession.sql)
+and the [replacement regression](../tests/sql/business-document-supersession.sql).
+Serialize review and submission on the same workspace. Match the latest request
+by subject, document type and evidence identity before granting any benefit.
+Hide review actions for superseded submissions and still reject stale commands
+at the database. Keep old decisions and private files available to their existing
+authorized readers.
+
+The local migration rehearsal passed for all three types, including prior
+erroneous approvals, expiry and resubmission. Before release, compare affected
+workspace counts, review any changed eligibility privately with Trust, and rerun
+the regression and old-client denial on the release candidate. Preserve the
+database guard during a client rollback.
+
+## NR-95 — A demo directory alone did not protect linked profiles
+
+A guest could follow a real profile address outside a demo-only list. Profile
+media, live Featured content, search metadata and report submission also had
+independent entry points. A separate issue let a demo workspace see a map
+action that the connection service would reject.
+
+Check the authenticated audience at the read boundary, including media,
+aliases, exact handles and mobile requests. Never infer authorization from
+the handle, a query parameter, a displayed label or the member's own email.
+A demo's unpublished callback number must not affect search results.
+Recheck withdrawal, sign-out and account switching in a warm browser.
+Keep the customer tracking link and code separate from marketplace access.
+
+Repeat the directory, profile, example network and tracking SQL scenarios
+and the private-capacity-entry, public-logistics-directory and mobile
+profile journeys before release. Confirm a real profile cannot be recovered
+from shared caches or preview metadata after deployment.
+
 ## NR-94 — A replacement location retained the previous phone's proof
 
 On December 12, an authorized browser location refresh saved new coordinates
@@ -2898,3 +2995,11 @@ catalog gate rejects exposed definers, anonymous identity access and private
 schema exposure. Local account and permission tests passed against migration 235.
 Release owner must verify the hosted Auth setting and both advisor results before
 promotion. [Monitor baseline](https://github.com/falmata-tech/loadgistic/actions/runs/44348691094)
+
+## December 27 · Android optional SVG selector dependencies
+
+The npm audit identified six additional domutils advisories involving CPU use or stack exhaustion on untrusted trees. These cover [subset removal](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [search](https://github.com/advisories/GHSA-qx47-vpjg-465w), [text extraction](https://github.com/advisories/GHSA-f3vc-4w2g-4762), [recursive lookup](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj), [position comparison](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp) and [feed parsing](https://github.com/advisories/GHSA-67qx-9g9r-35qr).
+
+The locked installation contains one domutils 3.2.2 via react-native-svg 15.15.4 and css-select 5.2.2. The latter expects domutils 3.x. The Android export had 3,892 sources and zero modules from react-native-svg/css, css-select, css-what or domutils. The raw npm report still contains ten package findings across optional paths and tooling, including four high and six moderate. Retain the raw report and the source map in the existing CI review workflow.
+
+The internal-build review accepts the six named advisories only for the single exact path and version. Any Android runtime copy of domutils, css-select or css-what blocks the review even if npm stops reporting it. Added regression coverage for source-map paths on Windows and Unix, nested installs, new IDs and version drift. The mobile maintainer should adopt a compatible patched dependency chain once available. The review does not extend to a new parser consumer, an unrelated target or production signing.

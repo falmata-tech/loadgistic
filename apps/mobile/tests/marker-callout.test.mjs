@@ -54,3 +54,67 @@ test('covered screens and maps awaiting their first camera frame do not invoke n
   const f=fixture({},state);f.render();assert.equal(f.projects(),0);
  }
 });
+
+test('short vehicle maps protect the selected face from search, back and attribution without moving its coordinate',async()=>{
+ const insets={top:55,bottom:36,left:60,right:6};
+ for(const [x,y] of [[152,56],[130,115],[18,74],[291,79]]){
+  const f=fixture({size:[56,56],insets},{size:[306,153],mapRef:{current:{project:async()=>[x,y]}}});
+  f.render();await settled();
+  const marker=f.render(),{box,art}=inspect(marker);
+  const left=x+marker.props.offset[0]-box.width/2+art.left;
+  const top=y+marker.props.offset[1]-box.height/2+art.top;
+  assert.ok(top>=insets.top&&top+art.height<=153-insets.bottom);
+  assert.ok(left>=insets.left&&left+art.width<=306-insets.right);
+  assert.deepEqual(marker.props.lngLat,[16,3]);
+ }
+});
+
+test('paired cluster faces below the toolbar stay separate at a shared location',async()=>{
+ const centers=[];
+ for(const direction of [-1,1]){
+  const f=fixture({size:[58,58],spread:[direction*48,0],insets:{top:64,bottom:32,left:0,right:0}});
+  f.render();await settled();const marker=f.render(),{box,art}=inspect(marker);
+  const left=160+marker.props.offset[0]-box.width/2+art.left;
+  const top=30+marker.props.offset[1]-box.height/2+art.top;
+  assert.ok(top>=64);
+  centers.push(left+art.width/2);assert.deepEqual(marker.props.lngLat,[16,3]);
+ }
+ assert.ok(centers[1]-centers[0]>=58);
+});
+
+test('a selected vehicle projects only its own position and keeps it anchored',async()=>{
+ const positions=[];
+ const project=async position=>{positions.push(position);return [160,180];};
+ const f=fixture({size:[78,78],insets:{top:60,bottom:30,left:8,right:8}},{mapRef:{current:{project}}});
+ f.render();await settled();
+ assert.deepEqual(positions,[[16,3]]);
+ assert.deepEqual(f.render().props.lngLat,[16,3]);
+});
+
+test('separated markers keep only their face tappable and preserve the true coordinate',()=>{
+ const f=fixture({separated:true,offset:[68,-27]});
+ const marker=f.render(),box=marker.props.children;
+ assert.equal(f.projects(),0);
+ assert.deepEqual(marker.props.offset,[68,-27]);
+ assert.equal(marker.props.lngLat,f.options.lngLat);
+ assert.equal(marker.props.onPress,f.options.onPress);
+ assert.deepEqual(box.props.style,{width:54,height:54});
+ assert.equal(box.props.children.filter(Boolean).length,1);
+});
+
+test('expanded pins use one non-interactive anchor per location and retain a line for each vehicle',()=>{
+ const source=readFileSync(new URL('../src/components/map-cluster-legs.tsx',import.meta.url),'utf8');
+ const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const jsx=(type,props)=>({type,props});
+ const imports={'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':{View:'View',StyleSheet:{create:styles=>styles,absoluteFill:{}}},
+  'react-native-svg':{__esModule:true,default:'Svg',Line:'Line',Circle:'Circle'},'lucide-react-native':{List:'List'},'./ui':{palette:{}}};
+ const exports={};new Function('require','exports',compiled)(key=>imports[key],exports);
+ const legs=[[0,56],[56,0],[0,-56]].map((offset,i)=>({anchor:i===2?[101,100]:[100,100],radius:27,offset}));
+ const layer=exports.MapClusterLegs({legs});
+ assert.equal(layer.props.pointerEvents,'none');
+ assert.equal(layer.props['aria-hidden'],true);
+ const [lines,dots]=layer.props.children.props.children;
+ assert.equal(lines.length,3);
+ assert.deepEqual(lines.map(({props})=>[props.x2,props.y2]),[[100,129],[129,100],[101,71]]);
+ assert.deepEqual(dots.map(({props})=>[props.cx,props.cy]),[[100,100],[101,100]]);
+});

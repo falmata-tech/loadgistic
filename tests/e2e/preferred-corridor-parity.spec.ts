@@ -1,35 +1,25 @@
-import {capacityIdentity} from './capacity-drawer-helper';
+import {capacityIdentity,expectSettledSheet} from './capacity-drawer-helper';
 import {readFileSync} from 'node:fs';
 import {navigationMessages} from '../../apps/mobile/src/localization/navigation-messages';
 import {test,expect} from './browser-test';
 
 const preview=process.env.PLAYWRIGHT_EXPO_BASE_URL||'http://127.0.0.1:8084';
-async function settledModal(page:import('playwright-core').Page,label:string){
- const heading=page.getByRole('heading',{name:label,exact:true});
- await expect(heading).toBeInViewport();
- let previousTop:number|undefined,stableSince=Date.now();
- await expect.poll(()=>heading.evaluate(element=>{
-  const box=element.getBoundingClientRect();
-  for(let node:Element|null=element;node;node=node.parentElement)if(Number(getComputedStyle(node).opacity)<1)return {top:box.top,ready:false};
-  return {top:box.top,ready:box.top>=0&&box.bottom<=innerHeight};
- }).then(({top,ready})=>{
-  if(!ready||previousTop===undefined||Math.abs(previousTop-top)>.5)stableSince=Date.now();
-  previousTop=top;return ready&&Date.now()-stableSince>=250;
- })).toBe(true);
-}
 async function expectRouteLegend(legend:import('playwright-core').Locator){
  await expect(legend.locator('.preferred-area')).toHaveText('Preferred area');
  await expect(legend.locator('.capacity-route-key')).toHaveText(['Current route','Planned route','Preferred route']);
 }
 async function openPreferredRoute(page:import('playwright-core').Page,signal:PreferredSignal,messages:Record<string,string>={}){
  const label=(text:string)=>messages[text]||text;
+ const signals=page.getByRole('button',{name:label('Capacity signals'),exact:true});
+ await expect(signals).toBeVisible({timeout:45000});
+ await signals.click();
  const combined=signal.recurring_corridors?.some(row=>row.geometry==='RADIUS');
  const group=page.getByRole('button',{name:label(combined?'Preferred coverage':'Preferred routes'),exact:true});
  await expect(group).toBeVisible({timeout:45000});await group.click();
  const title=label('Preferred route'),detail=page.getByRole('heading',{name:title,exact:true}),list=page.getByTestId('preferred-routes-list');
  await expect(list.or(detail)).toBeVisible();
  if(await list.isVisible())await list.getByRole('button',{name:new RegExp('^'+title+' · ')}).first().click();
- await expect(detail).toBeVisible();await settledModal(page,title);
+ await expect(detail).toBeVisible();await expectSettledSheet(detail);
  await expect(page.getByText(label('Both directions'),{exact:true})).toBeVisible();
 }
 type PreferredSignal={id:string;platform_number:string;recurring_corridors?:{geometry:string}[]};
@@ -59,8 +49,8 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
  await page.goto(`/?view=private&truck=${encodeURIComponent(signal.id)}`,{waitUntil:'domcontentloaded',timeout:60_000});
  await expect(capacityIdentity(page)).toBeVisible({timeout:45_000});
  await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:45_000});
- const legend=page.locator('.public-map-legend');await expect(legend).toBeVisible();
- if(await legend.getAttribute('open')===null)await legend.locator('summary').click();
+ await page.getByRole('button',{name:'Map key',exact:true}).click();
+ const legend=page.getByRole('dialog',{name:'Map key',exact:true});
  await expectRouteLegend(legend);
  await expect.poll(()=>page.locator('.leaflet-container').evaluate(element=>{
   const map=element.getBoundingClientRect();
@@ -77,7 +67,8 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
 
  if(area){await page.goto(`/?view=private&truck=${encodeURIComponent(area.id)}`);
   await expect(capacityIdentity(page)).toBeVisible({timeout:45_000});
-  const areaLegend=page.locator('.public-map-legend');if(await areaLegend.getAttribute('open')===null)await areaLegend.locator('summary').click();
+  await page.getByRole('button',{name:'Map key',exact:true}).click();
+  const areaLegend=page.getByRole('dialog',{name:'Map key',exact:true});
   await expectRouteLegend(areaLegend);}
 
  const number=signal.platform_number.replace(/^LG-TRK-/,'LG-VEH-');

@@ -9,6 +9,7 @@ export type {AccountConnection,AccountConnectionPage} from './account-connection
 export class AccountDirectoryError extends Error {constructor(public code:string){super(code);}}
 export const accountStatus=z.enum(['TRANSPORT_PROVIDER','FLEET_PROVIDER','OWNER_OPERATED','LICENSED_OPERATOR','SELF_MANAGED','ACCOUNT_MANAGED','FLEET_DRIVER']);
 const account=baseAccount.extend({statusBadge:accountStatus.nullable(),networkSize:z.number().int().nonnegative().nullable(),connectionStatus:z.enum(['PENDING','ACCEPTED']).nullable(),connectionDirection:z.enum(['INCOMING','OUTGOING']).nullable()}).strict();
+const pageAccount=baseAccount.extend({connectionStatus:z.enum(['PENDING','ACCEPTED']).nullable(),connectionDirection:z.enum(['INCOMING','OUTGOING']).nullable()}).strict();
 const vehicleGrant=z.object({id:z.string().uuid(),vehicleId:z.string().uuid(),connectionId:z.string().uuid(),revision:z.number().int().positive(),created:z.boolean(),exclusive:z.boolean().optional()}).strict();
 const vehicleRevocation=z.object({id:z.string().uuid(),revision:z.number().int().positive(),revoked:z.literal(true)}).strict();
 export type DirectoryAccount=z.infer<typeof account>;
@@ -49,10 +50,21 @@ export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(
   return value;
  }
  return {
+  // The directory ranks exact handles first. Never use a fuzzy match
+  // for the action on a specific profile. No badge or size queries here.
+  async transporterRelationship(actorId:string,handle:string){
+   directoryIdentity(actorId);
+   if(!http?.scope||!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(handle))throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
+   const raw=await partnerRpc('account_directory_page',{actor_user_id:actorId,search_text:handle,requested_offset:0,requested_limit:1});
+   const rows=z.array(z.object({payload:pageAccount})).max(1).safeParse(raw);
+   if(!rows.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
+   const account=rows.data[0]?.payload;
+   if(account?.handle!==handle||!['ORGANIZATION','PROVIDER_PROFILE'].includes(account.kind))return 'UNAVAILABLE';
+   return account.connectionStatus??'NEW';
+  },
   async search(actorId:string,q='',page=1):Promise<AccountDirectoryPage>{
    directoryIdentity(actorId);const input=directorySearch(q,String(page)),pageSize=8;
    const searchText=input.query.replace(/^@(?=[a-z0-9][a-z0-9_-]{1,63}$)/i,'');
-   const pageAccount=baseAccount.extend({connectionStatus:z.enum(['PENDING','ACCEPTED']).nullable(),connectionDirection:z.enum(['INCOMING','OUTGOING']).nullable()}).strict();
    const schema=z.array(z.object({payload:pageAccount,total_count:z.union([z.number().int().nonnegative(),z.string().regex(/^\d+$/)])}).strict()).max(pageSize);
    const load=async(offset:number)=>{const parsed=schema.safeParse(await partnerRpc('account_directory_page',{actor_user_id:actorId,search_text:searchText,requested_offset:offset,requested_limit:pageSize}));if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data;};
    let actualPage=input.page,rows=await load((actualPage-1)*pageSize);
@@ -102,14 +114,15 @@ export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(
    }
    return [...accepted.values()];
   },
-  async connectedTransporterHandles(actorId:string):Promise<string[]>{
+  async discoveryRelationships(actorId:string){
    directoryIdentity(actorId);
    if(!http?.scope)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
    const {id,membershipRevision}=http.scope;
-   const result=await rpc(client,'workspace_connected_transporter_handles',{
+   const result=await rpc(client,'workspace_discovery_relationships',{
     actor_user_id:actorId,requested_workspace_id:id,required_membership_revision:membershipRevision
    });
-   const handles=z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/)).safeParse(result);
+   const list=z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/));
+   const handles=z.object({handles:list,pendingHandles:list}).strict().safeParse(result);
    if(!handles.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
    return handles.data;
   },

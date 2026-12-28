@@ -1,5 +1,5 @@
 import {auditOpenRecordTask} from './audit-helpers';
-import {capacityDetails,capacityIdentity} from './capacity-drawer-helper';
+import {capacityDetails,dispatchVehicleDetails} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {chooseDate} from './date-picker-helper';
 import {auditDeleteVehicles} from './audit-helpers';
@@ -79,8 +79,17 @@ test('vehicle details show driver and vehicle evidence and link to account docum
  const viewer=await privateCapacityViewer(page,truck.vehicle_id);
  try{
  await page.goto(`/?view=private&truck=${truck.id}`,{waitUntil:'commit'});
- await capacityIdentity(page).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click({timeout:45000});
- await capacityIdentity(page.locator('#vehicle')).getByRole('button',{name:'Documents',exact:true}).click();
+ await (await dispatchVehicleDetails(page)).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click({timeout:45000});
+ const profile=page.locator('#vehicle');
+ await expect(profile.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toBeInViewport({timeout:30_000});
+ const backUrl=new URL((await profile.getByRole('link',{name:'Dispatch Vehicles',exact:true}).getAttribute('href'))!,page.url());
+ expect(backUrl.searchParams.get('view')).toBe('private');
+ expect(backUrl.searchParams.get('workspace')).toBeTruthy();
+ expect(backUrl.searchParams.get('vehicle')).toBe(new URL(page.url()).searchParams.get('vehicle'));
+
+ await expect(profile.getByRole('link',{name:'Transporter profile',exact:true})).toBeInViewport();
+ await expect(profile.getByRole('button',{name:'Back to map',exact:true})).toHaveCount(0);
+ await (await dispatchVehicleDetails(page.locator('#vehicle'))).getByRole('button',{name:'Documents',exact:true}).click();
  const sheet=capacityDetails(page,'Documents');await expect(sheet).toBeVisible();
  await expect(sheet.getByText(/^(Owner|Transport Provider) documents$/)).toHaveCount(0);await expect(sheet.getByText('Driver documents',{exact:true})).toBeVisible();await expect(sheet.getByText('Vehicle documents',{exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('public-entity-documents.png'),fullPage:true});

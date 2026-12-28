@@ -2,7 +2,7 @@
   "expo": {
     "name": "Loadgistic",
     "slug": "loadgistic",
-    "version": "1.4.4",
+    "version": "1.4.5",
     "orientation": "portrait",
     "icon": "./assets/loadgistic-icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.loadgistic.app",
-      "versionCode": 20,
+      "versionCode": 21,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#0b1d3a"
@@ -63,6 +63,36 @@
               "scheme": "https",
               "host": "loadgistic.com",
               "pathPrefix": "/for-transporters/logistics-providers/"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/am"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/om"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/so"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/am/about"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/om/about"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/so/about"
             },
             {
               "scheme": "https",
@@ -123,11 +153,6 @@
               "scheme": "https",
               "host": "loadgistic.com",
               "path": "/signup"
-            },
-            {
-              "scheme": "https",
-              "host": "loadgistic.com",
-              "path": "/featured"
             },
             {
               "scheme": "https",

@@ -1,3 +1,4 @@
+import {settleServerTree} from './server-component-tree.mjs';
 import * as networkReturn from '../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ import {CAPACITY_FILTER_CHOICES,capacityFilterRecord} from '../src/lib/capacity-
 import {privatePhotoFilterValues} from '../src/lib/business-capacity/photo-filter.js';
 import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import {capacityIntroduction} from '../src/lib/platform-copy.js';
-import {PUBLIC_SITE_ORIGIN,publicPageMetadata,legacyDispatchQuery,isDispatchQuery} from '../src/lib/seo.js';
+import {PUBLIC_SITE_ORIGIN,publicPageMetadata,isPublicLanding,legacyDispatchQuery,isDispatchQuery} from '../src/lib/seo.js';
 import {managePartnersHref} from '../src/lib/partner-workspace.js';
 
 const node=(type,props)=>({type,props:props||{}});
@@ -21,25 +22,30 @@ function load(file,ports){
 function page(user){
  const calls=[];const feed={items:[],hasMore:false,nextCursor:null,pageSize:14};
  const module=load('src/app/(market)/page.tsx',{
+  React:{Suspense:'Suspense'},NavigationLink:'NavigationLink',SurfaceSkeleton:'SurfaceSkeleton',
   ...networkReturn,PracticeEntry:'PracticeEntry',managePartnersHref,BusinessDocuments:'BusinessDocuments',TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicSiteIdentity:'PublicSiteIdentity',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
   getCurrentUser:async()=>user,getPrivateCapacityEntryUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,privatePhotoFilterValues,profileVehicleNumber,
-  capacityIntroduction,redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},
+  PublicWorkspaceHeader:'PublicWorkspaceHeader',X:'X',Network:'Network',PartnerPreview:'PartnerPreview',Search:'Search',Truck:'Truck',capacityIntroduction,redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},
   listPublicCapacityCursor:async(...args)=>{calls.push(['public',...args]);return feed;},
-  listBusinessCapacity:async(...args)=>{calls.push(['private',...args]);return feed;},publicPageMetadata,legacyDispatchQuery,isDispatchQuery,
+  listBusinessCapacity:async(...args)=>{calls.push(['private',...args]);return feed;},publicPageMetadata,isPublicLanding,legacyDispatchQuery,isDispatchQuery,
   marketingMetadataCopy:async(title,description)=>({locale:'en',title,description})
- });return{module,calls};
+ });return{module:{...module,default:props=>settleServerTree(module.default(props))},calls};
 }
 
 test('anonymous Private view stays selected and uses only the trusted sample Capacity port',async()=>{
  const h=page(null),tree=await h.module.default({searchParams:Promise.resolve({view:'private'})});
  assert.deepEqual(h.calls.map(call=>call[0]),['public']);assert.equal(nodes(tree).filter(value=>value.type==='PrivateCapacityEntry').length,1);
- assert.equal(nodes(tree).some(value=>value.type==='PublicCapacityFeed'&&value.props.preview),true);
- const selected=nodes(tree).find(value=>value.type==='a'&&value.props.href==='/?view=private');assert.equal(selected.props['aria-current'],'page');
+ const preview=nodes(tree).find(value=>value.type==='PublicCapacityFeed');
+ assert.equal(preview.props.preview,true);
+ assert.equal(preview.props.apiPath,'/api/public/capacity');
+ assert.equal(preview.props.searchApiPath,undefined);
+ const selected=nodes(tree).find(value=>value.type==='NavigationLink'&&value.props.href==='/?view=private');assert.equal(selected.props['aria-current'],'page');
  const header=nodes(tree).find(value=>value.type==='PublicHeader');
  assert.equal(header.props.user,null);
  assert.equal(header.props.signInFromCapacity,true);
- const intro=nodes(tree).find(value=>value.type==='header'&&value.props.className.startsWith('market-introduction'));
- assert.ok(nodes(intro).some(value=>value.type==='Text'&&value.props.message===capacityIntroduction.privatePreviewDescription));
+ const intro=nodes(tree).find(value=>value.type==='PublicWorkspaceHeader');
+ assert.equal(header.props.signUpHref,'/signup?audience=BUSINESS');
+ assert.deepEqual(nodes(intro).filter(value=>value.type==='NavigationLink').map(node=>node.props.href),['/','/?view=partners','/?view=private']);
 });
 
 test('network tab metadata uses the relevant copy and reserves public search and social previews for Discover',async()=>{
@@ -63,6 +69,36 @@ test('network tab metadata uses the relevant copy and reserves public search and
  }
 });
 
+test('public identity appears on unfiltered Discovery only and repeated partner keys use the displayed tab',async()=>{
+ const guest=page(null);
+ for(const [query,expected] of [[{},true],[{view:'directory'},true],[{view:'directory',q:'Adama'},false],[{view:'private'},false],[{view:['partners','directory']},false]]){
+  const tree=await guest.module.default({searchParams:Promise.resolve(query)});
+  assert.equal(nodes(tree).some(item=>item.type==='PublicSiteIdentity'),expected);
+ }
+ const metadata=await guest.module.generateMetadata({searchParams:Promise.resolve({view:['partners','directory']})});
+ assert.equal(metadata.title.absolute,'Manage partners | Loadgistic');
+ assert.equal(metadata.alternates.canonical,null);
+});
+
+test('transporter preview titles describe the active workspace without putting partner links in search',async()=>{
+ const preview=load('src/lib/transporter-preview.ts',{});
+ const {generateMetadata}=load('src/app/for-transporters/page.tsx',{
+  ...preview,publicPageMetadata,
+  marketingMetadataCopy:async(title,description)=>({locale:'en',title,description})
+ });
+ const copy=preview.transporterPreviewCopy;
+ for(const role of ['fleet','owner','driver','unknown']){
+  const meta=await generateMetadata({searchParams:Promise.resolve({role})});
+  const solo=role==='owner'||role==='driver';
+  assert.equal(meta.title,solo?copy.driverHeadline:copy.title);
+  assert.equal(meta.description,solo?copy.driverIntroduction:copy.description);
+ }
+ const partners=await generateMetadata({searchParams:Promise.resolve({view:['partners','fleet'],role:'owner'})});
+ assert.equal(partners.title,'Manage partners');
+ assert.equal(partners.alternates.canonical,null);
+ assert.equal(partners.openGraph,null);
+});
+
 test('public map and authorized business Private map retain their existing data/identity scopes',async()=>{
  const publicPage=page(null),publicTree=await publicPage.module.default({searchParams:Promise.resolve({})});
  assert.deepEqual(publicPage.calls,[]);assert.ok(nodes(publicTree).some(value=>value.type==='Directory'));assert.equal(nodes(publicTree).some(value=>value.type==='PrivateCapacityEntry'),false);
@@ -80,7 +116,7 @@ test('Private preview keeps the interactive map and a return action only when pr
  const tree=component.PrivateCapacityEntry({children:node('SampleFeed')}),all=nodes(tree);
  assert.ok(all.some(value=>value.type==='SampleFeed'));
  assert.deepEqual(all.filter(value=>value.type==='Link'),[]);
- assert.ok(all.some(value=>value.type==='Localized'&&value.props['aria-label']==='Example Network'));
+ assert.ok(all.some(value=>value.type==='Localized'&&value.props['aria-label']==='Dispatch map'));
  const signedIn=nodes(component.PrivateCapacityEntry({children:node('SampleFeed'),returnHref:'/?view=private'}));
  assert.deepEqual(signedIn.filter(value=>value.type==='Link').map(value=>value.props.href),['/?view=private']);
  assert.ok(signedIn.some(value=>value.type==='Text'&&value.props.message==='Back to your workspace'));
@@ -122,5 +158,32 @@ test('broker teammates denied private capacity get account help without a licenc
   assert.ok(all.some(value=>value.type==='Link'&&value.props.href==='/app/business/account'&&value.props.children.props.message==='Account'));
   assert.ok(!all.some(value=>value.type==='PublicCapacityFeed'||value.props.message==='Example Network'));
   assert.deepEqual(entry.calls,[]);
+ }
+});
+
+test('a bookmarked preview respects the signed-in visibility preference before reading data',async()=>{
+ for(const [role,target] of [['CUSTOMER','/?view=private'],['TRANSPORTER','/app'],['DRIVER','/app']]){
+  const h=page({role,active:true,hide_examples:true});
+  await assert.rejects(h.module.default({searchParams:Promise.resolve({view:'example',truck:'old'})}),
+   error=>error.message==='REDIRECT:'+target);
+  assert.deepEqual(h.calls,[['redirect',target]]);
+ }
+});
+
+test('the visitor partner tab is a separate read-only view and never replaces a member network',async()=>{
+ const query={view:'partners'};
+ const guest=page(null);
+ const tree=await guest.module.default({searchParams:Promise.resolve(query)});
+ assert.deepEqual(guest.calls,[]);
+ assert.equal(nodes(tree).filter(item=>item.type==='PartnerPreview').length,1);
+ assert.ok(!nodes(tree).some(item=>['PublicCapacityFeed','Directory'].includes(item.type)));
+ const selected=nodes(tree).find(item=>item.type==='NavigationLink'&&item.props['aria-current']==='page');
+ assert.equal(selected.props.href,'/?view=partners');
+ const metadata=await guest.module.generateMetadata({searchParams:Promise.resolve(query)});
+ assert.equal(metadata.robots.index,false);
+ for(const role of ['CUSTOMER','TRANSPORTER','DRIVER']){
+  const member=page({role,active:true});
+  await assert.rejects(member.module.default({searchParams:Promise.resolve(query)}),/REDIRECT:\/app\/network/);
+  assert.deepEqual(member.calls,[['redirect','/app/network']]);
  }
 });

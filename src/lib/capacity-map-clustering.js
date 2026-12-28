@@ -17,7 +17,10 @@ const PART_VISUAL_OFFSETS=[
   [20,12]
 ];
 
-export function capacityClusterCellSize(zoom){
+export function capacityClusterCellSize(zoom,compact=false){
+  // Leave room for two 48 px status circles and the map controls at country
+  // scale. Open smaller groups on the way down to a city.
+  if(compact&&zoom<=7)return zoom<=6?160:104;
   if(zoom<=6)return 64;
   if(zoom<=8)return 72;
   return 88;
@@ -153,9 +156,11 @@ function separateStatusLabels(groups){
  *
  * @param {Array<{id:string,status:string,lat:number,lng:number,x:number,y:number}>} entries
  * @param {number} zoom
+ * @param {boolean} [compact] The map itself has a short or narrow frame.
  */
-export function buildCapacityMarkerGroups(entries,zoom){
-  const cellSize=capacityClusterCellSize(zoom);
+export function buildCapacityMarkerGroups(entries,zoom,compact=false){
+  const cellSize=capacityClusterCellSize(zoom,compact);
+  const overview=compact&&zoom<=7;
   const buckets=new Map();
   const statusesByCell=new Map();
 
@@ -178,13 +183,17 @@ export function buildCapacityMarkerGroups(entries,zoom){
   const groups=[];
   for(const [bucketKey,bucket] of buckets){
     bucket.sort(stableEntryOrder);
-    const parts=markerParts(bucket),partCount=parts.length;
+    // At this scale a click zooms into the region. Splitting a dense cell
+    // into several counts at the same town hides other selectable vehicles.
+    // Return to bounded groups on zoom, keeping the same input coordinates.
+    const parts=overview?[bucket]:markerParts(bucket),partCount=parts.length;
     for(let part=0;part<partCount;part+=1){
       const members=parts[part];
       let lat=0,lng=0,x=0,y=0;
       const memberIds=[];
       for(const member of members){lat+=member.lat;lng+=member.lng;x+=member.x;y+=member.y;memberIds.push(member.id);}
-      const coincidentOverflow=members.length>MAX_CLUSTER_MEMBERS;
+      const coincidentOverflow=members.length>MAX_CLUSTER_MEMBERS&&(!overview||members.every(member=>
+        member.lat===members[0].lat&&member.lng===members[0].lng));
       const anchor=coincidentOverflow?{lat:members[0].lat,lng:members[0].lng}:{lat:lat/members.length,lng:lng/members.length};
       const projectedAnchor=coincidentOverflow?{x:members[0].x,y:members[0].y}:{x:x/members.length,y:y/members.length};
       const baseOffset=PART_VISUAL_OFFSETS[part%PART_VISUAL_OFFSETS.length];
@@ -220,9 +229,9 @@ export {MAX_CLUSTER_MEMBERS,MAX_VISUAL_OFFSET_PX};
 /** Own-fleet asset view includes vehicles that have no saleable space report.
  * Keep those neutral groups separate without changing marketplace eligibility.
  */
-export function buildFleetCapacityMarkerGroups(entries,zoom){
+export function buildFleetCapacityMarkerGroups(entries,zoom,compact=false){
  const available=entries.filter(entry=>['EMPTY','PARTIAL','FULL'].includes(entry.status));
  const other=entries.filter(entry=>!['EMPTY','PARTIAL','FULL'].includes(entry.status)).map(entry=>({...entry,status:'FULL'}));
- const groups=[...buildCapacityMarkerGroups(available,zoom),...buildCapacityMarkerGroups(other,zoom).map(group=>({...group,key:'fleet-other:'+group.key,status:'OFF_DUTY'}))];
+ const groups=[...buildCapacityMarkerGroups(available,zoom,compact),...buildCapacityMarkerGroups(other,zoom,compact).map(group=>({...group,key:'fleet-other:'+group.key,status:'OFF_DUTY'}))];
  return separateStatusLabels(separateNearbyGroups(groups));
 }

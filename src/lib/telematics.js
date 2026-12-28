@@ -14,8 +14,11 @@ async function rpc(name,args){
  if(error)throw new Error(errors.find(code=>String(error.message).includes(code))||'TELEMATICS_UNAVAILABLE');
  return data;
 }
-/** @param {{id:string}} user @param {{page?:number}} [options] */
+/** @param {{id:string}} user @param {{page?:number,vehicleId?:string}} [options] */
 export function getTelematicsWorkspace(user,options={}){
+ if(options.vehicleId!==undefined){
+  return rpc('vehicle_telematics_workspace',{actor_user_id:user.id,target_vehicle_id:options.vehicleId});
+ }
  return rpc('telematics_workspace',{actor_user_id:user.id,requested_page:Math.max(1,Math.floor(Number(options.page)||1))});
 }
 /** Private, driver-or-owner editor. Device identifiers and raw GPS fixes stay out. */

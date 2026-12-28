@@ -1,6 +1,7 @@
 // Fixed app copy only. Record names, descriptions and messages are never keys.
 export const workflowRows: readonly (readonly string[])[] = [
   ["Back to Tracking", "ወደ ክትትል ተመለስ", "Gara hordoffiitti deebiʼi"],
+  ["Back to vehicle", "ወደ ተሽከርካሪው ተመለስ", "Gara konkolaataatti deebiʼi"],
   ["Back to shipment", "ወደ ጭነቱ ተመለስ", "Gara feʼumsaatti deebiʼi"],
   ["Check saved shipments", "የተቀመጡ ጭነቶችን ይመልከቱ", "Feʼumsa kuufame ilaalaa"],
   ["This shipment has no available sharing controls.", "ለዚህ ጭነት የማጋራት ቅንብሮች የሉም።", "Feʼumsa kanaaf qindaaʼinoonni qooddannaa hin jiran."],
@@ -15,7 +16,6 @@ export const workflowRows: readonly (readonly string[])[] = [
   ["Could not open Terms. Please try again.", "ውሎችን መክፈት አልተቻለም። እንደገና ይሞክሩ።", "Ulaagaalee banuun hin dandaʼamne. Irra deebiʼaa yaalaa."],
   ["Checking saved email access", "የተቀመጠ የኢሜይል መዳረሻ እየተፈተሸ ነው", "Seensi iimeelii kuufame ilaalamaa jira"],
   ["Loading transporter", "የአጓጓዥ መረጃ እየተጫነ ነው", "Odeeffannoon geejjibaa feʼamaa jira"],
-  ["Loading Featured", "የዛሬ ትውውቅ እየተጫነ ነው", "Kan harʼaa feʼamaa jira"],
   ["Loading your shipments", "የጭነት መረጃዎ እየተጫነ ነው", "Odeeffannoon feʼumsa keessanii feʼamaa jira"],
   ["Loading shipment", "የጭነት መረጃ እየተጫነ ነው", "Odeeffannoon feʼumsaa feʼamaa jira"],
   ["Loading shipment updates", "የጭነት ወቅታዊ መረጃ እየተጫነ ነው", "Odeeffannoon haala feʼumsaa feʼamaa jira"],
@@ -75,10 +75,6 @@ export const workflowRows: readonly (readonly string[])[] = [
     "A review applies to the named document, not a service guarantee.",
     "ግምገማው ለተጠቀሰው ሰነድ ብቻ ነው፤ የአገልግሎት ዋስትና አይደለም።",
     "Sakattaʼinsi kun sanada ibsame qofaaf; wabii tajaajilaa miti."],
-  [
-    "A rotating showcase, not a ranking. Programme times are not truck availability.",
-    "መኪናዎች በተራ ይቀርባሉ፤ የደረጃ ውድድር አይደለም። የፕሮግራሙ ሰዓት መኪናው ነፃ የሚሆንበትን ጊዜ አያመለክትም።",
-    "Konkolaattotni dabareedhaan dhiyaatu; dorgommii sadarkaa miti. Yeroon sagantaa yeroo konkolaataan bilisa taʼu hin agarsiisu."],
   [
     "About your business",
     "ስለ ንግድዎ",
@@ -232,10 +228,6 @@ export const workflowRows: readonly (readonly string[])[] = [
     "ከሥራ ውጭ አድርግ",
     "Hojii irraa boqodhu"],
   [
-    "Help people recognize the driver behind the truck. Your photo may appear in public capacity and Featured.",
-    "ሰዎች የመኪናውን ሹፌር እንዲያውቁ ያግዟቸው። ፎቶዎ በክፍት ጭነት ቦታና በተመረጡ መኪናዎች ገጽ ሊታይ ይችላል።",
-    "Namoonni konkolaachisaa konkolaataa kanaa akka beekan gargaaraa. Suuraan keessan gabaa ifaa fi sagantaa konkolaattota filatamanii irratti mulʼachuu dandaʼa."],
-  [
     "Include approximate location",
     "ግምታዊ አካባቢ ጨምር",
     "Bakkeeffama tilmaamaa dabali"],
@@ -323,10 +315,6 @@ export const workflowRows: readonly (readonly string[])[] = [
     "No profiles with matching available trucks. Try another search or change the truck filters.",
     "ከፍለጋዎ ጋር የሚዛመድ ባለቦታ መኪና ያለው አጓጓዥ አልተገኘም። ሌላ ፍለጋ ይሞክሩ ወይም የመኪና ማጣሪያዎችን ይቀይሩ።",
     "Geejjibaan konkolaataa iddoo feʼumsaa qabuun walsimu hin argamne. Barbaacha ykn calaltuu konkolaataa jijjiiraa."],
-  [
-    "No programme scheduled.",
-    "የታቀደ ፕሮግራም የለም።",
-    "Sagantaan hin qophoofne."],
   [
     "No shipments yet.",
     "ጭነት ገና የለም።",
@@ -847,7 +835,7 @@ export const workflowRows: readonly (readonly string[])[] = [
     "ምስልዎ በታተመው የአጓጓዥ መገለጫ ላይ ይታያል።",
     "Suuraan keessan fuula geejjibaa maxxanfame irratti mulʼata."],
   [
-    "Your login email and phone remain private. Choose which business contact details customers can see.",
+    "Your sign-in email and phone remain private. Choose which business contact details customers can see.",
     "የመግቢያ ኢሜይልዎና ስልክዎ በግል ይቆያሉ። ደንበኞች ሊያዩት የሚችሉትን የንግድ አድራሻ ይምረጡ።",
     "Iimeeliin seensaa fi bilbilli keessan dhuunfaa taʼanii turu. Odeeffannoo quunnamtii hojii maamiltoonni argan filadhaa."],
   [
@@ -922,22 +910,6 @@ export const workflowRows: readonly (readonly string[])[] = [
     "My fleet",
     "የእኔ መኪናዎችና ሹፌሮች",
     "Konkolaattotaa fi konkolaachistoota koo"],
-  [
-    "Hide weekly themes",
-    "የሳምንቱን ዓይነቶች ደብቅ",
-    "Gosoota torbanii dhoksi"],
-  [
-    "Weekly themes",
-    "የሳምንቱ ዓይነቶች",
-    "Gosoota torbanii"],
-  [
-    "Hide schedule",
-    "መርሐ ግብር ደብቅ",
-    "Sagantaa dhoksi"],
-  [
-    "Truck showcase",
-    "የመኪና ትውውቅ",
-    "Dhiyeessa konkolaataa"],
   [
     "View photo proof",
     "የፎቶ ማስረጃ ተመልከት",
@@ -1015,13 +987,6 @@ export const workflowRows: readonly (readonly string[])[] = [
   "Your approximate location updates every 10 minutes while Home or Truck capacity is open. Updates pause when you leave or lock your phone.",
   "መነሻ ወይም የጭነት ቦታ ገጽ ክፍት ሲሆን፣ ግምታዊ አካባቢዎ በየ10 ደቂቃው ይዘመናል። ገጹን ሲለቁ ወይም ስልኩን ሲቆልፉ ይቆማል።",
   "Fuulli jalqabaa ykn iddoo feʼumsaa banaa yeroo taʼu, bakki tilmaamame keessan daqiiqaa 10tti haaroma. Fuula kana keessaa yoo baatan ykn bilbila cufattan ni dhaabata."],
- ["TikTok Live", "የTikTok ቀጥታ ስርጭት", "Tamsaasa kallattii TikTok"],
- ["No TikTok LIVE broadcast planned today", "ዛሬ የTikTok LIVE ስርጭት አልታቀደም", "Harʼa tamsaasi LIVE TikTok hin karoorfamne"],
- ["TikTok LIVE broadcast is on now", "የTikTok LIVE ስርጭት አሁን በቀጥታ እየተላለፈ ነው", "Tamsaasi LIVE TikTok amma kallattiin tamsaʼaa jira"],
- ["TikTok LIVE broadcast planned · {time} EAT", "የTikTok LIVE ስርጭት ታቅዷል · {time} EAT", "Tamsaasi LIVE TikTok karoorfameera · {time} EAT"],
- ["TikTok LIVE broadcast ended today", "የዛሬው የTikTok LIVE ስርጭት አብቅቷል", "Tamsaasi LIVE TikTok harʼaa xumurameera"],
- ["Watch live on TikTok", "በTikTok LIVE ላይ ይመልከቱ", "TikTok LIVE irratti ilaali"],
- ["View on TikTok", "በTikTok ይመልከቱ", "TikTok irratti ilaali"],
  ["Fresh photo required", "አዲስ ፎቶ ያስፈልጋል", "Suuraan haaraan barbaachisa"],
  ["Selected proof photo", "የተመረጠ የማስረጃ ፎቶ", "Suuraa ragaa filatame"],
  ["Shipment photo proof", "የጭነት ፎቶ ማስረጃ", "Ragaa suuraa feʼumsaa"],

@@ -1,6 +1,8 @@
 -- FEAT-NOT/TRK-001. A captured personal Tracking owner can receive their own Support push.
 -- The exact outbox lease is inspected locally. All fixture writes roll back.
 begin;
+-- Retained personal and receiver grants must still receive support notifications.
+-- Seed that pre-394 grant via the private, postgres-only historical implementation.
 set local search_path=pg_catalog,public,extensions,pg_temp;
 create function pg_temp.personal_push_denied(statement text) returns void language plpgsql as $$
 begin
@@ -41,7 +43,7 @@ begin
   perform public.start_tracking_without_partner(driver,jsonb_build_object('id',job,'code','LGX-'||upper(left(job::text,8)),
    'vehicle_id',vehicle,'origin_place_ref',places[1],'destination_place_ref',places[2],'cargo_summary','Personal push shipment fixture',
    'expected_delivery_date',current_date+2,'tracking_mode','STATUS_ONLY'));
-  perform public.attach_tracking_partner(driver,job,'personal-push-'||person||'@example.invalid',encode(gen_random_bytes(32),'hex'));
+  perform loadgistic_tracking.attach_tracking_partner(driver,job,'personal-push-'||person||'@example.invalid',encode(gen_random_bytes(32),'hex'));
   if not public.register_native_push_workflow(installation,repeat('1',64),'ExpoPushToken[synthetic-personal-'||person||']',
    'en',person,auth_session,true) then raise exception 'PERSONAL_PUSH_REGISTER_DENIED';end if;
   select b.id into strict binding from public.native_push_bindings b where b.installation_id=installation and b.actor_user_id=person;

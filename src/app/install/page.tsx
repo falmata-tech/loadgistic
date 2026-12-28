@@ -14,8 +14,8 @@ export async function generateMetadata({searchParams}:{searchParams:Promise<Inst
  const query=await searchParams;
  const beta=query.view===androidTestingView;
  const title=beta?'Join the Loadgistic Android beta':'Install Loadgistic';
- const description=beta?'Join the Loadgistic Android beta or use Loadgistic in your browser to discover transporters, coordinate dispatch and follow shipments.'
-  :'Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today.';
+ const description=beta?'Join the Loadgistic Android beta or use your browser to manage vehicles, share capacity, plan dispatch and track shipments.'
+  :'Use Loadgistic in your browser to manage vehicles, share available space, plan dispatch and track shipments.';
  return publicPageMetadata({path:'/install',...await marketingMetadataCopy(title,description),query});
 }
 
@@ -47,7 +47,7 @@ function AndroidTestingRequest({status}:{status?:string|string[]}){
     <button type="submit" className="button"><Text message="Request a beta invitation"/></button>
    </form></>}
   <div className={styles.browserOption}>
-   <p><Text message="Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today."/></p>
+   <p><Text message="Use Loadgistic in your browser to manage vehicles, share available space, plan dispatch and track shipments."/></p>
    <Link className="button secondary" href="/"><Text message="Continue in browser"/></Link>
   </div>
   <Link className={styles.installBack} href="/install"><ArrowLeft aria-hidden="true" size={17}/><Text message="Install from your browser"/></Link>
@@ -57,10 +57,10 @@ function AndroidTestingRequest({status}:{status?:string|string[]}){
 export default async function InstallPage({searchParams}:{searchParams:Promise<InstallQuery>}){
  const {view,status}=await searchParams;
  const androidTesting=view===androidTestingView;
- return <><PublicHeader androidTesting={androidTesting}/><main className="public-app-page public-information-workspace app-install-workspace">
+ return <><PublicHeader signUpHref="/signup" androidTesting={androidTesting}/><main className="public-app-page public-information-workspace app-install-workspace">
   {androidTesting?<AndroidTestingRequest status={status}/>:<>
    <div className={`container ${styles.installWorkspace}`}>
-    <header className={styles.installIntroduction}><h1><Text message="Install Loadgistic"/></h1><p><Text message="Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today."/></p></header>
+    <header className={styles.installIntroduction}><h1><Text message="Install Loadgistic"/></h1><p><Text message="Use Loadgistic in your browser to manage vehicles, share available space, plan dispatch and track shipments."/></p></header>
     <div className={styles.platformOptions}>
      <AppInstall embedded/>
      <section className={styles.androidInstall}>

@@ -38,6 +38,59 @@ test('device refresh reads only visible active workspace/app and stays bounded t
  h.box.y=1000;h.tick(30000);await settle();assert.equal(paths.length,3,'offscreen sections do not poll');h.box.y=0;h.blur();h.tick(30000);await settle();assert.equal(paths.length,3);h.unmount();assert.equal(h.timers.size,0);
 });
 
+const vehicleWorkspace=id=>{
+ const vehicle=vehicleLocation(id,'Vehicle '+id);
+ const device={id:'device-'+id,vehicleId:id,label:'Assigned GPS'};
+ return {...workspace(1),pageCount:1,total:1,vehicles:[{...vehicle,selection:{...vehicle.selection,source:'GPS',deviceId:device.id}}],devices:[device]};
+};
+
+test('vehicle location loads, polls and confirms only its assigned GPS without a paged inventory',async()=>{
+ const vehicleId='2a0fb174-6aaa-42c5-846d-798a99d64331',url='/api/mobile/fleet/devices?vehicleId='+vehicleId;
+ const calls=[],h=harness(async(path,body)=>{calls.push({path,body});return body?{}:vehicleWorkspace(vehicleId);});
+ const render=()=>h.render('TruckLocationSource',{vehicleId});
+ render();h.focus();await settle();
+ const tree=render(),summary=find(tree,'SourceSummary');
+ assert.equal(summary.props.assignedDevice.id,'device-'+vehicleId);
+ assert.equal(find(tree,'DeviceDetails'),undefined,'assignment requires the full GPS inventory');
+ assert.equal(await summary.props.save('ASSIGN',{vehicleId}),false);
+ assert.equal(await summary.props.save('SOURCE',{vehicleId:'wrong'}),false);
+ h.tick(30000);await settle();
+ const input={vehicleId,source:'MOBILE',precisionKm:5,expectedRevision:'source-revision-1'};
+ assert.equal(await summary.props.save('SOURCE',input),true);
+ assert.deepEqual(calls.map(item=>item.path),[url,url,'/api/mobile/fleet/devices',url]);
+ assert.deepEqual(calls[2].body,{action:'SOURCE',input});h.unmount();
+});
+
+test('a late GPS refresh cannot replace another vehicle or save a previous vehicle’s draft',async()=>{
+ const pending=[],h=harness(path=>new Promise(resolve=>pending.push({path,resolve})));
+ const render=id=>find(h.render('TruckLocationSource',{vehicleId:id}),'SourceSummary');
+ render('A');h.focus();await settle();pending[0].resolve(vehicleWorkspace('A'));await settle();
+ const first=render('A');assert.equal(first.props.vehicle.id,'A');
+ h.tick(30000);await settle();
+ assert.equal(render('B'),undefined);await settle();
+ assert.deepEqual(pending.map(item=>item.path),['A','A','B'].map(id=>'/api/mobile/fleet/devices?vehicleId='+id));
+ pending[2].resolve(vehicleWorkspace('B'));await settle();
+ pending[1].resolve(vehicleWorkspace('A'));await settle();
+ assert.equal(render('B').props.assignedDevice.vehicleId,'B');
+ assert.equal(await first.props.save('SOURCE',{vehicleId:'A'}),false);
+ assert.equal(pending.length,3);h.unmount();
+});
+
+test('an earlier vehicle save cannot stall a newly focused source or attach its failure to it',async()=>{
+ let rejectWrite;
+ const h=harness((path,body)=>body?new Promise((_,reject)=>{rejectWrite=reject;}):Promise.resolve(vehicleWorkspace(new URL(path,'http://local').searchParams.get('vehicleId'))));
+ const render=vehicleId=>h.render('TruckLocationSource',{vehicleId});
+ render('A');h.focus();await settle();
+ const write=find(render('A'),'SourceSummary').props.save('SOURCE',{vehicleId:'A'});
+ render('B');await settle();
+ assert.equal(find(render('B'),'SourceSummary').props.vehicle.id,'B');
+ rejectWrite(new ApiError(409));assert.equal(await write,false);
+ const tree=render('B');
+ assert.equal(find(tree,'ErrorText').props.message,'');
+ assert.equal(find(tree,'SourceSummary').props.verifySave,false);
+ h.unmount();
+});
+
 test('paging uses requested bounded pages and refuses navigation while a form is dirty or focused',async()=>{
  const paths=[],h=harness(async path=>{paths.push(path);return workspace(Number(new URL(path,'http://local').searchParams.get('page')));});let state=h.render('useDevices');h.focus();await settle();state=h.render('useDevices');
  state.onEditing('source:focus',true);state.setPage(2);state=h.render('useDevices');h.tick(30000);await settle();assert.equal(paths.length,1);assert.equal(state.editing,true);

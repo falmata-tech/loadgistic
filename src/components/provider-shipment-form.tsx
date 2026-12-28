@@ -14,7 +14,7 @@ import {TrackingShipmentLinks} from './tracking-session-manager';
 type Vehicle={id:string;platform_number:string;make:string;model:string;cargo_configuration?:string;category?:string};
 type Created={id:string;code:string};
 
-export function ProviderShipmentForm({vehicles,lockVehicleSelection=false,initialVehicleId='',returnTo=''}:{vehicles:Vehicle[];lockVehicleSelection?:boolean;initialVehicleId?:string;returnTo?:string}){
+export function ProviderShipmentForm({vehicles,lockVehicleSelection=false,initialVehicleId='',returnTo='',fleetOwner=false}:{vehicles:Vehicle[];lockVehicleSelection?:boolean;initialVehicleId?:string;returnTo?:string;fleetOwner?:boolean}){
   const {t}=useTranslation();const pending=React.useRef(false);
   const initialVehicle=vehicles.find(vehicle=>vehicle.id===initialVehicleId);
   const lockedVehicle=initialVehicle||vehicles[0];
@@ -55,8 +55,8 @@ export function ProviderShipmentForm({vehicles,lockVehicleSelection=false,initia
       <div className="form-group"><label htmlFor="expected-pickup"><CalendarDays aria-hidden="true"/><Text message="Expected pickup"/><span className="meta"><Text message="(optional)"/></span></label><DatePicker id="expected-pickup" name="expectedPickupDate" /></div>
       <div className="form-group"><label htmlFor="expected-delivery"><CalendarDays aria-hidden="true"/><Text message="Expected delivery"/></label><DatePicker id="expected-delivery" name="expectedDeliveryDate" required label="Expected delivery"/></div>
     </div></section>
-    <section><div className="section-heading-icon"><Mail aria-hidden="true"/><div><h2><Text message="Shipment owner"/></h2><p className="meta"><Text message="Enter the shipment owner’s email now or add it later."/></p></div></div><div className="form-grid">
-      <div className="form-group full"><label htmlFor="customer-email"><Mail aria-hidden="true"/><Text message="Shipment owner email"/></label><input id="customer-email" name="customerEmail" type="email" autoComplete="off"/></div>
+    <section><div className="section-heading-icon"><Mail aria-hidden="true"/><div><h2><Text message="Shipment owner"/></h2><p className="meta"><Text message={fleetOwner?'Add a logistics team on Loadgistic now or later. Leave this blank for a direct shipment.':'Add a logistics team now or later. They can send tracking links to customers.'}/></p></div></div><div className="form-grid">
+      <div className="form-group full"><label htmlFor="customer-email"><Mail aria-hidden="true"/><Text message="Logistics team email"/></label><input id="customer-email" name="customerEmail" type="email" autoComplete="off"/></div>
     </div></section>
     <fieldset className="tracking-mode-choice"><legend><LocateFixed aria-hidden="true"/><Text message="Updates shared with the customer"/></legend><label><input type="radio" name="trackingMode" value="STATUS_ONLY" defaultChecked/><span><strong><Text message="Status only"/></strong><small><Text message="Shares the shipment timeline without Driver location."/></small></span></label><label><input type="radio" name="trackingMode" value="LOCATION_AND_STATUS"/><span><strong><Text message="Status and approximate location"/></strong><small><Text message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/></small></span></label></fieldset>
     <button className="button" disabled={submitting||uncertain||!vehicles.length}>{submitting?<LoaderCircle className="spin" aria-hidden="true"/>:<KeyRound aria-hidden="true"/>}{submitting?<Text message="Starting Tracking…"/>:<Text message="Start Tracking"/>}</button>

@@ -127,7 +127,7 @@ export function ProviderTrackingControls({trackingId,trackingMode,trackingSource
     try{
       const {response,data}=await browserRequest<SavedProofState>(statusEndpoint,{signal:read.signal,cache:'no-store'},20000);
       if(read.signal.aborted)return;
-      if(response.status===401){setStagedPhoto(null);setProofFailure({message:'Log in to update Tracking.',signIn:true});return;}
+      if(response.status===401){setStagedPhoto(null);setProofFailure({message:'Sign in to update Tracking.',signIn:true});return;}
       const isCurrent=response.ok&&data?.ok===true&&typeof data.status==='string'&&typeof data.canCaptureProof==='boolean';
       if(response.status===404||isCurrent&&(!data.canCaptureProof||data.status!==operationalStatus)){
         setStagedPhoto(null);window.location.reload();leavingAfterRead=true;return;
@@ -162,7 +162,7 @@ export function ProviderTrackingControls({trackingId,trackingMode,trackingSource
         },60000);
         if(upload.signal.aborted)return;
         if(response.ok&&data?.ok===true&&data.next){window.location.replace(data.next);leavingAfterSave=true;return;}
-        if(response.status===401){setStagedPhoto(null);setProofFailure({message:'Log in to update Tracking.',signIn:true});return;}
+        if(response.status===401){setStagedPhoto(null);setProofFailure({message:'Sign in to update Tracking.',signIn:true});return;}
         if(response.status<500&&data?.error){
           setStagedPhoto(null);
           setProofFailure({message:data.error,refresh:response.status===403||response.status===404||

@@ -1,3 +1,4 @@
+import {dispatchRowTrip} from '../src/lib/dispatch-row-trip.ts';
 import * as journey from '../src/lib/capacity-journey.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,8 +29,8 @@ function harness(name,{phone=false}={}){
   useEffect(create,deps){const index=effectIndex++,previous=effects[index];if(!previous||deps.some((value,position)=>!Object.is(value,previous.deps[position])))effects[index]={deps,create,cleanup:previous?.cleanup,pending:true};}
  };
  const node=(type,props,key)=>({type,props:props||{},key}),simple=new Proxy({},{get:(_target,key)=>key});
- const imports={'./profile-origin-navigation':{returnedFromProfile:()=>null},'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
-  '@/components/localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./content-safety':{useBlockedProviders:()=>({blocked:[]})},
+ const imports={'./example-badge':{ExampleBadge:'ExampleBadge'},'./profile-origin-navigation':{returnedFromProfile:()=>null},'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
+  '@/components/localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:(message,vars)=>vars?.percent==null?message:message.replace('{percent}',vars.percent)})},'./content-safety':{useBlockedProviders:()=>({blocked:[]})},
   '@/lib/transporter-search.js':searchContract,'@/lib/transporter-kind.js':transporterKind,'@/lib/capacity-filter-presentation':filterPresentation,'./transporter-search.module.css':{__esModule:true,default:simple},
   '@/lib/business-capacity/photo-filter.js':{privatePhotoFilterAvailable},
   '@/lib/tracking-sessions/network-origin.js':{networkTrackingHref},
@@ -39,6 +40,10 @@ function harness(name,{phone=false}={}){
   './capacity-configuration-picker':{CapacityConfigurationPicker:'Configuration'},'./capacity-multi-options':{CapacityMultiOptions:'Options'},'./ethiopia-place-input':{EthiopiaPlaceInput:'Place'},
   './dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},
   './date-picker':{DateTimePicker:'DateTimePicker'},'./public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckIdentity:'VehicleIdentity',MapTruckDocuments:'VehicleDocuments'},'./loading-state':{LoadingIndicator:'Loading'},
+  './dispatch-vehicle-list.module.css':{__esModule:true,default:simple},
+  '@/lib/vehicle-configurations':{vehicleConfigurationImage:()=>''},
+  '@/lib/dispatch-row-trip':{dispatchRowTrip},
+  './dispatch-vehicle-list':{DispatchVehicleList:'VehicleChoices'},
   './capacity-search-results':{CapacitySearchResults:'Results',CapacityDocumentFilters:'Documents'}
  };
  const source=readFileSync(new URL(`../src/components/${name}.tsx`,import.meta.url),'utf8');
@@ -48,7 +53,8 @@ function harness(name,{phone=false}={}){
  const exports={};new Function('require','exports','window','document',compiled)(key=>{assert.ok(key in imports,'Unexpected dependency '+key);return imports[key];},exports,browser,document);
  let props,tree,childKey,hasChild=false;
  const render=value=>{props=value||props;for(let pass=0;pass<10;pass++){
-  dirty=false;stateIndex=refIndex=effectIndex=memoIndex=0;tree=name==='public-capacity-feed'?exports.PublicCapacityFeed(props):exports.CapacitySearchResults(props);
+  dirty=false;stateIndex=refIndex=effectIndex=memoIndex=0;tree=name==='public-capacity-feed'?exports.PublicCapacityFeed(props)
+    :name==='dispatch-vehicle-list'?exports.DispatchVehicleList(props):exports.CapacitySearchResults(props);
   if(name==='public-capacity-feed'){
    if(tree.type==='Results')tree=tree.props.render({...tree,props:{...tree.props,render:undefined}});
    if(hasChild&&childKey!==tree.key){states.splice(stateIndex);refs.splice(refIndex);memos.splice(memoIndex);for(const effect of effects.splice(effectIndex))effect.cleanup?.();}
@@ -75,7 +81,7 @@ test('provider cards lead with chosen account identity without legacy category s
   let tree=view.render({query:{q:'Meron'},view:'open',searchPath:'/'});
   view.requests[0].resolve({ok:true,json:async()=>({items:[{key:'provider',kind:'OWNER_OPERATOR',accountName:'Blue Road',managerName:'Meron',title:'Legacy first name',handle:'blue-road',matching_trucks:1,owner:'PRIVATE-FATHER-NAME',city:'Adama'}],total:1,hasMore:false})});await settle();tree=view.render();
   assert.equal(text(find(tree,'h3')),'Blue Road');assert.equal(text(find(tree,'span',node=>node.props.className==='capacity-result-identifier')).replace(/\s+/g,''),'@blue-road');assert.ok(text(tree).includes('Account manager'));assert.ok(text(tree).includes('Meron'));assert.ok(!text(tree).includes('PRIVATE-FATHER-NAME'));
-  const card=find(tree,'article');assert.equal(card.props.className,'capacity-result-card');assert.ok(!text(tree).includes('Owner-operator'));assert.ok(text(tree).includes('Single Owner Operator'));
+  const card=find(tree,'article');assert.equal(card.props.className,'capacity-result-card');assert.ok(!text(tree).includes('Owner-operator'));assert.ok(text(tree).includes('Solo Owner Operator'));
   assert.ok(text(card).includes('{count} vehicles'));assert.ok(!text(card).includes('{count} matching vehicles'));
  }finally{view.close();}
 });
@@ -299,5 +305,54 @@ test('vehicle inspection temporarily hides visitor exploration without remountin
   assert.ok(viewerGroup());find(tree,'Map').props.onSelect('truck-1');tree=view.render();
   assert.equal(viewerGroup(),undefined);assert.equal(find(tree,'Map').props.items,items);
   find(tree,'Map').props.onDeselect();tree=view.render();assert.ok(viewerGroup());
+ }finally{view.close();}
+});
+
+test('vehicle list pages the authorized map rows and keeps hidden trip details out of coverage matches',()=>{
+ const view=harness('dispatch-vehicle-list');
+ try{
+  const current={id:'current',vehicle_make:'Isuzu',provider_name:'Fleet',status:'EMPTY',availability_geometry:'ROUTE',
+   current_route_points:[{label:'Origin, Country'},{label:'Destination, Country'}]};
+  const items=[current,{...current,id:'preferred',matched_preferred:true},
+   {...current,id:'planned',current_signal_geometry_visible:false,planned_legs:[{}]},
+   {...current,id:'position',map_position_only:true}];
+  let chosen,limit=2;
+  const render=()=>view.render({items,limit,onMore:()=>limit+=2,onChoose:id=>chosen=id});
+  const rows=tree=>nodes(tree).filter(node=>node.props?.['data-dispatch-choice']);
+  let tree=render();
+  assert.equal(rows(tree).length,2);
+  assert.match(text(rows(tree)[0]),/Origin\s+→\s+Destination/);
+  assert.match(text(rows(tree)[0]),/Available space:/);
+  assert.match(text(rows(tree)[1]),/Preferred coverage/);
+  find(tree,'button',button=>text(button)==='More').props.onClick();
+  tree=render();
+  assert.equal(rows(tree).length,4);
+  assert.match(text(rows(tree)[2]),/Planned route/);
+  for(const row of rows(tree).slice(1))assert.doesNotMatch(text(row),/Origin|Destination|Available space:/);
+  rows(tree)[2].props.onClick();
+  assert.equal(chosen,'planned');
+  assert.equal(view.requests.length,0);
+ }finally{view.close();}
+});
+
+test('Dispatch rows compare the matching trip on both single and mixed route searches',()=>{
+ const view=harness('dispatch-vehicle-list');
+ try{
+  const planned={route_id:'future',reserved:25,route_points:[{label:'B, Country'},{label:'C, Country'}]};
+  const vehicle={id:'truck',vehicle_make:'Isuzu',provider_name:'Fleet',status:'PARTIAL',available_percent:30,
+   available_percent_reported_at:'2026-12-23T00:00:00Z',availability_geometry:'ROUTE',
+   current_route_points:[{label:'A, Country'},{label:'B, Country'}],matched_routes:['future'],planned_legs:[planned]};
+  const row=override=>text(view.render({items:[{...vehicle,...override}],limit:1}));
+  assert.match(row({}),/Planned route.*B → C.*Estimated space available: 75%/);
+  assert.match(row({matched_routes:['future','current']}),/A → B.*Available space: 30%/);
+  assert.match(row({matched_routes:['current']}),/A → B.*Available space: 30%/);
+  assert.match(row({planned_legs:[{...planned,reserved:0}]}),/Estimated space available: 100%/);
+  assert.match(row({planned_legs:[{...planned,reserved:100}]}),/Estimated space available: 0%/);
+  assert.match(row({planned_legs:[{...planned,reserved:null}]}),/Future space estimate not reported/);
+  assert.doesNotMatch(row({matched_routes:['another']}),/A → B|B → C|30%|75%/);
+  for(const override of [{matched_preferred:true},{map_position_only:true},{current_signal_geometry_visible:false}]){
+   assert.doesNotMatch(row(override),/A → B|B → C|30%|75%/);
+  }
+  assert.equal(view.requests.length,0);
  }finally{view.close();}
 });

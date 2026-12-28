@@ -54,9 +54,15 @@ export function useNativePush(input:NativePushInput):NativePushControls{
   if(lock.current){again.current=true;return;}lock.current=true;const version=epoch.current,attempt=++attemptRevision.current,member=latest.current.session;let attemptedTokenKey='';
   const currentAttempt=()=>mounted.current&&version===epoch.current&&attempt===attemptRevision.current&&latest.current.session?.user.id===member?.user.id&&latest.current.session?.accessToken===member?.accessToken;
   try{
+   // Keep opt-out available offline, even if an earlier removal still needs to reach the server.
+   let enabledPreference=await Storage.getItemAsync(enabledKey)==='true';
+   if(!currentAttempt())return;
+   setOptedIn(enabledPreference);
    await clearPending();const sdk=await notifications();if(!currentAttempt())return;setError('');
-   if(ask&&sdk)await Storage.setItemAsync(enabledKey,'true');
-   const enabledPreference=await Storage.getItemAsync(enabledKey)==='true';setOptedIn(enabledPreference);
+   if(ask&&sdk){
+    await Storage.setItemAsync(enabledKey,'true');if(!currentAttempt())return;
+    enabledPreference=true;setOptedIn(true);
+   }
    if(!sdk){setStatus('UNAVAILABLE');return;}
    if(!enabledPreference){setStatus('OFF');return;}
    const current=latest.current;if(current.busy||!current.guestReady)return;

@@ -17,7 +17,7 @@ export default async function UsernamePage({searchParams}:{searchParams:Promise<
  const workspaceChoice=next==='/workspaces'||next==='/workspaces?start=business'||next==='/signup?verified=1';
  if(next.startsWith('/app/business/')&&user.role!=='CUSTOMER')redirect('/workspaces');
  if(user.username_chosen||workspaceChoice||!providerSetup&&!usesPersonalUsername(user.role))redirect(next);
- return <><PublicHeader/><PublicAuthShell variant="login" taskKicker="Your account" title="Choose your username" description="Your @username identifies you on Loadgistic. Your workspace has its own visibility settings.">
+ return <><PublicHeader user={user?.active?user:null} hideSignInAction/><PublicAuthShell variant="login" taskKicker="Your account" title="Choose your username" description="Your @username identifies you on Loadgistic. Your workspace has its own visibility settings.">
   <ChooseUsername next={next}/>
  </PublicAuthShell></>;
 }

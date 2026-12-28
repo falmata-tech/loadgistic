@@ -97,7 +97,7 @@ export function DiscoveryFilters({initial,configurations,onApply,onClose,onClear
 }
 
 const styles=StyleSheet.create({
- scroll:{flex:1,backgroundColor:palette.canvas},content:{padding:12,gap:9},
+ scroll:{flexShrink:1,flexGrow:0,minHeight:0,backgroundColor:palette.canvas},content:{padding:12,gap:9},
  group:{borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.surface,overflow:'hidden'},
  groupTrigger:{minHeight:48,paddingHorizontal:11,paddingVertical:5,flexDirection:'row',alignItems:'center',gap:8},
  groupExpanded:{backgroundColor:palette.blueSoft},

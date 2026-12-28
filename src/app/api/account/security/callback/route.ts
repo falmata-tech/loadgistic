@@ -18,7 +18,7 @@ export async function GET(request:NextRequest){
   const {data,error}=await client.auth.getUser();
   if(error||data.user?.id!==identity.actorId)throw new Error('ACCOUNT_CALLBACK_DENIED');
   if(data.user.email&&!data.user.new_email&&privateContactDigest(data.user.email.toLowerCase())===identity.targetDigest){
-   target.searchParams.set('success','Login email changed.');response.headers.set('Location',target.href);
+   target.searchParams.set('success','Sign-in email changed.');response.headers.set('Location',target.href);
    response.cookies.set(ACCOUNT_SECURITY_COOKIE,'',{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:0});
   }
  }catch{

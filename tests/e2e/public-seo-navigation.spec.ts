@@ -1,10 +1,10 @@
-import {capacityIntroduction,platformAbout} from '../../src/lib/platform-copy.js';
+import {publicWorkspaceIntro,capacityIntroduction,platformAbout} from '../../src/lib/platform-copy.js';
 import {readFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
 // Read-only local browser coverage; no fixtures, authentication, email or writes.
 test('public search metadata and the unified shell preserve useful server HTML',async({page,request})=>{
  const documentResponse=await request.get('/');expect(documentResponse.status()).toBe(200);
- const html=await documentResponse.text();expect(html).toContain(capacityIntroduction.title);expect(html).toContain('href="/about"');expect(html).toContain('https://loadgistic.com');
+ const html=await documentResponse.text();expect(html).toContain(capacityIntroduction.title);expect(html).toContain(publicWorkspaceIntro.title);expect(html).toContain('href="/about"');expect(html).toContain('https://loadgistic.com');
  expect(documentResponse.headers()['x-robots-tag']).toContain('noindex');
  await page.goto('/');const areas=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)>760?'Site navigation':'Mobile navigation'});
  await expect(page).toHaveTitle(capacityIntroduction.title+' | Loadgistic');
@@ -12,9 +12,9 @@ test('public search metadata and the unified shell preserve useful server HTML',
  await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content',capacityIntroduction.searchDescription);
  expect(html).toMatch(/property="og:image" content="https:\/\/loadgistic\.com\/social-preview\.png"/);
  expect(html).toContain('application/ld+json');expect(html).toContain('https://schema.org');
- await expect(areas.getByRole('link',{name:'For Logistics Providers',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(areas.getByRole('link',{name:'Logistics Teams',exact:true})).toHaveAttribute('aria-current','page');
  await page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/login$/);
- await areas.getByRole('link',{name:'For Logistics Providers',exact:true}).click();await expect(page).toHaveURL(/\/$/);
+ await areas.getByRole('link',{name:'Logistics Teams',exact:true}).click();await expect(page).toHaveURL(/\/$/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.goto('/?view=private&email=PRIVATE_EMAIL_SENTINEL');
  await expect(page).toHaveTitle(capacityIntroduction.privatePreviewTitle+' | Loadgistic');
@@ -24,8 +24,13 @@ test('public search metadata and the unified shell preserve useful server HTML',
  expect(await page.locator('main').innerText()).not.toContain('PRIVATE_EMAIL_SENTINEL');
  await page.getByTestId('public-session-action').locator('a[href="/login?from=shared-capacity"]').click();
  await expect(page).toHaveURL(/\/login\?from=shared-capacity/);expect(await page.locator('body').innerText()).not.toContain('PRIVATE_EMAIL_SENTINEL');
+ const campaign=await request.get('/?utm_source=launch&fbclid=CAMPAIGN_SENTINEL');
+ const campaignHtml=await campaign.text();
+ expect(campaignHtml).toMatch(/property="og:url" content="https:\/\/loadgistic\.com\/?"/);
+ expect(campaignHtml).not.toMatch(/<meta[^>]+CAMPAIGN_SENTINEL/);
  const filtered=await request.get('/?view=directory&q=PRIVATE_QUERY_SENTINEL');expect(filtered.status()).toBe(200);
  const filteredHtml=await filtered.text();expect(filteredHtml).toMatch(/name="robots" content="[^"]*noindex/);expect(filteredHtml).toMatch(/rel="canonical" href="https:\/\/loadgistic\.com\/?"/);
+ expect(filteredHtml).not.toMatch(/property="og:|name="twitter:|application\/ld\+json|hreflang=/i);
  const legacy=await request.get('/?vehicle=LG-VEH-F0102',{headers:{'user-agent':'Twitterbot'}});
  const legacyHtml=await legacy.text();expect(legacy.status()).toBe(200);
  expect(legacyHtml).toContain(`<title>${capacityIntroduction.privatePreviewTitle} | Loadgistic</title>`);
@@ -70,5 +75,5 @@ test('public marketing languages render reciprocal metadata and translated conte
  await expect(page.locator('html')).toHaveAttribute('lang','om');
  await page.locator('.language-picker select').selectOption('en');
  await expect(page).toHaveURL(/\/about$/);await expect(page.locator('html')).toHaveAttribute('lang','en');
- await expect(page).toHaveTitle(platformAbout.title+' | Loadgistic');
+ await expect(page).toHaveTitle(platformAbout.title);
 });

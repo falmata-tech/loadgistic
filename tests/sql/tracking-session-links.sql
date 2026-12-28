@@ -1,6 +1,9 @@
 -- FEAT-TRK/ENT/SEC-001; own synthetic actors and stored report/proof metadata.
 -- All writes roll back. This is not native-device or real-file delivery proof.
 begin;
+-- The denial assertions compare table totals before and after each command.
+-- Keep concurrent browser and worker changes out of those counts.
+set transaction isolation level repeatable read;
 set local search_path=public,extensions,pg_temp;
 create function pg_temp.session_assert(ok boolean,label text)returns void language plpgsql as $$begin if ok is not true then raise exception '%',label;end if;end$$;
 -- Match the connected service-port wire contract against actual SQL output,
@@ -55,6 +58,7 @@ do $test$
 declare employee uuid:=gen_random_uuid();provider_actor uuid:=gen_random_uuid();customer uuid:=gen_random_uuid();staff uuid:=gen_random_uuid();outsider uuid:=gen_random_uuid();platform_admin uuid:=gen_random_uuid();uid uuid;
  provider uuid:=gen_random_uuid();vehicle uuid;workspace uuid;foreign_workspace uuid;invitation uuid;version bigint;cities text[];command jsonb;result jsonb;guest jsonb;manager jsonb;
  session_id uuid;shipment uuid;link_id uuid;proof_id uuid;authority_source uuid;before_count integer;old_created timestamptz;old_expiry timestamptz;
+ connection uuid;grant_id uuid;
  link1 text:=repeat('a',64);code1 text:=repeat('b',64);link2 text:=repeat('c',64);code2 text:=repeat('d',64);
  registered_shipment uuid:=gen_random_uuid();registered_session uuid;registered_command jsonb;registered_digest text:=repeat('e',64);status text;sig text;old_guest_expiry timestamptz;
 begin
@@ -140,7 +144,21 @@ begin
  perform confirm_provider_vehicle_authority(platform_admin,authority_source,jsonb_build_object(
   'fact_kind','OWNERSHIP','review_note','Matched ownership to the exact Tracking vehicle.',
   'context_revision',managed_provider_authority_review_context(platform_admin,array[authority_source])->0->>'contextRevision'));
+ perform pg_temp.session_assert(not exists(select 1 from tracking_request_targets(workspace,null,vehicle)),'PUBLIC_VEHICLE_DISPATCHABLE');
+ result:=manage_tracking_request(customer,session_id,jsonb_build_object('action','SEARCH','query',(select platform_number from vehicles where id=vehicle)));
+ perform pg_temp.session_assert(result->'items'='[]'::jsonb,'PUBLIC_DRIVER_LEAKED_TO_DISPATCH_SEARCH');
+ command:=jsonb_build_object('action','SELECT','vehicleId',vehicle,'driverId',employee,'revision',result->'revision');
+ perform pg_temp.session_denied(format('select manage_tracking_request(%L,%L,%L::jsonb)',customer,session_id,command),'TRACKING_SESSION_CHANGED');
+ connection:=(request_account_connection(customer,'PROVIDER_PROFILE',provider)->>'id')::uuid;
+ perform pg_temp.session_assert(not exists(select 1 from tracking_request_targets(workspace,null,vehicle)),'PENDING_PARTNER_DISPATCHABLE');
+ perform decide_account_connection(provider_actor,connection,'ACCEPT');
+ perform pg_temp.session_denied(format('select manage_tracking_request(%L,%L,%L::jsonb)',customer,session_id,command),'TRACKING_SESSION_CHANGED');
+ grant_id:=(grant_account_capacity_access(provider_actor,connection,vehicle)->>'id')::uuid;
  result:=manage_tracking_request(customer,session_id,jsonb_build_object('action','SEARCH','query',''));
+ perform pg_temp.session_assert((select bool_and(exists(select from tracking_request_targets(workspace,term,null) t
+    where t.vehicle_id=vehicle and t.driver_id=employee))
+   from vehicles v cross join lateral unnest(array[v.platform_number,replace(lower(v.platform_number),'lg-veh-','lg-trk-')]) as alias(term)
+   where v.id=vehicle),'TRACKING_TARGET_VEHICLE_ALIAS');
  result:=manage_tracking_request(customer,session_id,jsonb_build_object('action','SELECT','vehicleId',vehicle,'driverId',employee,'revision',result->'revision'));
  perform pg_temp.session_assert(incoming_tracking_requests(employee)->0->>'id'=session_id::text,'EMPLOYEE_CAN_ACCEPT_ASSIGNED_REQUEST');
  perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',employee,'vehicle_id',vehicle,'can_manage_tracking',false,'can_manage_capacity',false));
@@ -155,9 +173,11 @@ begin
  perform pg_temp.session_assert(exists(select 1 from tracking_request_targets(workspace,(select handle from provider_profiles where id=provider))
   where vehicle_id=vehicle and driver_id=provider_actor),'REQUEST_SEARCH_PROVIDER_HANDLE');
  update company_pages set published=false where provider_profile_id=provider;
+ perform revoke_account_capacity_access(provider_actor,grant_id,1);
  perform pg_temp.session_assert(not exists(select 1 from tracking_request_targets(workspace,null,vehicle)),
   'REQUEST_SELECT_UNPUBLISHED_TRUCK_WITHOUT_GRANT');
  update company_pages set published=true where provider_profile_id=provider;
+ grant_id:=(grant_account_capacity_access(provider_actor,connection,vehicle)->>'id')::uuid;
  command:=jsonb_build_object('action','SELECT','vehicleId',vehicle,'driverId',provider_actor,'revision',result->'revision');
  perform pg_temp.session_denied(format('select manage_tracking_request(%L,%L,%L::jsonb)',staff,session_id,command),'FORBIDDEN');
  result:=manage_tracking_request(customer,session_id,command);
@@ -167,6 +187,10 @@ begin
  perform pg_temp.session_denied(format('select accept_tracking_request(%L,%L,%s,%L::jsonb)',outsider,session_id,version,'{"trackingMode":"STATUS_ONLY"}'),'TRACKING_ACCESS_DENIED');
  perform pg_temp.session_denied(format('select decline_tracking_request(%L,%L,%s)',outsider,session_id,version),'TRACKING_ACCESS_DENIED');
  perform pg_temp.session_denied(format('select manage_tracking_request(%L,%L,%L::jsonb)',staff,session_id,jsonb_build_object('action','WITHDRAW','revision',version)),'FORBIDDEN');
+ perform revoke_account_capacity_access(provider_actor,grant_id,1);
+ perform pg_temp.session_denied(format('select accept_tracking_request(%L,%L,%s,%L::jsonb)',provider_actor,session_id,version,'{"trackingMode":"STATUS_ONLY"}'),'TRACKING_ACCESS_DENIED');
+ perform grant_account_capacity_access(provider_actor,connection,vehicle);
+ perform pg_temp.session_assert(jsonb_array_length(incoming_tracking_requests(provider_actor))=0,'STALE_REQUEST_REOPENED');
  result:=manage_tracking_request(customer,session_id,jsonb_build_object('action','WITHDRAW','revision',version));
  perform pg_temp.session_assert(result->>'status'='WITHDRAWN' and result->>'selected' is null,'PILOT239_BROKER_WITHDRAW');
  perform pg_temp.session_denied(format('select accept_tracking_request(%L,%L,%s,%L::jsonb)',provider_actor,session_id,version,'{"trackingMode":"STATUS_ONLY"}'),'TRACKING_ACCESS_DENIED');
@@ -214,17 +238,27 @@ begin
  perform update_provider_tracking_status(provider_actor,shipment,'{"next_status":"IN_TRANSIT","location":{"area":"Synthetic obscured phone area","lat":9.11,"lng":38.81,"precision_km":10,"source":"DEVICE_OBSCURED"}}');
  perform update_provider_tracking_status(provider_actor,shipment,'{"next_status":"UNLOADING","proof":{"path":"supabase://shipment-proof/session229-unloading.jpg","original_name":"unloading.jpg","mime_type":"image/jpeg"}}');
  perform pg_temp.session_denied(format('select approve_tracking_session_handover(%L,%L)',provider_actor,session_id),'TRACKING_APPROVAL_FORBIDDEN');
+ perform pg_temp.session_assert(read_tracking_session_link(link2,code2) is not null
+  and tracking_customer_access(provider_actor,null,shipment,false)='{"ended":false,"canEnd":true}'::jsonb,
+  'SESSION229_UNLOADING_IS_NOT_COMPLETION');
  perform approve_tracking_session_handover(customer,session_id);
  select count(*)into before_count from provider_shipment_events e where e.shipment_id=shipment;
  perform approve_tracking_session_handover(customer,session_id);
  perform pg_temp.session_assert((select count(*)from provider_shipment_events e where e.shipment_id=shipment)=before_count and not exists(select 1 from email_deliveries where shipment_id=shipment),'SESSION229_COMPLETION_REPLAY_OR_NULL_EMAIL');
- perform pg_temp.session_assert(read_tracking_session_link(link2,code2)->'shipment'->'current_location'='null'::jsonb,'SESSION229_TERMINAL_LOCATION');
+ perform pg_temp.session_assert(read_tracking_session_link(link2,code2) is null
+  and open_tracking_customer_link(link2,code2,session_id,gen_random_uuid()) is null
+  and tracking_customer_access(customer,session_id,null,false)='{"ended":true,"canEnd":false}'::jsonb
+  and tracking_session_detail(customer,session_id)->'capabilities'->>'canIssueLink'='false'
+  and tracking_session_proof_file(customer,session_id,proof_id) is not null,
+  'SESSION229_COMPLETION_MUST_CLOSE_CUSTOMER_ACCESS_ONLY');
+ perform pg_temp.session_denied(format('select issue_tracking_session_link(%L,%L,%L,%L,%L::jsonb)',customer,session_id,repeat('4',64),
+  repeat('5',64),'{"allowLocation":false}'),'FORBIDDEN');
  perform pg_temp.session_denied(format('select review_tracking_session_provider(%L,%L,%L::jsonb)',staff,session_id,'{"rating":5,"note":"Unauthorized","termsAccepted":true}'),'REVIEW_NOT_ALLOWED');
  perform pg_temp.session_denied(format('select review_tracking_session_provider(%L,%L,%L::jsonb)',customer,session_id,'{"rating":5,"termsAccepted":false}'),'INVALID_RATING');
  perform review_tracking_session_provider(customer,session_id,'{"rating":5,"note":"Synthetic authenticated customer review","termsAccepted":true}');
  manager:=tracking_session_detail(customer,session_id);guest:=read_tracking_session_link(link2,code2);
  perform pg_temp.session_assert(manager->'shipment'->'review'->>'rating'='5'and manager->'shipment'->'review'->>'note'='Synthetic authenticated customer review'
- and manager->'capabilities'->>'canReview'='false'and not(guest->'shipment'?'review'),'SESSION229_SAVED_REVIEW_READBACK_OR_GUEST_LEAK');
+ and manager->'capabilities'->>'canReview'='false'and guest is null,'SESSION229_SAVED_REVIEW_READBACK_OR_GUEST_LEAK');
  perform pg_temp.session_denied(format('select review_tracking_session_provider(%L,%L,%L::jsonb)',customer,session_id,'{"rating":4,"termsAccepted":true}'),'REVIEW_NOT_ALLOWED');
  -- Existing provider Start keeps a real registered account and no access email.
  registered_command:=jsonb_build_object('id',registered_shipment,'code','LGX-'||upper(left(replace(registered_shipment::text,'-',''),8)),'vehicle_id',vehicle,

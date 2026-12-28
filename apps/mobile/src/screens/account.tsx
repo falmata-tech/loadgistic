@@ -22,6 +22,7 @@ import { useAccountQuery } from '../hooks/account-query';
 import { useAccount } from '../session/provider';
 import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSkeleton, palette } from '../components/ui';
 import {signupBenefits} from '../../../../src/lib/platform-copy.js';
+import {isNumericEmailOtp,normalizeManagedAuthEmail} from '../../../../src/lib/auth-flow.js';
 import {TRANSPORTER_KINDS,transporterKindLabel} from '../../../../src/lib/transporter-kind.js';
 import {TRANSPORTER_SIGNUP_GUIDANCE} from '../../../../src/lib/transporter-signup-choices.js';
 import {networkAuthContinuation} from '../../../../src/lib/network-return-intent.js';
@@ -37,6 +38,7 @@ function loginContinuation(session:AccountSession,from:unknown,continuation?:unk
  if((from==='workspaces'||from==='business-setup')&&(session.state!=='JOIN_FLEET'||session.user.businessWorkspaceEligible))return from==='business-setup'?'/workspaces?start=business':'/workspaces';
  if(session.state!=='ACTIVE')return '';
  if(from==='partner-discovery'&&['TRANSPORTER','DRIVER'].includes(session.user.role)){
+  if(!continuation)return '/for-transporters?view=directory';
   const target=networkAuthContinuation('EXISTING',from,continuation);
   const handle=new URLSearchParams(target.slice(2)).get('partnerQuery')?.slice(1);
   if(logisticsHandle(handle))return `/logistics-partner?${new URLSearchParams({handle})}`;
@@ -120,11 +122,15 @@ export function AuthEntry({mode}:{mode:AuthMode}) {
   };
   const submit = () => attempt(async()=>{
    if(!handoff){
+    const address=normalizeManagedAuthEmail(email);
+    if(!address){setError('Enter a valid email address.');return;}
     const destination={mode,audience,from,continuation};
-    const token=await account.requestCode(email.trim());
+    const token=await account.requestCode(address);
+    setEmail(address);
     setHandoff({token,...destination});
     return;
    }
+   if(!isNumericEmailOtp(code)){setError('Enter the six-digit email code.');return;}
    const next=await account.verifyCode(handoff.token,code.trim());
    if(!next)throw new Error('Sign-in could not be confirmed. Please try again.');
    const target=completedSignInDestination(next,handoff.mode,handoff.audience,handoff.from,handoff.continuation);
@@ -132,20 +138,21 @@ export function AuthEntry({mode}:{mode:AuthMode}) {
   });
   const accountError=mode==='SIGNUP'&&account.restoreRequiresSignIn&&!account.cleanupRequired?'':account.error;
   const signIn=mode==='LOGIN';
+  const addingTransporter=from==='capacity'&&typeof continuation==='string'&&continuation.startsWith('/?view=private&partners=find');
   const recipient=handoff?<Copy>{t('Enter the code sent to {email}.',{email})}</Copy>:null;
   const entry=<>
     {signIn?<View style={{flexDirection:'row',alignItems:'flex-start',gap:12}}>
       <View style={{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:palette.blueSoft}}><AppIcon name={handoff?'key':'shield'} color={palette.blue} size={22}/></View>
       <View style={{flex:1,minWidth:0,gap:4}}>
         <Title message={handoff?'Enter your code':'Sign in'}/>
-        {recipient||<Copy message={from==='workspaces'?'Sign in to view your invitations.':from==='capacity'?'Sign in to see vehicles your transport partners share with you.':'Enter your email to sign in securely.'}/>}
+        {recipient||<Copy message={from==='workspaces'?'Sign in to view your invitations.':addingTransporter?'Sign in to add transporters to your network.':from==='capacity'?'Sign in to see vehicles your transport partners share with you.':'Enter your email to sign in securely.'}/>}
       </View>
     </View>:<><Title message={handoff?'Enter your code':'Create an account'}/>{recipient||<Copy message={from==='workspaces'?'Verify your email to view your invitations.':'Choose your account type, then verify your email.'}/>}</>}
     <ErrorText message={error || accountError} />
-    {account.cleanupRequired && <Button secondary message="Retry sign-out" onPress={() => { void account.signOut(); }} />}
+    {account.cleanupRequired && <Button secondary message="Retry sign-out" busy={busy} onPress={()=>void attempt(account.signOut)} />}
     {account.restoreRetryable&&!account.cleanupRequired&&!handoff&&<Button secondary message="Try saved sign-in again" busy={account.busy||busy} onPress={()=>void attempt(async()=>{await account.reload();})}/>}
-    {mode==='SIGNUP'&&!handoff?<View accessibilityRole="radiogroup" style={{gap:8}}>{([
-      ['BUSINESS','Plan freight with your transporters','Logistics provider','network',signupBenefits.business[0]],
+    {mode==='SIGNUP'&&!handoff?<View accessibilityRole="radiogroup" accessibilityLabel={t('Account type')} style={{gap:8}}>{([
+      ['BUSINESS','Plan freight with your transporters','Logistics team','network',signupBenefits.business[0]],
       ['PROVIDER','Manage vehicles and share capacity','Transporter','truck',signupBenefits.provider[2]],
     ] as const).map(([value,label,detail,icon,benefit])=>{
       const selected=audience===value;
@@ -155,20 +162,21 @@ export function AuthEntry({mode}:{mode:AuthMode}) {
         {selected?<AppIcon name="check" color={palette.blue} size={18}/>:<View style={{width:18,height:18,borderRadius:9,borderWidth:1.5,borderColor:palette.controlBorder}}/>}
       </Pressable>;
     })}</View>:null}
-    {!handoff ? <Field message="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" editable={!busy} onSubmitEditing={submit} /> : <><Field message="Sign-in code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} editable={!busy} onSubmitEditing={submit} /><Copy message="Codes expire after ten minutes and can be used once."/></>}
+    {!handoff ? <Field message="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} onSubmitEditing={submit} /> : <><Field message="Sign-in code" accessibilityHint={t('Enter the six-digit email code.')} value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} editable={!busy} onSubmitEditing={submit} /><Copy message="Codes expire after ten minutes and can be used once."/></>}
     <Button label={t(handoff ? 'Sign in' : 'Send code')} onPress={submit} busy={busy} />
     {mode==='SIGNUP'&&!handoff?<AppLink href="/about" message="See how Loadgistic works" style={{minHeight:44,paddingVertical:12,color:palette.blue}}/>:null}
     {!!handoff && <Button secondary compact={signIn} message="Use another email or resend" onPress={() => { setHandoff(null); setCode(''); setError(''); }} busy={busy} />}
-    {signIn?<>
-      {!handoff?<Text style={{color:palette.muted,fontSize:13,lineHeight:19}}>{t('No password needed.')}</Text>:null}
+    {!handoff?<Text style={{color:palette.muted,fontSize:13,lineHeight:19}}>{t('No password needed.')}</Text>:null}
       <View style={{flexDirection:'row',gap:4,flexWrap:'wrap',alignItems:'center',borderTopWidth:1,borderColor:palette.borderSoft}}>
-        <Copy message="Don't have an account?"/>
-        <AppLink href={withNetworkReturn(from==='workspaces'?'/signup?from=workspaces&setup=business':from==='capacity'?'/signup?from=capacity&setup=business':'/signup',continuation)} message="Sign up" style={{minHeight:44,paddingVertical:12,color:palette.blue,fontWeight:'700'}}/>
+        <Copy message={signIn?"Don't have an account?":"Already have an account?"}/>
+        <AppLink href={withNetworkReturn(signIn
+          ?from==='workspaces'?'/signup?from=workspaces&setup=business':from==='capacity'?'/signup?from=capacity&setup=business':'/signup'
+          :from==='workspaces'?'/account?from=workspaces':from==='capacity'?'/account?from=capacity':'/account',continuation)}
+          message={signIn?'Sign up':'Sign in'} style={{minHeight:44,paddingVertical:12,color:palette.blue,fontWeight:'700'}}/>
       </View>
-    </>:<><Copy message={"No password needed."}/><View style={{flexDirection:'row',gap:4,flexWrap:'wrap'}}><Copy message="Already have an account?"/><AppLink href={withNetworkReturn(from==='workspaces'?'/account?from=workspaces':from==='capacity'?'/account?from=capacity':'/account',continuation)} message="Sign in"/></View></>}
-    <AppLink href={withNetworkReturn(from==='workspaces'?'/review-access?from=workspaces':continuation&&from==='capacity'?'/review-access?from=capacity':'/review-access',continuation)} message="Review access" style={{color:'#526875',fontSize:13,paddingVertical:12,minHeight:44}}/>
+    <AppLink href={withNetworkReturn(from==='workspaces'?'/review-access?from=workspaces':continuation&&from==='capacity'?'/review-access?from=capacity':'/review-access',continuation)} message="Review access" style={{color:palette.muted,fontSize:13,paddingVertical:12,minHeight:44}}/>
   </>;
-  return <Page>{signIn?<View style={{width:'100%',maxWidth:480,alignSelf:'center',padding:16,gap:12,borderWidth:1,borderColor:palette.borderSoft,borderRadius:14,backgroundColor:palette.surface}}>{entry}</View>:entry}</Page>;
+  return <Page compact><View style={{width:'100%',maxWidth:480,alignSelf:'center',padding:14,gap:12,borderWidth:1,borderColor:palette.borderSoft,borderRadius:14,backgroundColor:palette.surface}}>{entry}</View></Page>;
 }
 function SignOut() { const account = useAccount(); const [error, setError] = useState(''); return <><ErrorText message={error} /><Button secondary message="Sign out" onPress={() => { void account.signOut().then(()=>router.replace('/')).catch(error => setError(message(error))); }} /></>; }
 function Onboarding({committed,onCommitted}:{committed:boolean;onCommitted:()=>void}) {
@@ -213,10 +221,10 @@ function Onboarding({committed,onCommitted}:{committed:boolean;onCommitted:()=>v
       })}
     </View>
     <Field message="Account name" value={accountName} onChangeText={setAccountName} autoComplete="nickname" maxLength={140} editable={!busy}/><Copy message="Use your name or a name for your transport work."/>
-    {fleet?<View style={{gap:3}}><Field message="Transporter profile username" value={fleetHandle} onChangeText={value=>setFleetHandle(value.replace(/^@/,'').toLowerCase())} autoCapitalize="none" autoCorrect={false} maxLength={64} editable={!busy}/><Copy message="Choose a public username for your fleet that differs from your personal username."/></View>:account.session?.user.usernameChosen?<View style={{gap:3}}><Copy message="Transporter profile username"/><Text style={{fontWeight:'600',color:palette.ink}}>{'@'+account.session.user.username}</Text></View>:null}
+    {fleet?<View style={{gap:3}}><Field message="Transporter profile username" value={fleetHandle} onChangeText={value=>setFleetHandle(value.replace(/^@/,'').toLowerCase())} autoCapitalize="none" autoCorrect={false} maxLength={64} editable={!busy}/><Copy message="Choose a separate username for your fleet."/></View>:account.session?.user.usernameChosen?<View style={{gap:3}}><Copy message="Transporter profile username"/><Text style={{fontWeight:'600',color:palette.ink}}>{'@'+account.session.user.username}</Text></View>:null}
     <Text style={{fontSize:17,fontWeight:'700',color:'#0b1d3a'}}>{t('Account manager')}</Text><Copy message="Only your first name is shown as Account manager."/>
     <Field message="First name" value={firstName} onChangeText={setFirstName} autoComplete="given-name" maxLength={100} editable={!busy} />
-    <Field message="Last / father name" value={lastName} onChangeText={setLastName} autoComplete="family-name" maxLength={100} editable={!busy} /><Copy message="Private. Your last or father name is not shown publicly."/>
+    <Field message="Last / father name" value={lastName} onChangeText={setLastName} autoComplete="family-name" maxLength={100} editable={!busy} /><Copy message="Your last or father’s name stays private."/>
     <Field message="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={32} editable={!busy} />
     {fleet?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Switch accessibilityLabel={t('I drive a vehicle')} value={drivesTruck} onValueChange={setDrivesTruck} disabled={busy}/><View style={{flex:1}}><Copy message="I drive a vehicle"/><Copy message="Keep my driving controls on Home."/></View></View>:null}
     <Button message="Create account" onPress={submit} busy={busy} disabled={!signupReady}/><SignOut />
@@ -243,7 +251,7 @@ function Dashboard() {
       <ProfileSetup published={data?.profilePublished} /><ActionLink href="/manage-capacity" message="Vehicle capacity" icon="location"/>
       <ActionLink href="/shipments" message="Tracking" icon="route"/>
       {session.user.operatingModel!=='COMPANY_DRIVER'&&<ActionLink href="/fleet" message="Vehicles and drivers" icon="truck"/>}
-      <ActionLink href="/network" message="Who can see my vehicles" icon="network"/>
+      <ActionLink href="/network?view=vehicles" message="Who can see my vehicles" icon="network"/>
       {session.user.role!=='DRIVER'&&<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{data?.counts.map(item => <View key={item.label} style={{ width: '48%' }}><Card><Copy>{t(item.label)}</Copy><Title>{item.value}</Title></Card></View>)}</View>}
       <Title message={"Recent tracking"}/>{data?.recent.length === 0 && <Copy message={"No tracking activity yet."}/>}
       {data?.recent.map(item => <Card key={item.id}><Text>{item.code}</Text><Copy>{item.origin} → {item.destination}</Copy><Copy>{item.summary}</Copy><Copy>{t(statusLabel(item.status))}</Copy><AppLink href={{ pathname: '/shipment-detail', params: { id: item.id } }} style={{ color: '#155eef', paddingVertical: 12 }} message={"Open shipment"}/></Card>)}

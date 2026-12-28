@@ -1,4 +1,4 @@
-import {capacityDetails,capacityIdentity} from './capacity-drawer-helper';
+import {capacityDetails,dispatchVehicleDetails} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {expect,test} from './browser-test';
 import {auditDeleteVehicles,auditFleetDriver,auditFleetProvider,auditLogin,checked,localAuditService} from './audit-helpers';
@@ -67,8 +67,8 @@ test('shared vehicle separates driver and vehicle review categories',async({page
   const viewer=await privateCapacityViewer(page,truck.vehicle_id);
   try{
   await page.goto(`/?view=private&truck=${encodeURIComponent(truck.id)}`);
-  await capacityIdentity(page).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
-  const identity=capacityIdentity(page.locator('#vehicle'));
+  await (await dispatchVehicleDetails(page)).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
+  const identity=await dispatchVehicleDetails(page.locator('#vehicle'));
   await expect(identity).toContainText(truck.assigned_driver_first_name);
   await identity.getByRole('button',{name:'Documents',exact:true}).click();
   const sheet=capacityDetails(page,'Documents');

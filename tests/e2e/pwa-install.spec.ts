@@ -1,5 +1,5 @@
 import {test,expect} from './browser-test';
-import {capacityIntroduction} from '../../src/lib/platform-copy.js';
+import {workspaceIntroFor} from './workspace-intro-helper';
 import {androidTestingPath} from '../../src/lib/android-testing.js';
 
 test.use({serviceWorkers:'allow'});
@@ -29,7 +29,12 @@ test('desktop install, Google Play and the private offline fallback respect the 
   const about=await rail.getByRole('link',{name:'About',exact:true}).boundingBox();
   const entry=await install.boundingBox();
   const android=await play.boundingBox();
-  expect(entry!.y).toBeGreaterThan(about!.y);
+  const privacy=await rail.locator('a[href="/privacy"]').boundingBox();
+  const terms=await rail.locator('a[href="/terms"]').boundingBox();
+  expect(privacy!.y).toBeGreaterThan(about!.y);
+  expect(terms!.y).toBeGreaterThan(privacy!.y);
+  expect(entry!.y).toBeGreaterThan(terms!.y);
+  expect(android!.y).toBeGreaterThan(entry!.y);
   expect(Math.abs(entry!.height-android!.height)).toBeLessThanOrEqual(2);
   expect(Math.abs(entry!.width-android!.width)).toBeLessThanOrEqual(2);
   await rail.screenshot({path:info.outputPath('desktop-install-rail.png'),scale:'css'});
@@ -78,7 +83,7 @@ test('Android testing uses the public install shell and requests access by Gmail
  const mobile=page.getByRole('navigation',{name:'Mobile navigation'}),more=mobile.getByRole('button',{name:'More',exact:true}),menu=page.getByRole('dialog',{name:'More navigation',exact:true});
  await expect(page.locator('main [data-pwa-install-link],main [data-android-testing-link]')).toHaveCount(0);
  if(phone){
-  await expect(mobile.getByRole('link')).toHaveText(['For Logistics Providers','For Transporters']);
+  await expect(mobile.getByRole('link')).toHaveText(['Logistics Teams','Transporters']);
   await expect(more).toBeInViewport();await more.click();
   await expect(menu.getByRole('link',{name:'Get it on Google Play',exact:true})).toHaveAttribute('href',androidTestingPath);
   await page.keyboard.press('Escape');await expect(menu).toHaveCount(0);await expect(more).toBeFocused();await more.click();
@@ -95,7 +100,7 @@ test('Android testing uses the public install shell and requests access by Gmail
  await expect(testing.getByRole('heading',{level:1,name:'Join the Loadgistic Android beta',exact:true})).toBeVisible();
  await expect(testing.getByText('We’re inviting up to 100 testers to try Loadgistic on Android. Help us refine vehicle updates, dispatch and shipment tracking before public release.',{exact:true})).toBeVisible();
  const browser=testing.getByRole('link',{name:'Continue in browser',exact:true});
- const browserAvailable=async()=>{await expect(testing.getByText('Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today.',{exact:true})).toBeVisible();await expect(browser).toBeVisible();await expect(browser).toHaveAttribute('href','/');};
+ const browserAvailable=async()=>{await expect(testing.getByText('Use Loadgistic in your browser to manage vehicles, share available space, plan dispatch and track shipments.',{exact:true})).toBeVisible();await expect(browser).toBeVisible();await expect(browser).toHaveAttribute('href','/');};
  await browserAvailable();
  await expect(page).toHaveTitle(/Join the Loadgistic Android beta/);
  await expect(page.getByRole('heading',{name:'Install Loadgistic',exact:true})).toHaveCount(0);
@@ -136,7 +141,7 @@ test('Android testing uses the public install shell and requests access by Gmail
 
  await browser.click();
  await expect(page).toHaveURL(url=>url.pathname==='/'&&!url.search);
- await expect(page.getByRole('heading',{name:capacityIntroduction.title,exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:workspaceIntroFor(page).title,exact:true})).toBeVisible();
  for(const [code,message] of [
   ['invalid','Enter a valid Gmail address.'],
   ['busy','Please wait a little before trying again.'],

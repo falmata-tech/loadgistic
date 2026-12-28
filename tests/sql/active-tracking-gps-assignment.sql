@@ -19,6 +19,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,last_sign_in_at) values(owner_actor,owner_actor||'@example.invalid',now(),now()),(customer,customer_email,now(),now());
  update public.profiles set role='DRIVER',active=true,drives_truck=true where id=owner_actor;
  update public.profiles set role='SHIPPER',active=true where id=customer;
+ perform public.business_workspace_create(customer,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(customer::text,12)));
  insert into public.provider_profiles(id,user_id,business_name,handle,transporter_account_type)
  values(provider,owner_actor,'Continuity test','continuity-'||owner_actor,'OWNER_OPERATOR');
  perform public.accept_content_policy(owner_actor,'2026-10-09');

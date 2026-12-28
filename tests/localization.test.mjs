@@ -28,6 +28,10 @@ test('feedback uses translated known errors and a localized fallback for unexpec
  const fallback='Could not complete this request. Please try again.';
  assert.equal(translateFeedback(messages,'am','Invalid location',fallback),'የተሳሳተ አካባቢ');
  assert.equal(translateFeedback(messages,'am','Untranslated GPS vendor detail',fallback),messages[fallback]);
+ for(const reason of ['REQUEST_TIMEOUT','signal timed out','Failed to fetch','CONNECTION_FAILED']){
+  assert.equal(translateFeedback({},'en',reason,fallback),fallback);
+  assert.equal(translateFeedback(messages,'am',reason,fallback),messages[fallback]);
+ }
  assert.equal(translateFeedback(messages,'en','Untranslated GPS vendor detail',fallback),'Untranslated GPS vendor detail');
  assert.equal(translateMessage(messages,'A user-written description'),'A user-written description');
 });
@@ -93,7 +97,7 @@ test('tracking progression has each supported translation',async()=>{
 });
 
 test('launch journeys have contextual messages in every supported non-English locale',()=>{
- const keys=[...JSON.parse(readFileSync(new URL('../resources/i18n/launch-message-keys.json',import.meta.url))),...JSON.parse(readFileSync(new URL('../resources/i18n/featured-review-message-keys.json',import.meta.url)))];
+ const keys=JSON.parse(readFileSync(new URL('../resources/i18n/launch-message-keys.json',import.meta.url)));
  assert.equal(new Set(keys).size,keys.length);
  for(const locale of ['am','om','so']){
   const messages=JSON.parse(readFileSync(new URL(`../src/lib/i18n/messages/${locale}.json`,import.meta.url)));

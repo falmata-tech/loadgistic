@@ -33,7 +33,7 @@ begin
  values(owner_id,'journey-owner-'||owner_id||'@example.invalid',now(),'{}'),
        (broker_id,'journey-broker-'||broker_id||'@example.invalid',now(),'{}'),
        (stranger_id,'journey-stranger-'||stranger_id||'@example.invalid',now(),'{}');
- update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=owner_id;
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(owner_id,broker_id);
  update public.profiles set role='DRIVER',active=true,drives_truck=true where id=owner_id;
  update public.profiles set role='SHIPPER',active=true where id=broker_id;
  insert into public.provider_profiles(id,user_id,business_name,handle)

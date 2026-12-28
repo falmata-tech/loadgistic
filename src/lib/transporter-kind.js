@@ -23,7 +23,7 @@ export function transporterKindLabel(value) {
     default:
       switch (transporterKind(value)) {
         case 'FLEET_TRANSPORTER': return 'Multi Fleet Operator';
-        case 'OWNER_OPERATOR': return 'Single Owner Operator';
+        case 'OWNER_OPERATOR': return 'Solo Owner Operator';
         case 'SELF_MANAGED_DRIVER': return 'Self-Managed Driver';
         default: return 'Transporter';
       }
@@ -35,6 +35,7 @@ export function transporterKindMatches(value, filter) {
   const kind = transporterKind(value);
   // Earlier filter links persisted display text. Preserve both old audiences.
   if (filter === 'Independent driver') return kind === 'OWNER_OPERATOR' || kind === 'SELF_MANAGED_DRIVER';
+  if (filter === 'Single Owner Operator') return kind === 'OWNER_OPERATOR';
   if (filter === 'Fleet operator') return kind === 'FLEET_TRANSPORTER';
   return kind !== null && (kind === filter || transporterKindLabel(kind) === filter);
 }

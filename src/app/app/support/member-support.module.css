@@ -1,0 +1,46 @@
+.member :global(.support-start-form) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+}
+.member :global(.step-number) { margin:0; }
+.member :global(.support-category-grid) { align-items:stretch; }
+.member :global(.support-category-grid label > span) {
+  height:100%;
+  min-height:54px;
+  display:flex;
+  align-items:center;
+  text-align:start;
+  padding:9px;
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+.member :global(.support-category-grid svg) { flex:none; height:19px; width:19px; }
+.member :global(.support-start-form > .button) { justify-self:start; }
+.member :global(.support-composer > .button) { grid-row:2; grid-column:2; }
+.member :global(.support-composer textarea) { width:100%; min-width:0; min-height:64px; }
+.member :global(.support-message-sender), .member :global(.support-attachment) { overflow-wrap:anywhere; }
+.member :global(.support-thread-header) { min-height:0; flex-wrap:wrap; gap:8px; }
+.member :global(.support-thread-header .section-heading-icon) { min-width:0; overflow-wrap:anywhere; }
+
+@media (max-width:600px) {
+  .member :global(.page-header) { display:flex; flex-wrap:wrap; flex-direction:row; align-items:center; gap:8px; }
+  .member :global(.task-heading-icon), .member :global(.page-subtitle) { display:none; }
+  .member :global(.page-header .button) { min-height:44px; margin:0; font-size:.84rem; }
+  .member :global(.support-start-form) { padding:12px; gap:12px; }
+  .member :global(.support-start-form legend) { margin-bottom:8px; }
+  .member :global(.support-category-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .member :global(.support-category-grid label > span) { font-size:.8rem; gap:5px; min-height:48px; padding:6px; }
+  .member :global(.support-category-grid svg) { width:16px; height:16px; }
+  .member :global(.support-category-grid strong) { min-width:0; }
+  .member :global(.support-start-form > .button) { justify-self:stretch; min-height:44px; }
+  .member :global(.support-safety-note) { font-size:.75rem; }
+  .member :global(.support-composer) { grid-template-columns:minmax(0,1fr) auto; padding:10px; gap:8px; }
+  .member :global(.support-composer > .button) { width:auto; max-width:116px; padding-inline:10px; white-space:normal; }
+  .member :global(.support-composer textarea) { height:64px; }
+  .member :global(.support-file-field) { font-size:.8rem; }
+  .member :global(.support-thread-header), .member :global(.support-messages) { padding:10px; }
+  .member :global(.support-messages) { gap:8px; max-height:clamp(180px,calc(100dvh - 466px),460px); }
+  .member :global(.support-message) { padding:9px; }
+  .member :global(.support-close-action) { padding:0 10px 10px; }
+}

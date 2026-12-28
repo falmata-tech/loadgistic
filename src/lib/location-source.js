@@ -8,7 +8,7 @@ export function locationSourceKind(value){
   return null;
 }
 export function locationSourceLabel(value){
-  return {GPS:'GPS device',MOBILE:'Driver’s phone',EXAMPLE:'Demo location'}[locationSourceKind(value)]||'';
+  return {GPS:'GPS device',MOBILE:'Driver’s phone',EXAMPLE:'Example location'}[locationSourceKind(value)]||'';
 }
 export function locationSourceColor(value){
   return locationSourceKind(value)?capacityMapColors.location:capacityStatusPresentation.OFF_DUTY.text;

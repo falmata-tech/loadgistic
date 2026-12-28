@@ -118,7 +118,8 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await expect(dialog.getByRole('radio')).toHaveCount(0);
   const privateNotice=dialog.getByText('Only selected partners can see your private capacity and location updates.',{exact:true});
   await expect(privateNotice).toBeVisible();
-  await expect(dialog.getByRole('link',{name:'Manage vehicle sharing',exact:true})).toHaveAttribute('href','/app/network');
+  const manageSharing=dialog.getByRole('link',{name:'Manage vehicle sharing',exact:true});
+  await expect(manageSharing).toHaveAttribute('href',`/app/network?view=vehicles&vehicle=${vehicleId}&returnTo=%2Fapp%2Fhome`);
   await expect(dialog.locator('input[name=sharingMode]')).toHaveCount(0);
   await page.screenshot({path:testInfo.outputPath('capacity-dialog.png')});
   await page.keyboard.press('Escape');
@@ -165,6 +166,17 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await save(page,dialog);
   await expect(capacity).toBeEnabled({timeout:15000});
   await expect(mapHeader).toContainText(`Available space: ${originalSpace}%`);
+  await sharing.click();
+  await manageSharing.click();
+  await expect(page.getByRole('tab',{name:'Vehicle sharing',exact:true})).toHaveAttribute('aria-selected','true',{timeout:20_000});
+  await expect(page.locator(`[data-vehicle-sharing="${vehicleId}"]`)).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('heading',{name:'Who can see this vehicle',exact:true})).toBeVisible();
+  // A stale link must not fall back to editing the first accessible vehicle.
+  await page.goto('/app/network?view=vehicles&vehicle=00000000-0000-4000-8000-000000000000');
+  await expect(page.getByText('This vehicle is no longer available in your workspace.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Who can see this vehicle',exact:true})).toHaveCount(0);
+  await page.locator(`[data-vehicle-sharing="${vehicleId}"]`).click();
+  await expect(page.getByRole('heading',{name:'Who can see this vehicle',exact:true})).toBeVisible();
   }finally{
     const capacityIds=vehicleId?checked(await service.from('capacities').select('id').eq('vehicle_id',vehicleId)):[];
     const ids=[vehicleId,...capacityIds.map((row:{id:string})=>row.id)].filter(Boolean);
@@ -380,7 +392,7 @@ test('first capacity publishes from its modal and Partial keeps its planned rout
 
 test('transporter continues a current route or starts its one planned route and keeps preferred corridors independent',async({page},info)=>{
   test.setTimeout(150_000);
-  const service=localAuditService(),actor=await auditProvider(service,'multi-route');
+  const service=localAuditService(),actor=await auditProvider(service,'planned-route');
   let vehicleId='';
   try{
     vehicleId=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'Route',model:'Test truck',plate:'ROUTE-'+actor.suffix,cargoConfiguration:'Pickup truck',trailerInterchangeable:false})).id;
@@ -388,11 +400,13 @@ test('transporter continues a current route or starts its one planned route and 
     await publishProviderCapacity(actor,{vehicleId,status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',visibility:'PRIVATE',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:20,journeyStartAt:new Date(Date.now()-3*3600000).toISOString(),journeyEndAt:new Date(Date.now()-3600000).toISOString(),currentRoutePlaces:[{placeRef:'builtin:addis ababa'},{placeRef:'builtin:adama'}]});
     await login(page,actor.email);
     const dialog=page.locator('dialog.capacity-signal-dialog');
-    await page.getByRole('button',{name:'Review route timing',exact:true}).click();
+    const plan=page.getByRole('navigation',{name:'Capacity signals'}).getByRole('button',{name:'Planned route',exact:true});
+    await expect(plan).toHaveAccessibleDescription('Review route timing');
+    await plan.click();
     await expect(dialog.getByText('Expected arrival has passed.',{exact:false})).toBeVisible();
     await dialog.getByRole('button',{name:'Continue current route',exact:true}).click();
     await expect(dialog).toHaveAccessibleName('Current capacity');
-    const manage=dialog.getByRole('button',{name:'Manage planned routes'});
+    const manage=dialog.getByRole('button',{name:'Planned route',exact:true});
     const plannedHeading=dialog.getByRole('heading',{name:'Planned route',exact:true});
     const currentHeading=dialog.getByRole('heading',{name:'Current route',exact:true});
     await manage.click();
@@ -427,6 +441,7 @@ test('transporter continues a current route or starts its one planned route and 
       await field.getByLabel('AM/PM',{exact:true}).selectOption(period);
     };
     await dialog.getByRole('button',{name:'Add planned route'}).click();
+    await expect(dialog.locator('[data-trip-heading]')).toBeInViewport();
     await cities(dialog,['Hawassa','Adama']);
     await chooseTime('Departure (EAT)','9','AM');
     await expect(dialog.getByRole('button',{name:'Save planned route'})).toBeDisabled();
@@ -438,7 +453,8 @@ test('transporter continues a current route or starts its one planned route and 
     await dialog.getByRole('checkbox',{name:'Open to freight inquiries'}).check();
     await commitTrip('Save planned route');
     await expect(dialog.getByRole('button',{name:'Add planned route'})).toHaveCount(0);
-    await expect(dialog.getByText('You can save one planned route. Start or remove it before adding another.')).toBeVisible();
+    await expect(dialog.getByRole('button',{name:'Edit',exact:true})).toHaveCount(1);
+    await expect(dialog.getByRole('button',{name:'Start planned route',exact:true})).toBeVisible();
     await expect(dialog.getByText('Estimated space available: 0%')).toBeVisible();
     const dated=dialog.locator('.trip-route-date').filter({hasText:'9:00 AM'});
     await expect(dated).toContainText(calendarDay(scheduledDay,'en').weekday);
@@ -452,6 +468,7 @@ test('transporter continues a current route or starts its one planned route and 
     });
     expect((await postPlan(saved.revision,[newLeg,newLeg])).status()).toBe(409);
     await dialog.getByRole('button',{name:'Start planned route',exact:true}).click();
+    await expect(dialog.locator('[data-trip-heading]')).toBeInViewport();
     await expect(dialog.getByText(/^Scheduled departure:/)).toBeVisible();
     await expect(dialog.getByRole('button',{name:'Confirm and start route'})).toBeDisabled();
     expect((await (await page.request.get(schedule.url())).json()).current_id).toBe(saved.current_id);

@@ -1,7 +1,7 @@
 {
   "name": "Loadgistic",
   "short_name": "Loadgistic",
-  "description": "Find available vehicle space, share capacity with your network, and follow agreed shipments.",
+  "description": "Manage fleets, share capacity with selected partners, dispatch vehicles and track shipments from pickup to delivery.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -14,9 +14,8 @@
   "shortcuts": [
     { "name": "Discover Transporters", "short_name": "Discover", "url": "/?view=directory", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Dispatch Vehicles", "short_name": "Dispatch", "url": "/?view=private", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Track a shipment", "short_name": "Track", "url": "/track", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Featured transporters", "short_name": "Featured", "url": "/featured", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Network", "short_name": "Network", "url": "/app/network", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Transporters", "short_name": "Transporters", "url": "/for-transporters", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Manage partners", "short_name": "Partners", "url": "/app/network", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

@@ -3,6 +3,16 @@ import {MobileError} from './mobile/server';
 import {assignOwnedDevice,selectVehicleLocationSource,requestDeviceCommand} from './telematics.js';
 import {checkRateLimit} from './rate-limit.js';
 import type {ManagedCurrentUser} from './identity/supabase';
+/** A malformed vehicle selection must never turn into a full inventory read. */
+export function fleetDeviceQuery(request:Request){
+ const query=new URL(request.url).searchParams;
+ const ids=query.getAll('vehicleId');
+ if(ids.length===0)return {page:Number(query.get('page'))||1};
+ if(ids.length!==1||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ids[0])){
+  throw new MobileError(400,'INVALID_TELEMATICS_INPUT','Vehicle unavailable');
+ }
+ return {vehicleId:ids[0]};
+}
 const envelope=z.object({action:z.enum(['ASSIGN','SOURCE','COMMAND']),input:z.record(z.string(),z.unknown())}).strict();
 const messages:Record<string,[number,string]>={
  FORBIDDEN:[403,'You do not have permission for this fleet change.'],

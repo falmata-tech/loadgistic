@@ -24,7 +24,7 @@ test('old public chat state cannot restore a launcher, dialog or background poll
  const requests:string[]=[];
  page.on('request',request=>{if(/\/api\/(?:guest-support|transport-requests|brokerage)(?:\/|\?|$)/.test(new URL(request.url()).pathname))requests.push(request.url());});
  await page.addInitScript(()=>{sessionStorage.setItem('loadgistic-public-chat-open','1');sessionStorage.setItem('loadgistic-assistance-mode','help');});
- for(const path of ['/about','/featured']){
+ for(const path of ['/about','/terms']){
   await page.goto(path,{waitUntil:'domcontentloaded'});
   await expect(page.locator('.public-assistance-dock,.public-chat-dialog,.transport-request-form')).toHaveCount(0);
  }

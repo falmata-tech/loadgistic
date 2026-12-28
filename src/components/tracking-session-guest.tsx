@@ -67,16 +67,34 @@ export function TrackingSessionGuest({initial,sessionId:resumeId,expiresAt:resum
   }
   schedule();return()=>{stopped=true;window.clearTimeout(timer);};
  },[closed,visible,load,active]);
- if(closed)return <section className="stack" role="status"><Text message="Tracking access ended. Open the link and enter its code again."/>{onClosed?<button type="button" className="button" onClick={onClosed}><Text message="Enter code again"/></button>:null}</section>;
+ if(closed)return <section className="stack" role="status"><Text message="This tracking view has closed. If the link no longer works, contact the sender."/>{onClosed?<button type="button" className="button" onClick={onClosed}><Text message="Enter code again"/></button>:null}</section>;
  const tracking=session?.state==='CONNECTED'?session.tracking:null;
  const events=checkingAccess?[]:tracking?.events||[];
- return <section className="stack" aria-busy={busy}>
-  <div className="actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>void load()}><Text message={busy?'Refreshing…':'Refresh updates'}/></button>{events.length?<button type="button" className="button secondary" aria-haspopup="dialog" onClick={()=>setTimelineOpen(true)}><Text message="Status timeline"/></button>:null}<button type="button" className="text-button" onClick={()=>void closeTracking()}><Text message="Close Tracking"/></button></div>
+ return <section className={styles.sharedOverview} aria-busy={busy}>
+  <header className={styles.sessionHeader}>
+   {session&&!checkingAccess?<div className={styles.sessionTitle}>
+    <h1>{session.reference}</h1>
+    <p>{session.cargoSummary}</p>
+    {tracking?<div className={styles.sessionStatus}>
+     <span className="status" role="status"><Text message={trackingSessionStatusMessage(session)}/></span>
+     <span className="tracking-mode-banner">
+      <Text message={tracking.trackingMode==='LOCATION_AND_STATUS'?'Location and status updates':'Status updates'}/>
+      {tracking.location?<><span aria-hidden="true"> · </span><Text message={locationSourceLabel(tracking.location.source)}/></>:null}
+     </span>
+    </div>:null}
+   </div>:null}
+   <div className={styles.actions}>
+    <button type="button" className="button secondary small" disabled={busy} onClick={()=>void load()}><Text message={busy?'Refreshing…':'Refresh updates'}/></button>
+    {events.length?<button type="button" className="button secondary small" aria-haspopup="dialog" onClick={()=>setTimelineOpen(true)}><Text message="Status timeline"/></button>:null}
+    <button type="button" className="button secondary small" onClick={()=>void closeTracking()}><Text message="Close Tracking"/></button>
+   </div>
+  </header>
   {error?<p className="alert error" role="alert">{t(error)}</p>:null}
   {!session||checkingAccess?(!error?<p role="status"><Text message="Checking Tracking access"/></p>:null):<>
-   <h2>{session.reference}</h2><p>{session.cargoSummary}</p>{tracking?<><p className="status" role="status"><Text message={trackingSessionStatusMessage(session)}/></p><p className="tracking-mode-banner"><Text message={tracking.trackingMode==='LOCATION_AND_STATUS'?'Location and status updates':'Status updates'}/>{tracking.location?<><span aria-hidden="true"> · </span><Text message={locationSourceLabel(tracking.location.source)}/></>:null}</p></>:null}
    {session.state==='PENDING_PROVIDER'?<p className="permission-note"><Text message="Waiting for the transporter to connect."/></p>:session.state==='CANCELLED'?<p role="status"><Text message="Tracking cancelled"/></p>:null}
-   <TrackingLocationMap showProgress={Boolean(tracking)} shipment={{status:tracking?.status||'CREATED',trackingMode:tracking?.trackingMode||'STATUS_ONLY',route:session.route,location:tracking?.location||null,truck:null,recordedStatuses:tracking?.events.map(event=>event.status)||[]}}/>
+   <div className={styles.sessionMap}>
+    <TrackingLocationMap showProgress={Boolean(tracking)} shipment={{status:tracking?.status||'CREATED',trackingMode:tracking?.trackingMode||'STATUS_ONLY',route:session.route,location:tracking?.location||null,truck:null,recordedStatuses:tracking?.events.map(event=>event.status)||[]}}/>
+   </div>
    {timelineOpen&&events.length?<TrackingDetailDialog title="Status timeline" closeLabel="Close" onClose={()=>setTimelineOpen(false)}><ol className={styles.timeline}>{events.map(event=><li key={event.id}><div><strong><Text message={trackingStatusLabels[event.status]||'Tracking update'}/></strong><p><time dateTime={event.createdAt}><DisplayDate value={event.createdAt} time/></time></p>{event.note?<p>{event.note}</p>:null}</div></li>)}</ol></TrackingDetailDialog>:null}
   </>}
  </section>;

@@ -1,9 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {capacityMapData,renderedCapacityPoints,capacityMarkerOffsets,capacityClusterVehicles} from '../src/map/capacity-clusters.ts';
+import {capacityMapData,sameCapacityProjection,renderedCapacityPoints,capacityMarkerOffsets,capacityClusterVehicles} from '../src/map/capacity-clusters.ts';
+import {project,unproject} from '../src/map/capacity-geometry.ts';
+import {markerCallout} from '../../../src/lib/map-marker-callout.js';
 import {parseCapacityPage} from '../src/api/public-capacity.ts';
 import {focusedMarkers} from '../src/map/focused-markers.ts';
 const row=(id,status,full,shared)=>({id,status,assigned_driver_first_name:'Driver',location_source:'GPS',location_lat:9,location_lng:38,accepts_full_load:full,accepts_partial_load:shared});
+test('a refresh keeps an expanded group only for the same visible pins in source order',()=>{
+ const [one,two]=parseCapacityPage({hasMore:false,items:[row('one','EMPTY'),row('two','EMPTY')]}).items;
+ const before=capacityMapData([one,two]);
+ const same=items=>sameCapacityProjection(before,capacityMapData(items));
+ assert.equal(same([{...one,capacityAge:'Updated today'},two]),true);
+ for(const changed of [[two],[two,one],[{...one,latitude:8},two],[{...one,status:'PARTIAL'},two],[{...one,id:'three'},two]])assert.equal(same(changed),false);
+});
+test('an edge cluster and a neighbouring truck are separated after the controls clamp them',()=>{
+ const points=[
+  {key:'cluster:EMPTY:1',coordinate:[38,9],cluster:1,count:4,itemId:''},
+  {key:'truck:z',coordinate:[38,9],cluster:null,count:1,itemId:'z'},
+ ];
+ for(const anchors of [[[18,90],[19,95]],[[287,103],[290,103]],[[124,55],[118,55]],[[150,326],[154,325]]]){
+  const offsets=capacityMarkerOffsets(points,8,{size:[306,382],top:64,bottom:30,anchors});
+  const [a,b]=points.map(({key},i)=>[anchors[i][0]+offsets[key][0],anchors[i][1]+offsets[key][1]]);
+  for(const [x,y] of [a,b])assert.ok(x>=30&&x<=276&&y>=94&&y<=322);
+  assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])>=58,JSON.stringify({anchors,a,b}));
+ }
+});
+test('clusters sharing a narrow edge can use another row below the toolbar',()=>{
+ for(const anchors of [[[137,32],[139,32],[140,35],[142,45]],[[19,90],[47,84],[47,100]]]){
+  const points=anchors.map((_,i)=>({key:String(i),cluster:1,coordinate:[38,9]}));
+  const offsets=capacityMarkerOffsets(points,7,{anchors,size:[306,382],top:64,bottom:30});
+  const centers=anchors.map(([x,y],i)=>[x+offsets[i][0],y+offsets[i][1]]);
+  for(const [i,[x,y]] of centers.entries()){
+   assert.ok(x>=30&&x<=276&&y>=94&&y<=322);
+   for(const [u,v] of centers.slice(i+1))assert.ok(Math.hypot(x-u,y-v)>=58);
+  }
+ }
+});
+test('an adjacent status cluster and a vehicle never point their faces into each other',()=>{
+ const zoom=7,origin=project([38,9],zoom);
+ const pair=[
+  {key:'cluster:EMPTY:1',coordinate:[38,9],cluster:1,count:4,itemId:''},
+  {key:'truck:z',coordinate:unproject({...origin,x:origin.x+82},zoom),cluster:null,count:1,itemId:'z'},
+ ];
+ const before=structuredClone(pair),offsets=capacityMarkerOffsets(pair,zoom);
+ assert.deepEqual(pair,before);
+ assert.deepEqual(offsets,capacityMarkerOffsets(pair.toReversed(),zoom));
+ const centers=pair.map(({key,coordinate,cluster})=>{
+  const {x,y}=project(coordinate,zoom);
+  const size=cluster===null?54:58;
+  const {offset:[dx,dy]}=markerCallout({size:[size,size],spread:offsets[key]});
+  return [x+dx,y+dy];
+ });
+ assert.ok(Math.hypot(centers[0][0]-centers[1][0],centers[0][1]-centers[1][1])>=66);
+ const far={...pair[1],coordinate:unproject({...origin,x:origin.x+300},zoom)};
+ assert.deepEqual(Object.values(capacityMarkerOffsets([pair[0],far],zoom)),[[0,0],[0,0]]);
+});
 test('overlapping Empty and Partial trucks are partitioned before clustering with honest accepted-load flags',()=>{
  const items=parseCapacityPage({hasMore:false,items:[row('full','EMPTY',true,false),row('shared','EMPTY',false,true),row('either','EMPTY',true,true),row('partial','PARTIAL',false,true),row('unknown','EMPTY'),row('off','OFF_DUTY',true,true)]}).items;
  assert.deepEqual(items.map(item=>item.acceptedLoads),['FTL','PTL','BOTH','PTL',null]);

@@ -53,6 +53,11 @@ begin
  perform pg_temp.assert_business_capacity((select count(*)=0 from business_capacity_filtered_page(owner_id,workspace)),'UNSHARED_TRUCK_VISIBLE');
  perform pg_temp.capacity_business_denied(format('select grant_business_capacity_access(%L,%L,%L)',foreign_id,truck,workspace),'BUSINESS_FORBIDDEN');
  result:=grant_business_capacity_access(provider_id,truck,workspace);grant_id:=(result->>'id')::uuid;
+ perform pg_temp.assert_business_capacity(not exists(select 1 from business_capacity_filtered_page(owner_id,workspace))
+  and not public.cargo_photo_workspace_granted(workspace,truck)
+  and not exists(select 1 from tracking_request_targets(workspace,null,truck)),'LEGACY_GRANT_REQUIRES_TRANSPORTER_CONNECTION');
+ first_connection:=(request_account_connection(owner_id,'PROVIDER_PROFILE',profile_id)->>'id')::uuid;
+ perform decide_account_connection(provider_id,first_connection,'ACCEPT');
  perform pg_temp.assert_business_capacity((result->>'created')::boolean,'ELIGIBLE_BUSINESS_SHARE_DENIED');
  select p.payload into payload from business_capacity_filtered_page(owner_id,workspace) p;
  perform pg_temp.assert_business_capacity(payload->>'vehicle_id'=truck::text and payload->>'access_scope'='BUSINESS','TEAM_SHARE_MISSING');
@@ -73,6 +78,9 @@ begin
   'location_source','DEVICE_OBSCURED','approximate_lat',8.92,'approximate_lng',38.84,'location_precision_km',20));
  perform pg_temp.assert_business_capacity((select count(*)=0 from business_capacity_filtered_page(owner_id,workspace,null,null,100,jsonb_build_object('provider_handles',array[second_handle]))),'PROVIDER_FILTER_LEAKED_UNSHARED');
  second_grant:=(grant_business_capacity_access(second_provider_id,second_vehicle,workspace)->>'id')::uuid;
+ insert into public.account_connections(requester_kind,requester_id,recipient_kind,recipient_id,pair_key,status,requested_by,decided_by)
+ values('PROVIDER_PROFILE',second_profile_id,'BUSINESS',workspace,'BUSINESS:'||workspace||'|PROVIDER_PROFILE:'||second_profile_id,
+  'ACCEPTED',second_provider_id,owner_id);
  perform pg_temp.assert_business_capacity((select array_agg(handle order by handle)=array(select unnest(array[first_handle,second_handle]) order by 1) from business_capacity_provider_options(owner_id,workspace)),'MULTI_PROVIDER_OPTIONS_LOST_PRIVATE_GRANT');
  provider_filter:=jsonb_build_object('provider_handles',array[first_handle,second_handle]);
  select r.* into first_filter_page from business_capacity_filtered_page(owner_id,workspace,null,null,1,provider_filter) r limit 1;
@@ -127,9 +135,7 @@ begin
  perform pg_temp.assert_business_capacity(not has_function_privilege('service_role','business_capacity_rows(uuid,uuid,timestamptz,uuid,integer,jsonb)','EXECUTE') and not has_function_privilege('authenticated','business_capacity_filtered_page(uuid,uuid,timestamptz,uuid,integer,jsonb)','EXECUTE'),'PROJECTION_BYPASS');
  perform pg_temp.assert_business_capacity(has_function_privilege('service_role','business_capacity_provider_options(uuid,uuid)','EXECUTE') and not has_function_privilege('anon','business_capacity_provider_options(uuid,uuid)','EXECUTE') and not has_function_privilege('authenticated','business_capacity_provider_options(uuid,uuid)','EXECUTE'),'PROVIDER_OPTION_BYPASS');
  -- Exclusive sharing is an affirmative policy, even with two paths to the same workspace.
- first_connection:=(request_account_connection(owner_id,'PROVIDER_PROFILE',profile_id)->>'id')::uuid;
  other_connection:=(request_account_connection(foreign_id,'PROVIDER_PROFILE',profile_id)->>'id')::uuid;
- perform decide_account_connection(provider_id,first_connection,'ACCEPT');
  perform pg_temp.capacity_business_denied(format('select grant_account_capacity_access(%L,%L,%L,true,null)',provider_id,other_connection,truck),'DIRECTORY_FORBIDDEN');
  perform pg_temp.capacity_business_denied(format('select grant_connected_business_capacity_access(%L,%L,%L)',provider_id,truck,other_workspace),'CAPACITY_CONNECTION_REQUIRED');
  perform decide_account_connection(provider_id,other_connection,'ACCEPT');
@@ -164,8 +170,10 @@ begin
  update business_workspaces set active=true where id=workspace;
  perform decide_account_connection(provider_id,first_connection,'REVOKE');
  perform pg_temp.assert_business_capacity(not account_capacity_grant_valid(account_grant)
-  and exists(select 1 from business_capacity_filtered_page(owner_id,workspace) page where page.payload->>'exclusive_to_workspace'='false'),
-  'DISCONNECTED_SHARE_RETAINED_EXCLUSIVE_BADGE_THROUGH_DIRECT_PATH');
+  and not exists(select 1 from business_capacity_filtered_page(owner_id,workspace))
+  and not cargo_photo_workspace_granted(workspace,truck)
+  and not exists(select 1 from tracking_request_targets(workspace,null,truck)),
+  'DISCONNECTED_TRANSPORTER_VISIBLE_THROUGH_DIRECT_GRANT');
  result:=grant_connected_business_capacity_access(provider_id,truck,other_workspace);
  other_grant:=(result->>'id')::uuid;
  perform pg_temp.assert_business_capacity(result->>'workspaceId'=other_workspace::text and result->>'created'='true'

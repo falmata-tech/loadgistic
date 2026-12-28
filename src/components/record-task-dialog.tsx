@@ -21,7 +21,7 @@ export function RecordTaskDialog({title,reference,children,triggerLabel=title,ic
  },[open]);
  return <>
   <button ref={trigger} type="button" className={triggerClassName} disabled={!ready} aria-haspopup="dialog" onClick={()=>setOpen(true)}>{icon}<Text message={triggerLabel}/></button>
-  <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} aria-busy={pending} onCancel={event=>{if(event.target!==event.currentTarget)return;event.preventDefault();event.stopPropagation();close();}} onSubmit={event=>{if(!event.defaultPrevented&&(event.target as HTMLElement).closest('dialog')===event.currentTarget){submitting.current=true;setPending(true);}}}>
+  <dialog ref={dialog} className={`task-surface ${styles.dialog}`} aria-labelledby={titleId} aria-busy={pending} onCancel={event=>{if(event.target!==event.currentTarget)return;event.preventDefault();event.stopPropagation();close();}} onSubmit={event=>{if(!event.defaultPrevented&&(event.target as HTMLElement).closest('dialog')===event.currentTarget){submitting.current=true;setPending(true);}}}>
    <header className={styles.header}><nav className={styles.breadcrumb} aria-label={t('Breadcrumb')}><button type="button" disabled={pending} onClick={close}><ArrowLeft size={15} aria-hidden="true"/><Text message={returnLabel}/></button><span aria-hidden="true">/</span><strong>{reference}</strong></nav><div className={styles.title}><h2 id={titleId}><Text message={title}/></h2><button type="button" className="button secondary icon-button" aria-label={t('Close')} disabled={pending} onClick={close}><X aria-hidden="true"/></button></div></header>
    <div className={styles.body}>{keepMounted||open?children:null}</div>
   </dialog>

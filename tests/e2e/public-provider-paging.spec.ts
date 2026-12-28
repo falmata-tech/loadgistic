@@ -1,4 +1,5 @@
 import {auditOpenRecordTask} from './audit-helpers';
+import {localSupportLogin} from './provider-support-helper';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {test,expect} from './browser-test';
 import nextEnv from '@next/env';
@@ -117,6 +118,8 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
       }))));
     }
     checkpoint('PUBLIC_PROFILE');
+    expect((await page.request.get('/api/mobile/public/providers/'+handle)).status()).toBe(404);
+    await localSupportLogin(page,actor);
     await page.goto(`/@${handle}`);
     await expect(page.locator('.provider-profile-facts').getByText(`${count} listed ${count===1?'vehicle':'vehicles'}`,{exact:true})).toBeVisible();
     await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();

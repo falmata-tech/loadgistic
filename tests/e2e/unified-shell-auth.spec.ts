@@ -12,7 +12,7 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  else await expect(footer).toBeVisible();
  await expect(header.getByRole('link',{name:'Sign in'})).toBeVisible();
  const visitorNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
- for(const name of ['For Logistics Providers','For Transporters'])await expect(visitorNavigation.getByRole('link',{name,exact:true})).toBeVisible();
+ for(const name of ['Logistics Teams','Transporters'])await expect(visitorNavigation.getByRole('link',{name,exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Network',exact:true})).toHaveCount(0);
  await expect(page.getByRole('navigation',{name:'Switch view'})).toHaveCount(0);
  await page.goto('/login');
@@ -77,9 +77,9 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  if(compact){
   await visitorNavigation.getByRole('button',{name:'More',exact:true}).click();
   const menu=page.getByRole('dialog',{name:'More navigation',exact:true});
-  await expect(menu.getByRole('link',{name:'Track a shipment',exact:true})).toBeVisible();
+  await expect(menu.getByRole('link',{name:'Track a shipment',exact:true})).toHaveCount(0);
   await menu.getByRole('button',{name:'Close menu',exact:true}).click();
- }else await expect(visitorNavigation.getByRole('link',{name:'Track a shipment',exact:true})).toBeVisible();
+ }else await expect(visitorNavigation.getByRole('link',{name:'Track a shipment',exact:true})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('unified-shell-signed-out.png')});
  }catch(error){
   workflowError=error;

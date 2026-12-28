@@ -1,10 +1,11 @@
 import {trackingSessionApiPathAllowed} from '../../../../src/lib/mobile/tracking-session-path.js';
 import { ApiError, readApiResponse } from './response';
+import {identityImagePath,readIdentityImage} from './identity-image';
 import { Platform } from 'react-native';
 import { capacityUrl } from './public-capacity';
 import {businessApiPathAllowed,businessApiArrayResponse} from '../../../../src/lib/mobile/business-api-path.js';
 import {cargoPhotoApiPathAllowed} from './cargo-space-photo-path';
-import {trackingActivityCommandSchema} from '../../../../src/lib/tracking-sessions/contracts';
+import {trackingActivityCommandSchema,trackingActivityScopeSchema} from '../../../../src/lib/tracking-sessions/contracts';
 export { ApiError } from './response';
 const configured = Platform.OS === 'web' && __DEV__ && typeof window !== 'undefined'
  ? window.location.origin
@@ -20,18 +21,24 @@ export async function apiRequest(path: string, options: { token?: string; tracki
   }
   const trackingPath=trackingSessionApiPathAllowed(path,method),cargoPhotoPath=cargoPhotoApiPathAllowed(path,method);
   const pathname=path.split('?')[0];
-  const logisticsPath=method==='GET'&&!options.token&&pathname==='/api/public/logistics-directory'||Boolean(options.token)&&(method==='GET'||method==='POST')&&pathname==='/api/public/logistics-directory/connection';
+  if(pathname==='/api/tracking/customer-access'&&(!options.token||method==='POST'&&!trackingActivityScopeSchema.safeParse(options.body).success))throw new Error('Invalid API path');
+  const memberImage=Boolean(options.token)&&method==='GET'&&identityImagePath(path);
+  const logisticsPath=method==='GET'&&pathname==='/api/public/logistics-directory'
+    ||method==='GET'&&!options.token&&path==='/api/public/capacity/providers'
+    ||Boolean(options.token)&&method==='GET'&&['/api/public/transporter-directory','/api/public/transporter-directory/contact'].includes(pathname)
+    ||Boolean(options.token)&&(method==='GET'||method==='POST')&&pathname==='/api/public/logistics-directory/connection';
   if(options.method&&!trackingPath&&!cargoPhotoPath)throw new Error('Invalid API path');
-  if ((!trackingPath&&!path.startsWith('/api/mobile/')&&!businessApiPathAllowed(path)&&!cargoPhotoPath&&!logisticsPath) || path.includes('..')||/[\u0000-\u001f\u007f\\#]/.test(path)) throw new Error('Invalid API path');
+  if ((!trackingPath&&!path.startsWith('/api/mobile/')&&!businessApiPathAllowed(path)&&!cargoPhotoPath&&!logisticsPath&&!memberImage) || path.includes('..')||/[\u0000-\u001f\u007f\\#]/.test(path)) throw new Error('Invalid API path');
   const multipart = options.body instanceof FormData;
   const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), multipart ? 60000 : 20000);
   const abort = () => controller.abort(); options.signal?.addEventListener('abort', abort, { once: true });
   if (options.signal?.aborted) controller.abort();
   try {
     const response = await fetch(`${apiOrigin}${path}`, { method, credentials: 'omit', redirect: 'error', signal: controller.signal,
-      headers: { Accept: 'application/json', ...(options.body === undefined || multipart ? {} : { 'Content-Type': 'application/json' }), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),...(options.trackingGrant?{'x-loadgistic-tracking-grant':options.trackingGrant}:{}) },
+      headers: { Accept: memberImage?'image/jpeg, image/png, image/webp, application/json':'application/json', ...(options.body === undefined || multipart ? {} : { 'Content-Type': 'application/json' }), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),...(options.trackingGrant?{'x-loadgistic-tracking-grant':options.trackingGrant}:{}) },
       ...(options.body === undefined ? {} : { body: multipart ? options.body as FormData : JSON.stringify(options.body) }),
     });
+    if(memberImage&&response.ok)return await readIdentityImage(response);
     return await readApiResponse(response,{allowArray:businessApiArrayResponse(path)});
   } catch (error) {
     if (error instanceof ApiError) throw error;

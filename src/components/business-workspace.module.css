@@ -25,7 +25,7 @@
 .accountFacts{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
 .accountFacts>span{display:inline-flex;align-items:center;gap:4px;min-width:0}
 .accountFacts svg{width:14px;height:14px;flex-shrink:0}
-.accountProfile button{min-height:44px;white-space:normal}
+.accountProfile .identityAction{min-height:44px;white-space:normal}
 .refreshFeedback{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}
 .dialog{max-height:calc(100dvh - 28px);overflow:auto}
 .dialog .sectionHeading{position:sticky;top:0;z-index:3;background:#fff;padding-block:10px;border-bottom:1px solid var(--line)}
@@ -45,6 +45,94 @@
 /* Focused task headings must leave room for translated titles and Close on phones. */
 .dialog .sectionHeading h2{flex:1;min-width:0;font-size:1.125rem;line-height:1.35;overflow-wrap:anywhere}
 .dialog .sectionHeading>:global(.icon-button){flex:0 0 44px;min-width:44px;min-height:44px}
-.createForm .sectionHeading{align-items:flex-start;flex-wrap:wrap}
-.createForm .sectionHeading h2{flex:1 1 220px;min-width:0;margin:0;overflow-wrap:anywhere}
+.createForm .sectionHeading{align-items:center}
+.createForm .sectionHeading h2{flex:1 1 auto;min-width:0;margin:0;overflow-wrap:anywhere}
 .createForm .sectionHeading>:global(.button){flex:0 0 auto;min-height:44px;min-width:44px;white-space:normal}
+
+.personalTracking {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-block: -6px;
+  font-size: .875rem;
+  font-weight: 650;
+  color: var(--blue-dark);
+}
+.personalTracking svg { flex: none; }
+.personalTracking:is(:hover, :focus-visible) { text-decoration: underline; }
+
+/* Roles may differ, so only lay out actions the current member can use. */
+.identityActions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; }
+.accountProfile .identityAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  padding: 4px 0;
+  min-width: 0;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.identityAction svg { flex: none; width: 16px; height: 16px; }
+.identityAction:hover { text-decoration: underline; }
+.identityAction:disabled { opacity: .55; cursor: default; }
+.accountCard > :global(#business-documents) { scroll-margin-block-start: 90px; }
+.accountCard > :global(#business-documents) > section { margin-top: 0; padding-top: 0; border: 0; }
+.personalTask .accountLinks { align-items: center; gap: 6px 14px; }
+.personalTask .accountLinks a { display: inline-flex; align-items: center; min-height: 44px; }
+.workspaceList strong, .workspaceList small { min-width: 0; overflow-wrap: anywhere; }
+.workspaceList button { min-height: 44px; max-width: 42%; white-space: normal; overflow-wrap: anywhere; }
+.choiceCards { grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+.choiceCard { width: 100%; height: 100%; min-width: 0; overflow-wrap: anywhere; }
+.createForm { grid-template-columns: minmax(0,1fr); }
+.createForm input, .createForm label, .createForm > div { min-width: 0; max-width: 100%; }
+@media (max-width: 700px) {
+  .accountProfile { gap: 10px; margin-bottom: 10px; padding: 12px 12px 4px; }
+  .accountMark { width: 38px; height: 38px; align-self: start; }
+  .accountIdentity { gap: 9px; }
+  .accountIdentity h2 { font-size: 1.1rem; margin-bottom: 5px; }
+  .identityActions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); width: 100%; border-top: 1px solid var(--line); gap: 6px; }
+  .accountProfile .identityAction { font-size: .8rem; padding-block: 6px; }
+  .identityActions:has(>button:nth-of-type(3)) { grid-template-columns: minmax(0,1.25fr) minmax(0,.85fr) minmax(0,1fr); }
+  .accountCard, .securityCard :global(.card) { padding: 12px; }
+  .choice { gap: 18px; }
+  .choiceCards { gap: 10px; }
+  .choiceCard { display: grid; grid-template-columns: 24px minmax(0,1fr); gap: 6px 12px; padding: 14px; }
+  .choiceCard > svg { grid-row: 1/4; width: 24px; height: 24px; }
+  .choiceCard p { font-size: .9rem; line-height: 1.4; }
+  .choiceCard span { font-size: .85rem; }
+  .workspaceList article { padding: 11px; }
+  .createForm { gap: 14px; padding: 14px; }
+}
+@media (max-width: 420px) {
+  .identityAction svg { display: none; }
+  .workspaceList article > svg { display: none; }
+}
+@media (max-width: 700px) {
+  .accountPage > :global(.page-header) { display: flex; align-items: center; gap: 8px; }
+  .accountPage > :global(.page-header) > :global(.button) { margin: 0; padding-inline: 6px; white-space: normal; max-width: 48%; font-size: .82rem; }
+  .accountPage > :global(.page-header) > :global(.task-heading) { min-width: 0; overflow-wrap: anywhere; }
+}
+
+.dialog .teamEditor{gap:12px;min-width:0}
+.teamEditor fieldset{margin:0;min-width:0;padding:4px 12px 6px}
+.teamEditor .checkbox{min-height:44px;margin:0}
+.teamEditor .memberActions{grid-column:auto;justify-content:flex-start}
+.teamEditor .memberActions :global(.button){min-height:44px;flex:1 1 8rem}
+
+@media (max-width: 540px) {
+ .dialogActions {gap:8px}
+ .dialogActions > :global(.button) {min-height:44px;max-width:100%;padding-inline:12px;white-space:normal;overflow-wrap:anywhere}
+ .createForm .sectionHeading {gap:8px}
+ .createForm .sectionHeading>:global(.button){padding:0;width:44px}
+ .createForm .cancelLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}

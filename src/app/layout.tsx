@@ -6,6 +6,7 @@ import {loadMessages,type Locale} from '@/lib/i18n/catalogs';
 import type { Metadata } from 'next';
 import './globals.css';
 import {PLATFORM_DESCRIPTION,PUBLIC_SITE_ORIGIN,searchRobots} from '@/lib/seo.js';
+import {NavigationFeedback} from '@/components/navigation-link';
 import {NativeFormFeedback} from '@/components/native-form-feedback';
 import {SiteCopyright} from '@/components/site-copyright';
 
@@ -35,6 +36,7 @@ export const viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
   themeColor: '#0b1d3a'
 };
 
@@ -46,7 +48,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang={locale}>
       <body>
         <LanguageProvider locale={locale} messages={messages}>
-          {children}
+          <NavigationFeedback>{children}</NavigationFeedback>
           <SiteCopyright/>
           <NativeFormFeedback/>
         </LanguageProvider>

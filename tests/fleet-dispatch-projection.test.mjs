@@ -4,6 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import {z} from 'zod';
 import {canManageProviderVehicles,canManageProviderFleet} from '../src/lib/fleet.js';
+import {capacityLocationSource,selectedCapacityLocation} from '../src/lib/capacity-location-selection.js';
 import {fleetRosterFilters} from '../src/lib/fleet-roster.js';
 import {fleetMapRefreshResult,projectFleetMap} from '../src/lib/fleet-map.js';
 import {readOwnerFleetMap} from '../src/lib/fleet-map-server.js';
@@ -24,25 +25,25 @@ const baseCapacity={id:'capacity',vehicle_id:'vehicle',driver_user_id:'driver',s
  photo_storage_path:'private object',capture_lat:9,tracking_device_id:'private tracker',used_by:['private other party']};
 const current=(extra={})=>projectFleetMap({vehicles:[baseVehicle],capacities:[{...baseCapacity,...extra}]})[0];
 
-test('fleet map retains current and earliest upcoming route, preferred area and approximate source without unrelated metadata',()=>{
+test('fleet map retains current and its single upcoming route, preferred area and approximate source without unrelated metadata',()=>{
  const [item]=projectFleetMap({
   vehicles:[{...baseVehicle,driver_location:{lat:9.02,lng:38.75,radius:3,updatedAt:third},
    location_selection:{source:'GPS',selectedAt:second}}],
   capacities:[{...baseCapacity,location_lat:8.95,location_lng:38.72,location_precision_km:20,location_updated_at:first,
    location_area:'Near Addis Ababa',location_source:'TELEMATICS',
-   planned_legs:[{route_id:'later',route_points:stops,reserved:100,starts:'2026-12-09T08:00:00Z'},
-    {route_id:'earlier',route_points:[...stops].reverse(),reserved:25,starts:'2026-12-07T08:00:00Z'}]}],
+   planned_legs:[{route_id:'next',route_points:[...stops].reverse(),reserved:25,starts:'2026-12-07T08:00:00Z'}]}],
   preferredCoverage:[{id:'area',vehicle_id:'vehicle',driver_user_id:'driver',geometry:'RADIUS',area_boundary:area},
    {id:'former-driver-route',vehicle_id:'vehicle',driver_user_id:'previous',geometry:'ROUTE',route_points:stops}]
  });
  assert.equal(item.number,'LG-VEH-0012');
  assert.equal(item.plate,'P-1234');
+ assert.equal(item.locationSource,'GPS');
  assert.deepEqual(item.driver,{id:'driver',name:'Test driver',phone:'+251900000000'});
  assert.deepEqual(item.location,{coordinate:[38.72,8.95],area:'Near Addis Ababa',radiusKm:20,updatedAt:first,source:'GPS',simulated:false});
  assert.equal(item.capacity.currentRoute.id,'current');
  assert.equal(item.capacity.availablePercent,48);
- assert.deepEqual(item.capacity.plannedRoutes.map(route=>[route.route_id,route.reserved]),[['earlier',25]]);
- assert.equal(item.capacity.needsPlanReview,true);
+ assert.deepEqual(item.capacity.plannedRoutes.map(route=>[route.route_id,route.reserved]),[['next',25]]);
+ assert.equal('needsPlanReview' in item.capacity,false);
  assert.deepEqual(item.preferredCoverage.map(route=>[route.id,route.geometry,route.area_boundary.length]),[['area','RADIUS',3]]);
  for(const forbidden of ['private object','private tracker','private other party','private@fixture.invalid','capture_lat','photo coordinate'])
   assert.ok(!JSON.stringify(item).includes(forbidden),forbidden);
@@ -56,12 +57,20 @@ test('fleet map cannot use route stops as a location and checks source selection
   capacities:[{...baseCapacity,location_source:'EXAMPLE',example_location_source:'GPS',location_is_demo:true,
    location_lat:8.95,location_lng:38.72,location_precision_km:20,location_area:'Example area',location_updated_at:first}]
  };
- assert.deepEqual(projectFleetMap(workspace)[0].location,{coordinate:[38.72,8.95],area:'Example area',radiusKm:20,updatedAt:first,source:'GPS',simulated:true});
+ const waiting=projectFleetMap(workspace)[0];
+ assert.equal(waiting.locationSource,'MOBILE');
+ assert.equal(fleetMapRefreshResult(200,{actorId:'owner',items:[waiting]},'owner').items[0].locationSource,'MOBILE');
+ assert.deepEqual(waiting.location,{coordinate:[38.72,8.95],area:'Example area',radiusKm:20,updatedAt:first,source:'GPS',simulated:true});
  workspace.vehicles[0].driver_location.updatedAt=third;
  const position=projectFleetMap(workspace)[0].location;
  assert.deepEqual(position,{coordinate:[38.75,9.02],area:'Addis area',radiusKm:5,updatedAt:third,source:'MOBILE',simulated:false});
  workspace.vehicles[0].location_selection.source=null;
  assert.equal(projectFleetMap(workspace)[0].location,null);
+ assert.equal(projectFleetMap(workspace)[0].locationSource,null);
+ const [newDevice]=projectFleetMap({vehicles:[{...baseVehicle,location_selection:{source:'GPS',deviceId:'private tracker'}}]});
+ assert.equal(newDevice.locationSource,'GPS');
+ assert.equal(newDevice.location,null);
+ assert.equal(JSON.stringify(newDevice).includes('private tracker'),false);
  assert.equal(current({available_percent_reported_at:null}).capacity.availablePercent,null);
  assert.equal(current({available_percent:100}).capacity.availablePercent,null);
 });
@@ -180,7 +189,9 @@ test('mobile fleet API includes Dispatch only for exact owners and keeps ordinar
   const response=await route.GET(new Request('http://localhost:3100/api/mobile/fleet'));
   assert.equal(response.status,200);
   assert.equal(response.headers.get('Cache-Control'),'private, no-store');
-  assert.equal((await response.json()).dispatch.length,dispatchCount);
+  const body=await response.json();
+  assert.equal(body.dispatch.length,dispatchCount);
+  assert.equal('driverId' in body.vehicles[0],false);
  }
  actor=null;
  assert.equal((await route.GET(new Request('http://localhost:3100/api/mobile/fleet'))).status,401);
@@ -204,11 +215,13 @@ test('mobile fleet API includes Dispatch only for exact owners and keeps ordinar
 test('focused mobile fleet pages read only the requested fleet task',async()=>{
  let actor={...independent,provider_operating_model:'SELF_MANAGED_DRIVER'},removed=false;
  const calls=[],truckId='11111111-1111-4111-8111-111111111111',driverId='22222222-2222-4222-8222-222222222222';
- const fleet={vehicles:[{...baseVehicle,id:truckId}],capacities:[{...baseCapacity,vehicle_id:truckId}]};
+ const fleet={vehicles:[{...baseVehicle,id:truckId,assigned_driver:{id:driverId,name:'Driver'},
+  location_selection:{source:'GPS',selectedAt:second},driver_location:{updatedAt:third}}],
+  capacities:[{...baseCapacity,vehicle_id:truckId,driver_user_id:driverId,location_updated_at:first}]};
  const driver={id:driverId,name:'Driver',assigned_vehicle_id:truckId,assigned_vehicles:'Owned Isuzu'};
  class MobileError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
  const route=routeHarness('src/app/api/mobile/fleet/route.ts',{
-  z,MobileError,mobileActor:async()=>actor,mobileFailure:error=>Response.json({error:error.message},{status:error.status??500}),
+  z,MobileError,capacityLocationSource,selectedCapacityLocation,mobileActor:async()=>actor,mobileFailure:error=>Response.json({error:error.message},{status:error.status??500}),
   mobileJson:data=>Response.json(data,{headers:{'Cache-Control':'private, no-store'}}),fleetRosterFilters,
   getProviderCapacityWorkspace:async()=>{calls.push(['workspace']);return fleet;},
   getFleetVehiclePage:async(currentActor,options)=>{assert.equal(currentActor,actor);calls.push(['vehicles',options]);return {items:fleet.vehicles,capacities:fleet.capacities,page:options.page,pageCount:4,total:44,activeTotal:81};},
@@ -224,7 +237,7 @@ test('focused mobile fleet pages read only the requested fleet task',async()=>{
  const page=await read('view=vehicles&truckPage=2&vehicleQuery=Isuzu&publication=LIVE&space=REPORTED');
  assert.deepEqual(calls.splice(0),[['vehicles',{page:2,pageSize:12,filters:{query:'Isuzu',publication:'LIVE',space:'REPORTED'}}],['retired',1,1]]);
  assert.deepEqual({page:page.vehiclePage,pages:page.vehiclePageCount,activeTotal:page.activeTotal,canAdd:page.canAddTruck},{page:2,pages:4,activeTotal:81,canAdd:false});
- assert.equal(page.vehicles[0].capacityStatus,'PARTIAL');assert.equal(page.dispatch,undefined);
+ assert.equal('driverId' in page.vehicles[0],false);assert.equal(page.vehicles[0].capacityStatus,'PARTIAL');assert.equal(page.dispatch,undefined);
  assert.equal(page.hasRetiredVehicles,true);assert.deepEqual(page.retired,[]);
 
  const choices=await read('view=choices&truckPage=3&vehicleQuery=NPR&publication=DRAFT');
@@ -238,14 +251,25 @@ test('focused mobile fleet pages read only the requested fleet task',async()=>{
  removed=true;
  assert.deepEqual((await read(`view=driver&id=${driverId}`)).drivers,[]);
  assert.deepEqual(calls.splice(0),[['driver',driverId]]);
- await read(`view=vehicle&id=${truckId}`);
+ const vehicleDetail=async()=> (await read(`view=vehicle&id=${truckId}`)).vehicles[0];
+ const vehicle=await vehicleDetail();
+ assert.equal(vehicle.driverId,driverId);assert.equal(vehicle.locationSource,'GPS');
+ assert.equal(vehicle.locationUpdatedAt,first,'a newer phone or capacity update cannot refresh GPS');
  assert.deepEqual(calls.splice(0),[['vehicles',{vehicleId:truckId,page:1,pageSize:1,filters:{query:'',publication:'',space:''}}]]);
+ fleet.vehicles[0].location_selection.source='MOBILE';
+ assert.equal((await vehicleDetail()).locationUpdatedAt,third);
+ fleet.vehicles[0].location_selection.source=null;
+ fleet.vehicles[0].assigned_driver=null;
+ const empty=await vehicleDetail();
+ assert.equal(empty.driverId,null);assert.equal(empty.locationSource,null);assert.equal(empty.locationUpdatedAt,null);
+ assert.deepEqual(calls.splice(0).map(([op])=>op),['vehicles','vehicles']);
  const retired=await read('view=archive&retiredPage=2');
  assert.deepEqual(calls.splice(0),[['vehicles',{page:1,pageSize:1,filters:{query:'',publication:'',space:''},optionsOnly:true}],['retired',2,undefined]]);
  assert.equal(retired.retiredPage,2);assert.deepEqual(retired.vehicles,[]);
  await read('view=devices');assert.deepEqual(calls.splice(0),[]);
  await read('view=map');assert.deepEqual(calls.splice(0),[['workspace'],['retired',1,1],['map']]);
  assert.equal((await request('view=vehicle&id=invalid')).status,400);assert.deepEqual(calls.splice(0),[]);
+ for(actor of [employee,broker,delegated])assert.equal((await request(`view=vehicle&id=${truckId}`)).status,403);
  actor=employee;
  for(const view of ['vehicles','map','archive','drivers','driver','vehicle','devices','choices'])assert.equal((await request(`view=${view}`)).status,403);
  assert.deepEqual(calls,[]);

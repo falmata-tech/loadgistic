@@ -8,9 +8,11 @@ import {createTrackingSessionCredentials,trackingSessionCredentialDigests,create
 import {issueTrackingLinkGrant,parseTrackingLinkGrant,trackingBrowserGrantId,TRACKING_LINK_GRANT_COOKIE,TRACKING_LINK_GRANT_MS} from '../src/lib/tracking-sessions/grant.js';
 import {trackingBrowserGrantHeader} from '../src/lib/tracking-sessions/client.ts';
 import {trackingMapLocation} from '../src/lib/tracking-map.js';
+import {trackingLogisticsContact} from '../src/lib/tracking-sessions/logistics-contact.js';
 import {mutationOriginAllowed} from '../src/lib/origin.js';
 import {dateOnly} from '../src/lib/date-calendar.js';
 import {privateFilePayload} from '../src/lib/mobile/file-contract.js';
+import {trackingSessionApiPathAllowed} from '../src/lib/mobile/tracking-session-path.js';
 import {privateDocumentHeaders} from '../src/lib/private-storage.js';
 
 const id='00000000-0000-4000-8000-000000000001',workspace='00000000-0000-4000-8000-000000000002',actor='00000000-0000-4000-8000-000000000003',other='00000000-0000-4000-8000-000000000004';
@@ -25,7 +27,7 @@ function compile(path,ports){
 const contracts=compile('src/lib/tracking-sessions/contracts.ts',{z,dateOnly});
 const requestSchemas=compile('src/lib/tracking-sessions/requests.ts',{z,id:contracts.trackingSessionId,...contracts});
 const {trackingSessionService,TrackingSessionError}=compile('src/lib/tracking-sessions/supabase.ts',{
- z,...contracts,...requestSchemas,trackingMapLocation,createSupabaseAdminClient(){throw Error('Tests require an injected RPC port');}
+ z,...contracts,...requestSchemas,trackingMapLocation,trackingLogisticsContact,createSupabaseAdminClient(){throw Error('Tests require an injected RPC port');}
 });
 const body=compile('src/lib/business-workspaces/http.ts',{});
 const route=[{placeRef:'one',label:'Origin',coordinate:[38,9]},{placeRef:'two',label:'Via',coordinate:[39,10]},{placeRef:'three',label:'Destination',coordinate:[40,11]}];
@@ -90,11 +92,14 @@ test('Tracking issue port sends only keyed digests, authenticated actor and boun
  assert.equal(calls[0].name,'issue_tracking_session_link');assert.equal(calls[0].args.actor_user_id,actor);assert.equal(calls[0].args.target_session_id,id);
  assert.equal(calls[0].args.link_digest,credentials.linkDigest);assert.equal(calls[0].args.code_digest,credentials.codeDigest);
  assert.deepEqual(calls[0].args.command,{expiresInDays:7,allowLocation:false});
+ await service.issue(actor,id,credentials,{workspaceId:workspace,expiresInDays:1,allowLocation:false});
+ assert.deepEqual(calls[1].args.command,{workspaceId:workspace,expiresInDays:1,allowLocation:false});
  assert.equal(JSON.stringify(calls).includes(credentials.linkToken),false);assert.equal(JSON.stringify(calls).includes(credentials.code),false);
 });
 
 test('guest port strips manager/proof capability fields and revalidates exact session, expiry and location authority',async()=>{
  let raw={...rawGuest(),state:'CONNECTED',shipmentId:other,shipment:shipment()},calls=0;
+ raw.directLinkRequirements=['VEHICLE_AUTHORITY'];
  raw.shipment.events[0].proof_capture_verification='CAMERA_ONLY';
  const service=trackingSessionService({rpc:async()=>{calls++;return{data:raw,error:null};}});
  const shared=await service.guest(credentials,id);
@@ -105,6 +110,45 @@ test('guest port strips manager/proof capability fields and revalidates exact se
  raw={...raw,id:actor};await assert.rejects(service.guest(credentials,id),/TRACKING_ACCESS_DENIED/);raw={...raw,id};
  await assert.rejects(service.guest(credentials,other),/TRACKING_ACCESS_DENIED/);
  raw={...raw,expiresAt:new Date(Date.now()-1).toISOString()};await assert.rejects(service.guest(credentials,id),/TRACKING_ACCESS_DENIED/);assert.equal(calls,5);
+});
+
+test('only the negotiated transporter manager view receives direct link requirements and controls',async()=>{
+ const raw={...rawManager(),state:'CONNECTED',workspaceId:null,shipmentId:other,shipment:shipment(),directLinkRequirements:[],
+  links:[{id:actor,createdAt:'2026-12-23',expiresAt:'2026-12-30',revokedAt:null,allowLocation:false}]};
+ const h=httpRuntime(),service=trackingSessionService({rpc:async()=>({data:raw,error:null})});
+ h.state.actor=actor;
+ h.service.detail=service.detail;
+ const path='/api/tracking/sessions/'+id,query='?view=manager&directLinks=1';
+ const read=async suffix=>{
+  const response=await h.run(new Request('https://loadgistic.example'+path+suffix),'DETAIL',{sessionId:id});
+  assert.equal(response.status,200);
+  return (await response.json()).data;
+ };
+ for(const suffix of ['?view=manager','?directLinks=1']){
+  const prior=await read(suffix);
+  assert.equal(Object.hasOwn(prior.capabilities,'directLinkRequirements'),false);
+  assert.equal(prior.capabilities.canIssueLink||prior.capabilities.canRevokeLink,false);
+  assert.deepEqual(prior.links,[]);
+ }
+ const authorized=await read(query);
+ assert.deepEqual(authorized.capabilities.directLinkRequirements,[]);
+ assert.equal(authorized.capabilities.canIssueLink,true);
+ assert.deepEqual(authorized.links,raw.links);
+ raw.directLinkRequirements=['NATIONAL_ID','BUSINESS_LICENSE','BUSINESS_ADDRESS','VEHICLE_AUTHORITY','FLEET_MINIMUM'];
+ await assert.rejects(service.detail(actor,id,false,false,false,true),/TRACKING_UNAVAILABLE/);
+ raw.capabilities.canIssueLink=false;
+ const pending=await read(query);
+ assert.deepEqual(pending.capabilities.directLinkRequirements,raw.directLinkRequirements);
+ assert.equal(pending.capabilities.canRevokeLink,true);
+ raw.directLinkRequirements=['BAD_FIELD'];
+ await assert.rejects(service.detail(actor,id,false,false,false,true),/TRACKING_UNAVAILABLE/);
+ raw.directLinkRequirements=null;
+ raw.workspaceId=workspace;raw.capabilities.canIssueLink=true;
+ assert.deepEqual((await read(query)).capabilities,raw.capabilities);
+ assert.equal(trackingSessionApiPathAllowed(path+query,'GET'),true);
+ for(const suffix of ['?directLinks=1','?view=manager&directLinks=2',query+'&directLinks=1'])
+  assert.equal(trackingSessionApiPathAllowed(path+suffix,'GET'),false);
+ assert.equal(trackingSessionApiPathAllowed(path+query,'POST'),false);
 });
 
 test('only opted-in Tracking managers with proof access see camera provenance for saved proofs',async()=>{
@@ -139,6 +183,69 @@ test('manager ports reject changed session/workspace identity in the RPC respons
  await assert.rejects(service.detail(actor,id),/TRACKING_UNAVAILABLE/);
  const wrongList=trackingSessionService({rpc:async()=>({data:{workspaceId:other,total:1,page:1,pageCount:1,sessions:[rawManager()]},error:null})});
  await assert.rejects(wrongList.list(actor,workspace),/TRACKING_UNAVAILABLE/);
+});
+
+test('Tracking reads respect the team selected by the web or mobile manager',async()=>{
+ const h=httpRuntime();h.state.actor=actor;
+ const path='/api/tracking/sessions/'+id+'?view=manager&terms=1&proofCapture=1&activity=1';
+ const read=suffix=>h.run(new Request('https://loadgistic.example'+path+suffix),'DETAIL',{sessionId:id});
+ assert.equal(trackingSessionApiPathAllowed(path+'&workspaceId='+workspace,'GET'),true);
+ assert.equal((await read('&workspaceId='+workspace)).status,200);
+ assert.equal((await read('')).status,200);
+ const stale=await read('&workspaceId='+other);
+ assert.equal(stale.status,404);
+ assert.equal((await stale.json()).data,undefined);
+ h.service.detail=async()=>({...rawManager(),workspaceId:null});
+ assert.equal((await read('&workspaceId='+workspace)).status,404);
+ assert.equal((await read('')).status,200);
+});
+
+test('ambiguous team scopes fail before loading Tracking records',async()=>{
+ const h=httpRuntime();h.state.actor=actor;
+ h.service.list=async()=>{h.calls.push(['list']);return {sessions:[]};};
+ for(const operation of ['LIST','DETAIL']){
+  const path='/api/tracking/sessions'+(operation==='DETAIL'?'/'+id+'?view=manager&':'?');
+  for(const scope of ['workspaceId=', 'workspaceId=unknown','workspaceId='+workspace+'&workspaceId='+other]){
+   assert.equal(trackingSessionApiPathAllowed(path+scope,'GET'),false);
+   const response=await h.run(new Request('https://loadgistic.example'+path+scope),operation,operation==='DETAIL'?{sessionId:id}:{});
+   assert.equal(response.status,400);
+  }
+ }
+ assert.equal(h.calls.some(([name])=>name==='detail'||name==='list'),false);
+});
+
+test('link creation keeps the native workspace query and refuses conflicting team selections',async()=>{
+ const h=httpRuntime();h.state.actor=actor;
+ const commands=[];
+ h.service.issue=async(_actor,_session,_credentials,command)=>{
+  commands.push(command);
+  return {id:other,expiresAt:new Date(Date.now()+600000).toISOString(),allowLocation:false};
+ };
+ const path='/api/tracking/sessions/'+id+'/links?workspaceId='+workspace;
+ assert.equal(trackingSessionApiPathAllowed(path,'POST'),true);
+ const issue=scope=>h.run(new Request('https://loadgistic.example'+path,{
+  method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...scope,allowLocation:false})
+ }),'ISSUE',{sessionId:id});
+ assert.equal((await issue({workspaceId:other})).status,400);
+ assert.equal((await issue({})).status,201);
+ assert.deepEqual(commands,[{workspaceId:workspace,expiresInDays:7,allowLocation:false}]);
+});
+
+test('a staff recipient resolves to the team owner without returning private data to the sender',async()=>{
+ const email='team-member@example.invalid',ownerEmail='owner@example.invalid',calls=[];
+ let contact={workspaceId:workspace,ownerId:other,ownerEmail};
+ const service=trackingSessionService({rpc:async(name,args)=>{
+  calls.push([name,args]);return{data:name==='resolve_tracking_logistics_partner'?contact:true,error:null};
+ }});
+ assert.equal(await service.attachPartner(actor,id,email),true);
+ assert.deepEqual(calls,[
+  ['resolve_tracking_logistics_partner',{actor_user_id:actor,contact_email:email}],
+  ['attach_tracking_partner',{actor_user_id:actor,target_shipment_id:id,contact_email:email,
+   recipient_workspace_id:workspace,partner_email:ownerEmail,recipient_digest:providerTrackingRecipientDigest(ownerEmail)}]
+ ]);
+ contact=null;
+ await assert.rejects(service.attachPartner(actor,id,email),/TRACKING_UNAVAILABLE/);
+ assert.equal(calls.length,3);
 });
 
 test('the captured owner can list a connected personal shipment also shared with a workspace',async()=>{
@@ -336,6 +443,52 @@ test('every grant read revalidates revocation and cannot switch to another sessi
  h.state.revoked=true;assert.equal((await read(id)).status,401);assert.equal(h.calls.filter(call=>call[0]==='guest').length,before+1);
 });
 
+test('customer access has an exact single-record native boundary and authenticated server scope',async()=>{
+ const h=httpRuntime(),path='/api/tracking/customer-access',url='https://loadgistic.example'+path;
+ const get=(query,headers)=>h.run(new Request(url+query,{headers}),'CUSTOMER_ACCESS');
+ const post=(input,headers={},query='')=>h.run(new Request(url+query,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(input)}),'CUSTOMER_ACCESS');
+ h.service.customerAccess=async(...args)=>{h.calls.push(['customerAccess',...args]);return {canEnd:!args[2],ended:args[2]};};
+ assert.equal((await get('?sessionId='+id)).status,401);
+ assert.equal((await post({shipmentId:other})).status,401);
+ h.state.actor=actor;
+ for(const query of ['','?sessionId='+id+'&shipmentId='+other,'?shipmentId='+other+'&shipmentId='+other,'?sessionId=invalid','?actorId='+actor]){
+  assert.equal((await get(query)).status,400);
+  assert.equal(trackingSessionApiPathAllowed(path+query,'GET'),false);
+ }
+ for(const body of [{},{sessionId:id,shipmentId:other},{sessionId:id,actorId:actor},{shipmentId:other,endAccess:false}]){
+  assert.equal((await post(body)).status,400);
+ }
+ assert.equal((await post({sessionId:id},{},'?sessionId='+id)).status,400);
+ assert.equal((await get('?sessionId='+id,{'x-loadgistic-tracking-grant':'not-an-actor'})).status,403);
+ assert.equal((await post({shipmentId:other},{[trackingBrowserGrantHeader]:'not-an-actor'})).status,403);
+ assert.equal((await post({shipmentId:other},{origin:'https://cross-site.example'})).status,403);
+ assert.equal(h.calls.some(([action])=>action==='customerAccess'),false);
+ assert.equal(trackingSessionApiPathAllowed(path,'POST'),true);
+ for(const scope of [{sessionId:id},{shipmentId:other}]){
+  const query='?'+new URLSearchParams(scope);
+  assert.equal(trackingSessionApiPathAllowed(path+query,'GET'),true);
+  assert.equal(trackingSessionApiPathAllowed(path+query,'POST'),false);
+  const response=await get(query);
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(await response.json(),{ok:true,data:{canEnd:true,ended:false}});
+  assert.deepEqual(h.calls.at(-1),['customerAccess',actor,scope,false]);
+  assert.deepEqual(await (await post(scope)).json(),{ok:true,data:{canEnd:false,ended:true}});
+  assert.deepEqual(h.calls.at(-1),['customerAccess',actor,scope,true]);
+ }
+});
+
+test('customer access RPC rejects caller authority, ambiguous records and false successful cutoffs',async()=>{
+ let data={canEnd:false,ended:true};
+ const calls=[],service=trackingSessionService({rpc:async(name,args)=>{calls.push({name,args});return {data,error:null};}});
+ await assert.rejects(service.customerAccess(actor,{sessionId:id,shipmentId:other},true),/INVALID_TRACKING_INPUT/);
+ assert.equal(calls.length,0);
+ assert.deepEqual(await service.customerAccess(actor,{shipmentId:other},true),data);
+ assert.deepEqual(calls[0],{name:'tracking_customer_access',args:{actor_user_id:actor,target_session_id:null,target_shipment_id:other,end_access:true}});
+ for(data of [{canEnd:true,ended:true},{canEnd:false,ended:false},{canEnd:false,ended:true,identity:actor}]){
+  await assert.rejects(service.customerAccess(actor,{sessionId:id},true),/TRACKING_UNAVAILABLE/);
+ }
+});
+
 test('activity reads and deliberate writes require the current authenticated record scope',async()=>{
  const h=httpRuntime(),url='https://loadgistic.example/api/tracking/activity',openId=randomUUID();
  const get=query=>h.run(new Request(url+query),'ACTIVITY');
@@ -513,7 +666,7 @@ test('HTTP negotiates private terms only after account authentication; stale acc
  assert.equal((await h.run(post(body),'REQUEST')).status,200);
  assert.deepEqual(h.calls.at(-1),['request',actor,body,true]);
  assert.equal((await h.run(new Request('https://loadgistic.example/api/tracking/sessions/'+id+'?terms=1'),'DETAIL',{sessionId:id})).status,200);
- assert.deepEqual(h.calls.at(-1),['detail',actor,id,true,false,false]);
+ assert.deepEqual(h.calls.at(-1),['detail',actor,id,true,false,false,false]);
  for(const code of ['TRACKING_TERMS_ACCEPTANCE_REQUIRED','TRACKING_GPS_REQUIRED','VEHICLE_TRACKING_REVIEW_HOLD']){
   h.service.request=async()=>{throw new TrackingSessionError(code);};
   const res=await h.run(post(body),'REQUEST');assert.equal(res.status,409);const denial=(await res.json()).error;assert.equal(denial.code,code);

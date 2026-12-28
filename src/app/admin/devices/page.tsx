@@ -1,5 +1,6 @@
 export const metadata={"title":"Location devices","description":"Review managed location sources and supported tracker connections.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
+import {WorkspaceFilterForm} from '@/components/workspace-filter-form';
 import {DisplayDate} from '@/components/display-date';
 import styles from '@/app/admin/admin-presentation.module.css';
 import Link from 'next/link';
@@ -8,7 +9,6 @@ import {requireUser} from '@/lib/auth';
 import {PageHeader} from '@/components/page-header';
 import {Text,Localized} from '@/components/localization';
 import {AdminDeviceProvision} from '@/components/admin-device-provision';
-import {DisclosureSummary} from '@/components/disclosure-summary';
 import {Pagination} from '@/components/pagination';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {getAdminDemoFixtureChoices,getAdminProviderDevices,searchAdminTransportProviders} from '@/lib/telematics.js';
@@ -41,20 +41,17 @@ export default async function AdminDevices({searchParams}:{searchParams:Promise<
  return <div className="page">
   <PageHeader icon={Satellite} title={<Text message="Fleet GPS devices"/>}
    action={<Link href={returnTo} className="button secondary small"><ArrowLeft size={16} aria-hidden="true"/><Text message={selected?'Transporters':'Vehicles'}/></Link>}/>
-  {!selected?<form method="get" className="board-filter-bar"><label><Text message="Find a transporter"/><input name="q" maxLength={80} defaultValue={searchTerm}/></label><button className="button secondary"><Text message="Search"/></button></form>:null}
-  {selected?<Localized as="section" copy={['aria-label']} className="stack" aria-label="GPS devices"><h2 style={{fontSize:'1.2rem',lineHeight:1.3,margin:0}}>{selected.owner.name}</h2>
-   <WorkspaceTaskDialog title="Add GPS device" triggerLabel="Add GPS device" triggerClassName="button" icon={<Plus aria-hidden="true"/>}><AdminDeviceProvision owners={selectedOwner?[selectedOwner]:[]} selectedOwnerId={selected.owner.id} gatewayId={process.env.TELEMATICS_DEFAULT_GATEWAY_ID===process.env.TELEMATICS_DEMO_GATEWAY_ID?'':process.env.TELEMATICS_DEFAULT_GATEWAY_ID||''} demoGatewayId={process.env.TELEMATICS_DEMO_GATEWAY_ID||''} demoFixtures={demoFixtures} syntheticOnlyLocal={process.env.TELEMATICS_LOCAL_SYNTHETIC_ONLY==='true'} query={searchTerm} providerPage={providerPage}/></WorkspaceTaskDialog>
+  {!selected?<WorkspaceFilterForm key={searchTerm} action="/admin/devices" className="board-filter-bar"><label><Text message="Find a transporter"/><input name="q" maxLength={80} defaultValue={searchTerm}/></label><button className="button secondary"><Text message="Search"/></button></WorkspaceFilterForm>:null}
+  {selected?<Localized as="section" copy={['aria-label']} className="stack" aria-label="GPS devices"><header className={styles.deviceHeading}><h2>{selected.owner.name}</h2>
+   <WorkspaceTaskDialog title="Add GPS device" triggerLabel="Add GPS device" triggerClassName="button" icon={<Plus aria-hidden="true"/>}><AdminDeviceProvision owners={selectedOwner?[selectedOwner]:[]} selectedOwnerId={selected.owner.id} gatewayId={process.env.TELEMATICS_DEFAULT_GATEWAY_ID===process.env.TELEMATICS_DEMO_GATEWAY_ID?'':process.env.TELEMATICS_DEFAULT_GATEWAY_ID||''} demoGatewayId={process.env.TELEMATICS_DEMO_GATEWAY_ID||''} demoFixtures={demoFixtures} syntheticOnlyLocal={process.env.TELEMATICS_LOCAL_SYNTHETIC_ONLY==='true'} query={searchTerm} providerPage={providerPage}/></WorkspaceTaskDialog></header>
    {selected.items.length?<div className="form-grid">{selected.items.map(device=>{
     const label=gpsDeviceDisplayLabel(device);
-    return <details className="card" key={device.id}>
-     <DisclosureSummary className={styles.deviceDisclosure}>
-      <span>
-       <strong>{label}</strong>{device.synthetic&&!label.toLowerCase().includes('demo')?<span className="meta"> · <Text message="Example GPS device"/></span>:null}
-       <span className={`meta ${styles.deviceAssignment}`}>{device.assignedVehicleLabel?<><Text message="Assigned vehicle"/>: {device.assignedVehicleLabel}</>:<Text message="Not assigned to a vehicle"/>}</span>
-      </span>
-     </DisclosureSummary>
-     <p className="meta">{device.last_seen_at?<><Text message="Last report"/>: <time dateTime={device.last_seen_at}><DisplayDate value={device.last_seen_at} time/></time></>:<Text message="No GPS report yet."/>}</p>
-    </details>;
+    return <article className={styles.deviceRow} key={device.id}>
+     <h3><Satellite size={17} aria-hidden="true"/><span>{label}</span></h3>
+     {device.synthetic&&!label.toLowerCase().includes('demo')?<small><Text message="Example GPS device"/></small>:null}
+     <p>{device.assignedVehicleLabel?<><Text message="Assigned vehicle"/> · {device.assignedVehicleLabel}</>:<Text message="Not assigned to a vehicle"/>}</p>
+     <p className="meta">{device.last_seen_at?<><Text message="Last report"/> · <time dateTime={device.last_seen_at}><DisplayDate value={device.last_seen_at} time/></time></>:<Text message="No GPS report yet."/>}</p>
+    </article>;
    })}</div>:<p><Text message="No GPS devices linked yet."/></p>}
    {selected.pageCount>1?<Localized as="nav" copy={['aria-label']} aria-label="Device pages"><span>{selected.page} / {selected.pageCount}</span>{selected.page>1?<Link className="button secondary small" href={ownerPath(selected.owner.id,selectedKind!,selected.page-1)}><Text message="Previous"/></Link>:null}{selected.page<selected.pageCount?<Link className="button secondary small" href={ownerPath(selected.owner.id,selectedKind!,selected.page+1)}><Text message="Next"/></Link>:null}</Localized>:null}</Localized>:null}
   {!selected&&!data?<p className="meta"><Text message="Search by name to manage GPS devices."/></p>:null}

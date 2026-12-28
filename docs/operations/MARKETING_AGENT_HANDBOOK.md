@@ -1,12 +1,110 @@
 # Loadgistic handoff for the dedicated marketing agent
 
+## December 27 local preview · from assignment to delivery
+
+Start on Home with a driver who has an active shipment. The vehicle marker
+shows how much room the driver reported. The nearby shipment reference
+opens Tracking. Show the current stage, then the next step, and return to
+Home. With several shipments, tap **Active shipments** and choose a load by
+route and reference. A report of a problem keeps the shipment in this list.
+
+Use a driver who is authorized for Tracking. For a status-only shipment,
+show progress without promising a live location. A space estimate belongs
+to the vehicle. It does not prove which shipment is aboard. Use local
+fixtures for capture and keep customer names, evidence and share links out
+of the recording. Confirm the deployed version before advertising this change.
+
+## December 25 local preview
+
+On the desktop map, pause over a vehicle before selecting it. Discovery
+can show a preferred route in both directions. In Dispatch and Manage Fleet,
+show the reported space and current journey together. The phone or GPS
+timestamp can differ from the space report. Respect a request to confirm
+availability. On a phone, tap the marker to open the compact summary.
+When showing vehicle sharing, keep the partner name and the access status
+beside each vehicle in frame. Only an authorized owner can change access.
+
+## December 24 local preview
+
+For a signed-in logistics team, open **Manage partners**, select a connected
+transporter, then open **Shared vehicles**. Show the partner filter, the driver
+and the space available on a vehicle. The transporter profile shows the
+relationship. The vehicle profile shows the private signals. Return to the
+selected vehicle before opening Tracking. On the fleet side, start at the
+partner, choose **Share vehicles** and check both names before confirming.
+Never grant access for a recording.
+
+On the signed-out **Logistics Teams** preview, use **Discover Transporters**
+to introduce a new partner, **Manage partners** to inspect existing partners
+and **Dispatch Vehicles** to compare what they share. On small screens these
+tabs use shorter names. The same managed vehicles power the last two views.
+The connected state illustrates the preview network only. Signing in opens
+the member’s own workspace. Keep example badges in frame.
+
+## December 23 local preview
+
+Start with the map. In **Discover Transporters**, show a pin, or open
+**Results** on a phone to look up a transporter. Close the desktop search
+panel to show the wider map. **Discover logistics providers** is a directory where
+transporters can find partners by name or @username. Signed-in members see
+active business identities automatically. Owners choose whether to publish
+their office city, services and business phone. Hiding those details leaves
+the name and @username visible. A team must pass verification to connect.
+Only show contact actions for a business that has chosen to publish its number.
+
+In **Dispatch Vehicles**, open **Search** before typing. Compare the
+vehicles in the current map results, pick one and return to the list.
+Typing a name switches to transporter search. Clear it to compare vehicles
+again. A planned-route search shows the matching upcoming estimate in
+the list. Map pins continue to describe current space. Never describe an
+advance estimate as cargo already loaded.
+
+Hover briefly to show available space and the current trip. On touch screens,
+select the vehicle instead. Select **Planned route** to isolate the single
+upcoming trip and its details. Return to the overview before comparing the
+current trip. Current is solid cobalt. Planned has long deep blue dashes.
+Preferred routes have thicker slate dashes. Select **Current Location**
+to see the approximate area up close. Zooming changes its size on screen
+and preserves the reported radius. Numbers at stops indicate travel order.
+
+In **Manage Fleet**, select a vehicle to see its driver, location source
+and controls. On a phone, open **Capacity signals** to compare the location,
+current route, planned route and preferred coverage. Choose a signal for
+detail and return to the same selection. Close the vehicle card to restore
+the full map. Open **Map key** separately when explaining symbols. A fleet manager can also use the list to find a vehicle that
+has no usable position. Never imply an unreported position is a live fix.
+Record single-vehicle reporting separately from the fleet walkthrough.
+
+## December 22 local preview
+
+Check the deployed build before making production claims. Guest browsing uses managed examples for both audiences, including photos and direct profile links. Use **Logistics Teams → Discover Transporters → View profile** for the story and vehicles. A sign-in prompt protects real profiles. Signing in from a demo never sends a connection request or preselects the demo as a partner. For a complete rehearsal, use two authorized example workspaces. A real workspace cannot connect to an example.
+
+When recording a tab change, keep the navigation in frame. The destination shows placeholders while its content opens. Wait for the new map or results before selecting a record. The previous list may remain visible briefly while a search runs.
+
+On desktop the introduction stays the same across the six main views. On phones keep the compact introduction and active tab in frame. Show how transporters manage fleets and share space, then how logistics teams use that information to assign and track shipments. Show **Sign in** and **Sign up** together in the top bar. **Sign up** preselects the audience the visitor is exploring. On a narrow phone the language control can appear as an icon. Avoid recording verification codes. Resume recording on the verified setup screen, where guest actions disappear. Show **Transporters → Manage Fleet** for the map, and use the account selector to show a Solo Owner Operator reporting space on one vehicle. Open **Transporters → Manage partners** to compare which vehicles each partner sees. Check the same access from the vehicle. A connected team can have zero shared vehicles. In an authorized fleet account, choose a vehicle on the map and select **Who can see it?** On a phone, open **Capacity signals** first. **Back to map** restores the selected vehicle and filters.
+
+For the transporter search story, choose **Transporters → Discover logistics providers** and try **freight brokerage**, **freight forwarders** and **3PL**. Open a profile, check its service area and return to the same results. The local directory includes Abay Grain Freight Brokerage, Biftu Freight Forwarders and Tana Third-Party Logistics. These are fictional businesses. Keep their badges visible. Do not use old programme, sponsor or broadcast screens in new material.
+
+For a fleet walkthrough, pick the Isuzu FSR on the map or in the vehicle list.
+Open **Manage vehicle** to see Selam Bekele and Fleet GPS 01. Open the driver,
+check who can update capacity, then go back to that vehicle. Switch to the
+Hino 500 to show Abdi Yusuf reporting by phone. Edits require sign-in.
+Use **Capacity signals → Vehicle sharing** to show who sees an individual
+vehicle. Use **Manage partners** for connections. In **Vehicle sharing**,
+one vehicle opens directly. When there are several, choose a vehicle before
+showing its access list. Signed-in fleet managers also
+have separate inventories for drivers and GPS devices awaiting assignment.
+A fresh capacity estimate says nothing about the age of the location.
+Keep the location warning visible when a report is out of date.
+
+Show Tracking from the logistics or transporter workspace. A customer can follow an authorized shipment from a private link with the separate code. Keep that link and code out of recordings.
+
 Local December 13 full-copy extension is under review; it is not live or in the
 installed Android release. Use **@username**, **Current route**, **Planned route**
 and **Manage partners** consistently. Future space is a transporter's estimate,
 not a confirmed booking or loaded cargo. **Email verified** confirms email only.
 **Submit document** sends evidence for review; it does not approve it. **On Duty**
-does not mean a vehicle has free space. Discovery exposes basic public profiles
-and preferred coverage; operational capacity and reported locations are private.
+does not mean a vehicle has free space. Visitors can explore example profiles and preferred coverage. Members can find real profiles. Shared capacity and reported locations stay private.
 Consult the [full review](FULL_EXPERIENCE_AUDIT_20261213.md) before recording the
 changed screens. Existing public positioning and release evidence remain below.
 
@@ -36,15 +134,12 @@ with its saved feedback after leaving a selected vehicle. During inspection,
 show the vehicle's own location and route controls. Verified transporter setup
 keeps the focused setup form without a redundant guest Sign in action.
 
-Local December 12 addition: the About/signup narrative and reviewed coordination
-art are prepared on the clarity branch, **not released**. About now explains
-partner discovery, private dispatch, fleet/driver coordination and agreed
-Tracking through the Logistics providers and Transporters tabs. The benefits, privacy notes and setup
-requirements come from `src/lib/platform-copy.js`. Use
-[the local review](ABOUT_SIGNUP_REVIEW_20261212.md) to distinguish previews from
-live screenshots. Marketing art must pass the full-image and rendered-crop
-review in AGENTS.md; show actual app captures for Loadgistic interfaces, never
-invented UI, fake verification badges or unsupported performance claims.
+About now shows both audiences on one page. Each guest link opens signup
+with the right audience selected. Members see the same summaries without
+signup prompts. For an actual connection, show **Manage partners → Find
+logistics teams** as a transporter account owner. Company drivers can browse.
+A **Published** label describes listing visibility. Check the timestamp on
+the location before describing its freshness.
 
 Baseline reconciled December 12, 2026. The December 11 closeout records main/live `5cd7025e` (Netlify deploy `6b1b9e5b7976673aee4d6cb9`, ready and locked) and schema 345. Android 1.4.2/code 18 is available on Internal; a refreshed Play Console check on December 12 also confirms it is available to selected Closed Alpha testers. The release retains Ethiopia and the United States and the existing tester list. Check [release progress](../PROGRESS.md) and the actual installed version before filming. Capacity and marketplace data simulators are stopped; existing examples remain illustrative, and phone/GPS simulation is separate. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
 
@@ -54,7 +149,17 @@ In that local clarity candidate, **En route** names the same shipment stage on w
 
 **For the marketing agent.** Read this guide for product, access and capture context. The owner’s campaign brief supplies the actual assignment, desired deliverables and distribution. Learn the audience’s work in the app before writing a script. Use the walkthroughs to reproduce the relevant scene in the correct role, then show the owner what the scene can support.
 
-## Current Google Play media — December 10
+## Signed-in Google Play capture plan — December 20
+
+Use a controlled account to show transporter discovery, dispatch, fleet
+management, reporting from the vehicle and shipment progress. Leave the
+record badges intact. Check the [English listing draft](../../resources/marketing/google-play/drafts/next-release/listing-en-US.copy.json)
+against the release that testers actually receive. The local review under
+`.local/play-20261220/previews/index.html` shows five development captures.
+Recapture on the matching Play-installed build before submission. Use original
+portraits and check consent, clipping, translated labels and location privacy.
+
+## Previous Google Play media — December 10
 
 The [listing manifest](../../resources/marketing/google-play/listing-en-US.json)
 is the source for the submitted discovery, fleet-management, private-capacity
@@ -102,7 +207,7 @@ battery life or OEM behavior. The example-only marketing staff role stays deferr
 
 **Plan freight with your transporters. Keep your customers informed.**
 
-Loadgistic helps logistics providers find transporters, compare the space
+Loadgistic helps logistics teams find transporters, compare the space
 partners share privately and follow agreed shipments. For self-managed drivers,
 owner-operators and fleet operators, it gives them a place to show where they
 work and share updates with the businesses they choose. Lead with the audience’s
@@ -112,14 +217,14 @@ work or finding the right vehicle in their fleet.
 
 | Audience | Their work | A concrete outcome to show |
 | --- | --- | --- |
-| Logistics provider | Arrange freight for clients as a broker, forwarder or third-party logistics team. | Find a partner’s vehicle with reported space, agree on the work, and share shipment progress with a client. |
+| Logistics team | Arrange freight for clients as a broker, forwarder or third-party logistics team. | Find a partner’s vehicle with reported space, agree on the work, and share shipment progress with a client. |
 | Multi Fleet Operator | Manage vehicles, assign drivers, and set who can see what. | Assign one driver to a vehicle, confirm readiness, share that vehicle with a partner, and review shipment progress. |
 | Self-Managed Driver | Run a vehicle they have permission to use and manage their own work. | Show the preferred area or route, then share space for a current trip with a selected partner. |
-| Single Owner Operator | Run a vehicle they own or are financing. | Show their vehicle and service area, share trip updates and follow delivery with the shipment owner. |
+| Solo Owner Operator | Run a vehicle they own or are financing. | Show their vehicle and service area, share trip updates and follow delivery with the shipment owner. |
 | Employed fleet driver | Drive the vehicle the fleet assigned and update the work they are allowed to handle. | Open the assigned vehicle, share the selected location source, and record loading or unloading for the assigned shipment. |
 | Recipient or customer | Follow one shipment the owner shared. | Verify access and see permitted progress without seeing the dispatch network. |
 
-Private collaboration is the story. Use **Transport Network**, **Discover Transporters**, **Dispatch Vehicles**, **Tracking**, and **Vehicle capacity profile** where the app uses them. Speak to **Logistics providers** and **Transporters**. Name the equipment accurately, such as a cargo van, pickup or **Medium Box Truck**. Use **vehicle** for controls and records shared by all configurations. Use two separate Logistics provider workspaces when showing private access differences. Keep campaign stories region-neutral unless the brief calls for a local campaign. City names from the actual map can remain in a real demo. Use full weekday and month on date overlays, a 12-hour clock with clear AM or PM, and the displayed time zone when relevant. Review English, Afaan Oromo, Amharic, and Somali in the actual layout.
+Private collaboration is the story. Use **Transport Network**, **Discover Transporters**, **Dispatch Vehicles**, **Tracking**, and **Vehicle capacity profile** where the app uses them. Speak to **Logistics Teams** and **Transporters**. Name the equipment accurately, such as a cargo van, pickup or **Medium Box Truck**. Use **vehicle** for controls and records shared by all configurations. Use two separate Logistics team workspaces when showing private access differences. Keep campaign stories region-neutral unless the brief calls for a local campaign. City names from the actual map can remain in a real demo. Use full weekday and month on date overlays, a 12-hour clock with clear AM or PM, and the displayed time zone when relevant. Review English, Afaan Oromo, Amharic, and Somali in the actual layout.
 
 Loadgistic provides discovery, permissioned capacity information, and tracking. Space is the transporter’s estimate, not a fit or booking guarantee. Tracking follows an agreement. Public capacity is an example preview. The live product does not run a public load board, match or sell loads automatically, collect freight payment, hold escrow, handle claims or insure shipments. Verify rollout evidence before advertising native push, background phone tracking, physical trackers or any connected external service. A document badge covers that specific current reviewed evidence.
 
@@ -127,7 +232,7 @@ Loadgistic provides discovery, permissioned capacity information, and tracking. 
 
 | Surface | Entry | Use it for |
 | --- | --- | --- |
-| Public production | [Loadgistic](https://loadgistic.com/) | Current public copy, opted-in directory, public transporter profiles, signed-out example network, About and Featured. Use anonymous browsing for general capture. |
+| Public production | [Loadgistic](https://loadgistic.com/) | Check the deployed version before recording. Use only managed examples for directory, profile and dispatch footage. Use anonymous browsing for general capture. |
 | Local web | [Port 3100](http://127.0.0.1:3100/) | Full editable role journeys, desktop and phone-width web, synthetic Admin and Staff. |
 | Local Expo browser preview | [Port 8084](http://localhost:8084/) | Mobile UI navigation, shape, localization and scripted scenes. Uses the same local API. |
 | Installed Android | Task-owned emulator or authorized test phone | Actual native gestures, app links, permissions, notifications, photo and source switching. Close the emulator you started after the checks and capture. |
@@ -140,33 +245,29 @@ Before editing records, confirm the actual web API target, schema and fixture in
 
 ### Local role roster and login
 
-In the published pilot source, Discover lets visitors hide or show example profiles
-on their current device. When signed in, the same control updates **Hide example
-accounts** in Account and carries the choice across Discover, Dispatch, Featured,
-and partner lists. Leave examples visible when rehearsing a populated fixture.
-Active Tracking and existing connections keep their saved state. Confirm the
-control in the actual capture target before recording it.
+Visitors see managed records in both directories, profiles and
+dispatch. A small badge identifies each managed record. Signed-in members can
+turn off **Show example listings** in Account. Leave it on when using a
+populated fixture. Check results, totals and direct links after changing it.
+A preference change leaves existing relationships and shipments intact.
 
-**Practice workspace** is a private, read-only introduction for a signed-in
-customer. Its sample partners, vehicles and Tracking records are separate from
-the managed example accounts in Discover and Dispatch. Use **Hide practice
-examples** to remove its prompts from normal work and reopen it from Account to
-show them again. Practice is appropriate for illustrating what a saved record
-looks like. Use a qualified local test account for demonstrations of publishing,
-sharing, dispatching or updating a shipment.
+**Workspace tour** offers private read-only records separate from the
+marketplace. Use **Hide tour** or **Show tour** to control its entry points.
+Use a qualified local test account to demonstrate publishing, sharing,
+dispatching or updating shipments.
 
 Open `/login` or **Sign in**, enter the selected fixture’s local email, request the code, open the matching new message in Mailpit, then enter that code in the app. The code is newly issued each time. Use normal email sign-in. The optional local fixture-password path is behind an explicit development flag and is unnecessary for filming. The maintained setup also supports alternate alias mappings. If a listed address fails, verify the local fixture mapping or create a scoped synthetic account rather than retrying different real identities.
 
 | Local synthetic identity | Start and useful scenes |
 | --- | --- |
 | `network-broker@loadgistic.local` | Populated brokerage. Dispatch Vehicles, Manage partners, Sheger F0102 and Fikru O05 on the prepared fixture, route-specific photos, Tracking and team. |
-| `network-enterprise@loadgistic.local` | Second populated Logistics provider workspace. It shows Sheger F0106 and F0108 with a separate dispatch network and Tracking history. |
+| `network-enterprise@loadgistic.local` | Second populated Logistics team workspace. It shows Sheger F0106 and F0108 with a separate dispatch network and Tracking history. |
 | `transporter@loadgistic.local` | Fleet owner. Home, Manage vehicles, Drivers, assignments, private sharing, Tracking and company page. |
 | `driver@loadgistic.local` | Independent operating fixture. Home, My capacity, selected vehicle, own provider profile, preferred coverage and Tracking. Check the signed-in operating model for the angle you film. |
 | `company-driver@loadgistic.local`, `company-driver-2@loadgistic.local` | Fleet driver fixtures. Check current assignments and permissions before choosing primary and restricted cases. |
 | `admin@loadgistic.local` | Local full platform `ADMIN`. Select Platform overview, or open `/admin`. Use for operator-only orientation and synthetic approvals. This is the full administrative surface sometimes called super admin. The platform has one `ADMIN` role and separately permissioned `SUPPORT` staff. |
 | `support@loadgistic.local` | Local platform staff `SUPPORT`. Use `/support`, then the queue the account can open. Start with this account before creating specialized local staff. |
-| Fresh local aliases | Create an empty Logistics provider workspace, a new independent provider, a fleet invitee, a scoped workspace admin/member, or recipient through the normal flow. Use a unique fictional address such as `capture-empty-logistics-01@example.test` on the verified local mail setup. |
+| Fresh local aliases | Create an empty Logistics team workspace, a new independent provider, a fleet invitee, a scoped workspace admin/member, or recipient through the normal flow. Use a unique fictional address such as `capture-empty-logistics-01@example.test` on the verified local mail setup. |
 
 For another delegated staff view, use the local full admin, go to Team and create a dedicated synthetic staff account with the smallest permission set for the shot. For workspace admin/member views invite a synthetic address from the relevant local business, accept the invitation from that address and use its own session. Test a denial alongside a successful outcome. A logistics workspace team member and a platform Staff user have different roles. The actor and workspace displayed in the app must match the script.
 
@@ -199,9 +300,9 @@ to. Verify publication before describing these local changes as live.
 
 ### 1. Public discovery and product entry
 
-The local release candidate opens public desktop Discovery with **Find
-transporters for the freight you move**. Visitors compare fleet operators,
-owner-operators and independent drivers by published equipment and service
+In the local candidate, choose **Logistics Teams** → **Discover Transporters**.
+The heading is **Find freight transporters on your routes**. Visitors compare
+fleet operators, owner operators and self-managed drivers by published equipment and service
 coverage. A connection makes it possible for a transporter to share selected
 operational information with an eligible business.
 
@@ -210,11 +311,12 @@ Select a transporter, pick a vehicle, and use the transporter’s name above
 the vehicle to return to its overview. For phone footage, show the explicit
 Results and Details controls and the return to the same map.
 
-The public Dispatch preview opens with **Find space for your next load**. The
-intro labels the map as an example and invites the visitor to sign in to build
-their own dispatch network. Use the existing **Sign in** entry or selected
-**Dispatch Vehicle** action. Actual dispatch depends on the partner’s shared
-estimate and their agreement on the work.
+The public **Dispatch Vehicles** map shows how a connected network works.
+Choose a vehicle. On phones, tap its name for details and documents, or
+**Capacity signals** for location and routes. The call button and **Start
+Tracking** lead visitors to sign in. Use an authorized logistics workspace
+to show the selected vehicle carried into a tracking request. Starting the
+request still requires the partners to agree on the shipment.
 
 Say **truck** in a truck story or for equipment that is a truck. Use **trucks
 and vans** to introduce the mixed freight fleet, and name the real configuration
@@ -222,11 +324,11 @@ when it matters, such as **Box Truck**, **Cargo Van** or **Pickup**. Choose
 **vehicle** for a group or action that applies to every configuration, including
 **Dispatch Vehicles**, **Add vehicle**, filters, counts and identifiers.
 
-About gives logistics providers and transporters their own sections on web and
-Android. Logistics providers include freight brokers, forwarders and 3PL teams
+About gives logistics teams and transporters their own sections on web and
+Android. Logistics Teams include freight brokers, forwarders and 3PL teams
 coordinating customer freight. Show them how to find partners, evaluate shared
 space before agreeing on work, and follow each shipment. Under Transporters,
-choose **Multi Fleet Operator**, **Single Owner Operator** or **Self-Managed Driver**.
+choose **Multi Fleet Operator**, **Solo Owner Operator** or **Self-Managed Driver**.
 A self-managed driver shows where they work and chooses who sees their updates.
 An owner-operator lists a truck or van they own and shares space on planned work.
 A fleet operator manages vehicles and drivers and chooses what each connected
@@ -238,32 +340,52 @@ About has no inline install buttons. Installation is a navigation task: use the 
 
 | Workflow | Follow it on screen | Capture and qualification |
 | --- | --- | --- |
-| Discover a fleet | Transport Network → **Discover Transporters** at `/?view=directory` → Search or Filters → fleet pin or result → fleet card → vehicle → preferred corridor → transporter profile `/@handle` → return. | The transporter overview shows its base, reviewed account documents and delivery history. The selected vehicle shows its own coverage and reviewed vehicle documents. Select the transporter’s name above the vehicle to return to its overview. The fleet marker stays at its published base. Browser Back from Dispatch restores Discovery’s map position, search and filters. |
+| Discover a fleet | Logistics Teams → **Discover Transporters** at `/?view=directory` → Search or Filters → fleet pin or result → fleet card → vehicle → preferred corridor → transporter profile `/@handle` → return. | The transporter overview shows its base, reviewed account documents and delivery history. The selected vehicle shows its own coverage and reviewed vehicle documents. Select the transporter’s name above the vehicle to return to its overview. The fleet marker stays at its published base. Browser Back from Dispatch restores Discovery’s map position, search and filters. |
 | Discover an independent driver | Search by finished profile name, @handle, city or published vehicle type → driver marker → driver card → vehicle where available. | The driver and their vehicle have separate pins. The driver is anchored to the base town and a revealed vehicle can use a preferred corridor's midpoint. Fleet employees appear in their assigned vehicle context. |
 | Filter services | Set provider type, base city, reviewed account documents, fleet size, connected brokers or completed deliveries. Try preferred service coverage and vehicle types offered. Apply the draft to update the map. In an empty result, clear the search separately from the service filters. | Filters describe the provider or its published service coverage. For origin and destination, both must match one published preferred service corridor or area. Capacity percentages, current routes, and live location belong in dispatch. |
-| Inspect a provider | Eligible providers appear automatically in the published pilot source. From a published full profile, open `/@handle` and view chosen contact details, verification facts, coverage, vehicles and shipment stars. For a basic listing, show the handle and town when available. | Example actions can lead to signup. Display a real contact channel only when the provider chose to publish it and capture rights are appropriate. Reviews may have written feedback in the workflow. Public provider profiles show rolling stars from the latest ten eligible reviews. |
-| Preview dispatch | Open `/?view=private` while signed out. With a signed-in account, use **Explore example vehicles** from a workspace for the read-only preview. Choose an example vehicle, inspect its location and routes, and open an available trip photo. Use **Sign in** at the top or **Dispatch Vehicle** on the selected example vehicle to enter the business workflow. | Example space, trips, and photos are illustrative. Sample actions lead to the user's own workspace. |
-| Preview a transporter workspace | `/for-transporters` → For Transporters. Choose Multi Fleet Operator, Single Owner Operator or Self-Managed Driver, then open vehicle management, capacity or Manage partners. Fleet capacity opens for a selected vehicle. The single-vehicle previews open My capacity. | The interactive records are illustrative. Show the roster, assignment, phone/GPS source, current and planned routes, and ordinary versus exclusive vehicle sharing. Use an authorized local fixture in the real workspace to record edits, publishing or partner invitations. |
-| Find a logistics provider | For Transporters → Find logistics providers. Search by business name, @username or a published business phone. Open a profile to see its business city and the service areas, bio and contact information the owner published. | Browse with a signed-out account. Add to Network takes visitors through sign-in. Film publishing and connection decisions in the appropriate authorized workspace. |
-| Other public pages | `/featured`, `/about`, `/install`, `/privacy`, `/terms`, `/delete-account`, and `/track`. | Featured is a scheduled programme with eligible providers and identified sponsor placements. Say a TikTok stream is live only if the screen actually confirms that status. Use About for company details and policy pages for help footage. Public SEO and share previews support discovery, not private workspace access. |
+| Inspect a transporter | Open a demo profile by selecting **View profile**. Show the story, preferred coverage and vehicle list together. | Guests opening a real handle see a sign-in prompt. Members see eligible listings and contacts the owner chose to share. The stars reflect up to ten recent eligible reviews. Use only cleared example records in footage. |
+| Preview dispatch | Open `/?view=private` while signed out. With a signed-in account, use **Explore example vehicles** from a workspace for the read-only preview. Choose an example vehicle, inspect its location and routes, and open an available trip photo. Use **Assign shipment** on the selected vehicle to show the sign-in step. | Example space, trips, and photos are illustrative. Sample actions lead to the user's own workspace. |
+| Explore a fleet | On `/for-transporters`, choose **Multi Fleet Operator**. Select a vehicle. Open **Manage vehicle** for its details, or **Capacity signals → Vehicle sharing** for its audience. See drivers and GPS devices in the fleet roster. | Use Hino 500 to demonstrate an exclusive share. Changes require sign-in. Manage connections and invitations in **Manage partners** in an authorized workspace. |
+| Report available space | On the same page, choose **Solo Owner Operator** or **Self-Managed Driver**. Open **Current capacity → Edit current capacity**, try Partial and change the percentage. Compare the current trip with the upcoming estimate. | Both use the driver home. The owner example has a preferred route and a current trip photo. The self-managed driver has a preferred area and no photo yet. Closing the editor discards the estimate. Publish opens sign-in for visitors. Never describe a preview edit as a live update. |
+| Start driving after sign-in | From Home choose **Add vehicle** if the account is empty, then **Choose a vehicle** to assign one you drive. An employed driver without an assignment contacts their fleet manager. | Use the floating row on the vehicle map. Open **Capacity** to check space, **Plan** to review a departure, **Photo** for the current trip, and **Sharing** to review access. On a small phone the icons can stand alone. Only a permitted owner can change sharing. A driver can inspect fleet routes without editing them. Record edits only on an authorized fixture. |
+| Find a logistics team | Transporters → Discover logistics providers. Visitors can search by business name, @username or service. Members can also search by the phone number a real business has published. Open a profile to see its business city and the service areas, bio and contact information the owner published. | Guests browse managed demo profiles. Sign in to find active businesses. A listing alone does not mean a business is verified. Add to Network takes visitors through sign-in. Film publishing and connection decisions in the appropriate authorized workspace. |
+| Other public pages | `/about`, `/install`, `/privacy`, `/terms` and `/delete-account`. | Keep the focus on the task the page supports. |
 | Android beta | **Get it on Google Play** opens `/install?view=android-testing` in the web shell. | The program invites up to 100 testers to help improve shipment tracking and transport coordination on Android. Applicants use their Google Play Gmail address. Show the request confirmation and explain that selected testers receive an invitation by email. The beta page also offers **Continue in browser** to open the web home: discovery, vehicle and partner management, dispatch and shipment Tracking follow the same account, verification and connection rules there. The separate **Install from your browser** action is a browser-install shortcut. Do not present web access as background-phone-location or native-push parity. |
 
 The public deletion page starts with email verification and the permanent-deletion warning. Open **What happens after I request deletion?** for the complete scope and review policy. Use a synthetic example when demonstrating the confirmation steps.
 
-On `/track`, recipients enter the shipment’s tracking ID and code. The separate sign-in link is for people opening their own shipment workspace. New vehicle location reports use the phone or a connected GPS device. Historic manual reports can remain in location history with their dates. The public dispatch preview uses example vehicles.
+Visitors choose **Logistics Teams** or **Transporters**. Show the relevant demo first. Customers enter shipment tracking from a private link. New vehicle location reports use the phone or a connected GPS device. Historic manual reports can remain in location history with their dates. The public dispatch preview uses example vehicles.
 
 Open **Filters** over the map and current results. Select multiple vehicle types offered to find providers with any of them. Select multiple reviewed documents when the same provider needs to have all of them. Apply the filters and open a matching provider. Use an example fleet whose listed vehicles and reviewed documents support the combination you intend to show. Its **Example profile** label appears beside its `@username`.
 
-Use **Add to Network** on the transporter card or full profile to open the connection workflow. **Dispatch Vehicle** is the signed-out invitation to explore the workflow. In private capacity, signed-in planners can call the authorized driver or transport provider and choose **Start Tracking**. Open it from the vehicle to enter shipment cities or from a trip to bring over its exact route. Discovery only uses the published contact and leads to connection or vehicle-access guidance when the provider has yet to share.
+Use **Add to Network** on an account and **Connect with Transporter** on
+a vehicle in Discovery. Both lead to the transporter connection task. A guest
+signs in first. The guest demo leaves the sample identity behind when the
+workspace opens. Show the demo account as a way to explore the product only.
+
+Either partner can initiate a relationship. After acceptance, the transporter
+chooses the vehicles to share. **Dispatch Vehicles** shows the receiving
+workspace those vehicles. Authorized planners can call the published contact
+and choose **Assign shipment** from a shared vehicle or route. The request needs transporter acceptance before tracking starts. A load can be
+created before a vehicle is selected. A disconnect or withdrawn share prevents
+a new vehicle assignment. An agreed shipment retains its own rules.
 
 Open a cluster to zoom when the map can separate nearby records. On a phone, a group that reaches its closest useful zoom shows a count and View list below the map. Open the list when you need the individual records. Where there is room, separated markers also give each record its own target on the map. Example fleet vehicle markers are spaced along their published preferred corridors. A published preferred route or area gives a vehicle a public map marker. Vehicles without published coverage remain in the provider's list, and visitors can still connect with the provider. The public map shows service coverage. Use the provider's connection action to explain access to private dispatch signals such as live location and work routes.
 
 ### 2. Sign-up, approvals and workspace selection
 
-1. From the public Dispatch preview, choose **Sign in** and then **Sign up** if needed. **Add to Network** also opens sign-in. For a real provider, continue through email verification and business setup to that provider in Manage partners. Choose Logistics provider and set one business `@username`. Use `/workspaces` to demonstrate switching verified memberships. Choose a fictional, unused local handle. Owners and invited team members enter under the business handle.
-2. Show first-time **Dispatch Vehicles**. Logistics provider owners must submit their own National ID, the business licence and business location proof. Open **Business documents**, show all three review statuses, and upload fictional local evidence for each. A pending, rejected, expired or outdated record does not activate the network. After all three current approvals, check review status and enter Dispatch. The owner adds a missing private first name in Account details and returns to the same document task; this does not create a second personal @username. Keep the selected business identity visible. Use the recorded decision and next action when a reviewer needs more information.
-3. Start with the transporter signup. An independent driver manages their own vehicle and provider identity. Use an existing reviewed fleet operator account to show managing a roster and team. Public signup opens a transporter account. Transporter ID, business licence and location reviews are encouraged but optional. Each vehicle under a Multi Fleet Operator or Single Owner Operator needs current approved ownership or operating authority before Discovery or partner access can show it. A Self-Managed Driver can have one active vehicle, including a draft. For a replacement, open the vehicle details and retire the current vehicle before adding or restoring another. The old record and its history stay available. Unfinished Tracking must be completed first. Owners can manage private vehicles while documents are under review. Fleet employees join from their invitation, for example `/join-fleet`, and use the fleet’s assignment. Show them accepting an invite and opening their own Home. Never record the invitation secret itself.
+1. From the public Dispatch preview, choose **Sign in** and then **Sign up** if needed. **Add to Network** also opens sign-in. For a real provider, continue through email verification and business setup to that provider in Manage partners. Choose Logistics team and set one business `@username`. Use `/workspaces` to demonstrate switching verified memberships. Choose a fictional, unused local handle. Owners and invited team members enter under the business handle.
+2. Show first-time **Dispatch Vehicles**. Logistics team owners must submit their own National ID, the business licence and business location proof. Open **Business documents**, show all three review statuses, and upload fictional local evidence for each. A pending, rejected, expired or outdated record does not activate the network. After all three current approvals, check review status and enter Dispatch. The owner adds a missing private first name in Account details and returns to the same document task; this does not create a second personal @username. Keep the selected business identity visible. Use the recorded decision and next action when a reviewer needs more information.
+3. Start with the transporter signup. An independent driver manages their own vehicle and provider identity. Use an existing reviewed fleet operator account to show managing a roster and team. Public signup opens a transporter account. Transporter ID, business licence and location reviews are encouraged but optional. Each vehicle under a Multi Fleet Operator or Solo Owner Operator needs current approved ownership or operating authority before Discovery or partner access can show it. A Self-Managed Driver can have one active vehicle, including a draft. For a replacement, open the vehicle details and retire the current vehicle before adding or restoring another. The old record and its history stay available. Unfinished Tracking must be completed first. Owners can manage private vehicles while documents are under review. Fleet employees join from their invitation, for example `/join-fleet`, and use the fleet’s assignment. Show them accepting an invite and opening their own Home. Never record the invitation secret itself.
 4. In **Account**, rehearse details, sign-in/security, selecting a workspace, optional published contact, language and Support as appropriate. Separate the signed-in email from the public contact details. On mobile demonstrate **More → Account** when the destination is not in the bottom navigation. Keep deletion and policy flows in separate help pieces and use a disposable identity for any destructive case.
+
+#### Film the business discovery and renewal flows
+
+These steps describe local work on December 23. Check the target version before recording.
+
+- In **Discover logistics providers**, choose **Filters**. Try **Third-party logistics**, **Cargo van** and the route **Adama → Asella**. Open the matching profile and return to the results. A published service area or route describes where the team works. No available load or dispatch agreement is implied.
+- In **Account → Directory profile**, an owner can add service categories, vehicle requirements, areas and routes using catalogue choices. Published contact fields are optional. The basic name and @username can still appear to signed-in members.
+- In **Business documents**, use a synthetic account with an approved, dated licence. Choose **Renew**. Show the current approval and pending review. Approval or expiry changes which document is effective. Never film identity files, reviewer notes, real contact information or a signed upload URL.
 
 ### 3. Build and manage a business transport network
 
@@ -280,7 +402,7 @@ Open a cluster to zoom when the map can separate nearby records. On a phone, a g
 1. Open **Dispatch Vehicles** for a populated buyer. Use Vehicle filters to set the partner, route, and availability. In the journey filters, choose a date and set the hour, minutes, and AM or PM for **Depart after** or **Arrive by**. Apply the filters to return to the map. Include a successful search and a realistic no-match. A search should explain why the vehicle matched where the interface has that evidence. Use list and map only when they help answer the task. Keep current and future offers visually separate.
 
 For a brokerage repeating a search, apply the route, provider, capacity or proof filters, then use **Saved lanes** and **Save this search**. Select the saved name to run it again with current data. Journey dates, device position, and a selected vehicle belong to the current search. For a clean demonstration, remove the lane created for recording after capturing the reopen flow.
-2. Select one vehicle. Capture the header with vehicle number, configuration and driver, then **Current Location**, **Current route**, **Planned route**, **Preferred routes** in that order when available. The private **Vehicle capacity profile** only opens to a workspace with an eligible vehicle grant. The published transporter profile is a separate public page. Take a clean map plate and focused detail plates for animation.
+2. Select one vehicle. Capture the header with vehicle number, configuration and driver, then **Current Location**, **Current route**, **Planned route**, **Preferred routes** in that order when available. The private **Vehicle capacity profile** only opens to a workspace with an eligible vehicle grant. The transporter profile is a separate page. Signed-out visitors see only managed examples. Take a clean map plate and focused detail plates for animation.
 3. **Current Location** communicates what source last reported and when, plus an approximate radius and named vicinity where a catalog match exists. An older report can show a generic approximate area. Phone and GPS selectors establish independent evidence. Do not move a marker as if it has centimeter precision. Capture source, vicinity, radius and freshness together. Regional catalog labels are nearby places, not a street-address lookup.
 4. **Current route** shows the actual estimated available space on the trip underway. The upcoming plan shows its route, planned travel date when supplied, and the transporter's estimate of reserved space. The workspace shows at most one current route and one upcoming plan. The managing provider can resolve older extra plans in the route editor. Preferred coverage can use the same cities and remains independent of these trips. Ordered city stops illustrate the path. Road geometry needs its own verified evidence.
 5. Request a new photo from the current route, then switch to its assigned driver. Open the camera, take a photo, review it and save it. Return to the buyer to show the received photo and its status. **Near reported location** means the photo device’s approximate position matched the vehicle’s reported area. **Location not checked** still shows a photo taken through the camera flow. Older and operator-authored example images show their receipt without the new check. The buyer never receives the photo device’s coordinates. Confirm cargo fit with the transporter.
@@ -354,8 +476,15 @@ an old waiting screen to illustrate a completed shipment.
 
 ### 6. Tracking from agreement to handover
 
-Local candidate update (not live evidence): the shipment owner creates customer
-links. The transporter and driver use **Tracking activity** to see link creation,
+In the local candidate the shipment owner creates customer links. On a
+shipment without a logistics team, a fully verified Multi Fleet Operator
+owner with at least three active verified vehicles including the assigned
+vehicle can share directly. Show **Customer links** and its eligibility
+checklist. Keep live links and codes out of recordings. A driver with Tracking
+permission can add a registered logistics team. This ends existing direct
+links. See [the role guide](TRANSPORTER_ACCESS.md).
+
+The transporter and driver use **Tracking activity** to see link creation,
 sharing started, link openings and owner-side opening timestamps; the owner sees
 provider/driver openings. This is a last-90-days access history, not a read
 receipt, proof of recipient identity or confirmation that a shared link was
@@ -363,7 +492,13 @@ delivered. Customer links never grant proof access or workspace membership.
 Do not film a provider sending a customer link to an already attached owner.
 
 
-Tracking is a separate shared record. Film the following from buyer, transporter, driver, and recipient contexts with the same synthetic shipment reference. On web the buyer uses `/app/business/tracking` and `[id]`. The provider uses `/app/provider-shipments`, `new` and `[id]`. In mobile use **Tracking**, `/business-tracking` for business or `/shipments` for provider, with the shipment detail reached from the real list. `/track` and `/track/[id]` are public entry points into verified recipient access.
+On mobile, start with **Tracking**. Use the magnifying glass to search by
+shipment reference and clear the search to return to the full list. For a
+transporter, refresh the unfiltered list to check incoming requests too.
+For a logistics team, use **Shared shipments** to open workspace shares or
+switch to shipments shared with the individual account.
+
+Tracking is a separate shared record. Film the following from buyer, transporter, driver, and recipient contexts with the same synthetic shipment reference. On web the buyer uses `/app/business/tracking` and `[id]`. The provider uses `/app/provider-shipments`, `new` and `[id]`. In mobile use **Tracking**, `/business-tracking` for business or `/shipments` for provider, with the shipment detail reached from the real list. Customers open a privately shared `/track/[token]` link and enter the separate code.
 
 To reopen an older provider shipment, use the page controls or search for its
 exact Loadgistic reference. When GPS interruption review is available for a
@@ -372,11 +507,11 @@ reference separately from the editable message.
 
 | Scene | What happens | What to say |
 | --- | --- | --- |
-| Start from a real context | From a shared current or planned trip, choose **Start Tracking request**. Review the editable cities and selected vehicle, enter the cargo and date, choose **Continue to request**, then send the request to the vehicle shown. A longer trip allows one passing city in Tracking. Buyers and providers can also start Tracking for independently agreed work from their Tracking workspace. | “Start Tracking once the work is agreed.” The transporter reviews the request before it connects. |
+| Start from a real context | From a shared current or planned trip, choose **Assign shipment**. Review the editable cities and selected vehicle, enter the cargo and date, choose **Continue to request**, then send the request to the vehicle shown. A longer trip allows one passing city in Tracking. Buyers and providers can also start Tracking for independently agreed work from their Tracking workspace. | “Start Tracking once the work is agreed.” The transporter reviews the request before it connects. |
 | Other party reviews | Transporter or shipment owner reviews the request, confirms the correct vehicle and scope, and accepts or declines as available. | “Both sides know what is being agreed.” Status-only tracking is a real choice. Location is optional within the agreed scope. A pending request is not accepted. |
 | Location and reporting terms | If the specific build exposes the agreed offline threshold or loss-of-signal terms, select the matching synthetic scenario and show both parties’ decisions and the saved agreement. | Use the actual selected value and scope. A location gap is a signal for review. Avoid promising automatic fraud proof, suspension, law-enforcement dispatch or guaranteed connection. Check hosted schema and release evidence before including terms-dependent claims. |
 | Driver records progress | Open the shipment as its assigned driver. The compact overview shows its reference, Current/Next state and map. Open **Tracking update** to record pickup, loading, travel or unloading; **Current location** inside that task holds privacy-radius and location retry controls. Use the in-app camera at Loading and Unloading, review the photo, then save the step. Point the test camera at a fictional load or arranged local test scene. If a browser save cannot be confirmed, use its saved-state check before trying again. Closing/reopening retains the staged photo and checkpoint, but saving still checks its age, assignment and current step. For a delay, show the last saved step and the next recommended step. | “The driver photographs the load and records the milestone.” Status-only tracking works without location permission. Authorized viewers can see that the photo was taken in the app. The photo does not verify a pickup or delivery address. |
-| Logistics provider opens a shipment | Tracking → select the saved session → **Shipment progress**, **Customer links**, **Review the provider**, or Support as permissions allow. | The selected record fills the workspace. Back restores the collection. Start a new request from the collection or the exact Dispatch route, then return to the new record. |
+| Logistics team opens a shipment | Tracking → select the saved session → **Shipment progress**, **Customer links**, **Review the provider**, or Support as permissions allow. | The selected record fills the workspace. Back restores the collection. Start a new request from the collection or the exact Dispatch route, then return to the new record. |
 | Buyer reviews and handover | Business opens the saved timeline, reviews permitted proof, approves unloading/handover or uses the issue path. A completed shipment moves to history. Show review stars and optional comments privately, then public aggregate stars if eligible. | “Review the handover and keep a record of what happened.” Use a prepared completed shipment for ratings. A review signal is not a guarantee about a future load. |
 | Review viewing activity | Open **Tracking activity** from the shipment. Show **Opened by an external party**, **Opened by load owner**, **Opened by transporter**, or **Opened by assigned driver** as the entitled side permits. | History uses server timestamps, including seconds, for the last 90 days. It records openings and sharing started, not delivery or proof that someone read the page. Do not invent historical viewing events. |
 | Recipient follows | Use the scoped link and verification flow the sender provided. Complete the actual prompt away from camera, then show route/status or permitted shared progress. | “Share progress with the people who need it.” The link and separate code authorize one shipment and have expiry/revocation; they do not identify the person who opened them. Use a synthetic recipient that the owner authorized. |
@@ -436,15 +571,24 @@ on the local R6 candidate, including Close/Apply restoration and preservation
 of the map position. Code 16 is Play-installed on Internal and its guest map and
 filter layout were checked; the build is available to selected Closed testers.
 
-Guest entry uses **Tracking ID** plus **Tracking code**. Use the privately issued
-opaque ID and its code; a public `LGT-…` shipment reference is not that ID and
-grants no access. Opening the owner's shared link asks only for the code.
-The agreed terminology is restored locally in `9206255e`. Actual web journeys
-and installed Android English/Oromo entry checks pass, including code-only
-entry from a shared link. Existing keyboard/footer/Go behavior and access rules
-are preserved. This wording is in the published web source and Play-installed
-Internal build. Do not use the earlier
-**Tracking link** label in new copy.
+For the new candidate, show the customer opening a private link and entering
+the separate **Tracking code**. Hide the address bar and the code during capture.
+The signed-out menus have no tracking lookup. A bare `/track` bookmark only
+explains how to get a link. Signed-in teams still use **Tracking**.
+
+For a team shipment, open **Tracking** in the team that owns it. An authorized
+logistics manager can create a customer link there. A Multi Fleet Operator
+owner can also send a link for an unclaimed shipment after the
+[account and vehicle checks](TRANSPORTER_ACCESS.md). Adding a logistics team
+closes those direct links. The team can issue a new one.
+
+Revoking one link leaves the
+others alone. **End customer access** permanently closes every customer link
+for this shipment. An authorized logistics owner or manager or the managing
+transporter can confirm this action. Drivers with only an assignment cannot.
+Completion and cancellation also close customer access. An open customer
+view clears on its next access check. The team can still see the record and
+must follow the agreed delivery and reporting steps.
 
 The earlier local `40979fce`
 repair addresses an incorrect access-ended notice on a fresh link and
@@ -479,10 +623,9 @@ These surfaces are for understanding how the product is operated. Film operator 
 | Work queue | `/admin/attention` | Open Needs attention, follow a documented fixture into its actual owning queue, and return. Do not make up an automatic decision from a queue label. |
 | Trust and content | `/admin/reviews`, `/admin/verifications`, `/admin/reviews/content`, `/admin/ratings` | Review identity/business/vehicle evidence, a request for more information, moderation or rating dispute when available. Capture the staff view and resulting customer status in separate clips. Private files require the current record permission. |
 | Operations and recovery | `/admin/operations?view=TRUCKS`, `?view=DRIVERS`, `?view=TRACKING`, `?view=CAPACITY`, `?view=ROUTES` | Inspect an assignment, signal, or shipment issue. Exercise a permitted, reasoned recovery on a synthetic record. The inventory Back action restores the staff member's search and page. A staff user can have one permission without another and private map access remains scoped. |
-| Staff team | `/admin/support?tab=team` | Create local Staff, set permissions such as Customers, Operations, Trust, Support or Featured, and sign in as that user to verify the visible tools. Use the full local admin for alternate assignments and escalation. |
+| Staff team | `/admin/support?tab=team` | Create local Staff, set permissions such as Customers, Operations, Trust or Support, and sign in as that user to verify the visible tools. Use the full local admin for alternate assignments and escalation. |
 | Customer Support | Web `/app/support`, phone Support via More or `/support`; staff `/support`, admin `/admin/support` | Open a synthetic shipment in signed-in Tracking and choose **Ask Support about this shipment**. The case shows its reference and status. Show the agent’s reply and the closing note the member sees. The staff shortcut to the shipment requires Operations access. Use a synthetic attachment only when needed. Support also helps with account and GPS setup questions. |
 | Devices and example activity | `/admin/devices`, `/admin/demo` | GPS device registration/assignment follows the exact provider and device authority. Example activity is a read surface for synthetic system status. Never display identifier values, gateway tokens or internal dashboard logs in campaign footage. |
-| Featured and sponsors | `/admin/featured`; public `/featured` | Inspect the programme lineup, publishing controls, status and sponsor placement. Use a cleared fictional preview. Distinguish an on-site lineup from a confirmed external broadcast. |
 | Privacy, account safety and historical screens | `/admin/privacy`, customer Account and `/delete-account`; confirm other paths from the current nav. | Explain what the user can request and the record-specific admin scope. Old applications, billing, transport-request and capacity-network URLs can be compatibility or historical surfaces. Prove the action still exists before filming it as a new feature. |
 | Personal account details | Signed-in Account on web, then **Edit details** or **Edit your details** | Use a synthetic member and keep the login email and account phone off campaign screens. On narrow screens, Account sections wrap into view. Show the save finishing before closing the editor. An interrupted save can be checked against the same member's saved record before editing continues. |
 | Alerts | Account and actual transaction screens; compare local Mailpit, app inbox/drawer and Android permissions where available. | Capture the trigger, the one intended recipient, and the action it opens. Candidate alerts include invitations, Tracking decisions, updates, photo requests, Support and Capacity reminders. Describe a channel only when the scenario delivers it. Do not assume all events send email or push. |
@@ -529,7 +672,7 @@ pieces, but do not describe them as new transport services.
 
 The business document uploader names the selected business and its `@username`.
 The released business activation policy requires all three current business reviews for
-logistics providers, while transporter document reviews remain
+logistics teams, while transporter document reviews remain
 optional. The additional-Live-vehicle authority safeguard is separate.
 Existing agreed Tracking and Support stay accessible while documents are updated.
 Keep that identity visible when explaining which workspace is being verified.
@@ -553,13 +696,13 @@ visible Close control. Check translated captures using the language selector.
 - Update this handbook in the same change whenever feature steps, role access, routes, labels, public claims, notification behavior, example data or capture prerequisites change. Revise the affected storyboard and fixture steps together. Note source and hosted evidence separately, and label future concepts as planned. Do not re-record everything for an unrelated code change.
 - Engineering records the affected section, exact source/target, new fixture proof and verified screens in the change review. Marketing uses that evidence to decide which existing pieces need replacement. Agency and AI handoffs should point to this file and provide only scoped, separately managed access.
 
-Primary references are the [product brief](../PRODUCT_MASTER_PROMPT.md), [authorization matrix](../AUTHORIZATION_MATRIX.md), [feature and tests index](../../specs/TRACEABILITY.md), [directory and network regression](../../tests/e2e/private-capacity-entry.spec.ts), [business parity regression](../../tests/e2e/business-runtime-parity.spec.ts), [mobile destination map](../../apps/mobile/src/navigation/destinations.ts), [operations audit](../PLATFORM_OPERATIONS_AUDIT_2026-12-01.md), [Support operations](../SUPPORT_OPERATIONS.md), [Android lab](ANDROID_DEVICE_TESTING.md), and [Featured runbook](FEATURED_PROGRAMME.md).
+Primary references are the [product brief](../PRODUCT_MASTER_PROMPT.md), [authorization matrix](../AUTHORIZATION_MATRIX.md), [feature and tests index](../../specs/TRACEABILITY.md), [directory and network regression](../../tests/e2e/private-capacity-entry.spec.ts), [business parity regression](../../tests/e2e/business-runtime-parity.spec.ts), [mobile destination map](../../apps/mobile/src/navigation/destinations.ts), [operations audit](../PLATFORM_OPERATIONS_AUDIT_2026-12-01.md), [Support operations](../SUPPORT_OPERATIONS.md), [Android lab](ANDROID_DEVICE_TESTING.md).
 
 ### Fleet map and signal inspection — December 6 local candidate
 
 Provider **Manage partners → Business partners** is a read-only directory of
 eligible businesses and reviewed document summaries. It does not send a
-connection request. A logistics provider discovers a transporter and initiates
+connection request. A logistics team discovers a transporter and initiates
 the eligible connection; a provider can respond to an incoming request or use
 the scoped invitation workflow. An unassigned fleet driver's directory view
 does not grant fleet, vehicle-sharing or connection-management authority.
@@ -568,11 +711,11 @@ Connections are shown eight per page, with active relationships before past
 requests. A bookmarked page can be reopened. Vehicle-sharing recipient choices
 include accepted partners beyond the first page. Do not infer a network's full
 size from the number of visible cards. If opening a legacy shipment's Tracking
-agreement fails temporarily, **Try again** retries its same scoped session; a
-transporter still cannot create shipment-owner customer links.
+agreement fails temporarily, **Try again** retries the same scoped session.
+Once a team is attached it controls customer sharing.
 
-A fleet owner opens Vehicles in List first and can switch to Map without losing
-roster filters. Selecting a vehicle keeps that map mounted. Call driver, Manage
+A fleet owner with active vehicles opens **Manage Fleet** on the map.
+Use the list to compare records and keep the roster filters when switching views. Selecting a vehicle keeps that map mounted. Call driver, Manage
 vehicle and Start Tracking belong to the selected vehicle. Map lines and the
 labeled signal controls open the same focused detail: Current Location, Current
 route, the one Planned route, or Preferred route/area. Several preferred signals
@@ -597,3 +740,9 @@ published web source `81a4b086`: Duty status and Location wait for hydration,
 then open their existing saved review and location editor. Desktop and 320px
 phone browser qualification is recorded in release progress. This web repair
 does not establish native background-location behavior or change consent.
+
+### Navigation and sharing · December 27 local candidate
+
+Film each role from its own workspace. Work appears first. On phones and tablets open More for secondary tasks, About, Privacy and Terms. Installation options are last. The desktop install action belongs on desktop. Staff and review tools are for internal checks only.
+
+Use the public workspace or About address for a campaign link. For a translated page, use its own language URL. A private profile, filtered search, invite or shipment link is unsuitable for a campaign. A recipient opening a protected task must still sign in and qualify for that record. Keep codes, identifiers and personal details out of captures.

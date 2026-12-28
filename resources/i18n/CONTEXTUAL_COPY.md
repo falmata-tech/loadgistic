@@ -2,14 +2,11 @@
 
 FEAT-LNG-001 / FEAT-LUX-001, 2026-09-24.
 
-Write for the action on screen, not for the English sentence structure. This
-pass curates the 146 message groups in `launch-message-keys.json` in Amharic
-and Afaan Oromo. Earlier Somali and Tigrinya drafts are not offered in the
-current release. The Featured/readability pass adds 42 checked groups (including the official broadcast-window controls) in
-`featured-review-message-keys.json`, covering real run status, waiting turns,
-manual days and plain interface wording. These are editorial drafts; automated checks
-prove rendering and placeholder safety, not native-speaker fluency or complete
-translation of the app.
+Write for the action on screen. Review English, Amharic, Afaan Oromo and
+Somali on the same task. Keep the shared introduction short enough for
+desktop and the tab labels clear enough to stand on their own on phones.
+Automated checks cover rendering and placeholders. Use a fluent speaker
+to review phrasing before publication.
 
 ## Meaning to preserve
 
@@ -31,7 +28,6 @@ translation of the app.
   can verify the driver's inbox for them.
 - Reviewed documents means Loadgistic reviewed those particular documents. It
   is not a guarantee of safety, current availability or provider performance.
-- Featured is a rotating showcase. Its schedule is not availability or ranking.
 - Error messages explain the next action. An uncertain shipment save directs
   the user to existing Tracking before another attempt; it must not say it failed.
 - Known application feedback uses its exact reviewed phrase. Unexpected API or

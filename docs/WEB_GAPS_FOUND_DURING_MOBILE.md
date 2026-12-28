@@ -1,5 +1,21 @@
 # Web gaps found during mobile implementation
 
+## WEB-MOB-048 — Policy links could reopen a blocked app
+
+The consent and background location dialogs used HTTPS links claimed by the
+Android app. Following one could open a screen behind the same blocking dialog.
+They now open `/legal/privacy` and `/legal/delete-account` in the browser.
+These paths internally serve the existing pages, keep the canonical URLs and
+stay out of search. The deletion link within that privacy page stays in the
+browser too. Keep `/terms` browser-only. Ordinary links to `/privacy` and
+`/delete-account` still support the native screens.
+
+Verify on an installed Android device with supported links enabled. Enter the
+consent dialog, check the box, open each document, then return. The choice
+should be intact and the account should still be signed in. Opening Privacy
+from the location disclosure must neither grant nor decline permission.
+
+
 ## WEB-MOB-047 — Native action names disappear while saving
 
 Status: source repair and automated regression verified 2026-11-12; installed

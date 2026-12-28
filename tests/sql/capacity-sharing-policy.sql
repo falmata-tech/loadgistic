@@ -11,7 +11,7 @@ begin
   (provider_id,'provider-'||provider_id||'@example.invalid',now(),'{}'),
   (broker_id,'broker-'||broker_id||'@example.invalid',now(),'{}'),
   (foreign_id,'foreign-'||foreign_id||'@example.invalid',now(),'{}');
- update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=provider_id;
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(provider_id,broker_id);
  update profiles set role='DRIVER',active=true,drives_truck=true where id=provider_id;
  update profiles set role='SHIPPER',active=true where id in(broker_id,foreign_id);
  insert into provider_profiles(id,user_id,business_name,handle)

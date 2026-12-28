@@ -120,10 +120,10 @@ test('unavailable, malformed and truncated GitHub reads fail without leaking pro
  const f=fixture(),fetchImpl=f.fetchImpl;f.fetchImpl=async(url,options)=>url.includes('/actions/runs?')?{ok:true,json:async()=>({total_count:21,workflow_runs:[]})}:fetchImpl(url,options);
  await assert.rejects(verifyOwnerReleaseException(f),/MAIN_RUNS_REJECTED/);
 });
-test('normal sixteen-job verification remains the first path and does not require an exception tag',async()=>{
+test('normal exact-job verification remains the first path and does not require an exception tag',async()=>{
  const f=fixture();f.refs.main.object.sha=sha;const run={...f.mainRun(),status:'completed',conclusion:'success'};f.current.push(run);f.setCurrentJobs(requiredDeliveryJobs.map(name=>({name,status:'completed',conclusion:'success'})));
  const result=await qualifyNetlifyProductionSource({...f,now:()=>Date.parse('2099-01-01T00:00:00Z')});
- assert.deepEqual(result,{kind:'NORMAL_REQUIRED_CI',sha,jobs:16});assert.equal(f.calls.some(call=>call.url.includes('/git/ref/tags/')),false);
+ assert.deepEqual(result,{kind:'NORMAL_REQUIRED_CI',sha,jobs:requiredDeliveryJobs.length});assert.equal(f.calls.some(call=>call.url.includes('/git/ref/tags/')),false);
 });
 test('scanner policy and function-ZIP plugin remain required alongside the distinct exception marker',()=>{
  const scanner=readFileSync('scripts/check-netlify-scan-exceptions.mjs','utf8'),config=readFileSync('netlify.toml','utf8');

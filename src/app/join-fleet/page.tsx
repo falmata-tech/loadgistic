@@ -20,7 +20,7 @@ export default async function JoinFleetPage({searchParams}:{searchParams:Promise
  if(user?.username_chosen===false)redirect(usernameOnboardingUrl('/join-fleet'));
  const invitations=await identityFleetInvitations(data.user.id);
   const query=await searchParams;
-  return <><PublicHeader/><main className="container fleet-join-page">
+  return <><PublicHeader user={user?.active?user:null} hideSignInAction/><main className="container fleet-join-page">
     <header><UserRound aria-hidden="true"/><h1 className="page-title"><Text message="Join your fleet"/></h1><p><Text message="Signed in as "/>{data.user.email}</p></header>
     <Flash error={query.error}/>
     {invitations.map(invitation=><section className="card" key={invitation.id}>

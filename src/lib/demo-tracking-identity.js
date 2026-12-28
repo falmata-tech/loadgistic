@@ -8,10 +8,10 @@ export function isDemoTrackingShipment(id) {
 }
 
 const LABELS = Object.freeze({
-  shipment: 'Demo · no real cargo',
-  event: 'Demo update',
-  proof: 'Demo proof',
-  approval: 'Demo approval',
+  shipment: 'Example shipment',
+  event: 'Example update',
+  proof: 'Example proof',
+  approval: 'Example approval',
 });
 
 export function demoTrackingLabel(kind) {

@@ -51,7 +51,7 @@ export function LeafletRouteMap({ routes, comparisonRoutes = [],areas=[],compari
     markers.set(JSON.stringify([route.to.name,route.to.lat,route.to.lng]),route.to);
   }
   function routeStyle(route:any) {
-    if(route.group==='viewer')return {color:capacityMapColors.location,weight:6,opacity:.96,dashArray:'12 8'};
+    if(route.group==='viewer')return {color:capacityMapColors.selectedLocation,weight:6,opacity:.96,dashArray:'12 8'};
     return {color:capacityMapColors.preferred,weight:5,opacity:.82};
   }
   const fitPoints=[
@@ -63,13 +63,13 @@ export function LeafletRouteMap({ routes, comparisonRoutes = [],areas=[],compari
       <MapContainer center={[9.1,39.7]} zoom={6} minZoom={5} maxZoom={10} scrollWheelZoom={false}>
         <BaseMapTiles/>
         {visible.map((route:any,index:number)=><Polyline key={`${route.group}-${route.id||index}`} positions={[[route.from.lat,route.from.lng],[route.to.lat,route.to.lng]]} pathOptions={routeStyle(route)}/>)}
-        {visibleAreas.map((area:any,index:number)=><Circle key={`${area.group}-area-${area.id||index}`} center={[area.center_lat,area.center_lng]} radius={Number(area.radius_km)*1000} pathOptions={area.group==='viewer'?{color:capacityMapColors.location,weight:4,opacity:.96,dashArray:'10 7',fillColor:capacityMapColors.location,fillOpacity:.12}:{color:capacityMapColors.preferred,weight:3,opacity:.86,fillColor:capacityMapColors.preferred,fillOpacity:.15}}><Tooltip permanent direction="center">{area.place_label}<br/>{area.radius_km}<Text message=" km"/></Tooltip></Circle>)}
+        {visibleAreas.map((area:any,index:number)=><Circle key={`${area.group}-area-${area.id||index}`} center={[area.center_lat,area.center_lng]} radius={Number(area.radius_km)*1000} pathOptions={area.group==='viewer'?{color:capacityMapColors.selectedLocation,weight:4,opacity:.96,dashArray:'10 7',fillColor:capacityMapColors.selectedLocation,fillOpacity:.12}:{color:capacityMapColors.preferred,weight:3,opacity:.86,fillColor:capacityMapColors.preferred,fillOpacity:.15}}><Tooltip permanent direction="center">{area.place_label}<br/>{area.radius_km}<Text message=" km"/></Tooltip></Circle>)}
         {[...markers.entries()].map(([key,marker]:any)=><MapPointMarker key={key} position={[marker.lat,marker.lng]} radius={6} stroke="#0b3f91" fill="#fff" label={marker.name}><Tooltip permanent direction="top" offset={[0,-5]}>{marker.name}</Tooltip></MapPointMarker>)}
         <FitCoverage points={fitPoints}/>
       </MapContainer>
       <div className="route-map-legend">{routes.length||areas.length?<span><i className="profile"/><Text message="Profile coverage"/></span>:null}{comparisonRoutes.length||comparisonAreas.length?<span><i className="viewer"/><Text message="Your coverage"/></span>:null}</div>
     </Localized>
     <p className="meta"><Text message="Approximate city-radius areas and city-to-city lines over OpenStreetMap. They are not exact facilities, live movement, or guaranteed road paths."/></p>
-    {unknown.length?<p className="map-unavailable"><Text message="Map placement is unavailable for legacy locations that have not been confirmed from the place catalog: "/>{unknown.join(', ')}.</p>:null}
+    {unknown.length?<p className="map-unavailable"><Text message="Location unavailable"/> · {unknown.join(', ')}.</p>:null}
   </div>;
 }

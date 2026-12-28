@@ -4,6 +4,7 @@ import test from 'node:test';
 
 const queryRoutes=[
   'src/app/api/public/capacity/route.ts',
+  'src/app/api/public/capacity/providers/route.ts',
   'src/app/api/places/route.ts'
 ];
 

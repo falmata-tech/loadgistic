@@ -1,4 +1,5 @@
 'use client';
+import {ExampleBadge} from './example-badge';
 import React from 'react';
 import {useBlockedProviders} from './content-safety';
 import Link from 'next/link';
@@ -11,7 +12,7 @@ import {CAPACITY_FILTER_PRESENTATION as filterPresentation} from '@/lib/capacity
 import {transporterKindLabel} from '@/lib/transporter-kind.js';
 
 export const SEARCH_KIND_LABELS:Record<CapacitySearchKind,string>={COMPANY:transporterKindLabel('COMPANY'),OWNER_OPERATOR:transporterKindLabel('OWNER_OPERATOR'),SELF_MANAGED_DRIVER:transporterKindLabel('SELF_MANAGED_DRIVER')};
-export function CapacitySearchResults({query,mapQuery=query,view,searchPath,apiPath='/api/capacity-search',active=true,requestVersion=0,render,onProfileSelect}:{query:Record<string,string>;mapQuery?:Record<string,string>;view:'open'|'private'|'account'|'loadgistic';searchPath:string;apiPath?:string;active?:boolean;requestVersion?:number;render?:(content:React.ReactNode)=>React.ReactNode;onProfileSelect?:()=>void}){
+export function CapacitySearchResults({examplesOnly=false,query,mapQuery=query,view,searchPath,apiPath='/api/capacity-search',active=true,requestVersion=0,render,onProfileSelect}:{examplesOnly?:boolean;query:Record<string,string>;mapQuery?:Record<string,string>;view:'open'|'private'|'account'|'loadgistic';searchPath:string;apiPath?:string;active?:boolean;requestVersion?:number;render?:(content:React.ReactNode)=>React.ReactNode;onProfileSelect?:()=>void}){
  const {blocked}=useBlockedProviders(),blockKey=JSON.stringify(blocked);
  const key=JSON.stringify({...query,...(blocked.length?{blocked:blockKey}:{})});
  const searchKey=JSON.stringify([key,view,searchPath,apiPath,requestVersion]);
@@ -52,7 +53,7 @@ export function CapacitySearchResults({query,mapQuery=query,view,searchPath,apiP
   {loading?<LoadingIndicator label="Finding transporters"/>:failed?<div role="alert" className="capacity-result-empty"><Text message="Search is temporarily unavailable. Please try again."/><button type="button" className="button secondary" onClick={()=>setRetry((v:number)=>v+1)}><RefreshCw/><Text message="Try again"/></button></div>:result?.filterError?<p role="alert"><FeedbackText message={result.filterError} fallback="Search is temporarily unavailable. Please try again."/></p>:<>
    <p className="capacity-result-count"><Text message="{count} results" values={{count:result?.total||0}}/></p>
    {!result?.items.length?<p className="capacity-result-empty"><Text message="No transporters match this search. Try a name, manager, @username or city."/></p>:<div className="capacity-result-list">{result.items.map((item:CapacitySearchItem)=>{return <article className="capacity-result-card" key={item.key} data-result-kind={item.kind}>
-    <header><span className="capacity-result-icon"><UserRound aria-hidden="true"/></span><div><small><Text message={SEARCH_KIND_LABELS[item.kind]}/></small><h3>{item.accountName||item.title}</h3>{item.handle?<span className="capacity-result-identifier">@{item.handle}</span>:null}</div></header>
+    <header><span className="capacity-result-icon"><UserRound aria-hidden="true"/></span><div><small><Text message={SEARCH_KIND_LABELS[item.kind]}/></small><h3>{item.accountName||item.title}</h3>{(examplesOnly||item.example===true)&&<ExampleBadge/>}{item.handle?<span className="capacity-result-identifier">@{item.handle}</span>:null}</div></header>
     {item.managerName?<p><Text message="Account manager"/> · {item.managerName}</p>:null}
     {item.city?<p className="capacity-result-city"><MapPin aria-hidden="true"/>{item.city}</p>:null}
     {item.description?<p className="capacity-result-description">{item.description}</p>:null}

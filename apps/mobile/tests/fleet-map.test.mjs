@@ -1,3 +1,8 @@
+import {clusterOffsets} from '../src/map/cluster-offsets.ts';
+import {signalFocus,focusBounds} from '../src/map/signal-focus.ts';
+import {createVisibleQuery} from '../src/map/visible-query.ts';
+import {trackingAreaGeometry} from '../src/location/tracking-area.ts';
+import {locationWarning,dispatchLocationWarning} from '../src/location/freshness.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,7 +11,7 @@ import {fleetMapItem} from '../src/api/fleet-map.ts';
 import {displaySignalLanes,project} from '../src/map/capacity-geometry.ts';
 import {nearestSignalPathIndex} from '../../../src/lib/map-signal-offset.js';
 import {capacityRouteStyle} from '../../../src/lib/capacity-route-style.js';
-import {availableSpacePercent} from '../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,plannedSpaceSummary} from '../../../src/lib/capacity-space-estimate.js';
 import {capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,locationSourceLabel} from '../../../src/lib/location-source.js';
 
 const points=[{place_ref:'city-one',label:'Holeta',lng:38.50,lat:9.10},{place_ref:'city-two',label:'Sebeta',lng:38.62,lat:8.92}];
@@ -53,7 +58,7 @@ test('fleet route IDs survive the projection and overlapping directions use sepa
  }
 });
 
-test('Fleet Map Vehicles activates the same-map inspector for an exact positioned vehicle',()=>{
+test('Fleet Map List fits only the selected vehicle’s visible routes and radius, then isolates a focused signal',async()=>{
  const source=ts.createSourceFile('fleet-dispatch-map.tsx',readFileSync(new URL('../src/components/fleet-dispatch-map.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const stripped=ts.factory.updateSourceFile(source,source.statements.filter(node=>!ts.isImportDeclaration(node)));
  const compiled=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
@@ -63,55 +68,162 @@ test('Fleet Map Vehicles activates the same-map inspector for an exact positione
  const elements=children=>children.flat(Infinity).filter(value=>value&&typeof value==='object');
  const nodes=root=>[root,...elements(root.children).flatMap(nodes)];
  const noop=()=>{};
+ const effects=[],fits=[];
+ const camera={fitBounds:bounds=>fits.push(bounds),jumpTo:noop};
+ let mapSize;
  const parameters={
+  clusterOffsets,MapClusterLegs:'MapClusterLegs',
   exports:{},React:{createElement:(type,props,...children)=>({type,props:props??{},children}),Fragment:'Fragment'},
-  StyleSheet:{create:value=>value,absoluteFill:{}},palette:{},capacityRouteStyle,availableSpacePercent,displaySignalLanes,
-  capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,locationSourceLabel,
-  capacityLocationAreaPaint:{},capacityStatusPresentation:{},trackingAreaGeometry:()=>null,
+  StyleSheet:{create:value=>value,absoluteFill:{},flatten:styles=>Object.assign({},...styles)},palette:{},capacityRouteStyle,availableSpacePercent,displaySignalLanes,signalFocus,focusBounds,
+  capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,locationSourceLabel,locationWarning,
+  capacityLocationAreaPaint:{},capacityStatusPresentation:{},trackingAreaGeometry,createVisibleQuery,plannedSpaceSummary,
   useLanguage:()=>({locale:'en',t:value=>value}),useWindowDimensions:()=>({width:320,height:720}),
-  useCalloutViewport:()=>({value:{focused:true},onLayout:noop}),
-  useRef:initial=>slots[slot({current:initial})],useState:initial=>{const key=slot(initial);return [slots[key],value=>{slots[key]=value;}];},
+  useCalloutViewport:()=>({value:{focused:true,size:mapSize},onLayout:noop}),
+  useRef:initial=>slots[slot({current:initial})],useState:initial=>{const key=slot(Array.isArray(initial)?[{clusterId:2,count:2,id:'cluster:2',coordinate:[38.6,9]}]:initial);return [slots[key],value=>{slots[key]=value;}];},
   useMemo:(compute,deps)=>{const key=slot(null),previous=slots[key];if(!previous||deps.some((value,i)=>!Object.is(value,previous.deps[i])))slots[key]={deps,value:compute()};return slots[key].value;},
-  useCallback:value=>value,useEffect:noop,useLayoutEffect:noop,useFocusEffect:noop,
-  ...Object.fromEntries(['AppIcon','AppLink','Button','Camera','Copy','ErrorText','GeoJSONSource','Image','Layer','MapCalloutViewport','MarkerCallout','Modal','NativeMap','Pressable','SafeAreaView','ScrollView','Text','View'].map(name=>[name,name])),
+  useCallback:value=>value,useEffect:effect=>effects.push(effect),useLayoutEffect:noop,useFocusEffect:noop,
+  requestAnimationFrame:callback=>{callback();return 1;},cancelAnimationFrame:noop,
+  ...Object.fromEntries(['AppIcon','AppLink','Link','MapFilterSheet','Button','Camera','Copy','ErrorText','GeoJSONSource','Image','VehicleMarkerImage','Layer','MapCalloutViewport','MarkerCallout','MapClusterPeek','RouteStops','Modal','NativeMap','Pressable','SafeAreaView','ScrollView','Text','View'].map(name=>[name,name])),
   vehicleConfigurationImage:()=>'/vehicle.png',apiOrigin:'',mapStyle:{}
  };
  new Function(...Object.keys(parameters),compiled)(...Object.values(parameters));
- const location={coordinate:[38.6,9],radiusKm:10,area:'Holeta',updatedAt:null,source:'GPS',simulated:true};
+ const location={coordinate:[38.6,9],radiusKm:20,area:'Holeta',updatedAt:null,source:'GPS',simulated:true};
  const vehicles=[fleetMapItem({...vehicle,location}),fleetMapItem({...vehicle,id:'second',label:'Isuzu',number:'LG-VEH-F0102',location:{...location,source:'MOBILE'},driver:{...vehicle.driver,id:'owner-driver'}}),fleetMapItem({...vehicle,id:'unlocated',number:'LG-VEH-F0103'})];
+ vehicles[0].routes.push({id:'other',kind:'planned',geometry:'ROUTE',stops:[
+  {label:'Dire Dawa',coordinate:[41.87,9.6]},{label:'Jijiga',coordinate:[42.8,9.35]}
+ ]});
+ vehicles[1].routes.push({id:'next',kind:'planned',geometry:'ROUTE',stops:[
+  {label:'Adama',coordinate:[39.27,8.54]},{label:'Bishoftu',coordinate:[38.99,8.75]}
+ ]},{id:'area',kind:'preferred',geometry:'RADIUS',stops:[
+  {label:'Holeta',coordinate:[38.5,9.1]},{label:'Sebeta',coordinate:[38.62,8.92]},{label:'Debre Birhan',coordinate:[39.53,9.68]}
+ ]});
  const unexpectedNavigation=()=>assert.fail('Choosing a vehicle must keep Fleet Map open');
- let restoredSelection='',managed='';const selections=[];
- const render=()=>{index=0;return nodes(parameters.exports.FleetDispatchMap({vehicles,actorId:'owner-driver',initialCamera:null,initialSelected:restoredSelection,onSelection:id=>selections.push(id),onCamera:noop,onManage:id=>{managed=id;},onTracking:unexpectedNavigation,onList:unexpectedNavigation,onCompactInspection:noop}));};
- const button=render().find(node=>node.type==='Button'&&node.props.message==='Vehicles');
+ let restoredSelection='',managed='',targetTab='';const selections=[],tracking=[];
+ const render=()=>{
+  index=0;
+  const tree=nodes(parameters.exports.FleetDispatchMap({vehicles,actorId:'owner-driver',initialCamera:null,initialSelected:restoredSelection,onSelection:id=>selections.push(id),onCamera:noop,onManage:(id,tab)=>{managed=id;targetTab=tab;},onTracking:id=>tracking.push(id),onList:unexpectedNavigation,onCompactInspection:noop}));
+  tree.find(node=>node.type==='Camera').props.ref.current=camera;
+  for(const effect of effects.splice(0))effect();
+  return tree;
+ };
+ const initial=render();
+ const sourceRef=initial.find(node=>node.type==='GeoJSONSource'&&node.props.cluster).props.ref;
+ sourceRef.current={getClusterExpansionZoom:async()=>18,getClusterLeaves:async()=>vehicles.slice(0,2).map(vehicle=>({properties:{id:vehicle.id}}))};
+ initial.find(node=>node.type==='MarkerCallout').props.onPress();
+ await new Promise(resolve=>setImmediate(resolve));
+ const peek=render().find(node=>node.type==='MapClusterPeek');
+ assert.equal(peek.props.count,2);
+ assert.equal(render().some(node=>node.type==='Modal'),false,'overlapping markers should not force the full list open');
+ peek.props.onOpen();
+ const group=render().find(node=>node.type==='Modal');
+ assert.equal(nodes(group).filter(node=>node.type==='Pressable'&&node.props.accessibilityHint).length,2);
+ group.props.onRequestClose();assert.ok(render().some(node=>node.type==='MapClusterPeek'));
+ peek.props.onClose();
+ mapSize=[320,460];
+ const map=render().find(node=>node.type==='NativeMap');
+ map.props.ref.current={project:async()=>[160,220]};
+ render().find(node=>node.type==='MarkerCallout').props.onPress();
+ await new Promise(resolve=>setImmediate(resolve));
+ const fan=render(),pins=fan.filter(node=>node.type==='MarkerCallout');
+ assert.equal(pins.length,2);
+ assert.ok(pins.every(pin=>pin.props.separated&&pin.props.offset));
+ assert.notDeepEqual(pins[0].props.offset,pins[1].props.offset);
+ assert.ok(!fan.some(node=>node.type==='MapClusterPeek'||node.type==='Modal'));
+ assert.equal(fan.find(node=>node.type==='MapClusterLegs').props.legs.length,2);
+ map.props.onPress();
+ assert.equal(render().filter(node=>node.type==='MarkerCallout').length,1);
+ mapSize=undefined;
+ const button=render().find(node=>node.type==='Button'&&node.props.message==='List');
  assert.ok(button);
  button.props.onPress();
  const choosing=render();
  assert.ok(choosing.some(node=>node.props['aria-hidden']&&nodes(node).some(child=>child.type==='NativeMap')));
  const modal=choosing.find(node=>node.type==='Modal');
  assert.ok(modal);
- const options=nodes(modal).filter(node=>node.type==='Button');
- assert.deepEqual(options.map(node=>node.props.label),['Hino 500 · LG-VEH-F0101','Isuzu · LG-VEH-F0102']);
+ const options=nodes(modal).filter(node=>node.type==='Pressable'&&node.props.accessibilityHint);
+ assert.ok(nodes(modal).some(node=>node.type==='Button'&&node.props.message==='All vehicles'),'List still opens the complete fleet, including vehicles without a position');
+ assert.ok(options.every(node=>nodes(node).some(child=>child.type==='Image')));
+ assert.ok(options.every(node=>nodes(node).some(child=>child.children.includes('Location update unavailable'))));
+ assert.deepEqual(options.map(node=>node.props.accessibilityLabel),['Hino 500 · LG-VEH-F0101','Isuzu · LG-VEH-F0102','Hino 500 · LG-VEH-F0103']);
+ options[2].props.onPress();
+ assert.equal(managed,'unlocated','a vehicle without a position opens its authorized management view');
+ assert.equal(render().some(node=>node.props.testID==='fleet-map-inspector'),false,'no fake map pin or inspection');
+ button.props.onPress();
+ mapSize=[320,310];
  options[1].props.onPress();
  const selected=render();
+ const overview=fits.at(-1);
+ const visiblePaths=selected.find(node=>node.props.id==='fleet-inspected-routes').props.data.features;
+ assert.deepEqual(visiblePaths.map(path=>path.properties.kind),['location','current','planned','preferred']);
+ for(const path of visiblePaths)for(const [x,y] of path.geometry.coordinates){
+  assert.ok(overview[0]<=x&&x<=overview[2]&&overview[1]<=y&&y<=overview[3],path.properties.kind+' must fit');
+ }
+ assert.ok(overview[2]<40,'other vehicles’ routes must stay out of the inspection');
+ render();assert.equal(fits.length,1,'an unchanged overview preserves the camera');
+ for(const feature of visiblePaths.filter(path=>['planned','preferred'].includes(path.properties.kind))){
+  const source=render().find(node=>node.props.id==='fleet-inspected-routes');
+  assert.deepEqual(source.props.hitbox,{top:22,right:22,bottom:22,left:22});
+  source.props.onPress({nativeEvent:{point:[160,220],features:[feature]},stopPropagation:noop});
+  const detail=render();
+  assert.deepEqual(fits.at(-1),focusBounds(feature.geometry.coordinates));
+  assert.deepEqual(detail.find(node=>node.props.id==='fleet-inspected-routes').props.data.features,[feature]);
+  detail.find(node=>node.props.accessibilityLabel==='Close map signal details').props.onPress();
+  render();assert.deepEqual(fits.at(-1),overview);
+ }
  assert.ok(selected.some(node=>node.type==='NativeMap'));
  assert.equal(selected.some(node=>node.props['aria-hidden']),false);
  assert.ok(selected.some(node=>node.props.testID==='fleet-map-inspector'&&nodes(node).some(child=>child.children.includes('Isuzu'))));
  assert.equal(selected.some(node=>node.type==='Modal'),false);
- assert.equal(selected.some(node=>node.type==='AppLink'&&node.props.message==='Call driver'),false);
+ assert.equal(selected.some(node=>node.type==='Link'||node.type==='AppLink'&&node.props.message==='Call driver'),false);
+ assert.equal(selected.some(node=>node.type==='MapFilterSheet'||node.type?.name==='SignalChoice'),false);
+ selected.find(node=>node.type==='Button'&&node.props.message==='Capacity signals').props.onPress();
+ const sheet=render().find(node=>node.type==='MapFilterSheet');
+ assert.equal(sheet.props.testID,'fleet-phone-signals');
+ const rows=nodes(sheet).filter(node=>node.type?.name==='SignalChoice');
+ assert.equal(rows.find(row=>row.props.label==='Preferred area').props.summary,'Holeta · Sebeta · Debre Birhan');
+ assert.equal(rows.find(row=>row.props.label==='Current route').props.summary,'Holeta → Sebeta');
+ rows.find(row=>row.props.label==='Current route').props.onPress();
+ const focused=render();
+ assert.deepEqual(fits.at(-1),focusBounds(visiblePaths.find(path=>path.properties.kind==='current').geometry.coordinates));
+ assert.deepEqual(focused.find(node=>node.props.id==='fleet-inspected-area').props.data.features,[]);
+ assert.ok(focused.some(node=>node.props.testID==='fleet-focused-signal'));
+ assert.deepEqual(focused.find(node=>node.props.id==='fleet-inspected-routes').props.data.features.map(feature=>feature.properties.kind),['current']);
+ assert.equal(focused.some(node=>node.type==='MarkerCallout'),false,'a location pin must not cover the selected route');
+ focused.find(node=>node.props.accessibilityLabel==='Back').props.onPress();
+ assert.ok(render().some(node=>node.props.testID==='fleet-phone-signals'));
+ assert.deepEqual(fits.at(-1),overview);
+ rows[0].props.onPress();
+ const details=render().find(node=>node.props.testID==='fleet-focused-signal');
+ assert.deepEqual(fits.at(-1),focusBounds(visiblePaths[0].geometry.coordinates));
+ assert.ok(nodes(details).some(node=>node.props.testID==='fleet-map-signal-detail'));
+ nodes(details).find(node=>node.props.accessibilityLabel==='Back').props.onPress();
+ assert.ok(render().some(node=>node.type?.name==='SignalChoice'));
+ render().find(node=>node.type==='Button'&&node.props.message==='Manage vehicle capacity').props.onPress();
+ assert.equal(managed,'second');assert.equal(targetTab,'SIGNALS');
+ assert.equal(render().some(node=>node.type==='MapFilterSheet'),false);
  assert.ok(selected.some(node=>node.type==='AppIcon'&&node.props.name==='phone'));
  selected.find(node=>node.type==='View'&&node.props.accessibilityLabel?.endsWith('Simulated driver phone')).props.onAccessibilityAction({nativeEvent:{actionName:'activate'}});
  assert.ok(render().some(node=>node.type==='Copy'&&node.children.includes('Holeta · Simulated driver phone')));
+ render().find(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Close map signal details').props.onPress();
  render().find(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Close').props.onPress();
- render().find(node=>node.type==='Button'&&node.props.message==='Vehicles').props.onPress();
- render().find(node=>node.type==='Button'&&node.props.label==='Hino 500 · LG-VEH-F0101').props.onPress();
+ render().find(node=>node.type==='Button'&&node.props.message==='List').props.onPress();
+ render().find(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Hino 500 · LG-VEH-F0101').props.onPress();
  const otherVehicle=render();
- assert.ok(otherVehicle.some(node=>node.type==='AppLink'&&node.props.message==='Call driver'&&node.props.href==='tel:+251911234567'));
+ assert.ok(otherVehicle.some(node=>node.type==='Link'&&node.props.href==='tel:+251911234567'&&nodes(node).some(child=>child.props.accessibilityLabel==='Call driver')));
+ const inspector=otherVehicle.find(node=>node.props.testID==='fleet-map-inspector');
+ assert.deepEqual(nodes(inspector).filter(node=>node.type==='Button').map(node=>node.props.message),['Start Tracking','Capacity signals','Manage vehicle']);
+ const phoneAction=otherVehicle.find(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Call driver');
+ assert.ok(phoneAction.props.style&&!Array.isArray(phoneAction.props.style),'Expo Router asChild requires a single flattened style');
  assert.ok(otherVehicle.some(node=>node.type==='AppIcon'&&node.props.name==='gps'));
  otherVehicle.find(node=>node.type==='View'&&node.props.accessibilityLabel?.endsWith('Simulated GPS device')).props.onAccessibilityAction({nativeEvent:{actionName:'activate'}});
  assert.ok(render().some(node=>node.type==='Copy'&&node.children.includes('Holeta · Simulated GPS device')));
+ render().find(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Close map signal details').props.onPress();
  // A nested management task unmounts the map. Its Back action remounts the
  // same authorized selection, while an explicit inspector Close clears it.
  const remembered=selections.at(-1);
+ render().find(node=>node.type==='Button'&&node.props.message==='Start Tracking').props.onPress();
+ assert.deepEqual(tracking,['fleet-truck']);
+ assert.equal(selections.at(-1),remembered,'returning from Tracking keeps the original vehicle selected');
  render().find(node=>node.type==='Button'&&node.props.message==='Manage vehicle').props.onPress();
  assert.equal(managed,'fleet-truck');
  assert.equal(selections.at(-1),remembered);
@@ -124,4 +236,18 @@ test('Fleet Map Vehicles activates the same-map inspector for an exact positione
  // in the current authorized, positioned map projection.
  restoredSelection='unavailable';slots.length=0;
  assert.equal(render().some(node=>node.props.testID==='fleet-map-inspector'),false);
+});
+
+test('Fleet device settings and last fix retain independent source and age',()=>{
+ const saved='2026-12-15T06:00:00Z';
+ const row=fleetMapItem({...vehicle,locationSource:'MOBILE',location:{coordinate:[38.6,9],radiusKm:10,area:'Holeta',updatedAt:saved,source:'GPS',simulated:false}});
+ assert.equal(row.locationSource,'MOBILE');
+ assert.equal(row.location.source,'GPS');
+ const threshold=Date.parse(saved)+4*86_400_000;
+ assert.equal(locationWarning(row.location.updatedAt,threshold-1),null);
+ assert.equal(locationWarning(row.location.updatedAt,threshold),'Location out of date');
+ for(const missing of [null,'','bad-date'])assert.equal(locationWarning(missing),'Location update unavailable');
+ assert.equal(dispatchLocationWarning(true,'Location updated within the past week'),'Location out of date');
+ assert.equal(dispatchLocationWarning(true,'Location update unavailable'),'Location update unavailable');
+ assert.equal(dispatchLocationWarning(false,''),null);
 });

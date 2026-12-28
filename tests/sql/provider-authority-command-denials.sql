@@ -58,8 +58,8 @@ begin
  update public.profiles set role='SUPPORT',active=true,full_name='Synthetic authority denial reviewer' where id=staff_id;
  insert into public.support_agent_profiles(user_id,active,available,max_open_conversations,
   can_manage_support,can_manage_customers,can_manage_operations,can_manage_brokerage,
-  can_manage_featured,can_manage_billing,can_manage_trust)
- values(staff_id,true,false,3,false,false,false,false,false,false,true);
+  can_manage_billing,can_manage_trust)
+ values(staff_id,true,false,3,false,false,false,false,false,true);
  if not public.managed_actor_has_permission(staff_id,'TRUST') then raise exception 'SYNTHETIC_TRUST_SETUP_FAILED';end if;
 
  for fixture_label,fixture_owner,fact_kind,review_status in

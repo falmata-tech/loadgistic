@@ -17,7 +17,8 @@ test('personal Transport Provider owner can add trucks and drivers while new reg
   await expect(page.getByRole('navigation',{name:'Manage vehicles',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Add vehicle',exact:true}).first()).toHaveAttribute('href','/app/fleet/new');
   const fleetNavigation=page.getByRole('navigation',{name:'Manage vehicles',exact:true});
-  await fleetNavigation.getByRole('link',{name:/^Drivers/}).click();
+  await fleetNavigation.getByRole('button',{name:'Drivers & GPS'}).click();
+  await page.getByRole('dialog',{name:'Drivers & GPS'}).getByRole('link',{name:'Drivers'}).click();
   await expect(page.getByRole('link',{name:'Add driver',exact:true})).toHaveAttribute('href',/^\/app\/fleet\/drivers\/new(?:\?|$)/);
   await fleetNavigation.getByRole('link',{name:/^Vehicles/}).click();
   await page.getByRole('link',{name:'Add vehicle',exact:true}).first().click();
@@ -53,7 +54,7 @@ test('fleet transporter reaches truck registration while company driver cannot c
 test('fleet vehicle pages preserve the roster and find a vehicle beyond the first page',async({page})=>{
   test.setTimeout(150000);
   await login(page,'owner-01@providers.loadgistic.test');
-  await page.goto('/app/home/vehicles',{waitUntil:'domcontentloaded'});
+  await page.goto('/app/home/vehicles?layout=list',{waitUntil:'domcontentloaded'});
   const roster=page.getByRole('region',{name:'Vehicles',exact:true});
   const records=roster.getByRole('link',{name:'View vehicle',exact:true});
   await expect(records).toHaveCount(10);
@@ -67,8 +68,11 @@ test('fleet vehicle pages preserve the roster and find a vehicle beyond the firs
   await page.goBack();
   await expect(records).toHaveCount(10);
   await expect(records.first()).toHaveAttribute('href',first!);
-  await roster.getByRole('searchbox',{name:'Search vehicles'}).fill(number.split(' · ')[0]);
   await roster.getByRole('button',{name:'Filter',exact:true}).click();
+  const filters=page.getByRole('dialog',{name:'Filter fleet vehicles'});
+  await filters.getByRole('searchbox',{name:'Search vehicles'}).fill(number.split(' · ')[0]);
+  await filters.getByRole('button',{name:'Filter',exact:true}).click();
+  await expect(filters).toHaveCount(0);
   await expect(records).toHaveCount(1);
   expect((await records.first().getAttribute('href'))?.split('?')[0]).toBe(later?.split('?')[0]);
 });

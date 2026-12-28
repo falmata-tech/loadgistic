@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -15,7 +16,7 @@ function fixture(data,{error='',refreshing=false}={}){
  const effects=[],calls=[];let query={data,error,refreshing,loading:false,reload(){},reloadConfirmed:async()=>true};
  const element=(type,props,key)=>({type,key,props:props||{}});
  const imports={
-  react:{useEffect:callback=>effects.push(callback)},'react/jsx-runtime':{jsx:element,jsxs:element},
+  react:{useState:initial=>[initial,()=>{}],useEffect:callback=>effects.push(callback)},'../../../../src/lib/date-calendar.js':{formatWeekdayDate},'react/jsx-runtime':{jsx:element,jsxs:element},
   'react-native':{Text:'Text',View:'View',StyleSheet:{create:value=>value}},'expo-router':{router:{}},
   '../session/provider':{useAccount:()=>({session:{user:{id:'owner'}}})},'../hooks/account-query':{useAccountQuery:()=>query},
   '../localization/provider':{useLanguage:()=>({t:message=>message})},'./ui':{Button:'Button',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',palette:{}},

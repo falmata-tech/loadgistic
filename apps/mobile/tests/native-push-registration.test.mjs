@@ -21,7 +21,11 @@ function harness({emission='sync',holdExpo=false,holdRegister=false,enabled=true
   setNotificationHandler(){},getLastNotificationResponse:()=>null,addNotificationResponseReceivedListener:()=>({remove(){}}),addNotificationReceivedListener:()=>({remove(){}}),
   addPushTokenListener(fn){tokenListeners.add(fn);return{remove:()=>tokenListeners.delete(fn)};},getPresentedNotificationsAsync:async()=>[],dismissNotificationAsync:async()=>{},dismissAllNotificationsAsync:async()=>{}};
  const effect=(callback,dependencies,layout=false)=>{const position=index++,previous=slots[position];if(previous&&dependencies.every((v,k)=>Object.is(previous.dependencies[k],v)))return;(layout?layouts:pending).push(()=>{previous?.cleanup?.();slots[position]={dependencies,cleanup:callback()};});};
- const props={useRef:initial=>slots[index++]??(slots[index-1]={current:initial}),useState:initial=>{const p=index++;if(!(p in slots))slots[p]=initial;return[slots[p],next=>{slots[p]=typeof next==='function'?next(slots[p]):next;}];},useCallback:callback=>{const p=index++;return slots[p]??(slots[p]=callback);},useEffect:effect,useLayoutEffect:(callback,dependencies)=>effect(callback,dependencies,true),
+ const props={useRef:initial=>slots[index++]??(slots[index-1]={current:initial}),useState:initial=>{const p=index++;if(!(p in slots))slots[p]=initial;return[slots[p],next=>{slots[p]=typeof next==='function'?next(slots[p]):next;}];},useCallback:(callback,dependencies)=>{
+   const p=index++,previous=slots[p];
+   if(!previous||!dependencies.every((dep,k)=>Object.is(previous.dependencies[k],dep)))slots[p]={callback,dependencies};
+   return slots[p].callback;
+  },useEffect:effect,useLayoutEffect:(callback,dependencies)=>effect(callback,dependencies,true),
   AppState:{currentState:'active',addEventListener(_event,fn){lifecycle.add(fn);return{remove:()=>lifecycle.delete(fn)};}},Platform:{OS:'android'},Constants:{expoConfig:{extra:{eas:{projectId:'a2d7e0a9-2fe4-4188-804e-40d8c3486ac7'}}}},
   Storage:{getItemAsync:async k=>storage.get(k)??null,setItemAsync:async(k,v)=>{storage.set(k,v);},deleteItemAsync:async k=>{storage.delete(k);}},notifications:async()=>sdk,
   apiRequest:async(_path,{body})=>{revocations.push(body.scope);if(removeFails)throw Error('offline');return{ok:true};},ApiError:class extends Error{},router:{navigate(){}},nativePushDestination:()=>null,nativePushRefresh(){},nativePushPresentation:()=>({}),Crypto:{},setTimeout:fn=>{timers.add(fn);return fn;},clearTimeout:fn=>{timers.delete(fn);}};
@@ -37,6 +41,18 @@ for(const emission of ['sync','async'])test('SDK '+emission+' token emission doe
 test('duplicate device-token events do nothing; a genuine rotation registers its supplied token once',async()=>{
  const f=harness();f.render();await tick();for(let i=0;i<4;i++)f.emit(A);await tick();assert.equal(f.calls.length,1);assert.equal(f.deviceCalls(),1);
  f.emit(B);await tick();assert.deepEqual(f.calls.map(x=>x.token),[expoToken(A),expoToken(B)]);assert.equal(f.deviceCalls(),1);assert.equal(f.expoCalls(),2);assert.deepEqual(f.revocations,['GUEST']);f.unmount();
+});
+test('an offline pending removal cannot hide a saved opt-in or prevent turning it off',async()=>{
+ const f=harness();
+ try{
+  f.setRemoveFails(true);await f.remove('MEMBER');f.render();await tick();
+  const phone=f.render();assert.equal(phone.status,'UNAVAILABLE');assert.equal(phone.optedIn,true);assert.equal(f.calls.length,0);
+  await phone.toggle();await tick();
+  assert.equal(f.render().optedIn,false);assert.equal(f.storage.get('loadgistic.native.push.enabled.v1'),'false');
+  assert.ok(JSON.parse(f.storage.get('loadgistic.native.push.revocations.v1')).includes('ALL'));
+  f.setRemoveFails(false);f.resume();await tick();assert.equal(f.calls.length,0);assert.equal(f.render().status,'OFF');
+  assert.equal(f.storage.has('loadgistic.native.push.revocations.v1'),false);
+ }finally{f.unmount();}
 });
 test('newest real rotation coalesces while token conversion is pending without registering the superseded token',async()=>{
  const f=harness({holdExpo:true});f.render();await tick();f.emit(B);f.emit(C);f.emit(C);await tick();f.releaseExpo();await tick();

@@ -12,3 +12,16 @@ test('session projection discards unexpected fields and does not promote onboard
  assert.equal(parseSession({...session,user:{...session.user,hideExamples:true}}).user.hideExamples,true);
  assert.throws(()=>parseSession({...session,user:{...session.user,hideExamples:'true'}}));
 });
+test('mobile preserves the selected workspace scope, including legacy sessions with unknown scope',()=>{
+ const workspace={id:'workspace',name:'Team',handle:'test-team',kind:'BROKER',city:null,version:1,
+  actorId:session.user.id,actorRole:'CUSTOMER',membershipRole:'OWNER',membershipRevision:1,
+  permissions:{capacity:true,tracking:true,owner:true,team:true}};
+ const read=(example,selection=example)=>{
+  const scoped=example===undefined?workspace:{...workspace,example};
+  return parseSession({...session,user:{...session.user,role:'CUSTOMER',platformRole:'DRIVER',businessWorkspaceEligible:true,
+   providerWorkspaceAvailable:false,businessInvitations:[],businessWorkspaces:[scoped],selectedBusinessWorkspace:{...scoped,example:selection}}});
+ };
+ for(const value of [true,false,undefined])assert.equal(read(value).user.selectedBusinessWorkspace.example,value);
+ for(const invalid of ['true',null,1])assert.throws(()=>read(invalid));
+ assert.throws(()=>read(true,false));
+});

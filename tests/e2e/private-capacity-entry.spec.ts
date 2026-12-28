@@ -1,11 +1,15 @@
-import {directoryResultsButton,exercisePublicDirectoryFilters,expandPhoneDirectoryDetails} from './directory-filter-helper';
-import {capacityIdentity,openCapacityFilterDialog} from './capacity-drawer-helper';
+import {openDirectoryVehicle,closeDirectoryVehicleSheet,directorySearchEntry,exercisePublicDirectoryFilters,expandPhoneDirectoryDetails} from './directory-filter-helper';
+import {dispatchVehicleDetails,openDispatchSignals,openCapacityFilterDialog} from './capacity-drawer-helper';
 import type {Locator} from 'playwright-core';
 import {test,expect} from './browser-test';
 import {directoryClusterStyle} from '../../src/lib/directory-marker-art';
 import {directoryProviderKind,directoryGroups,directoryMarkers,directoryMarkerLabel,emptyDirectoryFilters,filterDirectory,readDirectory,type DirectoryProvider} from '../../src/lib/transporter-directory';
 import {networkLoginHref,networkProviderIntent,networkVehicleIntent} from '../../src/lib/network-return-intent.js';
 import {managePartnersHref} from '../../src/lib/partner-workspace.js';
+
+function directoryPin(directory:Locator,name:string,exact=true){
+ return directory.locator('.leaflet-marker-pane').getByRole('button',{name,exact});
+}
 
 test('discover a transporter, inspect its fleet and try the private workspace before signup',async({page,context},info)=>{
  test.setTimeout(180_000);await context.clearCookies();
@@ -30,7 +34,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  else{
   await expect.poll(()=>isAlongsideMap(results)).toBe(true);
   const [mapBox,listBox,toolbarStart,searchBox]=await Promise.all([
-   map.boundingBox(),results.boundingBox(),directoryResultsButton(view).boundingBox(),
+   map.boundingBox(),results.boundingBox(),view.getByRole('button',{name:'Filters',exact:true}).boundingBox(),
    results.getByRole('textbox',{name:'Search transporters',exact:true}).boundingBox()
   ]);
   expect(Math.abs((toolbarStart!.x-mapBox!.x)-(searchBox!.x-listBox!.x))).toBeLessThanOrEqual(1);
@@ -41,7 +45,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await view.locator('summary').filter({hasText:'Vehicle types offered'}).click();
  await view.getByRole('group',{name:'Vehicle types offered',exact:true}).getByRole('checkbox',{name:vehicle.configuration,exact:true}).check();
  await view.getByRole('button',{name:/Show results/}).click();
- await directoryResultsButton(view).click();const search=view.getByRole('textbox',{name:'Search transporters'});await expect(search).toHaveAttribute('placeholder','Name, @username, city or vehicle type');await search.fill(provider!.handle);
+ await directorySearchEntry(view).click();const search=view.getByRole('textbox',{name:'Search transporters'});await expect(search).toHaveAttribute('placeholder','Name, @username, city or vehicle type');await search.fill(provider!.handle);
  await results.getByRole('button',{name:provider!.name,exact:true}).click();
  const card=view.getByTestId('directory-provider-card');
  if(isPhone)await expect.poll(async()=>{
@@ -75,17 +79,20 @@ test('discover a transporter, inspect its fleet and try the private workspace be
   return Boolean(item&&footer&&item.y+item.height<=footer.y+1);
  };
  await expect.poll(()=>aboveActions(lastVehicle,addProvider)).toBe(true);
- await view.getByRole('button',{name:new RegExp(vehicle.number)}).click();
+ await fleet.getByRole('button',{name:new RegExp(vehicle.number)}).click();
  await expect(trail.getByRole('button',{name:provider!.name,exact:true})).toBeInViewport();
- await expandPhoneDirectoryDetails(card);
- await expect(view.getByRole('heading',{name:/^Preferred routes?$/})).toBeInViewport();
- const dispatch=card.getByRole('link',{name:'Dispatch Vehicle',exact:true});
- const vehicleLogin=networkLoginHref(provider!.example?'':networkVehicleIntent(provider!.handle,vehicle.number,null));
- await expect(dispatch).toHaveAttribute('href',vehicleLogin);
+ const connectVehicle=card.getByRole('link',{name:'Connect with Transporter',exact:true});
+ const vehicleLogin=providerLogin;
+ await expect(connectVehicle).toHaveAttribute('href',vehicleLogin);
  await expect(addProvider).toHaveCount(0);
- await expect(dispatch).toHaveCount(1);
- await expect(card.getByRole('heading',{name:vehicle.name,exact:true})).toBeInViewport();
- const selectedPin=map.getByTitle(`Close · ${provider!.name} · @${provider!.handle} · ${vehicle.name} · ${vehicle.number}`,{exact:true});
+ await expect(connectVehicle).toHaveCount(1);
+ await expect(card.getByText(vehicle.number,{exact:true})).toBeInViewport();
+ if(isPhone){
+  const [mapBox,cardBox]=await Promise.all([map.boundingBox(),card.boundingBox()]);
+  expect(cardBox!.height).toBeLessThan(mapBox!.height/2);
+  await expect(card.getByTestId('directory-connect-notice')).toHaveCount(0);
+ }else await expect.poll(()=>isAlongsideMap(card)).toBe(true);
+ const selectedPin=directoryPin(map,`Close · ${provider!.name} · @${provider!.handle} · ${vehicle.name} · ${vehicle.number}`);
  await expect(selectedPin).toBeVisible();
  await expect.poll(async()=>selectedPin.evaluate(marker=>{
   const number=marker.querySelector<HTMLElement>('[class*="pinNumber"]');
@@ -93,26 +100,24 @@ test('discover a transporter, inspect its fleet and try the private workspace be
   return Boolean(number&&close&&number.scrollWidth<=number.clientWidth&&number.getBoundingClientRect().bottom<=close.getBoundingClientRect().top);
  })).toBe(true);
  await page.screenshot({path:info.outputPath('directory-selected-vehicle.png')});
- const dispatchNote=card.getByTestId('directory-connect-notice');
- await expect(dispatchNote).toHaveText(provider!.example?'Capacity, routes and reported locations are shared privately with selected partners.':'Capacity, routes and reported locations are shared privately with selected partners.');
- const lastCorridor=card.locator('.signal-route-stops li').last();
- await lastCorridor.scrollIntoViewIfNeeded({timeout:10000});await expect.poll(()=>aboveActions(lastCorridor,dispatch)).toBe(true);
+ const vehicleDetails=await openDirectoryVehicle(card);
+ await expect(vehicleDetails.getByRole('heading',{name:/^Preferred routes?$/})).toBeInViewport();
+ await expect(vehicleDetails.getByText(vehicle.number,{exact:true})).toBeInViewport();
+ await expect(vehicleDetails.getByTestId('directory-signal-preferred')).toHaveAttribute('aria-expanded','true');
+ await expect(vehicleDetails.getByTestId('directory-connect-notice')).toHaveCount(0);
+ const lastCorridor=vehicleDetails.locator('.signal-route-stops li').last();
+ await lastCorridor.scrollIntoViewIfNeeded({timeout:10000});
+ await expect(lastCorridor).toBeInViewport();
  await expect(facts).toHaveCount(0);
- const expand=card.getByRole('button',{name:'Expand details'});
- if(isPhone||await expand.isVisible()){
-  if(!isPhone)await expand.click();
-  const details=page.getByRole('dialog',{name:'Transporter details'});
-  await expect(details.getByText(vehicle.number,{exact:true})).toBeVisible();
-  await details.getByRole('button',{name:'Collapse details'}).click();
-  await expect(card.getByText(vehicle.number,{exact:true})).toBeVisible();
- }
- await expect(dispatch).toBeInViewport();
+ await closeDirectoryVehicleSheet(card);
+ await expect(card.getByText(vehicle.number,{exact:true})).toBeVisible();
+ await expect(connectVehicle).toBeInViewport();
  if(provider!.example){
   await expect(card.locator('a[href^="tel:"], a[href^="https://wa.me/"]')).toHaveCount(0);
   expect(await (await page.request.get('/api/public/transporter-directory/contact?handle='+provider!.handle)).json()).toEqual({phone:null,whatsapp:null});
  }
  expect(capacityReads).toEqual([]);await page.screenshot({path:info.outputPath('directory-corridor.png')});
- const viewProfile=view.getByRole('link',{name:'View transporter profile'});
+ const viewProfile=(await openDirectoryVehicle(card)).getByRole('link',{name:'View transporter profile'});
  await expect(viewProfile).toHaveAttribute('href','/@'+provider!.handle+'#fleet');
  await viewProfile.click();await expect(page.getByRole('heading',{name:provider!.name,exact:true})).toBeVisible({timeout:30000});
  if(provider!.example)await expect(page.locator('.provider-site-hero').getByRole('link',{name:'Contact transporter',exact:true})).toHaveCount(0);
@@ -123,7 +128,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await expect(profileCard.getByRole('link',{name:'Add to Network',exact:true})).toHaveCount(0);
  await expect(page.locator('.provider-site-hero').getByRole('link',{name:'Add to Network',exact:true})).toHaveAttribute('href',providerLogin);
  await profileCard.getByTestId('directory-fleet-list').getByRole('button',{name:new RegExp(vehicle.number)}).click();
- await expect(profileCard.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toHaveAttribute('href',vehicleLogin);
+ await expect(profileCard.getByRole('link',{name:'Connect with Transporter',exact:true})).toHaveAttribute('href',vehicleLogin);
  await expect(profileCard.getByRole('link',{name:'Vehicle capacity profile',exact:true})).toHaveCount(0);
  await page.locator('.provider-site-back').getByRole('link',{name:'Discover Transporters',exact:true}).click();
  await expect(view.getByTestId('directory-provider-card').getByText(vehicle.number,{exact:true})).toBeVisible({timeout:30000});
@@ -136,15 +141,19 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  }
  expect(sample.current_route_id??null).toBeNull();
  await page.goto('/?view=private&truck='+sample.id,{waitUntil:'domcontentloaded'});
- await entry.getByRole('button',{name:'Current route',exact:true}).click({timeout:35000});
+ await (await openDispatchSignals(page)).getByRole('button',{name:'Current route',exact:true}).click({timeout:35000});
  const tripPhoto=entry.getByRole('region',{name:'Current trip photo',exact:true});
  await expect(tripPhoto).toBeVisible();
  await tripPhoto.getByRole('button',{name:'View photo'}).click();const image=tripPhoto.getByRole('img',{name:'Cargo space'});
  await expect(image).toBeVisible();await expect.poll(()=>image.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
- await expect(tripPhoto.getByRole('link',{name:'Request a new photo'})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ await expect(tripPhoto.getByRole('link',{name:'Request a new photo'})).toHaveAttribute('href','/login?from=shared-capacity');
  await page.getByRole('button',{name:'Close map signal details'}).click();
- const truckProfile=capacityIdentity(page).getByRole('link',{name:'Transporter profile'});await expect(truckProfile).toBeVisible();
- await expect(truckProfile).toHaveAttribute('href','/@'+sample.provider_handle);await truckProfile.click();await expect(page.getByRole('heading',{name:sample.provider_name,exact:true})).toBeVisible({timeout:30000});await expect(page.locator('#vehicle')).toHaveCount(0);
+ const truckProfile=(await dispatchVehicleDetails(page)).getByRole('link',{name:'Transporter profile'});await expect(truckProfile).toBeVisible();
+ await expect(truckProfile).toHaveAttribute('href','/@'+sample.provider_handle+'?from=dispatch');
+ await truckProfile.click();
+ await expect(page.getByRole('heading',{name:sample.provider_name,exact:true})).toBeVisible({timeout:30000});
+ await expect(page.locator('.provider-profile-heading [data-relationship="ACCEPTED"]')).toBeVisible();
+ await expect(page.locator('#vehicle')).toHaveCount(0);
  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  await expect(entry.getByRole('link',{name:'Build your own network'})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toHaveAttribute('aria-current','page');
@@ -159,7 +168,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await expect(page.getByRole('radio',{name:'Plan freight with your transporters',exact:true})).toBeChecked();expect(privateReads).toEqual([]);expect(writes).toEqual([]);
 });
 
-test('a signed-out visitor can reach a listed fleet’s published contact and loses it after withdrawal',async({page},info)=>{
+test('only a member discovers a real listed fleet and loses its published contact after withdrawal',async({page},info)=>{
  test.setTimeout(120_000);
  const {auditFleetProvider,checked,localAuditService}=await import('./audit-helpers');
  const db=localAuditService(),owner=await auditFleetProvider(db,'directory-contact'),handle='directory-contact-'+owner.suffix;
@@ -168,9 +177,44 @@ test('a signed-out visitor can reach a listed fleet’s published contact and lo
  try{
   checked(await db.from('organizations').update({city:'Adama',city_lat:8.54,city_lng:39.27,public_visibility:'PUBLIC'}).eq('id',owner.organization_id));
   checked(await db.from('company_pages').update({published:true,directory_listed:true,contact_phone:phone,show_contact_phone:true,contact_whatsapp:whatsapp,show_contact_whatsapp:true}).eq('organization_id',owner.organization_id));
+  const direct='/api/public/transporter-directory/contact?handle='+handle;
+  const details='/api/mobile/public/providers/'+handle;
+  const guest=await page.request.get(details+'?signedIn=true&viewerId='+owner.id);
+  expect(guest.status()).toBe(404);
+  expect(guest.headers()['cache-control']).toContain('no-store');
+  expect((await page.request.get('/api/public/providers/'+handle+'/image')).status()).toBe(404);
+  expect((await page.request.get(details,{headers:{Authorization:'Bearer invalid'}})).status()).toBe(401);
+  for(const path of ['/@'+handle,'/providers/'+handle,'/companies/'+handle]){
+   const html=await (await page.request.get(path,{headers:{'user-agent':'Twitterbot'}})).text();
+   for(const marker of [phone,whatsapp,'Audit fleet '+owner.suffix,'property="og:','name="twitter:','rel="canonical"'])expect(html).not.toContain(marker);
+   expect(html).toMatch(/name="robots" content="[^"]*noindex/);
+  }
+
+  const scoped='/api/public/transporter-directory?handle='+handle;
+  expect(await (await page.request.get(direct)).json()).toEqual({phone:null,whatsapp:null});
+  expect((await (await page.request.get(scoped+'&signedIn=true')).json()).items).toEqual([]);
+  await page.goto('/@'+handle,{waitUntil:'domcontentloaded'});
+  await expect(page.getByRole('heading',{name:'Sign in to view this profile.',exact:true})).toBeVisible();
+  const signIn=page.getByRole('main').getByRole('link',{name:'Sign in',exact:true});
+  await expect(signIn).toHaveAttribute('href',networkLoginHref('/@'+handle));
+  await page.screenshot({path:info.outputPath('guest-profile-prompt.png'),scale:'css'});
+  await signIn.click();
+  await expect(page.getByText('Sign in to view this profile.',{exact:true})).toBeVisible();
+  const {auditLogin}=await import('./audit-helpers');
+  await auditLogin(page,'network-broker@loadgistic.local','/app/business/account');
+  await page.goto(networkLoginHref('/@'+handle));
+  await expect(page).toHaveURL(url=>url.pathname==='/@'+handle);
+  expect((await (await page.request.get(scoped)).json()).items[0].handle).toBe(handle);
+  const member=await page.request.get(details+'?view=map');
+  expect(member.status()).toBe(200);
+  expect(member.headers()['cache-control']).toContain('no-store');
+  expect(member.headers().vary.toLowerCase()).toContain('authorization');
+  expect(await member.json()).toMatchObject({handle,contacts:{phone,whatsapp},exampleAccount:false});
+  expect((await page.request.get(details,{headers:{Authorization:'Bearer invalid'}})).status()).toBe(401);
+
   await page.goto('/?view=directory',{waitUntil:'domcontentloaded'});
   const directory=page.getByTestId('transporter-directory');
-  await directoryResultsButton(directory).click();
+  await directorySearchEntry(directory).click();
   await directory.getByRole('textbox',{name:'Search transporters'}).fill(handle);
   await directory.getByRole('region',{name:'Find transporters',exact:true}).getByRole('button',{name:'Audit fleet '+owner.suffix,exact:true}).click();
   const card=directory.getByTestId('directory-provider-card');await expect(card.getByText('Example profile',{exact:false})).toHaveCount(0);
@@ -179,8 +223,7 @@ test('a signed-out visitor can reach a listed fleet’s published contact and lo
   await expect(dial).toBeVisible();await expect(dial).toHaveAttribute('href','tel:'+phone);await expect(dial).toContainText(phone);
   await expect(card.getByRole('link',{name:'WhatsApp '+whatsapp,exact:true})).toHaveAttribute('href','https://wa.me/'+whatsapp.slice(1));
   expect(await dial.boundingBox()).not.toBeNull();
-  await dial.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('guest-published-contact.png'),scale:'css'});
-  const direct='/api/public/transporter-directory/contact?handle='+handle;
+  await dial.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('member-published-contact.png'),scale:'css'});
   expect(await (await page.request.get(direct)).json()).toEqual({phone,whatsapp});
   checked(await db.from('company_pages').update({show_contact_phone:false,show_contact_whatsapp:false}).eq('organization_id',owner.organization_id));
   const revalidated=page.waitForResponse(response=>new URL(response.url()).pathname+new URL(response.url()).search===direct);
@@ -191,7 +234,14 @@ test('a signed-out visitor can reach a listed fleet’s published contact and lo
   checked(await db.from('company_pages').update({show_contact_phone:true}).eq('organization_id',owner.organization_id));
   await card.getByRole('link',{name:'View transporter profile',exact:true}).click();
   const contact=page.locator('a[href="tel:'+phone+'"]');await expect(contact).toBeVisible({timeout:30000});
+  await expect(page.getByText('Directory profile',{exact:true})).toBeVisible();
+  // Managed demo workspaces can browse a member listing but cannot partner
+  // with a real fleet. The fresh directory-contact fixture is not a demo.
+  await expect(page.getByRole('link',{name:'Add to Network',exact:true})).toHaveCount(0);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content',/noindex/);
+  await page.screenshot({path:info.outputPath('member-directory-profile.png'),scale:'css'});
   checked(await db.from('company_pages').update({show_contact_phone:false}).eq('organization_id',owner.organization_id));
+
   await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('button',{name:'Account documents',exact:true})).toBeVisible();await expect(contact).toHaveCount(0);
  }finally{
   checked(await db.from('audit_logs').delete().eq('actor_user_id',owner.id));
@@ -210,11 +260,11 @@ async function focusCity(directory:Locator,pin:Locator,keyboard=false,allowChoos
  let zoom=await directoryZoom(directory);
  for(let i=0;i<7&&zoom<13&&await pin.locator('b').count();i++){
   const before=zoom;
-  const label=await pin.getAttribute('title');
+  const label=await pin.getAttribute('aria-label');
   if(keyboard&&i===0){await pin.focus();await pin.press('Enter');}else await pin.click();
   if(allowChooser){
    const choices=directory.getByRole('region',{name:'Transporter details'});
-   const peek=directory.getByTestId('directory-cluster-preview');
+   const peek=directory.locator('[data-testid=directory-cluster-preview],[data-cluster-list]');
    await expect.poll(async()=>await choices.isVisible()||await peek.isVisible()||await directoryZoom(directory)>before).toBe(true);
    if(await choices.isVisible()||await peek.isVisible())return label;
   }
@@ -229,18 +279,19 @@ async function focusCity(directory:Locator,pin:Locator,keyboard=false,allowChoos
 
 async function openDirectoryGroupList(directory:Locator){
  const choices=directory.getByRole('region',{name:'Transporter details'});
- const peek=directory.getByTestId('directory-cluster-preview');
+ const peek=directory.locator('[data-testid=directory-cluster-preview],[data-cluster-list]');
  await expect.poll(async()=>await choices.isVisible()||await peek.isVisible()).toBe(true);
- if(await peek.isVisible())await peek.getByRole('button',{name:'View list',exact:true}).click();
+ if(await peek.isVisible())await directory.getByRole('button',{name:'View list',exact:true}).click();
  return choices;
 }
 
 async function closeDirectoryGroupList(directory:Locator,choices:Locator,phone:boolean){
  await choices.getByRole('button',{name:phone?'Back to map':'Close',exact:true}).click();
  if(phone){
-  const peek=directory.getByTestId('directory-cluster-preview');
+  const peek=directory.locator('[data-testid=directory-cluster-preview],[data-cluster-list]');
   await expect(peek).toBeVisible();
-  await peek.getByRole('button',{name:'Close',exact:true}).click();
+  if(await peek.getAttribute('data-cluster-list')!==null)await peek.press('Escape');
+  else await peek.getByRole('button',{name:'Close',exact:true}).click();
  }
  await expect(choices).toHaveCount(0);
 }
@@ -268,10 +319,10 @@ test('a shared city identifies fleet operators and independent drivers on separa
   expect(group,'seeded directory has colocated transporters for this filter').toBeDefined();
   // Nearby city groups can share a short pin at overview zoom. Every actual
   // member of the original city stays together and is individually selectable.
-  const marker=directory.getByTitle(directoryMarkerLabel(group![0]),{exact:false});
+  const marker=directoryPin(directory,directoryMarkerLabel(group![0]),false);
   if(!operator){
    const other=groups.find(g=>g[0].company!==group![0].company&&g[0].point.join(',')===group![0].point.join(','))!;
-   const counterpart=directory.getByTitle(directoryMarkerLabel(other[0]),{exact:false});
+   const counterpart=directoryPin(directory,directoryMarkerLabel(other[0]),false);
    await expect(counterpart).toBeVisible();
    const one=await marker.boundingBox(),two=await counterpart.boundingBox();
    expect(one&&two&&(one.x+one.width<=two.x||two.x+two.width<=one.x||one.y+one.height<=two.y||two.y+two.height<=one.y)).toBe(true);
@@ -279,7 +330,7 @@ test('a shared city identifies fleet operators and independent drivers on separa
   await expect(marker).toHaveCount(1);
   const overview=await directoryZoom(directory);
   const opened=await focusCity(directory,marker,!operator,true);
-  const names=(opened??await marker.getAttribute('title'))!.replace(/^.*? — /,'').split(' / ');
+  const names=(opened??await marker.getAttribute('aria-label'))!.replace(/^.*? — /,'').split(' / ');
   const displayed=directoryMarkers(matches).filter(m=>names.includes(directoryMarkerLabel(m)));
   expect(displayed.length).toBe(names.length);
   expect(displayed.every(m=>m.company===group![0].company)).toBe(true);
@@ -342,7 +393,7 @@ test('one or several transporters of each type keep their own selectable city pi
    await page.screenshot({path:info.outputPath(nf===2?'separate-city-pins.png':'separate-singleton-pins.png'),scale:'css'});
   }
   for(const group of directoryGroups(directoryMarkers(projected))){
-   const pin=directory.getByTitle(directoryMarkerLabel(group[0]),{exact:false});
+   const pin=directoryPin(directory,directoryMarkerLabel(group[0]),false);
    const count=pin.locator('b');
    const roleColor=directoryClusterStyle(group[0].company).fill;
    const cssColor='rgb('+[1,3,5].map(i=>parseInt(roleColor.slice(i,i+2),16)).join(', ')+')';
@@ -364,9 +415,9 @@ test('one or several transporters of each type keep their own selectable city pi
     expect(await directoryZoom(directory)).toBeGreaterThanOrEqual(originalZoom);
     await expect(choices.locator('strong').first()).toHaveText(group[0].company?'Multi Fleet Operators':'Transporters');
     for(const m of group)await expect(choices.getByRole('button',{name:directoryMarkerLabel(m),exact:true})).toBeVisible();
-    const firstMarker=directory.getByTitle(directoryMarkerLabel(group[0]),{exact:true});
+    const firstMarker=directoryPin(directory,directoryMarkerLabel(group[0]));
     if(info.project.name!=='mobile-chromium'){
-      for(const [index,m] of group.entries())await expect(directory.getByTitle(directoryMarkerLabel(m),{exact:true}).locator('[data-directory-member]')).toHaveText(String(index+1));
+      for(const m of group)await expect(directoryPin(directory,directoryMarkerLabel(m)).locator('[data-directory-member]')).toBeVisible();
       await firstMarker.click();
     }else await choices.getByRole('button',{name:directoryMarkerLabel(group[0]),exact:true}).click();
     await expect(card).toBeVisible();await card.getByRole('button',{name:'Back to map',exact:true}).click();
@@ -389,10 +440,10 @@ test('zooming a directory count separates nearby published points and preserves 
  await page.route('**/api/public/transporter-directory*',r=>r.fulfill({json:{items:[...owners,farther],next:null}}));
  await page.goto('/',{waitUntil:'domcontentloaded'});
  const directory=page.getByTestId('transporter-directory');
- const cluster=directory.locator('.leaflet-marker-icon[title*=" / "]').first();
+ const cluster=directory.locator('.leaflet-marker-icon[aria-label*=" / "]').first();
  await expect(cluster).toBeVisible({timeout:45_000});
- const [member]=(await cluster.getAttribute('title'))!.split(' — ').at(-1)!.split(' / ');
- const pin=directory.getByTitle(member,{exact:false}),overview=await directoryZoom(directory);
+ const [member]=(await cluster.getAttribute('aria-label'))!.split(' — ').at(-1)!.split(' / ');
+ const pin=directoryPin(directory,member,false),overview=await directoryZoom(directory);
  await focusCity(directory,pin,true);
  await expect(pin.locator('b')).toHaveCount(0);
  const focused=await directoryZoom(directory);expect(focused).toBeGreaterThan(overview);
@@ -400,7 +451,7 @@ test('zooming a directory count separates nearby published points and preserves 
  await page.goBack();
  await expect.poll(()=>directoryZoom(directory)).toBe(focused);
  await page.goBack();await expect.poll(()=>directoryZoom(directory)).toBe(overview);
- await expect(directory.locator('.leaflet-marker-icon[title*=" / "]').first()).toBeVisible();
+ await expect(cluster).toBeVisible();
 });
 
 test('a fleet garage stays on the map and returns from a vehicle to its fleet',async({page},info)=>{
@@ -413,13 +464,13 @@ test('a fleet garage stays on the map and returns from a vehicle to its fleet',a
  await page.route('**/api/public/transporter-directory*',r=>r.fulfill({json:{items:[fleet],next:null}}));
  await page.goto('/',{waitUntil:'domcontentloaded'});
  const directory=page.getByTestId('transporter-directory');
- const garage=directory.getByTitle('Depot Freight · @depot-freight',{exact:true});
- const vehicle=directory.getByTitle('Depot Freight · @depot-freight · Box vehicle · LG-VEH-F1',{exact:true});
+ const garage=directoryPin(directory,'Depot Freight · @depot-freight');
+ const vehicle=directoryPin(directory,'Depot Freight · @depot-freight · Box vehicle · LG-VEH-F1');
  const routes=directory.locator('.leaflet-overlay-pane path');
  const add=directory.getByRole('link',{name:'Add to Network',exact:true});
- const dispatch=directory.getByRole('link',{name:'Dispatch Vehicle',exact:true});
- const selectedGarage=directory.getByTitle('Close · Depot Freight · @depot-freight',{exact:true});
- const selectedVehicle=directory.getByTitle('Close · Depot Freight · @depot-freight · Box vehicle · LG-VEH-F1',{exact:true});
+ const connectVehicle=directory.getByRole('link',{name:'Connect with Transporter',exact:true});
+ const selectedGarage=directoryPin(directory,'Close · Depot Freight · @depot-freight');
+ const selectedVehicle=directoryPin(directory,'Close · Depot Freight · @depot-freight · Box vehicle · LG-VEH-F1');
  const garageWidth=await garage.evaluate(el=>el.clientWidth);
  await garage.click();
  await expect(selectedGarage).toBeVisible();
@@ -428,15 +479,15 @@ test('a fleet garage stays on the map and returns from a vehicle to its fleet',a
  expect(await vehicle.evaluate(el=>el.clientWidth)).toBeLessThan(garageWidth);
  await expect(routes).toHaveCount(0);
  await expect(add).toHaveAttribute('href',networkLoginHref(networkProviderIntent(fleet.handle)));
- await expect(dispatch).toHaveCount(0);
+ await expect(connectVehicle).toHaveCount(0);
  await vehicle.click();
  await expect(selectedVehicle).toBeVisible();
  const card=directory.getByTestId('directory-provider-card');
- await expandPhoneDirectoryDetails(card);
- await expect(directory.getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();
- await expect(dispatch).toHaveCount(1);
- await expect(dispatch).toHaveAttribute('href',networkLoginHref(networkVehicleIntent(fleet.handle,fleet.trucks[0].number,null)));
- await expect(dispatch).toHaveAccessibleDescription('Capacity, routes and reported locations are shared privately with selected partners.');
+ await expect((await openDirectoryVehicle(card)).getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();
+ await closeDirectoryVehicleSheet(card);
+ await expect(connectVehicle).toHaveCount(1);
+ await expect(connectVehicle).toHaveAttribute('href',networkLoginHref(networkProviderIntent(fleet.handle)));
+ await expect(connectVehicle).toHaveAccessibleDescription('Capacity, routes and reported locations are shared privately with selected partners.');
  await expect(add).toHaveCount(0);
  await expect(routes).toHaveCount(1);
  const collapse=card.getByRole('button',{name:'Collapse details',exact:true});
@@ -445,7 +496,7 @@ test('a fleet garage stays on the map and returns from a vehicle to its fleet',a
  await expandPhoneDirectoryDetails(card);
  await expect(directory.getByTestId('directory-fleet-list')).toBeVisible();
  await expect(add).toHaveCount(1);
- await expect(dispatch).toHaveCount(0);
+ await expect(connectVehicle).toHaveCount(0);
  await expect(vehicle).toBeVisible();
  await expect(routes).toHaveCount(0);
  if(await collapse.isVisible())await collapse.click();
@@ -453,7 +504,7 @@ test('a fleet garage stays on the map and returns from a vehicle to its fleet',a
  await expect(directory.getByTestId('directory-provider-card')).toHaveCount(0);
 });
 
-test('a guest signs in with the exact independent vehicle as their destination',async({page},info)=>{
+test('a guest connects to the independent transporter from a vehicle without targeting private dispatch',async({page},info)=>{
  if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
  const provider:DirectoryProvider={
   name:'Abel Freight',handle:'abel-freight',company:false,city:'Adama, Ethiopia',base:[39.27,8.54],history:{brokers:1,deliveries:3},
@@ -472,43 +523,57 @@ test('a guest signs in with the exact independent vehicle as their destination',
  await directory.getByRole('button',{name:provider.name,exact:true}).click();
  const card=directory.getByTestId('directory-provider-card');
  const add=card.getByRole('link',{name:'Add to Network',exact:true});
- const dispatch=card.getByRole('link',{name:'Dispatch Vehicle',exact:true});
+ const connectVehicle=card.getByRole('link',{name:'Connect with Transporter',exact:true});
  await expect(add).toHaveAttribute('href',networkLoginHref(networkProviderIntent(provider.handle)));
- await expect(directory.getByTitle('Close · Abel Freight · @abel-freight',{exact:true})).toBeVisible();
+ await expect(directoryPin(directory,'Close · Abel Freight · @abel-freight')).toBeVisible();
  // A narrow map can reserve the anchor for the driver and use the roster for a vehicle near the zoom controls.
  await expandPhoneDirectoryDetails(card);
  const vehicle=info.project.name==='mobile-chromium'
   ?card.getByTestId('directory-fleet-list').getByRole('button',{name:/^Isuzu NQR LG-VEH-A101/})
-  :directory.getByTitle('Abel Freight · @abel-freight · Isuzu NQR · LG-VEH-A101',{exact:true});
+  :directoryPin(directory,'Abel Freight · @abel-freight · Isuzu NQR · LG-VEH-A101');
  await expect(vehicle).toBeVisible();
  await expect.poll(()=>vehicle.locator('img').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0&&img.clientWidth>0)).toBe(true);
  await expect(vehicle.locator('[class*="driverBadge"] svg[viewBox="0 0 24 24"]')).toHaveCount(1);
  await vehicle.click();
- await expect(card.getByRole('heading',{name:'Isuzu NQR',exact:true})).toBeVisible();
- await expandPhoneDirectoryDetails(card);
- await expect(card.getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();
- await expect(card.getByRole('heading',{name:'Preferred area',exact:true})).toBeVisible();
+ await expect(card.getByText('Isuzu NQR',{exact:true})).toBeVisible();
+
  await expect(directory.locator('.leaflet-overlay-pane path')).toHaveCount(2);
- await expect(dispatch).toHaveCount(1);
+ await expect(connectVehicle).toHaveCount(1);
  await expect(add).toHaveCount(0);
- await expect(dispatch).toHaveAccessibleDescription('Capacity, routes and reported locations are shared privately with selected partners.');
- const notice=card.getByTestId('directory-connect-notice');
- await expect(notice).toHaveText('Capacity, routes and reported locations are shared privately with selected partners.');
+ await expect(connectVehicle).toHaveAccessibleDescription('Capacity, routes and reported locations are shared privately with selected partners.');
+ const details=await openDirectoryVehicle(card);
+ await expect(details.getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();
+ await expect(details.getByRole('heading',{name:'Preferred area',exact:true})).toBeVisible();
+ const notice=details.getByTestId('directory-connect-notice');
+ const preferred=details.getByTestId('directory-signal-preferred');
+ const signals=details.getByTestId('directory-signals');
+ await expect(preferred).toHaveAttribute('aria-expanded','true');
+ await expect(notice).toHaveCount(0);
  for(const name of ['Current Location','Current route','Planned route']){
-  await expect(card.getByText(name,{exact:true})).toBeVisible();
-  await expect(card.getByRole('button',{name,exact:true})).toHaveCount(0);
+  const row=signals.getByRole('button',{name,exact:true});
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded','true');
+  await expect(preferred).toHaveAttribute('aria-expanded','false');
+  await expect(signals.getByRole('region')).toHaveCount(1);
+  await expect(notice).toHaveText('Connect first. The transporter chooses which vehicles to share.');
+  await expect(signals.getByRole('link',{name:'Connect with Transporter'})).toHaveAttribute('href',networkLoginHref(networkProviderIntent(provider.handle)));
+  await expect(directory.locator('.leaflet-overlay-pane path')).toHaveCount(2);
  }
- await dispatch.scrollIntoViewIfNeeded();
- await expect(dispatch).toBeInViewport();
- await page.screenshot({path:info.outputPath('vehicle-dispatch.png'),scale:'css'});
- const destination=networkVehicleIntent(provider.handle,provider.trucks[0].number,null);
- await dispatch.click();
+ await preferred.click();
+ await expect(notice).toHaveCount(0);
+ expect(privateReads).toEqual([]);
+ await closeDirectoryVehicleSheet(card);
+ await connectVehicle.scrollIntoViewIfNeeded();
+ await expect(connectVehicle).toBeInViewport();
+ await page.screenshot({path:info.outputPath('vehicle-connect.png'),scale:'css'});
+ const destination=networkProviderIntent(provider.handle);
+ await connectVehicle.click();
  await expect(page).toHaveURL(url=>url.pathname==='/login'&&url.searchParams.get('continue')===destination);
  await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
  await expect(page.getByTestId('email-code-request-form').locator('[name="continue"]')).toHaveValue(destination);
  await page.goBack();
- await expect(card.getByRole('heading',{name:'Isuzu NQR',exact:true})).toBeVisible();
- await expect(dispatch).toHaveCount(1);
+ await expect(card.getByText('Isuzu NQR',{exact:true})).toBeVisible();
+ await expect(connectVehicle).toHaveCount(1);
  await expect(card.getByTestId('directory-provider-facts')).toHaveCount(0);
  await card.getByRole('navigation',{name:'Transporter search'}).getByRole('button',{name:provider.name,exact:true}).click();
  await expect(card.getByRole('heading',{name:provider.name,exact:true})).toBeVisible();
@@ -526,7 +591,8 @@ test('a signed-in business connects to the discovered transporter through its pa
  expect(response.ok()).toBe(true);
  const {items:[provider]}=await response.json() as {items:DirectoryProvider[]};
  expect(provider?.trucks.length).toBeGreaterThan(0);
- let example=true;
+ // The test LSP is a managed example. Start with a simulated real subject.
+ let example=false;
  await page.route(url=>url.pathname==='/api/public/transporter-directory',r=>r.fulfill({json:{items:[{...provider,example}],next:null}}));
  const service=localAuditService(),enterprise=await auditIdentity(service,'network-enterprise@loadgistic.local');
  const signOut=await localSupportLogin(page,enterprise.id);
@@ -538,15 +604,15 @@ test('a signed-in business connects to the discovered transporter through its pa
   const directory=page.getByTestId('transporter-directory');
   await directory.getByRole('button',{name:provider.name,exact:true}).click();
   const exampleCard=directory.getByTestId('directory-provider-card');
-  await expect(exampleCard.getByRole('link',{name:'Add to Network',exact:true})).toHaveAttribute('href',networkProviderIntent(null,workspaceId));
+  await expect(exampleCard.getByRole('link',{name:'Add to Network',exact:true})).toHaveCount(0);
   await expandPhoneDirectoryDetails(exampleCard);
   await exampleCard.getByTestId('directory-fleet-list').getByRole('button').first().click();
-  await expandPhoneDirectoryDetails(exampleCard);
-  await expect(exampleCard.getByRole('button',{name:'Current Location',exact:true})).toHaveCount(0);
-  await expect(exampleCard.getByTestId('directory-connect-notice')).toHaveText('Capacity, routes and reported locations are shared privately with selected partners.');
+  await openDirectoryVehicle(exampleCard);
+  await exampleCard.getByRole('button',{name:'Current Location',exact:true}).click();
+  await expect(exampleCard.getByTestId('directory-connect-notice')).toHaveText('The transporter chooses which vehicles to share.');
   await expect(exampleCard.getByRole('link',{name:'Add to Network',exact:true})).toHaveCount(0);
-  await expect(exampleCard.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toHaveAttribute('href','/?view=private&workspace='+workspaceId);
-  example=false;
+  await expect(exampleCard.getByRole('link',{name:/Dispatch Vehicle|Connect with Transporter|Start Tracking|Assign shipment/})).toHaveCount(0);
+  example=true;
   await page.goto('/?view=directory&q=@'+handle,{waitUntil:'domcontentloaded'});
   const card=directory.getByTestId('directory-provider-card');
   const result=directory.getByRole('button',{name:provider.name,exact:true});
@@ -568,15 +634,22 @@ test('a signed-in business connects to the discovered transporter through its pa
   const publishedVehicle=provider.trucks[0].number;
   await expandPhoneDirectoryDetails(embedded);
   await embeddedFleet.getByRole('button',{name:new RegExp(publishedVehicle)}).click();
-  await expandPhoneDirectoryDetails(embedded);
-  await expect(embedded.getByRole('heading',{name:/^Preferred routes?$/})).toBeVisible();
-  const destination=networkVehicleIntent(handle,publishedVehicle,null);
-  const dispatch=embedded.getByRole('link',{name:'Start Tracking',exact:true});
-  await expect(dispatch).toHaveAttribute('href',destination);
-  await expect(embedded.getByRole('link',{name:'Add to Network',exact:true})).toHaveCount(0);
-  await expect(embedded.getByRole('link',{name:'Vehicle capacity profile',exact:true})).toHaveCount(0);
-  await dispatch.click();
-  await expect(page).toHaveURL(url=>url.pathname+url.search===destination);
+  await expect((await openDirectoryVehicle(embedded)).getByRole('heading',{name:/^Preferred routes?$/})).toBeVisible();
+  await closeDirectoryVehicleSheet(embedded);
+  // Sharing a marketplace scope does not establish a partnership.
+  await expect(embedded.getByRole('link',{name:'Connect with Transporter',exact:true})).toHaveAttribute('href',networkProviderIntent(handle,workspaceId));
+  await expect(embedded.getByRole('link',{name:/Start Tracking|Assign shipment|Dispatch Vehicle|Shared vehicles|Vehicle capacity profile/})).toHaveCount(0);
+  await page.goto('/?view=directory&q=@'+handle,{waitUntil:'domcontentloaded'});
+  await result.click();
+  await expandPhoneDirectoryDetails(card);
+  await card.getByTestId('directory-fleet-list').getByRole('button').first().click();
+  const connect=card.getByRole('link',{name:'Connect with Transporter',exact:true});
+  await expect(connect).toHaveAttribute('href',networkProviderIntent(handle,workspaceId));
+  await expect(card.getByRole('link',{name:/Dispatch Vehicle|Start Tracking|Assign shipment/})).toHaveCount(0);
+  await connect.click();
+  await expect(page).toHaveURL(url=>url.pathname+url.search===partnerWorkspace);
+  await expect(page.getByRole('textbox',{name:'Find transport accounts',exact:true})).toHaveValue('@'+handle);
+  await page.goto(networkVehicleIntent(handle,publishedVehicle,null),{waitUntil:'domcontentloaded'});
   await expect(page.getByText('This workspace cannot open this vehicle. Choose a workspace where the transporter has shared its capacity.',{exact:true})).toBeVisible();
   await expect(page.getByTestId('capacity-map-workspace')).toHaveCount(0);
  }finally{await signOut();}
@@ -633,7 +706,7 @@ test('provider facts and service coverage narrow the public map to matching acco
  const fleetsInBand=rows.filter(p=>p.trucks.length>=band.min&&p.trucks.length<=band.max);
  await expect(panel.getByRole('button',{name:'Show results ('+fleetsInBand.length+')',exact:true})).toBeVisible();
  await panel.getByRole('button',{name:'Clear filters',exact:true}).click();
- await panel.getByRole('combobox',{name:'Connected logistics providers',exact:true}).selectOption('1+');
+ await panel.getByRole('combobox',{name:'Connected logistics teams',exact:true}).selectOption('1+');
  const connected=rows.filter(p=>p.history.brokers>=1);
  await expect(panel.getByRole('button',{name:'Show results ('+connected.length+')',exact:true})).toBeVisible();
  await panel.getByRole('combobox',{name:'Deliveries completed on Loadgistic',exact:true}).selectOption('1+');
@@ -647,12 +720,12 @@ test('provider facts and service coverage narrow the public map to matching acco
  await expect(panel.getByRole('button',{name:'Show results ('+inCoverage.length+')',exact:true})).toBeVisible();
  await panel.screenshot({path:info.outputPath('public-provider-filters.png')});
  await panel.getByRole('button',{name:/^Show results/}).click();
- await directoryResultsButton(directory).click();
+ await directorySearchEntry(directory).click();
  await directory.getByRole('button',{name:provider!.name,exact:true}).click();
  const card=directory.getByTestId('directory-provider-card');
  await expandPhoneDirectoryDetails(card);
  await expect(card.getByText('Business license',{exact:true})).toBeVisible();
- await expect(card.getByText('Connected logistics providers',{exact:true})).toBeVisible();
+ await expect(card.getByText('Connected logistics teams',{exact:true})).toBeVisible();
 });
 
 test('Discover equipment choices match either type and reviewed documents require every selection',async({page},info)=>{
@@ -706,7 +779,7 @@ test('Discover equipment choices match either type and reviewed documents requir
  await show(common.length).click();
  await expect(directory.getByRole('button',{name:'Filters (1)',exact:true})).toBeFocused();
  if(!await directory.getByRole('textbox',{name:'Search transporters',exact:true}).isVisible()){
-  await directoryResultsButton(directory).click();
+  await directorySearchEntry(directory).click();
  }
  await directory.getByRole('button',{name:common[0].name,exact:true}).first().click();
  const selected=directory.getByTestId('directory-provider-card');
@@ -744,7 +817,7 @@ test('Discover filters a real published preferred area using two of its places',
  await expect(destination.locator('option').filter({hasText:'Dire Dawa'})).toHaveCount(0);
  await destination.selectOption(to);
  await panel.getByRole('button',{name:/^Show results \([1-9]/}).click();
- await directoryResultsButton(directory).click();
+ await directorySearchEntry(directory).click();
  await directory.getByRole('textbox',{name:'Search transporters'}).fill(handle);
  await directory.getByRole('button',{name:provider.name,exact:true}).click();
  const card=directory.getByTestId('directory-provider-card');

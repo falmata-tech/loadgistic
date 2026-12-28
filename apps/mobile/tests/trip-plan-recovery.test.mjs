@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {ApiError} from '../src/api/response.ts';
-import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripPlanPath,tripLegInput,startTripCommand,validSpaceEstimate,plannedTripScheduleError} from '../../../src/lib/trip-plan.ts';
+import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripPlanPath,startTripCommand,validSpaceEstimate,plannedTripScheduleError} from '../../../src/lib/trip-plan.ts';
 import {capacityJourneyInput} from '../../../src/lib/capacity-journey.js';
 import {plannedSpaceSummary} from '../../../src/lib/capacity-space-estimate.js';
 import {CAPACITY_LOAD_CHOICES} from '../../../src/lib/capacity-load-preferences.js';
@@ -22,9 +22,9 @@ function fixture(){
   useEffect:callback=>{const index=slot(false);if(!slots[index]){slots[index]=true;effects.push(callback);}},
   useTripTimeReached:()=>false,useLanguage:()=>({locale:'en',t:(text,args={})=>text.replace(/\{(\w+)\}/g,(_,key)=>String(args[key]))}),
   useAccount:()=>({request:async(path,command)=>{requests.push({path,command});return handler(command);}}),
-  ApiError,MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripPlanPath,tripLegInput,startTripCommand,validSpaceEstimate,plannedTripScheduleError,capacityJourneyInput,
+  ApiError,MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripPlanPath,startTripCommand,validSpaceEstimate,plannedTripScheduleError,capacityJourneyInput,
   plannedSpaceSummary,CAPACITY_LOAD_CHOICES,routeReportTime:value=>value||'',capacityTripSummary:()=>({when:'Future journey'}),emptyPlace:()=>({placeRef:'',label:'',coordinate:null}),StyleSheet:{create:value=>value},palette:{},
-  ...Object.fromEntries(['AppIcon','Cities','JourneyTimeFields','Switch','Button','Copy','ErrorText','Field','LoadingSpinner','LoadingSkeleton','Text','Title','View'].map(name=>[name,name]))
+  ...Object.fromEntries(['AppIcon','RouteStops','Cities','JourneyTimeFields','Switch','Button','Copy','ErrorText','Field','LoadingSpinner','LoadingSkeleton','Text','Title','View'].map(name=>[name,name]))
  };
  const source=ts.createSourceFile('trip-plan.tsx',readFileSync(new URL('../src/components/trip-plan.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const stripped=ts.factory.updateSourceFile(source,source.statements.filter(node=>!ts.isImportDeclaration(node)));
@@ -91,4 +91,21 @@ test('starting an empty planned route uses the same shipment preference values a
  f.find('Button','Partial or full vehicle shipments').props.onPress();assert.equal(f.find('Button','Confirm and start route').props.disabled,false);
  f.find('Button','Confirm and start route').props.onPress();await settle();
  const writes=f.requests.filter(row=>row.command);assert.equal(writes.length,1);assert.deepEqual(writes[0].command,{action:'START',assignment:plan.assignment,revision:plan.revision,current_id:null,route_id:'future-one',available_percent:100,accepted_loads:'BOTH'});
+});
+
+test('removing the only planned route requires confirmation and leaves the current trip alone',async()=>{
+ const f=fixture();
+ await f.load();
+ assert.equal(f.find('Button','Add planned route'),undefined);
+ f.find('Button','Edit').props.onPress();
+ f.find('Button','Remove').props.onPress();
+ assert.equal(f.requests.filter(row=>row.command).length,0);
+ f.handler(async()=>({...plan,legs:[]}));
+ f.find('Button','Confirm removal').props.onPress();
+ await settle();
+ assert.deepEqual(f.requests.filter(row=>row.command).map(row=>row.command),[
+   {assignment:plan.assignment,revision:plan.revision,legs:[]},
+ ]);
+ assert.ok(f.find('Button','Add planned route'));
+ assert.equal(f.find('Button','Start planned route'),undefined);
 });

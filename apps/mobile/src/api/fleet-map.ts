@@ -8,7 +8,7 @@ export type FleetMapRoute={id?:string;kind:'current'|'planned'|'preferred';geome
 export type FleetMapItem={
  id:string;title:string;number:string;configuration:string;driver:string;driverId:string;phone:string;
  status:string|null;availablePercent:number|null;availablePercentReportedAt:string;
- location:FleetLocation|null;routes:FleetMapRoute[];canStartTracking:boolean;
+ locationSource?:'GPS'|'MOBILE'|null;location:FleetLocation|null;routes:FleetMapRoute[];canStartTracking:boolean;
 };
 
 function validCoordinate([longitude,latitude]:FleetMapCoordinate){
@@ -30,5 +30,5 @@ export function fleetMapItem(vehicle:FleetMapVehicle):FleetMapItem{
   {coordinate:location.coordinate,area:location.area,radiusKm:location.radiusKm,updatedAt:location.updatedAt,source:location.simulated?'EXAMPLE' as const:location.source,
    ...(location.simulated&&location.source?{exampleSource:location.source}:{})}:null;
  return {id,title:label,number,configuration,driver:driver?.name||'',driverId:driver?.id||'',phone:driver?.phone?externalDestination(`tel:${driver.phone}`)?.slice(4)||'':'',canStartTracking,
-  location:publishedLocation,routes,status:capacity?.status??null,availablePercent:capacity?.availablePercent??null,availablePercentReportedAt:capacity?.availablePercentReportedAt??''};
+  locationSource:vehicle.locationSource,location:publishedLocation,routes,status:capacity?.status??null,availablePercent:capacity?.availablePercent??null,availablePercentReportedAt:capacity?.availablePercentReportedAt??''};
 }

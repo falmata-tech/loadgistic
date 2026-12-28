@@ -173,9 +173,11 @@ test('public discovery matches the provider and a single published service corri
  const candidates=[owner,company];
  const matches=(fields,rows=candidates)=>filterDirectory(rows,{...emptyDirectoryFilters,...fields},'');
  assert.deepEqual(directoryProviderDocuments(owner),['National ID','Driving licence']);
- assert.equal(directoryProviderKind(owner),'Single Owner Operator');
+ assert.equal(directoryProviderKind(owner),'Solo Owner Operator');
  const selfManaged={...owner,handle:'self-managed',operatingModel:'SELF_MANAGED_DRIVER'};
- assert.deepEqual(directoryOptions([owner,selfManaged,company],'operator',emptyDirectoryFilters),['Multi Fleet Operator','Single Owner Operator','Self-Managed Driver']);
+ assert.deepEqual(directoryOptions([owner,selfManaged,company],'operator',emptyDirectoryFilters),['Multi Fleet Operator','Solo Owner Operator','Self-Managed Driver']);
+ assert.deepEqual(matches({operator:'Solo Owner Operator'},[owner,selfManaged]),[owner]);
+ // Links saved before the label changed still select only owner operators.
  assert.deepEqual(matches({operator:'Single Owner Operator'},[owner,selfManaged]),[owner]);
  assert.deepEqual(matches({operator:'Self-Managed Driver'},[owner,selfManaged]),[selfManaged]);
  assert.deepEqual(matches({operator:'Independent driver',accountProof:'National ID',brokers:'1+',deliveries:'5+'}),[owner]);

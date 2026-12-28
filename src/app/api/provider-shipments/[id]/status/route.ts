@@ -1,5 +1,5 @@
 import { commitPrivateUpload } from '@/lib/private-upload-commit.js';
-import { NextRequest, NextResponse } from 'next/server.js';
+import { after, NextRequest, NextResponse } from 'next/server.js';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
 import { getProviderShipment, updateProviderShipmentStatus } from '@/lib/provider-tracking.js';
@@ -66,11 +66,13 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
       locationPrecisionKm:text(form,'locationPrecisionKm'),locationSource:text(form,'locationSource')
     });
     const result=await commitPrivateUpload(upload,()=>updateProviderShipmentStatus(user,id,nextStatus,text(form,'note'),proof,location,captureId),removePrivateUpload);
-    if(result.status==='COMPLETED')await deliverPendingShipmentEmails(2);
+    if(result.status==='COMPLETED')after(async()=>{
+      try{await deliverPendingShipmentEmails(2);}catch{/* The existing outbox retries independently. */}
+    });
     revalidatePath('/app/provider-shipments');
     revalidatePath(`/app/provider-shipments/${id}`);
     revalidatePath('/app/home');
-    const saved=redirectWith(request,returnTo,'success',result.status==='COMPLETED'?'Tracking complete. The customer record is queued for email delivery.':'Tracking status updated.');
+    const saved=redirectWith(request,returnTo,'success',result.status==='COMPLETED'?'Tracking complete':'Tracking status updated.');
     return wantsJson?statusJson({ok:true,next:saved.headers.get('location')}):saved;
   }catch(error){
     if(wantsJson){

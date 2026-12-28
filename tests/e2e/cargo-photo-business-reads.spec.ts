@@ -11,7 +11,7 @@ import {localFleetPublication} from './provider-publication-helper';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {setProviderVehiclePublication} from '../../src/lib/provider-authority.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
-import {capacityDetails,capacityIdentity,openCapacityFilterDialog} from './capacity-drawer-helper';
+import {capacityDetails,capacityIdentity,openCapacityFilterDialog,openDispatchSignals} from './capacity-drawer-helper';
 
 // Each run creates its own local people, workspace, vehicle and private Storage
 // object; no managed demo or hosted data is used.
@@ -130,7 +130,7 @@ async function openPrivatePanel(page:Page,workspaceId:string,vehicleId:string){
  const item=(await capacity.json() as {items:{id:string;vehicle_id:string}[]}).items.find(item=>item.vehicle_id===vehicleId);
  expect(item?.id).toMatch(uuid);
  await page.goto(`/?view=private&truck=${item!.id}`,{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'Current route',exact:true}).click();
+ await (await openDispatchSignals(page)).getByRole('button',{name:'Current route',exact:true}).click();
  const sheet=capacityDetails(page,'Current route');await expect(sheet).toBeVisible();
  const panel=sheet.getByRole('region',{name:'Current trip photo',exact:true});
  await expect(panel).toBeVisible();
@@ -286,12 +286,12 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   await currentTrip.getByRole('button',{name:'Close map signal details'}).click();
   await expect(identity).not.toContainText('Available space: 65%');
   await expect(identity.getByRole('region',{name:'Current trip photo',exact:true})).toHaveCount(0);
-  await brokerPage.getByRole('button',{name:'Current Location',exact:true}).click();
+  await (await openDispatchSignals(brokerPage)).getByRole('button',{name:'Current Location',exact:true}).click();
   const location=capacityDetails(brokerPage,'Current Location');
   await expect(location).toContainText('Approximate, not live');
   await expect(location.getByRole('region',{name:'Current trip photo',exact:true})).toHaveCount(0);
   await brokerPage.getByRole('button',{name:'Close map signal details'}).click();
-  await brokerPage.getByRole('button',{name:'Current route',exact:true}).click();
+  await (await openDispatchSignals(brokerPage)).getByRole('button',{name:'Current route',exact:true}).click();
   await expect(brokerPanel.getByText('No photo yet',{exact:true})).toBeVisible({timeout:35000});
   const requestResponse=brokerPage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/capacity/photo-requests')&&response.request().method()==='POST');
   await brokerPanel.getByRole('button',{name:'Request photo',exact:true}).click();
@@ -352,12 +352,14 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   await expect(editor.getByRole('spinbutton',{name:'Available space',exact:true})).toHaveValue('65');
   await editor.getByRole('button',{name:'Cancel',exact:true}).click();
   await editor.getByRole('button',{name:'Close',exact:true}).click();
-  const driverPanel=driverPage.locator('details.cargo-photo-panel');
+  const photoTool=driverPage.getByRole('button',{name:'Current trip photo',exact:true});
+  const driverPanel=driverPage.locator('dialog.capacity-signal-dialog');
   const capacityPhoto=await driverSummary;
   expect(capacityPhoto.status()).toBe(200);
   expect((await capacityPhoto.json()).requests).toEqual([expect.objectContaining({id:requestId})]);
-  await expect(driverPanel.locator('summary')).toContainText('New photo requested',{timeout:20000});
-  await driverPanel.locator('summary').click();
+  await expect(photoTool).toHaveAccessibleDescription('New photo requested',{timeout:20000});
+  await photoTool.click();
+  await expect(driverPanel).toHaveAccessibleName('New photo requested');
   const preview=await takeDriverPhoto(driverPage,driverPanel);
   await expect(preview.getByRole('button',{name:'Save photo',exact:true})).toBeInViewport({ratio:1});
   await expect(preview.getByRole('button',{name:'Cancel',exact:true})).toBeInViewport({ratio:1});
@@ -466,13 +468,13 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const profileIdentity=capacityIdentity(profileVehicle);
   await expect(profileIdentity).toBeVisible();await expect(profileIdentity).toContainText('Isuzu');
   await expect(profileIdentity.getByRole('region',{name:'Current trip photo'})).toHaveCount(0);
-  await profileVehicle.getByRole('button',{name:'Current route',exact:true}).click();
+  await (await openDispatchSignals(profileVehicle)).getByRole('button',{name:'Current route',exact:true}).click();
   const profileCurrent=capacityDetails(profileVehicle,'Current route');
   await expect(profileCurrent).toContainText('Available space: 65%');
   await readPhoto(brokerPage,profileCurrent.getByRole('region',{name:'Current trip photo',exact:true}),filePath);
   await brokerPage.screenshot({path:info.outputPath('profile-current-route-photo.png')});
   await profileCurrent.getByRole('button',{name:'Close map signal details'}).click();
-  await profileVehicle.getByRole('button',{name:'Planned route',exact:true}).click();
+  await (await openDispatchSignals(profileVehicle)).getByRole('button',{name:'Planned route',exact:true}).click();
   await expect(capacityDetails(profileVehicle).filter({has:brokerPage.getByRole('heading',{name:'Planned route',exact:true,level:3})})).toBeVisible();
   await expect(profileVehicle.getByRole('region',{name:'Current trip photo',exact:true})).toHaveCount(0);
   const plannedUrl=`/api/business-workspaces/${owned.workspaceId}/capacity/photos?vehicleId=${owned.vehicleId}&routeId=${routeId}`;

@@ -10,3 +10,8 @@
 .clear:disabled{background:#f3f5f7;color:#526375;cursor:default}
 .submit{grid-column:4;border:1px solid #155eef;background:#155eef;color:#fff}
 .field button:focus-visible{outline:2px solid #155eef;outline-offset:2px}
+
+/* A clear action only needs room once the user has typed something. */
+.field button[hidden] { display:none; }
+.field:has(.clear[hidden]) { grid-template-columns:24px minmax(0,1fr) 0 44px; }
+.scrim { position:absolute; inset:0; z-index:1299; background:rgb(11 29 58 / 10%); }

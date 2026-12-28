@@ -1,6 +1,6 @@
 import {appendFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
-import {capacityIdentity,expectCapacityDetailLayout} from './capacity-drawer-helper';
+import {expectCapacityDetailLayout,openDispatchSignals,dispatchVehicleDetails,closeCompactDispatchSheet} from './capacity-drawer-helper';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProvider,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity,removeProviderRegularCapacity} from '../../src/lib/provider-capacity.js';
@@ -70,14 +70,16 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
   const truckMarker=page.getByRole('button',{name:/Available space: 45%/}).first();
   await expect(truckMarker).toBeVisible({timeout:30000});
   await truckMarker.hover();
-  const preview=page.locator('.capacity-marker-preview');
-  await expect(preview).toContainText('Available space: 45%');
-  const coverage=preview.locator('.capacity-coverage-indicators');
+  const preview=page.locator('[data-marker-preview]');
+  await expect(preview.getByText('45%',{exact:true})).toBeVisible();
+  await expect(preview.getByText('Available space',{exact:true})).toBeVisible();
+  // Secondary coverage stays on the accessible marker and selected inspector.
   await expect(preview).toContainText('Current route');
-  await expect(coverage.getByText(/^Planned routes?$/)).toHaveCount(0);
-  await expect(coverage.getByText('Preferred route',{exact:true})).toBeVisible();
-  await expect(preview).toContainText('Capacity updated:');
-  await expect(preview).toContainText('Location updated:');
+  await expect(preview).not.toContainText('Preferred route');
+  await expect(truckMarker).toHaveAccessibleName(/Preferred route/);
+  await expect(preview.locator('[data-update="capacity"]')).toContainText('Capacity · Today');
+  await expect(truckMarker).toHaveAccessibleName(/phone/);
+  expect((await preview.boundingBox())!.width).toBeLessThanOrEqual(232);
   await expect(preview).not.toContainText('Capacity route');
   await expect(preview).not.toContainText('Partial capacity');
   await expect(preview).not.toContainText('Partial shipments only');
@@ -95,15 +97,18 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  await expect(sourceBadge).toHaveAttribute('title',/Driver’s phone|Simulated driver phone/);
  await expect(marker).toHaveAccessibleName(/Driver’s phone|Simulated driver phone/);
  await expect(sourceBadge.locator('svg rect')).toHaveCount(1);
- const location=page.getByRole('button',{name:'Current Location',exact:true}),regular=page.locator('.map-info-bubble.regular'),capacity=page.getByRole('button',{name:'Current route',exact:true});
+ const location=page.getByRole('button',{name:'Current Location',exact:true}),regular=page.locator('[data-signal="regular"]'),capacity=page.getByRole('button',{name:'Current route',exact:true});
  const before=await cameraView(page);
- const identity=capacityIdentity(page);
+ const identity=await dispatchVehicleDetails(page);
  await expect(identity.getByRole('link',{name:'Transporter profile',exact:true})).toHaveCount(1);
- await location.click();await expect(card).toHaveAccessibleName('Current Location');
+ await closeCompactDispatchSheet(page);
+ await openDispatchSignals(page);await location.click();await expect(card).toHaveAccessibleName('Current Location');
  expect(truck.location_area).toMatch(/^Around .+, Ethiopia$/);
  await expect(card.getByText(truck.location_area,{exact:true})).toBeVisible();
  await expect(card.getByText('Within 10 km of the map pin',{exact:true})).toBeVisible();
  await expect(card).toContainText('Approximate, not live');
+ await expect(map.locator('.map-location-radius')).toBeVisible();
+ await expect(map.locator('.map-current-route,.map-regular-corridor')).toHaveCount(0);
  await expect(card).toContainText(/Driver’s phone|Simulated driver phone/);
  const compact=info.project.name==='mobile-chromium';
  await expect(card).toHaveRole(compact?'dialog':'region');
@@ -111,9 +116,15 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  await expect(card).not.toContainText('share private capacity with your email');
  await expect(card).not.toContainText('Available space: 45%');await expect(card).not.toContainText('Partial capacity');
  await page.screenshot({path:info.outputPath('truck-modal.png')});
- await page.keyboard.press('Escape');await expect(card).toHaveCount(0);await expect(location).toBeFocused();await expect(marker).toBeVisible();
- await capacity.click();await expect(card.locator('.signal-route-stops li')).toHaveCount(2);await expect(card).toContainText('Available space: 45%');
+ await page.keyboard.press('Escape');await expect(card).toHaveCount(0);await expect(compact?page.getByTestId('dispatch-signal-chooser'):location).toBeFocused();await expect(marker).toBeVisible();
+ await openDispatchSignals(page);await capacity.click();await expect(card.locator('.signal-route-stops li')).toHaveCount(2);await expect(card).toContainText('Available space: 45%');
  await expectCapacityDetailLayout(card);
+ await expect(map.locator('.map-current-route')).toBeVisible();
+ await expect(map.locator('.map-regular-corridor,.map-location-radius')).toHaveCount(0);
+ if(compact)await expect.poll(()=>card.evaluate((el:HTMLElement)=>{
+  const map=el.closest('.public-capacity-map')!.querySelector('.leaflet-container')!.getBoundingClientRect();
+  return Math.min(el.getBoundingClientRect().top,map.bottom)-map.top;
+ })).toBeGreaterThan(140);
  const mapBox=await page.locator('.public-capacity-map').boundingBox();
  const body=card.locator('.capacity-info-content');
  expect(await body.evaluate((el:HTMLElement)=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -131,14 +142,16 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
   await page.mouse.click(mapBox.x+5,Math.max(1,(await card.boundingBox()).y-8));
  }else await page.keyboard.press('Escape');
  await expect(card).toHaveCount(0);
- await location.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#2f70da');
+ await openDispatchSignals(page);await location.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#2f70da');
  await card.getByRole('button',{name:'Close map signal details'}).click();
- await regular.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#526276');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
+ await openDispatchSignals(page);await regular.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#526276');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
+ await expect(map.locator('.map-regular-corridor')).toBeVisible();
+ await expect(map.locator('.map-current-route,.map-location-radius')).toHaveCount(0);
  await page.screenshot({path:info.outputPath('regular-modal.png')});
  await card.getByRole('button',{name:'Close map signal details'}).click();await expect(marker).toBeVisible();
  expect(sameCamera(await cameraView(page),before)).toBe(true);
  await expect(exit).toHaveCount(1);
- const markerBox=await marker.boundingBox(),exitBox=await exit.boundingBox();expect(exitBox.width).toBe(44);expect(exitBox.height).toBe(44);
+ const exitBox=await exit.boundingBox();expect(exitBox.width).toBe(44);expect(exitBox.height).toBe(44);
  if(compact){
   // A compact camera pan can move the marker offscreen and must leave the exit in place.
   await map.focus();await page.keyboard.press('ArrowLeft');
@@ -146,7 +159,13 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
   await expect(exit).toBeInViewport({ratio:1});
   expect(await exit.boundingBox()).toEqual(exitBox);
  }else{
-  expect(exitBox.x).toBeGreaterThan(markerBox.x+markerBox.width/2);expect(exitBox.x).toBeLessThan(markerBox.x+markerBox.width);
+  // The return control belongs to the stationary vehicle header, so it
+  // remains reachable even if a dispatcher pans away from the marker.
+  const header=page.getByTestId('capacity-vehicle-identity');
+  await expect(header.getByRole('button',{name:'Back to map',exact:true})).toBeInViewport({ratio:1});
+  const bounds=await header.boundingBox();
+  expect(exitBox.x).toBeGreaterThan(bounds.x+bounds.width/2);
+  expect(exitBox.x+exitBox.width).toBeLessThanOrEqual(bounds.x+bounds.width+1);
  }
  await page.screenshot({path:info.outputPath('selection-exit.png')});
  // Return from the direct link, pan/zoom the filtered map, then select and exit

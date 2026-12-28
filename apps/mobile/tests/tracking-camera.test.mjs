@@ -5,7 +5,7 @@ import ts from 'typescript';
 import {trackingAreaGeometry} from '../src/location/tracking-area.ts';
 import {canonicalRouteGeometry,coverageBounds,coverageGeometry} from '../src/map/coverage-preview.ts';
 import {displaySignalLanes,project} from '../src/map/capacity-geometry.ts';
-import {capacityMapColors,capacityStatusPresentation,capacityLocationAreaPaint} from '../src/theme/capacity-status-presentation.ts';
+import {capacityMapColors,capacityStatusPresentation,capacityLocationAreaPaint,markerSpacePlate,markerSpaceText} from '../src/theme/capacity-status-presentation.ts';
 import * as routeStyle from '../../../src/lib/capacity-route-style.js';
 import * as locationSource from '../../../src/lib/location-source.js';
 import {nearestSignalPathIndex} from '../../../src/lib/map-signal-offset.js';
@@ -33,15 +33,16 @@ function trackingMap(initial){
  const dependencies={
   react,'react/jsx-runtime':{jsx:node,jsxs:node},
   'react-native':{Image:'Image',Text:'Text',View:'View'},
+  './vehicle-marker-image':{VehicleMarkerImage:'VehicleMarkerImage'},
   './marker-callout':{MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}})},
   './map-platform':{Map:'Map',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker'},
   './map-style':{mapStyle:{}},'../location/tracking-area':{trackingAreaGeometry},
   './ui':{Copy:'Copy',ErrorText:'ErrorText',palette},'../map/coverage-preview':{canonicalRouteGeometry,coverageBounds,coverageGeometry},
   '../map/capacity-geometry':{displaySignalLanes},'../../../../src/lib/map-signal-offset.js':{nearestSignalPathIndex},
-  '../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/http':{apiOrigin:'http://127.0.0.1'},
+  '../localization/provider':{useLanguage:()=>({t:(message,values)=>message.replace('{percent}',values?.percent)})},'../api/http':{apiOrigin:'http://127.0.0.1'},
   '../../../../src/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/truck.svg'},
   '../../../../src/lib/capacity-route-style.js':routeStyle,'../../../../src/lib/location-source.js':locationSource,'./app-icon':{AppIcon:'AppIcon'},
-  '../theme/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors,capacityLocationAreaPaint}
+  '../theme/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors,capacityLocationAreaPaint,markerSpacePlate,markerSpaceText}
  };
  const exports={};new Function('require','exports','requestAnimationFrame',compiled)(name=>{assert.ok(name in dependencies,`unexpected dependency ${name}`);return dependencies[name];},exports,callback=>{callback();return 1;});
  const camera={fitBounds:(bounds,options)=>{
@@ -71,6 +72,27 @@ function find(tree,predicate){
  if(!tree||typeof tree!=='object')return null;if(predicate(tree))return tree;return find(tree.props?.children,predicate);
 }
 const route=[{placeRef:'origin',label:'Origin',coordinate:[39,8]},{placeRef:'via',label:'Passing city',coordinate:[40,9]},{placeRef:'destination',label:'Destination',coordinate:[41,10]}];
+
+test('driver and fleet capacity previews use the same planned, preferred and area strokes',()=>{
+ const coverage={kind:'ROUTE',places:route};
+ const regular=[coverage,{kind:'RADIUS',places:[route[0],{...route[1],coordinate:[39,11]},route[2]]},coverage];
+ const props={coverage,additionalRoutes:[{kind:'leg',places:route}],regular};
+ for(const driverHome of [false,true]){
+  const tree=trackingMap({...props,driverHome}).render();
+  for(const [kind,ordinal,driverId,previewId] of [
+   ['leg',0,'driver-signal-itinerary-0','vehicle-itinerary-line-0'],
+   ['regular',0,'driver-signal-preferred-0','home-regular-line-0'],
+   ['area',0,'driver-signal-preferred-1','home-regular-line-1'],
+   ['regular',1,'driver-signal-preferred-2','home-regular-line-2'],
+  ]){
+   const paint=find(tree,node=>node.props.id===(driverHome?driverId:previewId)).props.paint;
+   const style=routeStyle.capacityRouteStyle(kind,ordinal);
+   assert.equal(paint['line-color'],style.color);
+   assert.equal(paint['line-width'],style.width);
+   assert.deepEqual(paint['line-dasharray'],style.dash);
+  }
+ }
+});
 
 test('saved Planned and Preferred routes fit without a reported marker, circle or source',()=>{
  const props={location:null,coverage:{kind:'ROUTE',places:route},regular:[{kind:'ROUTE',places:[...route].reverse()}],vehicleConfiguration:'Box truck',fill:true},view=trackingMap(props);
@@ -106,20 +128,95 @@ test('driver marker and nearest route, area and outline taps call the matching s
 });
 
 const area=(longitude,latitude=8)=>({longitude,latitude,radius:3,area:'Reported area',updatedAt:'2026-10-13T00:00:00Z'});
+test('driver signal focus leaves one authorized layer and restores the full context on close',()=>{
+ const coverage={kind:'ROUTE',places:route,partial:false};
+ const props={driverHome:true,location:area(39),coverage,regular:[coverage,{...coverage,places:[...route].reverse()}],additionalRoutes:[{kind:'leg',places:route}],vehicleConfiguration:'Box truck'};
+ const view=trackingMap(props);
+ const layers=tree=>find(tree,node=>node.props.id==='driver-map-signals').props.data.features.map(feature=>feature.properties.key);
+ const all=layers(view.render());
+ view.ready();
+ for(const [focus,key] of [['LOCATION','location'],['PLANNED','itinerary-0'],['CAPACITY','current'],['REGULAR','preferred-1']]){
+  const tree=view.render({...props,focus,preferredIndex:1});
+  assert.deepEqual(layers(tree),[key]);
+  assert.equal(!!find(tree,node=>node.props.id==='tracking-reported-truck'),focus==='LOCATION');
+ }
+ assert.deepEqual(layers(view.render(props)),all);
+ assert.equal(view.fits.length,5);
+});
+
 function contains(bounds,coordinate){assert.ok(coordinate[0]>=bounds[0]&&coordinate[0]<=bounds[2]&&coordinate[1]>=bounds[1]&&coordinate[1]<=bounds[3],`frame ${bounds} must contain ${coordinate}`);}
 
-test('driver map fits saved coverage changes beside the controls without refitting location refreshes',()=>{
+test('driver map centers coverage below the controls without refitting location refreshes',()=>{
  const coverage={kind:'ROUTE',places:route,partial:false};
  const props={location:area(39),coverage,driverHome:true,fill:true};
  const view=trackingMap(props),tree=view.render();
- assert.equal(find(tree,node=>node.type==='Camera').props.initialViewState.padding.right,128);
+ assert.deepEqual(find(tree,node=>node.type==='Camera').props.initialViewState.padding,{top:84,right:42,bottom:36,left:42});
  view.ready();
  view.render({...props,location:area(39.04)});
  assert.equal(view.fits.length,0);
  view.render({...props,coverage:{...coverage,places:[route[0],{...route[2],coordinate:[44,11]}]}});
  assert.equal(view.fits.length,1);
- assert.equal(view.fits[0].options.padding.right,128);
+ assert.deepEqual(view.fits[0].options.padding,{top:84,right:42,bottom:36,left:42});
  contains(view.fits[0].bounds,[44,11]);
+});
+
+test('driver toolbar clears route bounds and displayed truck on guest and signed-in maps only',()=>{
+ const location=area(39),props={location,vehicleConfiguration:'Box truck',fill:true,coverage:{kind:'ROUTE',places:route,partial:false}};
+ const passive=trackingMap(props).render();
+ assert.equal(find(passive,node=>node.props.id==='tracking-reported-truck').props.insets,undefined);
+ for(const [width,height] of [[306,250],[390,680]]){
+  const view=trackingMap({...props,driverHome:true}),tree=view.render();
+  const marker=find(tree,node=>node.props.id==='tracking-reported-truck');
+  assert.deepEqual(marker.props.lngLat,[location.longitude,location.latitude]);
+  assert.ok(marker.props.insets.top>64&&height-marker.props.insets.top>=marker.props.size[1]);
+  find(tree,node=>typeof node.props.onLayout==='function').props.onLayout({nativeEvent:{layout:{width,height}}});
+  view.ready();assert.equal(view.fits.length,1);
+  const fit=view.fits[0],padding=fit.options.padding;
+  assert.ok(padding.top>=marker.props.insets.top&&padding.top+padding.bottom<=height*.4);
+  for(const point of route)contains(fit.bounds,point.coordinate);
+ }
+});
+
+test('only current driver reports attach their capacity, source and age to the actual vehicle marker',()=>{
+ let activated=0;
+ const props={driverHome:true,driverFooter:96,location:{...area(39),source:'MOBILE'},vehicleConfiguration:'Cargo van',
+  driverSpace:{percent:60,updated:'Capacity updated: Today'},onTruckPress:()=>activated++,truckPressLabel:'Vehicle location'};
+ const view=trackingMap(props);
+ const badge=tree=>find(tree,node=>node.props.testID==='driver-space-badge');
+ for(const [percent,state] of [[60,'PARTIAL'],[0,'FULL'],[100,'EMPTY']]){
+  const tree=view.render({...props,driverSpace:{...props.driverSpace,percent}});
+  const marker=find(tree,node=>node.props.id==='tracking-reported-truck');
+  assert.deepEqual(marker.props.lngLat,[39,8]);
+  assert.equal(marker.props.color,capacityStatusPresentation[state].color);
+  assert.equal(marker.props.insets.bottom,96);
+  assert.equal(badge(marker).props.children.join(''),percent+'%');
+  assert.equal(find(marker,node=>node.type==='AppIcon').props.name,'phone');
+  assert.equal(find(marker,node=>node.type==='VehicleMarkerImage').props.uri,'http://127.0.0.1/truck.svg');
+  const control=find(marker,node=>node.props.accessibilityRole==='button');
+  assert.equal(control.props.tabIndex,0);
+  assert.equal(control.props.accessibilityLabel,'Vehicle location, Driver’s phone, Available space: '+percent+'%, Capacity updated: Today');
+  control.props.onAccessibilityAction({nativeEvent:{actionName:'activate'}});
+ }
+ assert.equal(activated,3);
+ find(view.render(props),node=>node.type==='Map').props.onDidFailLoadingMap();
+ assert.equal(find(view.render(),node=>node.type==='ErrorText').props.message,'Map tiles unavailable.');
+ for(const change of [{driverHome:false},{truck:{configuration:'Cargo van'}},{location:null},{focus:'PLANNED'},{driverSpace:undefined},
+  ...[null,undefined,'45',-1,101,17.5].map(percent=>({driverSpace:{percent}}))]){
+  assert.equal(badge(view.render({...props,...change})),null);
+ }
+});
+
+test('guest driver route fits above the account selector and refits if its translated height changes',()=>{
+ const props={driverHome:true,driverFooter:97,coverage:{kind:'ROUTE',places:route},vehicleConfiguration:'Cargo van',fill:true};
+ const view=trackingMap(props),tree=view.render();
+ find(tree,node=>typeof node.props.onLayout==='function').props.onLayout({nativeEvent:{layout:{width:306,height:378}}});
+ view.ready();
+ const padding=view.fits[0].options.padding;
+ assert.ok(padding.bottom>97&&padding.top>64);
+ assert.ok(378-padding.top-padding.bottom>=128);
+ view.render({...props,driverFooter:126});
+ assert.equal(view.fits.length,2);
+ assert.ok(view.fits[1].options.padding.bottom>126);
 });
 
 test('driver Home uses the Dispatch Vehicles fill and outline for the same approximate geometry',()=>{
@@ -189,7 +286,7 @@ test('Tracking keeps the reported vehicle above overlapping route-stop markers',
   'tracking-city-0','tracking-city-1','tracking-city-2','tracking-reported-truck'
  ],'the vehicle and its tap target must paint above a city stop');
  assert.equal(find(map,item=>item.props?.id==='tracking-reported-truck').props.onPress,onTruckPress);
- assert.equal(find(map,item=>item.props?.id==='tracking-planned-route-line').props.paint['line-color'],capacityMapColors.planned);
+ assert.equal(find(map,item=>item.props?.id==='tracking-planned-route-line').props.paint['line-color'],capacityMapColors.shipmentRoute);
  assert.deepEqual(route.map((point,index)=>{
   const city=find(map,item=>item.props?.id===`tracking-city-${index}`);
   assert.deepEqual(city.props.lngLat,point.coordinate);
@@ -315,8 +412,8 @@ test('a resized non-driver map refits once with padding bounded to its actual si
  layout({nativeEvent:{layout:{width:200,height:160}}});view.frame();assert.equal(view.fits.length,2);
 });
 
-test('a short driver map keeps its signal-side padding within the measured viewport',()=>{
+test('a short driver map keeps centered padding within the measured viewport',()=>{
  const view=trackingMap({location:area(39),driverHome:true,fill:true}),tree=view.render();
  find(tree,node=>typeof node.props.onLayout==='function').props.onLayout({nativeEvent:{layout:{width:240,height:120}}});view.ready();assert.equal(view.fits.length,1);
- const padding=view.fits[0].options.padding;assert.ok(padding.right>padding.left,'retain room beside the signal rail');assert.ok(padding.left+padding.right<=96);assert.ok(padding.top+padding.bottom<=48);
+ const padding=view.fits[0].options.padding;assert.equal(padding.right,padding.left,'controls sit above the entire width of the map');assert.ok(padding.left+padding.right<=96);assert.ok(padding.top+padding.bottom<=48);
 });

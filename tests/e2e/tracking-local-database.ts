@@ -21,15 +21,28 @@ export function cleanupBroker(workspaceId:string,ownerId:string,handle:string,se
   ||[sessionId,providerId,vehicleId].some(value=>value&&!uuid.test(value)))throw Error('EXACT_LOCAL_TRACKING_WORKSPACE_REQUIRED');
  const container=localDatabase();
  const sql=`begin;set local lock_timeout='5s';set local statement_timeout='10s';do $cleanup$
- declare s public.tracking_sessions%rowtype;n integer;
+ declare s public.tracking_sessions%rowtype;n integer;fixture_connection uuid;
  begin
   if not exists(select 1 from public.business_workspaces where id='${workspaceId}' and handle='${handle}' and name='Tracking link ${handle.slice(-8)}')
    or not exists(select 1 from public.business_workspace_members where workspace_id='${workspaceId}' and user_id='${ownerId}' and role='OWNER')
    or exists(select 1 from public.business_workspace_members where workspace_id='${workspaceId}' and user_id<>'${ownerId}')
    or not exists(select 1 from auth.users where id='${ownerId}' and raw_app_meta_data->>'fixture_source'='loadgistic' and raw_app_meta_data->>'fixture_key'like'tracking-owner-%')
-   or exists(select 1 from public.account_connections where requester_id='${workspaceId}' or recipient_id='${workspaceId}')
    or exists(select 1 from public.tracking_sharing_controls where business_workspace_id='${workspaceId}')
    then raise exception 'TRACKING_LINK_WORKSPACE_SCOPE_CHANGED';end if;
+  select c.id into fixture_connection from public.account_connections c
+   join public.provider_profiles pr on pr.id=c.recipient_id and pr.user_id=nullif('${providerId}','')::uuid
+   join public.vehicles v on v.provider_profile_id=pr.id and v.id=nullif('${vehicleId}','')::uuid
+   where c.requester_kind='BUSINESS' and c.requester_id='${workspaceId}' and c.requested_by='${ownerId}'
+    and c.recipient_kind='PROVIDER_PROFILE' for update of c;
+  if exists(select 1 from public.account_connections c where (c.requester_id='${workspaceId}' or c.recipient_id='${workspaceId}')
+    and c.id is distinct from fixture_connection)
+   or exists(select 1 from public.account_capacity_grants g where g.connection_id=fixture_connection
+    and (g.recipient_id<>'${workspaceId}' or g.recipient_kind<>'BUSINESS' or g.vehicle_id<>nullif('${vehicleId}','')::uuid))
+   then raise exception 'TRACKING_LINK_CONNECTION_SCOPE_CHANGED';end if;
+  delete from public.audit_logs where entity_id=fixture_connection or entity_id in
+   (select id from public.account_capacity_grants where connection_id=fixture_connection);
+  delete from public.account_capacity_grants where connection_id=fixture_connection;
+  delete from public.account_connections where id=fixture_connection;
   -- Reconcile saved state even when connect committed before its response could
   -- be parsed. A foreign or second session is never silently deleted.
   if(select count(*)from public.tracking_sessions where workspace_id='${workspaceId}')>1 then raise exception 'TRACKING_LINK_SESSION_SCOPE_CHANGED';end if;

@@ -1,5 +1,6 @@
 export const metadata={"title":"Your document reviews","description":"Submit and manage document reviews for your account, drivers and vehicles.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
+import {customerLinkGuide} from '@/lib/tracking-sessions/customer-links';
 import {DisplayDate} from '@/components/display-date';
 
 import Link from 'next/link';
@@ -23,9 +24,18 @@ const verificationLabels:Record<string,string>={
   BUSINESS_ADDRESS:'Business address',
   DRIVER_IDENTITY:'Driver license',
   VEHICLE_OWNERSHIP:'Vehicle ownership',
-  VEHICLE_AUTHORIZATION:'Permission to use vehicle'
+  VEHICLE_AUTHORIZATION:'Permission to use vehicle',
+  VEHICLE_OPERATING_LICENSE:'Vehicle operating licence'
 };
-const subjectTypeLabel=(value:string)=>value.replace(/^Company driver\b/,'Fleet driver');
+function subjectTypeLabel(value:string){
+ if(value==='Transport Provider')return 'Transporter';
+ if(value==='Truck')return 'Vehicle';
+ return value.replace(/^Company driver\b/,'Fleet driver');
+}
+function SubjectType({value}:{value:string}){
+ const [label,...details]=subjectTypeLabel(value).split(' · ');
+ return <><Text message={label}/>{details.length?' · '+details.join(' · '):''}</>;
+}
 
 const views=[
   {id:'status',label:'Badge status'},
@@ -62,10 +72,12 @@ export default async function VerificationPage({searchParams}:{searchParams:Prom
         aria-current={item.id===activeView?'page':undefined}><Text message={item.label}/></Link>)}
     </Localized>
     <Flash error={query.error} success={query.success}/>
+    {activeView!=='history'&&user.provider_operating_model==='FLEET_TRANSPORTER'&&<p className="meta"><Text message={customerLinkGuide.fleetDocuments}/></p>}
+    {activeView!=='history'&&user.provider_operating_model==='OWNER_OPERATOR'&&<p className="meta"><Text message={customerLinkGuide.vehicle}/></p>}
     {unavailableTruck?<p className="alert error" role="alert"><Text message="Vehicle unavailable"/></p>:null}
     {subjectResult?<section className="card">
       <div className="section-heading-icon"><BadgeCheck aria-hidden="true"/><div><h2><Text message="Badge status"/></h2><p className="meta"><Text message="Open any badge for its scope, review date, and expiry details."/></p></div></div>
-      {subjectResult.items.length?<div className="verification-subject-list">{subjectResult.items.map((subject:any)=><div key={`${subject.subject_type}:${subject.subject_id}`}><div><strong>{subject.name}</strong><div className="meta">{subjectTypeLabel(String(subject.type))}</div></div><VerificationBadges badges={subject.badges}/></div>)}</div>:
+      {subjectResult.items.length?<div className="verification-subject-list">{subjectResult.items.map((subject:any)=><div key={`${subject.subject_type}:${subject.subject_id}`}><div><strong>{subject.name}</strong><div className="meta"><SubjectType value={String(subject.type)}/></div></div><VerificationBadges badges={subject.badges}/></div>)}</div>:
         <p className="meta"><Text message="No eligible profiles or vehicles are available for document submission."/></p>}
       <Pagination path={path} query={{requestPage:location.requestPage}} page={subjectResult.page} pageCount={subjectResult.pageCount} total={subjectResult.total} pageParam="subjectPage"/>
     </section>:null}

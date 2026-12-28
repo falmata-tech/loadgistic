@@ -1,0 +1,20 @@
+span.badge[data-example] {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: .35em;
+  padding: .18em .55em;
+  border: 1px solid #c8d9f6;
+  border-radius: 999px;
+  background: #eff5ff;
+  color: #164585;
+  font-size: .7rem;
+  font-weight: 650;
+  line-height: 1.25;
+  vertical-align: middle;
+  text-transform: none;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+span.badge:first-child {margin-inline-start: 0}

@@ -6,7 +6,7 @@ import {isValidCoordinate} from './location-privacy.js';
 export type Point=[number,number];
 export type DirectoryStop={label:string;point:Point};
 export type DirectoryTruck={id:string;name:string;number:string;configuration:string;ownership:boolean;licence:boolean;permission:boolean;routes:DirectoryStop[][];areas?:DirectoryStop[][]};
-export type DirectoryProvider={providerDocuments?:string[];serviceRoutes?:DirectoryStop[][];handle:string;name:string;example?:boolean;hasPublicProfile?:boolean;history:{brokers:number;deliveries:number};operatingModel?:TransporterKind;company:boolean;totalTrucks?:number;city:string|null;base:Point|null;trucks:DirectoryTruck[]};
+export type DirectoryProvider={pendingConnection?:boolean;providerDocuments?:string[];serviceRoutes?:DirectoryStop[][];handle:string;name:string;example?:boolean;hasPublicProfile?:boolean;history:{brokers:number;deliveries:number};operatingModel?:TransporterKind;company:boolean;totalTrucks?:number;city:string|null;base:Point|null;trucks:DirectoryTruck[]};
 export type DirectoryPage={items:DirectoryProvider[];next:string|null};
 export type DirectoryMarker={key:string;name:string;point:Point;company:boolean;provider:DirectoryProvider;truck?:DirectoryTruck};
 
@@ -178,7 +178,7 @@ export function directoryFacts(truck:DirectoryTruck){
 export const directoryFilterLabels={
  operator:'Transporter type',base:'Base city or town',accountProof:'Reviewed transporter documents',fleetSize:'Listed fleet size',
  from:'From',to:'To',equipment:'Vehicle types offered',
- brokers:'Connected logistics providers',deliveries:'Deliveries completed on Loadgistic'
+ brokers:'Connected logistics teams',deliveries:'Deliveries completed on Loadgistic'
 } as const;
 export type DirectoryFilterKey=keyof typeof directoryFilterLabels;
 export type DirectoryMultiFilterKey='accountProof'|'equipment';

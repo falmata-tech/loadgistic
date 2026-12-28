@@ -7,7 +7,7 @@ import {auditIdentity,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {registeredTrackingOwner} from './tracking-session-fixtures';
 import {localDatabase} from './tracking-local-database';
-import {directoryResultsButton,expandPhoneDirectoryDetails} from './directory-filter-helper';
+import {directorySearchEntry,expandPhoneDirectoryDetails} from './directory-filter-helper';
 
 async function fixture(page:any,info?:{outputPath:(name:string)=>string}){
  const db=localAuditService(),suffix=randomUUID().slice(0,8),handle='second-pass-'+suffix;
@@ -172,7 +172,7 @@ test('workspace Create response loss resolves from exact saved ownership without
  const handle=owned.workspace.handle+'-new';let posts=0;
  const beforeWrite=async(route:any)=>{if(route.request().method()==='POST'){posts++;await route.abort();}else await route.fulfill({status:503,json:{error:{code:'BUSINESS_UNAVAILABLE'}}});};
  try{
-  await page.goto('/workspaces');await page.getByRole('button',{name:/Logistics provider/}).click();
+  await page.goto('/workspaces');await page.getByRole('button',{name:/Logistics team/}).click();
   await page.getByLabel('Business name',{exact:true}).fill('Second pass recovered');await page.getByLabel('Business username',{exact:true}).fill(handle);
   await page.route(endpoint,beforeWrite);await page.getByRole('button',{name:'Create workspace',exact:true}).click();
   await expect(page.getByRole('button',{name:'Create workspace',exact:true})).toBeDisabled();
@@ -212,7 +212,7 @@ test('Updates email toggle recovers after a request never settles',async({page},
  }finally{release();await page.goto('about:blank',{waitUntil:'commit'}).catch(()=>{});await logout();}
 });
 
-test('focused Trust and Sponsor forms keep their fields readable and GPS explains unavailable setup',async({page},info)=>{
+test('focused Trust forms keep their fields readable and GPS explains unavailable setup',async({page},info)=>{
  const width=info.project.name.includes('mobile')?320:1440;
  test.setTimeout(90000);await page.setViewportSize({width,height:width===320?800:960});
  const db=localAuditService(),actor=await auditIdentity(db,'admin@loadgistic.local'),logout=await localSupportLogin(page,actor.id);
@@ -225,22 +225,6 @@ test('focused Trust and Sponsor forms keep their fields readable and GPS explain
   await note.fill('A clear full-width note');
   for(const label of ['Approve','Request more information','Reject'])await expect(review.getByRole('button',{name:label,exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath('review-form-readable-'+width+'.png')});await page.keyboard.press('Escape');await expect(opener).toBeFocused();
-  await page.goto('/admin/featured?panel=sponsors',{waitUntil:'load'});await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
-  const sponsor=page.getByRole('dialog',{name:'Schedule sponsor',exact:true});
-  await expect(sponsor.getByRole('combobox',{name:'Transporter',exact:true})).toBeVisible();
-  if(width>600){
-   for(const id of ['#sponsor-kind','#sponsor-provider'])expect((await sponsor.locator(id).boundingBox())!.width).toBeGreaterThan(id==='#sponsor-provider'?500:250);
-   for(const label of ['Starts','Ends'])expect((await sponsor.locator(label==='Starts'?'#sponsor-start':'#sponsor-end').boundingBox())?.width||0).toBeGreaterThan(240);
-  }
-  await page.screenshot({path:info.outputPath('sponsor-form-readable-'+width+'.png')});
-  await sponsor.getByRole('combobox',{name:'Sponsor type',exact:true}).selectOption('ADVERTISER');
-  await expect(sponsor.getByLabel('Business name',{exact:true})).toBeVisible();
-  await expect(sponsor.getByLabel('Short description',{exact:true})).toBeVisible();
-  const start=sponsor.locator('#sponsor-start');await start.click();
-  const calendar=page.getByRole('dialog',{name:'Choose date',exact:true});await expect(calendar).toBeVisible();
-  await page.keyboard.press('Escape');await expect(calendar).toHaveCount(0);await expect(sponsor).toBeVisible();await expect(start).toBeFocused();
-  await page.screenshot({path:info.outputPath('sponsor-advertiser-readable-'+width+'.png')});
-  await page.keyboard.press('Escape');
   await page.goto('/admin/devices?q=BlueLine',{waitUntil:'load'});
   await page.getByRole('navigation',{name:'Transporters',exact:true}).getByRole('link',{name:'BlueLine Transport PLC'}).click();
   await page.getByRole('button',{name:'Add GPS device',exact:true}).click();
@@ -293,7 +277,7 @@ test('visitor Discover and Dispatch maps finish their real data and tiles before
  await page.goto('/?view=directory',{waitUntil:'load'});await ready();
  await page.screenshot({path:info.outputPath('discover-data-tiles-ready-'+width+'.png')});
  const directory=page.getByTestId('transporter-directory');
- await directoryResultsButton(directory).click();
+ await directorySearchEntry(directory).click();
  await directory.getByRole('textbox',{name:'Search transporters',exact:true}).fill('sheger-freight-network-01');
  await directory.getByRole('button',{name:'Sheger Freight Network',exact:true}).click();
  await ready();

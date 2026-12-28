@@ -61,5 +61,5 @@ test('returning to completed guest Tracking revalidates and clears revoked locat
  finishRead({status:403,ok:false});await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(calls,[{path:'/api/tracking/sessions/16000000-0000-4000-8000-000000000001',method:'GET',browserGrant:'b'.repeat(64)}]);
  assert.equal(tree().some(item=>item.type==='Map'),false);
- assert.ok(tree().some(item=>item.type==='Text'&&item.props.message==='Tracking access ended. Open the link and enter its code again.'));
+ assert.ok(tree().some(item=>item.type==='Text'&&item.props.message==='This tracking view has closed. If the link no longer works, contact the sender.'));
 });

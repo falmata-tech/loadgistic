@@ -1,0 +1,114 @@
+.host {
+  grid-area: 2 / 1;
+  align-self: start;
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  margin: 8px 6px;
+  pointer-events: none;
+  container-type: inline-size;
+}
+
+.bar {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 4px;
+  align-items: center;
+  border: 1px solid var(--record-line);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: 0 2px 9px #0b1d3a24, 0 1px 2px #0b1d3a12;
+  pointer-events: auto;
+}
+
+.bar > :is(button, a) {
+  display: inline-flex;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px 5px;
+  font: inherit;
+  font-size: clamp(.6875rem, 2.9cqi, .8125rem);
+  font-weight: 700;
+  line-height: 1.15;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bar > :is(button, a) svg { width: 20px; height: 20px; color: var(--blue); }
+.bar > :is(button, a) > span { white-space: nowrap; width: max-content; }
+.bar[data-captions="icons"] [data-caption] { position: absolute; visibility: hidden; }
+.bar > [data-tool="PHOTO"],
+.bar:not(:has(> [data-tool="PHOTO"])) > [data-tool="SHARING"] { margin-inline-start: 10px; }
+.bar > [data-tool="PHOTO"]::before,
+.bar:not(:has(> [data-tool="PHOTO"])) > [data-tool="SHARING"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -5px;
+  height: 26px;
+  border-inline-start: 1px solid var(--record-line);
+}
+.bar > :is(button, a):hover { background: var(--blue-soft); }
+.bar > [data-tool="CAPACITY"] { background: var(--blue); color: var(--surface); }
+.bar > [data-tool="CAPACITY"] svg { color: inherit; }
+.bar > [data-tool="CAPACITY"]:hover { background: var(--capacity-empty-text); }
+.bar > :focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.bar > button:disabled { opacity: .6; cursor: default; }
+
+@container (min-width: 46rem) {
+  .bar[data-captions="inline"] > :is(button, a) {
+    flex-direction: row;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+}
+
+.host[data-floating="false"] .bar {
+  flex-wrap: wrap;
+  justify-content: center;
+  box-shadow: none;
+}
+
+.host[data-floating="false"] .bar > :is(button, a) > span {
+  visibility: visible;
+  position: static;
+  white-space: normal;
+  width: auto;
+  overflow-wrap: anywhere;
+}
+
+.bar > [data-attention]::after {
+  content: "!";
+  position: absolute;
+  inset: -3px -2px auto auto;
+  width: 14px;
+  height: 14px;
+  line-height: 14px;
+  border-radius: 50%;
+  background: var(--red);
+  color: var(--surface);
+  font-size: .6875rem;
+  text-align: center;
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+/* Keep the camera clear while the map is framing a signal behind its sheet. */
+:global(.capacity-summary-console):has(dialog[open]) .host:not(:has(dialog[open])),
+:global([data-driver-signal-preview]):has(dialog[open]) .host {
+  opacity: 0;
+}
+
+@media (max-height: 480px) and (min-width: 620px) {
+  .host[data-floating="true"] .bar { margin-inline: 4px auto; }
+  .host[data-floating="true"] [data-caption] { position: absolute; visibility: hidden; }
+}

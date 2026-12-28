@@ -22,7 +22,7 @@ export async function GET(request:Request){
   if(model!==null&&model!=='1')throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
   const directory=accountDirectoryPort(undefined,{scope});
   const view=params.get('view'),page=params.get('page');
-  if(view==='discovery'&&scope&&page===null)return businessJson({handles:await directory.connectedTransporterHandles(actorId)});
+  if(view==='discovery'&&scope&&page===null)return businessJson(await directory.discoveryRelationships(actorId));
   if(page!==null&&(view===null||view==='accepted')){
    if(!/^[1-9]\d{0,4}$/.test(page))throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
    const result=await directory.connectionPage(actorId,Number(page),view==='accepted');

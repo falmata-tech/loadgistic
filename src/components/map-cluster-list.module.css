@@ -1,0 +1,16 @@
+.list {
+ position: absolute;
+ z-index: 801;
+ display: grid;
+ place-items: center;
+ width: 44px;
+ height: 44px;
+ padding: 0;
+ border: 1px solid var(--line);
+ border-radius: 10px;
+ background: var(--surface);
+ color: var(--blue-ink);
+ box-shadow: 0 2px 8px rgb(18 37 72 / 12%);
+ cursor: pointer;
+}
+.list:focus-visible { outline: 3px solid var(--blue-ink); outline-offset: 2px; }

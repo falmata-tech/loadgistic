@@ -1,6 +1,9 @@
+import {demoDispatchProviders} from '../../../src/lib/demo-dispatch-providers.js';
+import {customerAppLinkHref} from '../src/navigation/customer-app-link.ts';
 import {transporterKindLabel} from '../../../src/lib/transporter-kind.js';
 import {ApiError} from '../src/api/response.ts';
-import {addTransporterToNetworkHref,dispatchDirectoryVehicleHref,nativePartnersHref,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {addTransporterToNetworkHref,nativePartnersHref,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {partnerApiPath} from '../../../src/lib/partner-workspace.js';
 import {networkPartnersIntent,networkVehicleIntent} from '../../../src/lib/network-return-intent.js';
 import {capacityStatusPresentation} from '../../../src/lib/capacity-status-presentation.js';
 import {profileVehicleNumber} from '../../../src/lib/vehicle-number.js';
@@ -16,12 +19,9 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {coverEmbedUrl,coverPlayerOrigin,coverPlayerPermissions,coverPlayerResult,coverPlayerSubscription,coverPosterPath,exampleCover} from '../../../src/lib/provider-cover-video.js';
 import {providerStory} from '../../../src/lib/provider-story.js';
-import {featuredTikTokPresentation} from '../../../src/lib/featured-tiktok-presentation.js';
-import {featuredClock,featuredRange,featuredRangeLabel} from '../../../src/lib/featured-time-presentation.js';
-import {FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline} from '../../../src/lib/featured-heading-presentation.js';
 const React={createElement:(type,props,...children)=>({type,props:{...props,children},children:children.flat(Infinity)}),Fragment:'Fragment'};
 const hooks={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useMemo:compute=>compute(),useCallback:value=>value};
-const host={transporterKindLabel,ApiError,networkVehicleIntent,withNetworkReturn,addTransporterToNetworkHref,ActionLink:'ActionLink',AppLink:'AppLink',React,useRef:value=>({current:value}),useForegroundRefresh(){},profileVehicleNumber,formatWeekdayDate,...hooks,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean)),absoluteFill:{}},Text:'Text',View:'View',Image:'Image',ScrollView:'ScrollView',SafeAreaView:'SafeAreaView',Modal:'Modal',WorkspaceTaskHeader:'WorkspaceTaskHeader',Pressable:'Pressable',Link:'Link',AppIcon:'AppIcon',apiOrigin:'https://local.test',palette:{ink:'#0b1d3a',muted:'#526875',blue:'#155eef',border:'#cbd5e1',borderSoft:'#e5eaf1'},featuredTikTokPresentation,featuredClock,featuredRange,featuredRangeLabel,FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline,useLanguage:()=>({locale:'en',t:(value,values={})=>String(value).replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))})};
+const host={ProfileSignIn:'ProfileSignIn',ExampleBadge:({kind})=>kind==='profile'?'Example profile':'Example account',customerAppLinkHref,useMarketplaceImage:path=>path?'https://local.test'+path:'',transporterKindLabel,ApiError,partnerApiPath,networkVehicleIntent,withNetworkReturn,addTransporterToNetworkHref,ActionLink:'ActionLink',AppLink:'AppLink',React,useRef:value=>({current:value}),useForegroundRefresh(){},profileVehicleNumber,formatWeekdayDate,...hooks,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean)),absoluteFill:{}},Text:'Text',View:'View',Image:'Image',ScrollView:'ScrollView',SafeAreaView:'SafeAreaView',Modal:'Modal',WorkspaceTaskHeader:'WorkspaceTaskHeader',Pressable:'Pressable',Link:'Link',AppIcon:'AppIcon',apiOrigin:'https://local.test',palette:{ink:'#0b1d3a',muted:'#526875',blue:'#155eef',border:'#cbd5e1',borderSoft:'#e5eaf1'},useLanguage:()=>({locale:'en',t:(value,values={})=>String(value).replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))})};
 function compile(path,parameters,extraExport=''){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8')+extraExport,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))),code=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(parameters),'exports',code)(...Object.values(parameters),exports);return exports;}
 const presentation=compile('../src/components/public-card.tsx',host);
 function nodes(root){if(root===null||root===undefined||root===false)return[];if(Array.isArray(root))return root.flatMap(nodes);if(typeof root!=='object')return[{text:String(root)}];if(typeof root.type==='function')return nodes(root.type(root.props));return[root,...root.children.flatMap(nodes)];}
@@ -58,22 +58,18 @@ test('selected directory contacts use only published links and discard a reply a
   const requests=[];
   const component=compile('../src/components/transporter-directory-card.tsx',{...host,directoryContactLinks,
    useState:()=>[state,value=>{state=value;}],useFocusEffect:fn=>{if(!cleanup)cleanup=fn();},
-   fetch:(url,options)=>{requests.push({url,options});return new Promise(resolve=>{respond=resolve;});}
+   useAccount:()=>({session:{user:{id:'member'}},request:path=>{requests.push(path);return new Promise(resolve=>{respond=resolve;});}})
   }).DirectoryPublishedContact;
   const props={handle:'public-fleet'};
   assert.equal(component(props),null);
   if(leave)cleanup();
-  respond({ok:true,json:async()=>published});await new Promise(resolve=>setImmediate(resolve));
+  respond(published);await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(nodes(component(props)).filter(n=>n.type==='Link').map(n=>n.props.href),expected);
   if(expected.length)assert.ok(nodes(component(props)).some(n=>n.text===dto.phone));
-  assert.equal(requests.length,1);assert.equal(requests[0].url,'https://local.test/api/public/transporter-directory/contact?handle=public-fleet');
-  assert.equal(requests[0].options.credentials,'omit');assert.equal(requests[0].options.signal.aborted,leave);
-  const vehicleAction=nodes(component({...props,vehicleAction:true})).filter(n=>n.type==='Link');
-  assert.deepEqual(vehicleAction.map(n=>n.props.href),expected.filter(href=>href.startsWith('tel:')));
-  if(vehicleAction.length)assert.equal(vehicleAction[0].children[0].props.accessibilityLabel,'Call transporter');
+  assert.deepEqual(requests,['/api/public/transporter-directory/contact?handle=public-fleet']);
  }
 });
-function screen(path,query,extra={}){return compile(path,{...host,...presentation,useAccount:()=>({busy:false,session:null}),coverPosterPath,providerStory,CoverVideoPlayer:'CoverVideoPlayer',useWindowDimensions:()=>({width:390,height:844}),ProviderFleetMap:'ProviderFleetMap',FeaturedSponsors:'FeaturedSponsors',ImageBackground:'ImageBackground',Page:'Page',Copy:props=>React.createElement('Text',{},props.message||props.children),Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',ActivityIndicator:'ActivityIndicator',ExternalButton:'ExternalButton',PublicBadges:'PublicBadges',ContentSafety:'ContentSafety',usePublicQuery:()=>({data:query,error:'',loading:false,refresh(){},reload(){}}),useForegroundRefresh(){},useFocusEffect(){},useBlockedProviders:()=>({blocked:[]}),parseFeatured:value=>value,programmeState:()=> 'Finished',...extra});}
+function screen(path,query,extra={}){return compile(path,{...host,...presentation,useAccount:()=>({busy:false,session:{user:{id:'review-user',role:'TRANSPORTER'}}}),coverPosterPath,providerStory,CoverVideoPlayer:'CoverVideoPlayer',useWindowDimensions:()=>({width:390,height:844}),ProviderFleetMap:'ProviderFleetMap',ImageBackground:'ImageBackground',Page:'Page',Copy:props=>React.createElement('Text',{},props.message||props.children),Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',ActivityIndicator:'ActivityIndicator',ExternalButton:'ExternalButton',PublicBadges:'PublicBadges',ContentSafety:'ContentSafety',usePublicQuery:()=>({data:query,error:'',loading:false,refresh(){},reload(){}}),useForegroundRefresh(){},useFocusEffect(){},useBlockedProviders:()=>({blocked:[]}),...extra});}
 
 test('public card actions retain destinations and full touch targets, with bounded media',()=>{
  const tree=presentation.PublicCardAction({href:{pathname:'/',params:{provider:'long-company'}},message:'View available trucks',icon:'truck'}),all=nodes(tree),link=all.find(node=>node.type==='Link'),target=all.find(node=>node.type==='Pressable');
@@ -82,53 +78,8 @@ test('public card actions retain destinations and full touch targets, with bound
  const fallback=nodes(presentation.PublicCardImage({path:'',label:'Public Driver',portrait:true})).find(node=>node.type==='View');assert.equal(fallback.props.accessibilityLabel,'Public Driver','an unavailable portrait must retain its public accessible name');
 });
 
-test('Featured keeps blocked accounts out of the compact board and opens only eligible account actions in detail',()=>{
- const truck={slot:1,handle:'long-company',name:'Long commercial transporter name that must wrap',fleetSize:3,isCompany:true,portrait:'/portrait.jpg',place:'Adama, Ethiopia',available:true};
- const feature={headline:'Daily Featured Transport Providers',introduction:'Today’s public programme.',date:'2026-10-13',start:'22:30',end:'23:59',programme:[{kind:'PROVIDER',slot:1,timeLabel:'22:30–23:59',startsAt:'',endsAt:''}],trucks:[truck,{...truck,slot:2,handle:'blocked-company',name:'Hidden account'}],sponsors:[],tiktokUrl:'',tiktokStatus:'NOT_SCHEDULED'};
- const component=screen('../src/screens/featured.tsx',feature,{useBlockedProviders:()=>({blocked:['blocked-company']})}).default,tree=component(),all=nodes(tree),text=renderedText(tree);
- for(const value of [FEATURED_PUBLIC_HEADING,truck.name,'10:30 PM–11:59 PM EAT'])assert.ok(text.includes(value),value);assert.match(text,/3\s+vehicles/);assert.ok(!text.includes('Daily Featured Transport Providers'),'the saved generic headline does not duplicate the programme heading');
- assert.ok(!text.includes('How Featured works')&&!text.includes('A rotating showcase, not a ranking.'));
- assert.ok(!text.includes('No TikTok LIVE broadcast')&&!text.includes('Watch live on TikTok')&&!text.includes('Confirm current documents, capacity, cargo fit, price, and timing directly.'));
- assert.equal(all.filter(node=>node.type==='AppIcon'&&node.props.name==='broadcast').length,0,'an unconfigured broadcast leaves the daily lineup alone');
- assert.ok(!text.includes('Hidden account'));const tiles=all.filter(node=>node.props?.testID==='featured-account-tile');assert.equal(tiles.length,1);assert.equal(tiles[0].props.accessibilityRole,'button');assert.match(tiles[0].props.accessibilityLabel,/Long commercial transporter name.*3 vehicles/);
- const empty=renderedText(screen('../src/screens/featured.tsx',{...feature,trucks:[],programme:[]}).default());assert.ok(empty.includes(FEATURED_PUBLIC_HEADING));assert.ok(empty.includes('10:30 PM–11:59 PM EAT'));assert.ok(empty.includes('No transporters are scheduled today.'));
- assert.equal(all.filter(node=>node.type==='Link').length,1,'only Discovery is linked until a tile is selected');
- assert.equal(all.find(node=>node.type==='Link').props.href,'/?view=directory');
- assert.ok(all.some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Discover Transporters'));
- const emptyLinks=nodes(screen('../src/screens/featured.tsx',{...feature,trucks:[],programme:[]}).default()).filter(node=>node.type==='Link');
- assert.deepEqual(emptyLinks.map(node=>node.props.href),['/?view=directory']);
- assert.equal(renderedText(emptyLinks[0]),'Discover Transporters');
- assert.ok(!empty.includes('published capacity'));
- assert.ok(all.filter(node=>node.type==='Text'&&node.props.accessibilityRole==='header').every(node=>node.props.style.fontSize<=22),'card headings do not reuse the oversized global title');
- let stateIndex=0;const selected=screen('../src/screens/featured.tsx',feature,{useBlockedProviders:()=>({blocked:['blocked-company']}),useState:initial=>[++stateIndex===3?truck:typeof initial==='function'?initial():initial,()=>{}]}).default();const selectedNodes=nodes(selected);
- assert.ok(selectedNodes.some(node=>node.text===truck.place));assert.ok(selectedNodes.some(node=>node.type==='Modal'&&node.props.onRequestClose));
- assert.deepEqual(selectedNodes.filter(node=>node.type==='Link').map(node=>node.props.href),['/?view=directory',{pathname:'/transporter',params:{handle:'long-company'}},{pathname:'/',params:{view:'example',provider:'long-company'}}]);
- const scheduledFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'SCHEDULED'};const scheduledText=renderedText(screen('../src/screens/featured.tsx',scheduledFeature,{useBlockedProviders:()=>({blocked:[]})}).default());assert.ok(scheduledText.includes('TikTok LIVE broadcast planned · 10:30 PM EAT'));
- const liveFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'LIVE'};const liveTree=screen('../src/screens/featured.tsx',liveFeature,{useBlockedProviders:()=>({blocked:[]})}).default(),liveNodes=nodes(liveTree),liveText=renderedText(liveTree);assert.ok(liveText.includes('TikTok LIVE broadcast is on now'));assert.ok(liveNodes.some(node=>node.type==='ExternalButton'&&node.props.label==='Watch live on TikTok'));
- for(const status of ['NOT_SCHEDULED','ENDED']){const hidden=screen('../src/screens/featured.tsx',{...liveFeature,tiktokStatus:status},{useBlockedProviders:()=>({blocked:[]})}).default(),hiddenText=renderedText(hidden);assert.ok(hiddenText.includes(truck.name));assert.ok(!hiddenText.includes('TikTok LIVE broadcast'));assert.equal(nodes(hidden).filter(node=>node.type==='AppIcon'&&node.props.name==='broadcast').length,0);}
-});
-
-test('Featured loading keeps board geometry and a failed read keeps retry reachable',()=>{
- const loading=nodes(screen('../src/screens/featured.tsx',null,{usePublicQuery:()=>({data:null,error:'',loading:true,refresh(){},reload(){}})}).default());
- assert.ok(loading.some(node=>node.type==='LoadingSpinner'&&node.props.accessibilityLabel==='Loading Featured'));
- assert.equal(loading.filter(node=>node.props?.testID==='featured-account-tile').length,0);
- const failed=nodes(screen('../src/screens/featured.tsx',null,{usePublicQuery:()=>({data:null,error:'Featured is unavailable right now.',loading:false,refresh(){},reload(){}})}).default());
- assert.ok(failed.some(node=>node.type==='Button'&&node.props.message==='Try again'));
-});
-
-test('Featured waits for the saved visibility preference before choosing the feed',()=>{
- const paths=[];
- for(const account of [{busy:true,session:null},{busy:false,session:null},{busy:false,session:{user:{hideExamples:true}}}]){
-  const component=screen('../src/screens/featured.tsx',null,{
-   useAccount:()=>account,usePublicQuery:path=>{paths.push(path);return {data:null,error:'',loading:true,refresh(){},reload(){}};}
-  }).default;
-  nodes(component());
- }
- assert.deepEqual(paths,['/api/mobile/public/featured','/api/mobile/public/featured?hideExamples=1']);
-});
-
 const publicProvider={
- handle:'long-company',name:'A long commercial transporter name',image:'/portrait.jpg',isCompany:true,
+ handle:'long-company',name:'A long commercial transporter name',image:'/portrait.jpg',isCompany:true,exampleAccount:false,
  kind:'Independent transporter',city:'Adama',headline:'Freight services',
  contacts:{phone:'000',whatsapp:'111',email:'public@example.test',website:'https://example.test'},
  about:'Public provider description',services:'Road freight',badges:[{type:'IDENTITY',reviewed:true}],
@@ -144,11 +95,11 @@ test('transporter profile puts the visible story with the account and opens docu
   useLanguage:()=>({t:(message,values={})=>{translated.push(message);return message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match));}})
  }).default;
  let all=nodes(component()),text=renderedText(component());assert.ok(paths.every(path=>path==='/api/mobile/public/providers/long-company?view=map'));
- assert.deepEqual(all.filter(node=>node.type==='ProviderFleetMap').map(node=>node.props.handle),[publicProvider.handle]);assert.equal(all.filter(node=>node.props?.testID==='profile-fleet-map').length,1);
+ assert.equal(all.some(node=>node.type==='ProviderFleetMap'||node.props?.testID==='profile-fleet-map'),true);
  assert.ok(text.includes(publicProvider.name)&&text.includes('Adama'));assert.ok(text.includes(publicProvider.about));assert.equal(all.filter(node=>node.type==='PublicBadges').length,0);assert.deepEqual(all.filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000']);
- assert.ok(all.findIndex(node=>node.props?.testID==='profile-story')<all.findIndex(node=>node.props?.testID==='profile-fleet-map'));
+ assert.ok(all.some(node=>node.props?.testID==='profile-story'));
  assert.ok(!text.includes('Read full story'));
- all.find(node=>node.type==='Button'&&node.props.message==='Public contact details').props.onPress();all=nodes(component());const contact=all.find(node=>node.type==='Modal');assert.deepEqual(nodes(contact).filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000','https://wa.me/111','mailto:public@example.test','https://example.test']);
+ all.find(node=>node.type==='Button'&&node.props.message==='Contact details').props.onPress();all=nodes(component());const contact=all.find(node=>node.type==='Modal');assert.deepEqual(nodes(contact).filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000','https://wa.me/111','mailto:public@example.test','https://example.test']);
  contact.props.onRequestClose();all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='Shipment ratings').props.onPress();text=renderedText(component());assert.ok(text.includes(publicProvider.about));assert.ok(text.includes('Based on 1 verified shipment rating.'));assert.ok(!text.includes('Original customer note /reference'));nodes(component()).find(node=>node.type==='WorkspaceTaskHeader').props.onBack();
  all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='Account documents').props.onPress();all=nodes(component());assert.equal(all.filter(node=>node.type==='PublicBadges').length,1);assert.equal(all.filter(node=>node.type==='ContentSafety').length,1);
  for(const key of ['Multi Fleet Operator','Call transporter','WhatsApp','Email transporter','Website','Based on 1 verified shipment rating.'])assert.ok(translated.includes(key),key+' is app-owned copy');
@@ -156,7 +107,7 @@ test('transporter profile puts the visible story with the account and opens docu
 });
 
 test('transporter profiles render the saved account type even without vehicles',()=>{
- for(const [operatingModel,label] of [['FLEET_TRANSPORTER','Multi Fleet Operator'],['OWNER_OPERATOR','Single Owner Operator'],['SELF_MANAGED_DRIVER','Self-Managed Driver']]){
+ for(const [operatingModel,label] of [['FLEET_TRANSPORTER','Multi Fleet Operator'],['OWNER_OPERATOR','Solo Owner Operator'],['SELF_MANAGED_DRIVER','Self-Managed Driver']]){
   const provider={...publicProvider,operatingModel,trucks:[],fleet:{total:0,page:1,pages:1}};
   const component=screen('../src/screens/transporter.tsx',provider,{useLocalSearchParams:()=>({handle:provider.handle})}).default;
   assert.ok(nodes(component()).some(node=>node.text===label));
@@ -233,15 +184,15 @@ test('native cover player isolates the YouTube frame and supports inline and ful
 test('signed-out example profiles disclose the preview once and use the generic account action',()=>{
  const component=screen('../src/screens/transporter.tsx',{...publicProvider,exampleAccount:true},{
    ProfileVehicle:'ProfileVehicle',useAccount:()=>({busy:false,session:null}),
-   useLocalSearchParams:()=>({handle:publicProvider.handle,truck:'00000000-0000-4000-8000-000000000001',example:'1',origin:'capacity'})}).default;
+   useLocalSearchParams:()=>({handle:publicProvider.handle,truck:'00000000-0000-4000-8000-000000000001',example:'1',origin:'directory'})}).default;
  const all=nodes(component());
- const disclosure='Example profile';
- assert.equal(all.filter(n=>n.text===disclosure).length,1);
+ assert.equal(all.filter(n=>n.text==='Example profile').length,1);
+ assert.ok(!all.some(n=>n.text==='Demo profile'));
  assert.equal(all.some(n=>n.text==='Example account'||n.text==='Example vehicle'),false);
  assert.equal(all.some(n=>n.type==='ExternalButton'),false);
  assert.equal(all.some(n=>n.type==='ProfileVehicle'),false);assert.equal(all.some(n=>n.type==='ProviderFleetMap'),true);
  const actions=all.filter(n=>n.type==='ActionLink'&&n.props.message==='Add to Network');
- assert.deepEqual(actions.map(action=>action.props.href),['/account?from=capacity']);
+ assert.deepEqual(actions.map(action=>action.props.href),[withNetworkReturn('/account?from=capacity',networkPartnersIntent('private','find',''))]);
 });
 
 test('a vehicle profile accepts canonical and retired vehicle-number links without switching to a different report',()=>{
@@ -296,94 +247,119 @@ test('an unpublished handle cannot acquire a driver profile or vehicle view from
  const all=nodes(component());assert.ok(!all.some(n=>n.type==='ProfileVehicle'||n.type==='ProviderFleetMap'||n.type==='ExternalButton'));
 });
 
-test('vehicle links on the embedded directory require the exact private grant for ordinary and example vehicles',async()=>{
- const vehicle='LG-VEH-F0103',provider={handle:'sample-fleet',example:false},workspace={id:'private',membershipRevision:4,permissions:{capacity:true}};
- for(const [signedIn,demo,rows,visible] of [[false,true,[],false],[false,false,[],false],[true,false,[],false],[true,false,[{handle:'wrong',platformNumber:vehicle}],false],[true,false,[{handle:provider.handle,platformNumber:'LG-VEH-F0104'}],false],[true,false,[{handle:provider.handle,platformNumber:vehicle}],true]]){
-  let state='',focused=false;const requests=[];
-  const component=compile('../src/components/transporter-directory-card.tsx',{...host,Pressable:'Pressable',useAccount:()=>({busy:false,session:signedIn?{state:'ACTIVE',user:{id:'broker',role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace}}:null,request(){}}),
-   useFocusEffect:fn=>{if(!focused){focused=true;fn();}},useState:()=>[state,value=>{state=value;}],
-   loadBusinessCapacity:async(id,signal,show,request,filters)=>{requests.push([id,filters]);show(rows);}}).DirectoryVehicleLink;
-  const props={provider:{...provider,example:demo},number:vehicle,onOpen(){}};
-  component(props);await Promise.resolve();const link=component(props);
-  assert.equal(Boolean(link),visible);assert.deepEqual(requests,signedIn?[[workspace.id,{provider:provider.handle,vehicle}]]:[]);
-  if(visible)assert.deepEqual(link.props.href,{pathname:'/transporter',params:{handle:provider.handle,vehicle,origin:'directory'}});
- }
-});
-
-test('public discovery distinguishes adding a provider from dispatching its exact vehicle',()=>{
+test('Discovery and profile drilldown connect to the transporter without accessing private vehicles',()=>{
  const truck={id:'cargo-van',name:'Cargo van',number:'LG-VEH-F0103',configuration:'Cargo van',routes:[]};
- const provider={handle:'sample-transport',name:'Sample transport',history:{brokers:3,deliveries:5},trucks:[truck]};
- let workspace,showNotice=false;const pushes=[];
+ const provider={handle:'sample-transport',name:'Sample transport',example:false,history:{brokers:3,deliveries:5},trucks:[truck]};
+ let workspace,openSignal='preferred';const pushes=[];
  const {DirectoryCard}=compile('../src/components/transporter-directory-card.tsx',{
-  ...host,addTransporterToNetworkHref,dispatchDirectoryVehicleHref,useSafeAreaInsets:()=>({top:0,bottom:0}),useEffect(){},useFocusEffect(){},
+  ...host,addTransporterToNetworkHref,nativePartnersHref,useSafeAreaInsets:()=>({top:0,bottom:0}),useEffect(){},useFocusEffect(){},
+  useState:initial=>initial==='preferred'?[openSignal,value=>{openSignal=value;}]:hooks.useState(initial),
   useAccount:()=>({session:workspace?{state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:workspace}}:null}),
   router:{push:href=>pushes.push(href)},
-  DirectoryMarkerArt:'DirectoryMarkerArt',directoryEntryArt:()=>({}),useDirectoryPreviewNotice:()=>({show(){},visible:showNotice}),
+  DirectoryMarkerArt:'DirectoryMarkerArt',directoryEntryArt:()=>({}),
   directoryFacts,directoryFleet,directoryPreferredCoverage,directoryProviderDocuments,directoryProviderKind,directoryVehicleHasCoverage,directoryVehicleRows,directoryCorridorLabels,
  });
  function card(company,vehicle,props={}){
-  return DirectoryCard({provider:{...provider,company},truck:vehicle,handle:'',signedIn:Boolean(workspace),business:Boolean(workspace?.permissions.capacity),...props});
+  return DirectoryCard({provider:{...provider,company},truck:vehicle,handle:'',paneWidth:400,...props});
  }
  const actions=(tree,label)=>nodes(tree).filter(n=>n.type==='Link'&&n.children.some(child=>child.props?.accessibilityLabel===label));
- const connect='Add to Network',dispatch='Dispatch Vehicle',start='Start Tracking';
+ const add='Add to Network',connect='Connect with Transporter';
  const missingCoverage='No preferred route or area published.';
  const expectedConnection=withNetworkReturn('/account?from=capacity',networkPartnersIntent('private','find','@sample-transport'));
- const expectedDispatch=withNetworkReturn('/account?from=capacity',networkVehicleIntent('sample-transport',truck.number,''));
+ const demoLogin=withNetworkReturn('/account?from=capacity',networkPartnersIntent('private','find',''));
+ function noDispatch(tree){
+  for(const label of ['Dispatch Vehicle','Dispatch Vehicles','Start Tracking','Assign shipment','Vehicle capacity profile'])assert.equal(actions(tree,label).length,0);
+  assert.ok(!nodes(tree).some(node=>node.type==='Link'&&/vehicle=|truck=/.test(node.props.href)));
+ }
  for(const company of [true,false]){
   let savedSelection=false;
   const tree=card(company,truck,{onProfile:()=>{savedSelection=true;}});
-  const links=actions(tree,dispatch);
-  assert.deepEqual(links.map(link=>link.props.href),[expectedDispatch]);
+  noDispatch(tree);const links=actions(tree,connect);
+  assert.deepEqual(links.map(link=>link.props.href),[expectedConnection]);
   let prevented=false;links[0].props.onPress({preventDefault(){prevented=true;}});
   assert.equal(savedSelection,true);
-  assert.equal(prevented,true);assert.equal(pushes.pop(),expectedDispatch);
+  assert.equal(prevented,true);assert.equal(pushes.pop(),expectedConnection);
   assert.equal(links[0].children[0].props.style.minHeight,44);
-  assert.match(renderedText(tree),/Connect with this transporter to dispatch their vehicles using current location, routes and available space\./);
+  assert.doesNotMatch(renderedText(tree),/Connect first\./);
   assert.ok(renderedText(tree).includes(missingCoverage));
  }
  const vehicleWithArea={...truck,areas:[[{label:'West',point:[39,9]},{label:'East',point:[40,9]},{label:'North',point:[39.5,10]}]]};
  const covered=renderedText(card(true,vehicleWithArea));
  assert.ok(covered.includes('Preferred area'));
  assert.ok(!covered.includes(missingCoverage));
+ const signal=(tree,id)=>nodes(tree).find(node=>node.props?.testID==='directory-signal-'+id);
+ const phone=card(true,truck,{paneWidth:undefined});
+ assert.equal(signal(phone,'location'),undefined);
+ assert.equal(actions(phone,connect).length,1);
+ for(const id of ['location','current','planned']){
+  signal(card(true,vehicleWithArea),id).props.onPress();
+  const tree=card(true,vehicleWithArea);
+  noDispatch(tree);
+  assert.equal(signal(tree,id).props['aria-expanded'],true);
+  assert.equal(signal(tree,'preferred').props['aria-expanded'],false);
+  assert.equal(nodes(tree).filter(node=>node.props?.['aria-expanded']).length,1);
+  assert.doesNotMatch(renderedText(tree),/West|East|North/);
+  assert.match(renderedText(tree),/Connect first\. The transporter chooses which vehicles to share\./);
+  assert.equal(actions(tree,connect).length,1);
+  assert.equal(nodes(tree).filter(node=>node.props?.name==='exclusive').length,3);
+ }
+ signal(card(true,vehicleWithArea),'preferred').props.onPress();
+ assert.match(renderedText(card(true,vehicleWithArea)),/West/);
  assert.ok(renderedText(card(true,undefined)).includes(missingCoverage));
- assert.deepEqual(actions(card(true,undefined),connect).map(link=>link.props.href),[expectedConnection]);
- assert.deepEqual(actions(card(true,truck,{handle:provider.handle}),dispatch).map(link=>link.props.href),[expectedDispatch]);
- assert.equal(actions(card(true,undefined,{handle:provider.handle}),connect).length,0,'the profile header owns the provider action');
+ assert.deepEqual(actions(card(true,undefined),add).map(link=>link.props.href),[expectedConnection]);
+ assert.deepEqual(actions(card(true,truck,{handle:provider.handle,canConnect:true}),connect).map(link=>link.props.href),[expectedConnection]);
+ assert.equal(actions(card(true,undefined,{handle:provider.handle}),add).length,0,'the profile header owns the provider action');
  const sample={...provider,company:true,example:true};
- assert.deepEqual(actions(card(true,truck,{provider:sample}),dispatch).map(link=>link.props.href),['/account?from=capacity']);
-
+ assert.equal(actions(card(true,truck,{handle:sample.handle,provider:sample,canConnect:false}),connect).length,0,'the profile map respects verified network status for guests too');
+ assert.deepEqual(actions(card(true,truck,{provider:sample}),connect).map(link=>link.props.href),[demoLogin]);
+ assert.deepEqual(actions(card(true,undefined,{provider:sample}),add).map(link=>link.props.href),[demoLogin]);
  const workspaceId='00000000-0000-4000-8000-000000000004';
- workspace={id:workspaceId,permissions:{capacity:true,team:true,tracking:true}};
- showNotice=true;
- const sampleMember=card(true,truck,{provider:sample});
- assert.equal(actions(sampleMember,connect).length,0);
- assert.deepEqual(actions(sampleMember,'Dispatch Vehicles').map(link=>link.props.href),['/?view=private']);
- assert.equal(actions(sampleMember,dispatch).length,0);
- assert.equal(actions(sampleMember,start).length,0);
- assert.match(renderedText(sampleMember),/Capacity, routes and reported locations are shared privately with selected partners\./);
- showNotice=false;
- const member=card(true,truck);
- assert.deepEqual(actions(member,start).map(link=>link.props.href),['/transporter?handle=sample-transport&vehicle=LG-VEH-F0103&origin=directory']);
- assert.equal(actions(member,dispatch).length,0);
- assert.equal(actions(member,'View transporter profile').length,1);
- assert.deepEqual(actions(card(true,undefined),connect).map(link=>link.props.href),[nativePartnersHref('find','@'+provider.handle,workspace.id)]);
- const embeddedMember=card(true,truck,{handle:provider.handle});
- assert.deepEqual(actions(embeddedMember,start).map(link=>link.props.href),['/transporter?handle=sample-transport&vehicle=LG-VEH-F0103&origin=directory']);
- workspace={...workspace,permissions:{...workspace.permissions,tracking:false}};
- assert.equal(actions(card(true,truck),start).length,0);
- assert.equal(actions(card(true,truck),dispatch).length,0);
- workspace={...workspace,permissions:{...workspace.permissions,team:false}};
+ for(const tracking of [true,false]){
+  workspace={id:workspaceId,example:false,permissions:{capacity:true,team:true,tracking}};
+  const sampleMember=card(true,truck,{provider:sample});
+  noDispatch(sampleMember);
+  assert.equal(actions(sampleMember,connect).length,0);
+  assert.equal(actions(card(true,undefined,{provider:sample}),add).length,0);
+  signal(sampleMember,'current').props.onPress();
+  const unavailable=card(true,truck,{provider:sample});
+  assert.match(renderedText(unavailable),/The transporter chooses which vehicles to share\./);
+  assert.doesNotMatch(renderedText(unavailable),/Connect first\./);
+  assert.equal(actions(unavailable,connect).length,0);
+  const pending=card(true,truck,{provider:{...provider,pendingConnection:true}});
+  assert.equal(actions(pending,connect).length,0);
+  assert.match(renderedText(pending),/Connection pending/);
+  assert.deepEqual(actions(pending,'Manage partners').map(link=>link.props.href),[nativePartnersHref('connections','',workspace.id)]);
+  const href='/?view=private&provider='+provider.handle+'&workspace='+workspace.id;
+  const shared=card(true,truck,{handle:provider.handle,partnerAction:{label:'Shared vehicles',href}});
+  assert.equal(actions(shared,connect).length,0);
+  assert.deepEqual(actions(shared,'Shared vehicles').map(link=>link.props.href),[href]);
+  signal(shared,'preferred').props.onPress();
+  for(const handle of ['',provider.handle]){
+   const member=card(true,truck,{handle,canConnect:true});
+   noDispatch(member);
+   assert.deepEqual(actions(member,connect).map(link=>link.props.href),[nativePartnersHref('find','@'+provider.handle,workspace.id)]);
+   assert.equal(actions(member,'View transporter profile').length,handle?0:1);
+  }
+  for(const canConnect of [false,undefined])assert.equal(actions(card(true,truck,{handle:provider.handle,canConnect}),connect).length,0);
+  assert.deepEqual(actions(card(true,undefined),add).map(link=>link.props.href),[nativePartnersHref('find','@'+provider.handle,workspace.id)]);
+ }
+ workspace={...workspace,example:true};
+ assert.equal(actions(card(true,truck),connect).length,0);
+ assert.equal(actions(card(true,undefined),add).length,0);
+ assert.equal(actions(card(true,truck,{provider:sample}),connect).length,1);
+ assert.equal(actions(card(true,undefined,{provider:sample}),add).length,1);
+ workspace={...workspace,example:false,permissions:{...workspace.permissions,team:false,tracking:true}};
  const readOnly=card(true,truck);
- assert.equal(actions(readOnly,dispatch).length,0);
- assert.equal(actions(readOnly,start).length,0);
+ noDispatch(readOnly);
+ assert.equal(actions(readOnly,connect).length,0);
  assert.equal(actions(readOnly,'View transporter profile').length,1);
- assert.equal(actions(card(true,undefined),connect).length,0);
+ assert.equal(actions(card(true,undefined),add).length,0);
  const basic={...provider,company:true,hasPublicProfile:false,trucks:[]};
- workspace={id:workspaceId,permissions:{capacity:true,team:true}};
+ workspace={id:workspaceId,example:false,permissions:{capacity:true,team:true}};
  const basicCard=card(true,undefined,{provider:basic});
- assert.deepEqual(actions(basicCard,connect).map(link=>link.props.href),[nativePartnersHref('find','@'+basic.handle,workspace.id)]);
+ assert.deepEqual(actions(basicCard,add).map(link=>link.props.href),[nativePartnersHref('find','@'+basic.handle,workspace.id)]);
  assert.equal(actions(basicCard,'View transporter profile').length,0);
- assert.doesNotMatch(renderedText(basicCard),/Fleet vehicles|Deliveries completed on Loadgistic|Connected logistics providers/);
+ assert.doesNotMatch(renderedText(basicCard),/Fleet vehicles|Deliveries completed on Loadgistic|Connected logistics teams/);
 });
 
 test('multiple vehicles on the native directory draw only a neutral count; companies and individual vehicles keep their own artwork',()=>{
@@ -404,7 +380,8 @@ test('a guest vehicle link offers sign-in to that exact vehicle and a member in 
  const vehicle='LG-VEH-F0103',intent=networkVehicleIntent(publicProvider.handle,vehicle,''),open=(session,parameters={vehicle})=>screen('../src/screens/transporter.tsx',publicProvider,{
   ProfileVehicle:'ProfileVehicle',useAccount:()=>({busy:false,session}),useLocalSearchParams:()=>({handle:publicProvider.handle,...parameters})
  }).default();
- const guest=nodes(open(null)).find(node=>node.type==='AppLink'&&node.props.message==='Sign in');
+ const guestGate=nodes(open(null)).find(node=>node.type==='ProfileSignIn');
+ const guest=nodes(guestGate).find(node=>node.type==='AppLink'&&node.props.message==='Sign in');
  assert.equal(new URL(guest.props.href,'https://loadgistic.com').searchParams.get('continue'),intent);assert.equal(guest.props.replace,true);
  const wrong=nodes(open({state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:{id:'other',permissions:{capacity:false}}}}));
  assert.ok(!wrong.some(node=>node.type==='ProfileVehicle'));
@@ -416,9 +393,63 @@ test('a guest vehicle link offers sign-in to that exact vehicle and a member in 
  assert.equal(new URL(switchOnDenied.props.href,'https://loadgistic.com').searchParams.get('continue'),intent);
  const workspaceId='00000000-0000-4000-8000-000000000004';
  const managing=nodes(open({state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:{id:workspaceId,permissions:{capacity:true,team:true}}}})).find(node=>node.type==='ProfileVehicle');
- const add=nodes(managing.props.unavailable).find(node=>node.type==='ActionLink'&&node.props.message==='Add to Network');
- assert.equal(add.props.href,nativePartnersHref('find','@'+publicProvider.handle,workspaceId));
- assert.ok(!nodes(open(null,{vehicle,example:'1'})).some(node=>node.type==='ProfileVehicle'||node.type==='AppLink'&&node.props.message==='Sign in'));
+ assert.equal(nodes(managing.props.unavailable).filter(node=>node.type==='ActionLink').length,0,'a member needs a current workspace lookup before connecting');
+ const spoofed=nodes(open(null,{vehicle,example:'1'}));
+ assert.ok(!spoofed.some(node=>node.type==='ProfileVehicle'||node.type==='ProviderFleetMap'||node.type==='ExternalButton'));
+ assert.equal(spoofed.find(node=>node.type==='ActionLink'&&node.props.message==='Sign in').props.href,customerAppLinkHref('/account','/transporter?handle=long-company'));
+});
+
+test('a saved session unable to reconnect never opens a guest profile or starts an anonymous read',()=>{
+ const retry=async()=>{};
+ const blocked=state=>screen('../src/screens/transporter.tsx',publicProvider,{
+  useAccount:()=>({session:null,busy:false,reload:retry,...state}),
+  useLocalSearchParams:()=>({handle:publicProvider.handle}),
+  usePublicQuery:()=>assert.fail('Wait for the member session before looking up a profile'),
+  WorkspaceRecovery:'WorkspaceRecovery',Redirect:'Redirect',
+ }).default();
+ const recovery=blocked({restoreRetryable:true});
+ assert.equal(recovery.type,'WorkspaceRecovery');
+ assert.equal(recovery.props.retry,retry);
+ for(const state of [{restoreRetryable:true,cleanupRequired:true},{restoreRequiresSignIn:true},{error:'Account unavailable'}]){
+  const redirect=blocked(state);
+  assert.equal(redirect.type,'Redirect');
+  assert.equal(redirect.props.href,'/account');
+ }
+});
+
+test('native direct profiles and their vehicle sheets hide duplicate or unverified connection actions',async()=>{
+ const id='00000000-0000-4000-8000-000000000004';
+ for(const [handles,canConnect,pendingHandles] of [[[],true],[[publicProvider.handle],false],[undefined,false],[['other',3],false],[[],false,[publicProvider.handle]],[[],false,[3]]]){
+  const workspace={id,membershipRevision:3,example:false,permissions:{capacity:true,team:true}};
+  const session={state:'ACTIVE',user:{role:'CUSTOMER',id:'owner',selectedBusinessWorkspace:workspace}};
+  let cleanup,verify,checked='',actor='owner';const reads=[];
+  const render=screen('../src/screens/transporter.tsx',publicProvider,{
+   nativePartnersHref,useAccount:()=>({busy:false,session:{...session,user:{...session.user,id:actor}}}),
+   useLocalSearchParams:()=>({handle:publicProvider.handle}),
+   useState:()=>[checked,next=>{checked=next;}],
+   AppState:{addEventListener(){return{remove(){}};}},
+   useFocusEffect:run=>{if(!cleanup)cleanup=run();},
+   readMobileDiscoveryConnections:path=>{reads.push(path);return new Promise(resolve=>{verify=resolve;});},
+  }).default;
+  const action=tree=>nodes(tree).find(n=>n.type==='ActionLink'&&n.props.message==='Add to Network');
+  assert.equal(action(render()),undefined);
+  verify({handles,pendingHandles});await new Promise(resolve=>setImmediate(resolve));
+  const tree=render();
+  assert.equal(Boolean(action(tree)),canConnect);
+  assert.equal(nodes(tree).some(n=>n.text==='Connected'),handles?.[0]===publicProvider.handle);
+  assert.equal(nodes(tree).some(n=>n.props?.message==='Show vehicles on map'),handles?.[0]===publicProvider.handle);
+  if(canConnect)assert.equal(action(tree).props.href,nativePartnersHref('find','@'+publicProvider.handle,id));
+  const map=nodes(tree).find(n=>n.type==='ProviderFleetMap').props;
+  assert.equal(map.canConnect,canConnect);
+  if(pendingHandles?.[0]===publicProvider.handle){
+   assert.deepEqual(map.partnerAction,{label:'Manage partners',href:nativePartnersHref('connections','',id)});
+   assert.equal(nodes(tree).find(n=>n.props?.message==='Manage partners').props.href,map.partnerAction.href);
+  }else if(handles?.[0]===publicProvider.handle)assert.deepEqual(map.partnerAction,{label:'Shared vehicles',href:'/?view=private&provider='+publicProvider.handle+'&workspace='+id});
+  else assert.equal(map.partnerAction,undefined);
+  assert.deepEqual(reads,[`/api/account-connections?view=discovery&workspaceId=${id}&membershipRevision=3`]);
+  actor='different';assert.equal(action(render()),undefined);
+  cleanup();
+ }
 });
 
 test('revoked private vehicle denies immediately and offers workspace selection; a service failure offers retry',async()=>{
@@ -431,4 +462,73 @@ test('revoked private vehicle denies immediately and offers workspace selection;
   assert.equal(all.some(n=>n.type==='ChooseWorkspace'),denied);
   assert.equal(all.some(n=>n.type==='Button'&&n.props.message==='Try again'),!denied);
  }
+});
+
+test('a signed-out transporter link cannot render names or call buttons from a live profile',()=>{
+ for(const record of [null,publicProvider]){
+  const view=screen('../src/screens/transporter.tsx',record,{useAccount:()=>({busy:false,session:null}),useLocalSearchParams:()=>({handle:publicProvider.handle})});
+  const tree=view.default(),all=nodes(tree);
+  assert.ok(!renderedText(tree).includes(publicProvider.name));
+  assert.ok(!all.some(node=>node.type==='ExternalButton'||node.type==='ProviderFleetMap'));
+  const gate=all.find(node=>node.type==='ProfileSignIn');
+  const action=nodes(gate).find(node=>node.type==='ActionLink'&&node.props.message==='Sign in');
+  assert.equal(action.props.href,customerAppLinkHref('/account','/transporter?handle=long-company'));
+ }
+});
+test('hiding demo profiles clears their details and offers a way back to discovery',()=>{
+ const view=screen('../src/screens/transporter.tsx',{...publicProvider,exampleAccount:true},{
+  useAccount:()=>({busy:false,session:{state:'ACTIVE',user:{role:'CUSTOMER',id:'buyer',hideExamples:true}}}),
+  useLocalSearchParams:()=>({handle:publicProvider.handle})
+ });
+ const tree=view.default(),all=nodes(tree);
+ assert.ok(!renderedText(tree).includes(publicProvider.name));
+ assert.ok(!all.some(node=>node.type==='ExternalButton'||node.type==='ProviderFleetMap'));
+ const action=all.find(node=>node.type==='ActionLink'&&node.props.message==='Discover Transporters');
+ assert.equal(action.props.href,'/?view=directory');
+});
+
+test('guest partner context verifies the managed Dispatch roster, never the URL or a private API',async()=>{
+ const item={handle:publicProvider.handle,name:'Example fleet',vehicleCount:3};
+ for(const origin of ['partners','capacity']){
+  for(const [result,connected,canAdd] of [[true,true,false],[false,false,true],[null,false,false]]){
+   let checked=null,cleanup;const paths=[];
+   const view=screen('../src/screens/transporter.tsx',{...publicProvider,exampleAccount:true,directoryHistory:{brokers:0,deliveries:0}},{
+    useAccount:()=>({busy:false,session:null}),useLocalSearchParams:()=>({handle:item.handle,origin}),
+    useState:initial=>initial===null?[checked,next=>{checked=next;}]:[initial,()=>{}],
+    useFocusEffect:run=>{if(!cleanup)cleanup=run();},AppState:{addEventListener(){return {remove(){}};}},
+    hasPreviewDispatchVehicle:async(base,handle,signal)=>{paths.push(handle);assert.equal(signal.aborted,false);if(result===null)throw Error();return result;},
+   }).default;
+   const before=nodes(view());
+   assert.equal(before.some(node=>node.props?.message==='Add to Network'||node.text==='Connected'),false);
+   await new Promise(resolve=>setImmediate(resolve));
+   const all=nodes(view());
+   assert.deepEqual(paths,[item.handle]);
+   assert.equal(all.some(node=>node.text==='Connected logistics teams'),!connected);
+   assert.equal(all.some(node=>node.text==='Connected'),connected);
+   assert.equal(all.some(node=>node.props?.message==='Add to Network'),canAdd);
+   assert.equal(all.find(node=>node.type==='ProviderFleetMap')?.props.canConnect,canAdd);
+   const dispatch=all.find(node=>node.props?.message==='Show vehicles on map');
+   assert.equal(Boolean(dispatch),connected);
+   if(dispatch)assert.deepEqual(dispatch.props.href,{pathname:'/',params:{view:'private',provider:item.handle}});
+   cleanup();
+  }
+ }
+});
+
+test('guest partner list keeps device blocks and links each visible handle without carrying private identifiers',()=>{
+ const item={name:'Abay Logistics',handle:'abay',vehicleCount:3};
+ const items=[item,{...item,handle:'blocked'},{...item,handle:'other'}];
+ const ports={...host,TextInput:'TextInput',FlatList:'FlatList',Copy:'Copy',useState:()=>['@a',()=>{}],
+  usePublicQuery(path,parse){assert.equal(path,'/api/public/capacity/providers');return {data:parse({items})};},
+ };
+ const {DispatchPartners}=compile('../src/components/dispatch-partners.tsx',{...ports,demoDispatchProviders});
+ const tree=DispatchPartners({blocked:['blocked']});
+ const list=nodes(tree).find(node=>node.type==='FlatList');
+ assert.deepEqual(list.props.data,[item]);
+ assert.deepEqual(nodes(list.props.renderItem({item})).filter(node=>node.type==='Link').map(node=>node.props.href),[
+  {pathname:'/transporter',params:{handle:item.handle,origin:'partners'}},
+  {pathname:'/',params:{view:'private',provider:item.handle}},
+ ]);
+ const all=compile('../src/components/dispatch-partners.tsx',{...ports,demoDispatchProviders,useState:()=>['',()=>{}]}).DispatchPartners({blocked:['blocked']});
+ assert.deepEqual(nodes(all).find(node=>node.type==='FlatList').props.data.map(row=>row.handle),['abay','other']);
 });

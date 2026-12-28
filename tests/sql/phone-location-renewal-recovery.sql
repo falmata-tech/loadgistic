@@ -20,6 +20,7 @@ begin
  update profiles set role='DRIVER',active=true,drives_truck=true,full_name='Synthetic phone renewal owner'where id=actor;
  update profiles set role='DRIVER',active=true,drives_truck=true,full_name='Synthetic foreign phone owner'where id=foreign_actor;
  update profiles set role='SHIPPER',active=true,full_name='Synthetic registered shipment owner'where id=customer;
+ perform public.business_workspace_create(customer,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(customer::text,12)));
  insert into provider_profiles(id,user_id,business_name,handle)values
  (provider,actor,'Phone renewal fixture','phone-renewal-'||actor),
  (foreign_provider,foreign_actor,'Foreign phone renewal fixture','phone-foreign-'||foreign_actor);

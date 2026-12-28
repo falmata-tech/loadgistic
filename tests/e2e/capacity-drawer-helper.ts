@@ -12,6 +12,36 @@ export function capacityIdentity(page:Page|Locator){
   return page.getByTestId('capacity-vehicle-identity');
 }
 
+// The compact Dispatch card exposes one task at a time. Follow the rendered
+// layout instead of assuming that the device name determines the split view.
+export async function openDispatchSignals(scope:Page|Locator){
+  const opener=scope.getByTestId('dispatch-signal-chooser');
+  const group=scope.locator('[role="group"]:has(> button[data-signal])');
+  await expect(capacityIdentity(scope)).toBeVisible({timeout:45_000});
+  if(await opener.isVisible()&&!await group.isVisible())await opener.click();
+  await expect(group).toBeVisible();
+  return group;
+}
+
+export async function dispatchVehicleDetails(scope:Page|Locator){
+  const identity=capacityIdentity(scope);
+  await expect(identity).toBeVisible({timeout:45_000});
+  const opener=scope.getByTestId('dispatch-vehicle-details');
+  if(!await opener.isVisible())return identity;
+  const details=scope.getByRole('dialog',{name:'Vehicle details',exact:true});
+  if(!await details.isVisible())await opener.click();
+  await expect(details).toBeVisible();
+  return details;
+}
+
+export async function closeCompactDispatchSheet(page:Page){
+  const sheet=page.getByRole('dialog',{name:/^(Vehicle details|Capacity signals|Map key)$/});
+  if(await sheet.isVisible()){
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+  }
+}
+
 export async function expectCapacityDetailLayout(panel:Locator){
   await expect.poll(()=>panel.evaluate(element=>{
     const box=element.getBoundingClientRect();
@@ -82,4 +112,18 @@ export async function chooseCapacityOptions(dialog:any,key:string,values:string[
  if(await section.count()&&!await section.evaluate((element:HTMLDetailsElement)=>element.open))await section.locator(':scope > summary').click();
  await group.locator('[data-clear-options]').click();
  for(const value of values)await group.locator(`input[type="checkbox"][value="${value}"]`).check();
+}
+
+// Animated sheets can be in view while still transparent or moving.
+export async function expectSettledSheet(target:Locator){
+ await expect(target).toBeInViewport();
+ let previousTop:number|undefined,stableSince=Date.now();
+ await expect.poll(()=>target.evaluate(element=>{
+  const box=element.getBoundingClientRect();
+  for(let node:Element|null=element;node;node=node.parentElement)if(Number(getComputedStyle(node).opacity)<1)return {top:box.top,ready:false};
+  return {top:box.top,ready:box.top>=0&&box.bottom<=innerHeight};
+ }).then(({top,ready})=>{
+  if(!ready||previousTop===undefined||Math.abs(previousTop-top)>.5)stableSince=Date.now();
+  previousTop=top;return ready&&Date.now()-stableSince>=250;
+ })).toBe(true);
 }

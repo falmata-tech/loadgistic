@@ -42,8 +42,8 @@ begin
  insert into organizations(id,name,handle,type,city,city_place_ref) values(org,'Synthetic multi fleet',handle,'TRANSPORT_COMPANY','Synthetic city',city_ref);
  insert into organization_members(organization_id,user_id,membership_role) values(org,owner_id,'OWNER');
  insert into company_pages(organization_id,published,base_region_code,contact_phone,show_contact_phone) values(org,true,region,'+251900000139',true);
- insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
- values(broker_actor,'multi-broker-'||broker_actor||'@example.invalid',now(),'{}');
+ insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
+ values(broker_actor,'multi-broker-'||broker_actor||'@example.invalid',now(),'{"fixture_source":"loadgistic"}','{}');
  update profiles set role='SHIPPER',active=true where id=broker_actor;
  broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Multi-filter broker','handle','multi-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.

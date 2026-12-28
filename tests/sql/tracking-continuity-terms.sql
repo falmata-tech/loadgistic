@@ -29,6 +29,7 @@ begin
  end loop;
  update profiles set role='DRIVER',active=true,drives_truck=true where id=driver;
  update profiles set role='SHIPPER',active=true where id in(buyer,second_buyer,guest_actor);
+ perform public.business_workspace_create(second_buyer,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(second_buyer::text,12)));
  insert into provider_profiles(id,user_id,business_name,handle,transporter_account_type)
  values(provider,driver,'Synthetic GPS provider','continuity306-'||driver,'OWNER_OPERATOR');
  foreach person in array array[driver,buyer,second_buyer] loop perform accept_content_policy(person,'2026-10-09'); end loop;
@@ -60,6 +61,9 @@ begin
  from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
+ result:=request_account_connection(buyer,'PROVIDER_PROFILE',provider);
+ perform decide_account_connection(driver,(result->>'id')::uuid,'ACCEPT');
+ perform grant_account_capacity_access(driver,(result->>'id')::uuid,vehicle);
  select version into workspace_version from business_workspaces where id=workspace;
  result:=business_workspace_command(buyer,workspace,jsonb_build_object('action','INVITE','expectedVersion',workspace_version,'email',guest_actor||'@example.invalid','role','STAFF','capacity',false,'tracking',true));
  perform business_workspace_accept_invitation(guest_actor,(result->>'invitationId')::uuid);
@@ -131,6 +135,12 @@ begin
  perform pg_temp.check_terms(result#>>'{continuityTerms,accepted,revision}'='2' and result#>>'{continuityTerms,accepted,reportingWindowMinutes}'='45' and
   result#>'{continuityTerms,proposed}'='null'::jsonb,'Exact current revision did not become effective');
  select t.accepted_at into strict first_accepted_at from tracking_continuity_terms t where t.session_id=session_id and t.revision=2 and t.decided_by=driver;
+ perform pg_temp.check_terms(tracking_customer_access(driver,session_id,null,true)='{"canEnd":false,"ended":true}'::jsonb,
+  'A transporter manager must be able to stop customer access');
+ result:=tracking_session_terms_detail(buyer,session_id);rev:=(result->>'revision')::bigint;
+ perform pg_temp.check_terms(read_tracking_session_link(guest_token,guest_code) is null
+  and result->>'state'='CONNECTED' and result#>>'{continuityTerms,accepted,revision}'='2'
+  and result#>>'{continuityTerms,accepted,reportingWindowMinutes}'='45','Customer cutoff changed the active agreement');
  perform pg_temp.terms_denied(format('select assign_telematics_device(%L,%L::jsonb)',driver,jsonb_build_object('deviceId',device,'expectedRevision',device_revision)),'GPS_DEVICE_HAS_ACTIVE_TRACKING');
  proposal:=jsonb_build_object('action','PROPOSE_TERMS','revision',rev,'continuityTerms',jsonb_build_object('reportingWindowMinutes',75));
  result:=manage_tracking_continuity_terms(buyer,session_id,proposal);rev:=(result->>'revision')::bigint;

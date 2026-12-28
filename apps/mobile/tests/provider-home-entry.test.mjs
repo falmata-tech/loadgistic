@@ -1,8 +1,10 @@
-import {businessTrackingListQuery,networkTrackingOrigin} from '../../../src/lib/tracking-sessions/network-origin.js';
-import {nativeNetworkDestination,nativePartnersHref,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {businessTrackingListQuery,networkTrackingOrigin,resolveNetworkTracking} from '../../../src/lib/tracking-sessions/network-origin.js';
+import {addTransporterToNetworkHref,nativeNetworkDestination,nativePartnersHref,withNetworkReturn} from '../src/navigation/network-return.ts';
 import {customerAppLinkTask,customerAppLinkDestination,customerAppLinkHref,customerLinkUuid,customerTrackingPage} from '../src/navigation/customer-app-link.ts';
 import {trackingSessionId} from '../../../src/lib/tracking-sessions/contracts.ts';
 import {networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
+import {partnerVehicleAccessLabel} from '../../../src/lib/capacity-sharing.js';
+import {partnerApiPath} from '../../../src/lib/partner-workspace.js';
 import {transporterKindLabel} from '../../../src/lib/transporter-kind.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +13,13 @@ import ts from 'typescript';
 import * as navigation from '../src/navigation/destinations.ts';
 import * as discovery from '../src/api/discovery.ts';
 import {providerHomeTab,providerHomeTabs} from '../../../src/lib/provider-workspace.js';
+import {fleetRosterFilters,fleetVehicleMatches} from '../../../src/lib/fleet-roster.js';
+import {businessAccountGroups} from '../src/navigation/business-account-groups.ts';
+import * as transporterPreview from '../../../src/lib/transporter-preview.ts';
+import * as logisticsLinks from '../../../src/lib/logistics-directory-links.ts';
+import {logisticsDirectoryFilters} from '../../../src/lib/logistics-directory-links.ts';
 import {signupBenefits} from '../../../src/lib/platform-copy.js';
+import {isNumericEmailOtp,normalizeManagedAuthEmail} from '../../../src/lib/auth-flow.js';
 import {parseConnectionsPage} from '../src/api/connections.ts';
 import {ApiError} from '../src/api/response.ts';
 import {supportHistoryPage} from '../src/api/support.ts';
@@ -34,8 +42,11 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  const calls=[],account={session,busy,error:'',request:async()=>({}),requestCode:async()=>'synthetic-handoff',verifyCode:async()=>account.session};
  const router={push:href=>calls.push({method:'push',href}),navigate:href=>calls.push({method:'navigate',href}),replace:href=>calls.push({method:'replace',href}),setParams:next=>{calls.push({method:'setParams',params:next});Object.assign(params,next);},canGoBack:()=>false};
  const hosts=Object.fromEntries(['View','Text','Pressable','Image','ScrollView','Modal','SafeAreaView','StatusBar','AppIcon','Button','Field','ErrorText','LoadingSpinner','LoadingSkeleton','Page','Copy','Title','Card','Switch','Redirect','WorkspaceTabs','WorkspaceTaskPane','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TrackingDetailTask','ChatUpdatesButton','ExternalButton','ActionLink','AppLink'].map(name=>[name,name]));
- const common={PracticeEntry:'PracticeEntry',PracticeLink:'PracticeLink',ApiError,BusinessPartners:'BusinessPartners',BusinessDocuments:'BusinessDocuments',PartnerInviteActions:'PartnerInviteActions',businessTrackingListQuery,networkTrackingOrigin,customerAppLinkTask,customerAppLinkDestination,customerLinkUuid,customerTrackingPage,supportHistoryPage,withNetworkReturn,nativeNetworkDestination,nativePartnersHref,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
-  useAccount:()=>account,useFocusEffect(){},useTrackingActivityOpen(){},TrackingActivityButton:'TrackingActivityButton',useLocalSearchParams:()=>params,useGlobalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
+ const common={PracticeEntry:'PracticeEntry',PracticeLink:'PracticeLink',ApiError,BusinessPartners:'BusinessPartners',BusinessDocuments:'BusinessDocuments',PartnerInviteActions:'PartnerInviteActions',businessTrackingListQuery,networkTrackingOrigin,customerAppLinkTask,customerAppLinkDestination,customerLinkUuid,customerTrackingPage,supportHistoryPage,withNetworkReturn,addTransporterToNetworkHref,nativeNetworkDestination,nativePartnersHref,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
+  ...logisticsLinks,TextInput:'TextInput',LogisticsChoices:'LogisticsChoices',OfferingSummary:'OfferingSummary',
+  ProfileSignInProvider:'ProfileSignInProvider',ProfileSignIn:'ProfileSignIn',
+  useWindowDimensions:()=>({width:360,fontScale:1}),isNumericEmailOtp,normalizeManagedAuthEmail,
+  useAccount:()=>account,useFocusEffect(){},useTrackingActivityOpen(){},TrackingActivityButton:'TrackingActivityButton',TrackingCustomerAccess:'TrackingCustomerAccess',useLocalSearchParams:()=>params,useGlobalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
   StyleSheet:{create:value=>value,absoluteFill:{}},Keyboard:{dismiss(){},addListener:()=>({remove(){}})},palette:{ink:'#0b1d3a'},
   languages:[],BackgroundNoticeLayout:{},navigationHeaderEdges:()=>['top'],blockChatReading(){},useChatUpdates:()=>({unreadCount:0,open(){}}),
  };
@@ -59,11 +70,149 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  return{account,params,calls,compile,render,draftPane,setPath:next=>{path=next;}};
 }
 
+test('preview vehicle card groups signal choices and restores the open sheet after inspecting a route',()=>{
+ const preview=runtime({session:null,path:'/for-transporters'});
+ const {FleetPreviewActions}=preview.compile('../src/screens/for-transporters.tsx',{
+  ...transporterPreview,TransporterPreviewSheet:'TransporterPreviewSheet',VehicleSharingPreview:'VehicleSharingPreview'
+ },'\nexport {FleetPreviewActions};');
+ const signalChoices={type:'SignalChoices',props:{}},calls=[];
+ const draw=signal=>preview.render(FleetPreviewActions,{
+  vehicle:transporterPreview.transporterPreviewVehicles.fleet[0],signal,signalChoices,onSignIn:href=>calls.push(href),
+ });
+ const card=draw();
+ assert.deepEqual(nodes(card).filter(node=>node.type==='Button').map(node=>node.props.message),['Manage vehicle','Capacity signals']);
+ assert.equal(find(card,'SignalChoices'),undefined);
+ find(card,'Button',node=>node.props.message==='Capacity signals').props.onPress();
+ assert.ok(find(find(draw(),'TransporterPreviewSheet'),'SignalChoices'));
+ const route=draw('planned');
+ assert.equal(find(route,'TransporterPreviewSheet'),undefined);
+ assert.equal(find(route,'Button').props.message,'Edit planned route');
+ const restored=find(draw(),'TransporterPreviewSheet');
+ assert.ok(find(restored,'SignalChoices'));
+ restored.props.close();
+ assert.equal(find(draw(),'TransporterPreviewSheet'),undefined);
+ assert.deepEqual(calls,[]);
+});
+
+test('Transporters preview stays guest-only and member links open real workspaces',()=>{
+ const preview=runtime({session:null,busy:true,path:'/for-transporters'});
+ const screen=preview.compile('../src/screens/for-transporters.tsx',{
+  ...transporterPreview,logisticsDirectoryFilters,
+  useWindowDimensions:()=>({width:360,height:740}),
+  PublicWorkspaceHeader:'PublicWorkspaceHeader',WorkspaceModeTabs:'WorkspaceModeTabs',
+  PartnerSharingPreview:'PartnerSharingPreview',LogisticsDirectory:'LogisticsDirectory',FleetDispatchMap:'FleetDispatchMap',WorkspaceRecovery:'WorkspaceRecovery'
+ }).default;
+ const draw=()=>preview.render(screen);
+ assert.ok(find(draw(),'LoadingSkeleton'));
+ preview.account.busy=false;
+ preview.account.restoreRetryable=true;
+ preview.account.error='Could not reconnect.';
+ const recovery=draw();
+ assert.ok(find(recovery,'WorkspaceRecovery'));
+ assert.equal(find(recovery,'FleetDispatchMap'),undefined);
+ preview.account.restoreRetryable=false;
+ assert.equal(find(draw(),'Redirect').props.href,'/account');
+ preview.account.error='';
+ const guest=draw();
+ assert.equal(find(guest,'PublicWorkspaceHeader').props.compact,true);
+ assert.deepEqual(find(guest,'WorkspaceModeTabs').props.items,[['workspace','Manage Fleet','Fleet'],['partners','Manage partners','Partners'],['directory','Discover logistics providers','Discover']]);
+ assert.ok(find(guest,'FleetDispatchMap'));
+ const fleet=provider({drivesTruck:false}),owner=provider({role:'DRIVER',operatingModel:'OWNER_OPERATOR'});
+ const team=provider({role:'CUSTOMER',selectedBusinessWorkspace:{permissions:{capacity:true}}});
+ for(const user of [fleet,owner,team]){
+  preview.account.session=user;
+  const home=draw();
+  assert.equal(find(home,'Redirect').props.href,navigation.workspaceHome(user));
+  assert.equal(find(home,'FleetDispatchMap'),undefined);
+ }
+ preview.account.session=null;
+ Object.assign(preview.params,{view:'partners',role:'owner'});
+ const sharing=draw();
+ assert.equal(find(sharing,'PartnerSharingPreview').props.role,'owner');
+ assert.equal(find(sharing,'FleetDispatchMap'),undefined);
+ assert.equal(find(sharing,'LogisticsDirectory'),undefined);
+ find(sharing,'PartnerSharingPreview').props.onManage();
+ assert.deepEqual(preview.calls.at(-1),{method:'push',href:'/account'});
+ preview.account.session=fleet;
+ assert.equal(find(draw(),'Redirect').props.href,'/network');
+ preview.account.session=team;
+ delete preview.params.role;
+ Object.assign(preview.params,{view:'partners',q:'  brokerage  ',examples:'0'});
+ assert.equal(find(draw(),'Redirect').props.href,'/business-capacity');
+ preview.account.session=fleet;
+ const member=draw(),directory=find(member,'LogisticsDirectory');
+ assert.equal(find(member,'PublicWorkspaceHeader'),undefined);
+ assert.equal(find(member,'WorkspaceModeTabs'),undefined);
+ assert.equal(directory.props.partner,true);
+ assert.equal(directory.props.initialQuery,'brokerage');
+ assert.equal(directory.props.initiallyHideExamples,true);
+});
+
+test('fleet placeholders stay below the selected tab and current roster filters',()=>{
+ const view=runtime();
+ let data=null;
+ const {OwnerFleet}=view.compile('../src/screens/fleet.tsx',{
+  fleetRosterFilters,fleetVehicleMatches,FleetDevices:'FleetDevices',
+  useAccountQuery:()=>({data,error:'',loading:!data,refreshing:Boolean(data)})
+ },'\nexport {OwnerFleet};');
+ const draw=()=>view.render(OwnerFleet,{embeddedHome:true,active:true,selection:null,initialTask:null});
+ const check=(tree,tab,layout)=>{
+  const visible=nodes(tree),tabs=find(tree,'WorkspaceTabs'),skeleton=find(tree,'LoadingSkeleton');
+  assert.equal(tabs.props.value,tab);
+  assert.deepEqual(tabs.props.items.map(item=>item.id),['TRUCKS','DRIVERS','DEVICES']);
+  assert.equal(skeleton.props.layout,layout);
+  assert.ok(visible.indexOf(tabs)<visible.indexOf(skeleton));
+  return tabs.props.onChange;
+ };
+ check(draw(),'TRUCKS','map')('DRIVERS');
+ check(draw(),'DRIVERS','list')('DEVICES');
+ check(draw(),'DEVICES','list')('TRUCKS');
+ data={canManage:true,activeTotal:2,vehicles:[],drivers:[],retired:[],configurations:[],mapAvailable:true};
+ const ready=draw();
+ assert.equal(find(ready,'LoadingSkeleton'),undefined);
+ find(ready,'WorkspaceTabs',node=>node.props.value==='MAP').props.onChange('LIST');
+ find(draw(),'Field',node=>node.props.message==='Search vehicles').props.onChangeText('van');
+ data=null;
+ const list=draw(),field=find(list,'Field'),visible=nodes(list);
+ check(list,'TRUCKS','list');
+ assert.equal(field.props.value,'van');
+ assert.ok(visible.indexOf(field)<visible.indexOf(find(list,'LoadingSkeleton')));
+});
+
+test('workspace feedback belongs to the business group and stays out of personal settings',()=>{
+ const workspace={id:truck,name:'Business',handle:'business',kind:'BROKER'};
+ const view=runtime({session:{state:'ACTIVE',user:{id:truck,role:'CUSTOMER',selectedBusinessWorkspace:workspace}}});
+ const {Account}=view.compile('../src/screens/business-account.tsx',{
+  businessAccountGroups,AccountSecurity:'AccountSecurity',
+  useAccountQuery:()=>({data:null,error:'',loading:true}),
+ },'\nexport {Account};');
+ const draw=()=>view.render(Account,{workspaceId:truck});
+ const account=draw();
+ assert.ok(find(find(account,'View',node=>node.props.testID==='business-account-group-business'),'LoadingSkeleton'));
+ find(account,'WorkspaceAction',node=>node.props.message==='Email and account security').props.onPress();
+ const security=draw();
+ assert.ok(find(security,'AccountSecurity'));
+ assert.equal(find(security,'LoadingSkeleton'),undefined);
+});
+
+test('a loading directory profile keeps its handle but offers no contact actions until authorized',()=>{
+ const handle='abay-grain',view=runtime({session:null,params:{handle}});
+ const screen=view.compile('../src/screens/logistics-provider.tsx',{
+  logisticsHandle:()=>true,logisticsDirectoryPath:'/test',parseLogisticsDirectoryPage:value=>value,
+  usePublicQuery:()=>({data:null,loading:true,error:''})
+ }).default;
+ const tree=view.render(screen);
+ assert.ok(find(tree,'LoadingSkeleton'));
+ assert.ok(find(tree,'Text',node=>node.props.children.join('')==='@'+handle));
+ assert.equal(find(tree,'Button'),undefined);
+ assert.equal(find(tree,'ExternalButton'),undefined);
+});
+
 test('the native partner workspace separates connections, invitations and a direct connection task',()=>{
  const view=runtime();let listener;
  const {BusinessPartners}=view.compile('../src/components/business-partners.tsx',{AccountDirectoryNative:'AccountDirectoryNative',WorkspaceTaskHeader:'WorkspaceTaskHeader',
   useFocusEffect(callback){listener=undefined;callback();},BackHandler:{addEventListener(name,callback){assert.equal(name,'hardwareBackPress');listener=callback;return{remove(){listener=undefined;}};}}});
- const workspace={id:'test-workspace',name:'Test workspace',permissions:{capacity:true,team:true}};
+ const workspace={id:'test-workspace',name:'Test workspace',example:false,permissions:{capacity:true,team:true}};
  const props={workspace,initialView:'find',initialQuery:'@test-provider'};
  let tree=view.render(BusinessPartners,props);
  assert.equal(tree.type,'Page');
@@ -80,6 +229,72 @@ test('the native partner workspace separates connections, invitations and a dire
  find(tree,'WorkspaceTabs').props.onChange('INVITATIONS');tree=view.render(BusinessPartners,props);
  assert.equal(find(tree,'AccountDirectoryNative'),undefined);
  assert.equal(find(tree,'PartnerInviteActions').props.workspace.id,workspace.id);
+ for(const example of [true,undefined]){
+  tree=view.render(BusinessPartners,{workspace:{...workspace,example}});
+  assert.equal(find(tree,'PartnerInviteActions'),undefined);
+  assert.equal(find(tree,'WorkspaceTabs'),undefined);
+  assert.equal(find(tree,'ActionLink').props.href,'/?view=directory');
+ }
+});
+
+test('an authorized Discovery connection is addressed to the transporter and requires a deliberate connection request',async()=>{
+ const workspace={id:truck,kind:'BROKER',name:'Local logistics',example:false,membershipRevision:4,permissions:{capacity:true,team:true,tracking:false}};
+ const session={state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:workspace}};
+ const href=addTransporterToNetworkHref(session,'selected-fleet',false);
+ const params=Object.fromEntries(new URL(href,'https://loadgistic.com').searchParams);
+ const navigation=runtime({session,params});
+ const route=navigation.compile('../src/screens/network.tsx').default;
+ const entry=navigation.render(route);
+ assert.equal(entry.type,'BusinessPartners');assert.equal(entry.props.initialQuery,'@selected-fleet');
+ const partners=runtime({session});
+ const {BusinessPartners}=partners.compile('../src/components/business-partners.tsx',{AccountDirectoryNative:'AccountDirectoryNative'});
+ const props=find(partners.render(BusinessPartners,entry.props),'AccountDirectoryNative').props;
+ const view=runtime({session}),requests=[];let focus;
+ const id='11111111-1111-4111-8111-111111111112';
+ view.account.request=async(path,body)=>{
+  requests.push({path,body});
+  if(body)return {id,status:'PENDING'};
+  return {items:[{id,handle:'selected-fleet',kind:'ORGANIZATION',name:'Selected Fleet',networkSize:2,connectionStatus:requests.length===1?null:'PENDING'}],page:1,pageCount:1,pageSize:8,total:1};
+ };
+ const {AccountDirectoryNative}=view.compile('../src/components/account-directory.tsx',{
+  transporterKindLabel,partnerApiPath,useFocusEffect:callback=>{focus=callback;},setTimeout:callback=>{callback();return 1;},clearTimeout(){},
+ });
+ const render=()=>view.render(AccountDirectoryNative,props);
+ render();const blur=focus();await settle();const tree=render();
+ assert.deepEqual(requests,[{path:`/api/account-directory?q=%40selected-fleet&page=1&workspaceId=${truck}&membershipRevision=4`,body:undefined}]);
+ assert.equal(find(tree,'Field').props.value,'@selected-fleet');
+ const request=find(tree,'Button',node=>node.props.message==='Request connection');
+ request.props.onPress();request.props.onPress();await settle();
+ assert.equal(requests.length,2);
+ assert.deepEqual(requests[1],{path:`/api/account-connections?workspaceId=${truck}&membershipRevision=4`,body:{kind:'ORGANIZATION',targetId:id}});
+ blur();render();focus();await settle();
+ const pending=render();
+ assert.ok(find(pending,'Copy',node=>node.props.message==='Request pending'));
+ assert.equal(find(pending,'Button',node=>node.props.message==='Request connection'),undefined);
+});
+
+test('the preselected dispatch vehicle stays primary only before a manual search',()=>{
+ const view=runtime(),selected=[];
+ const row={vehicleId:truck,label:'LG-VEH-1',connected:true};
+ const workflow={query:row.label,target:{items:[row]},suggestedVehicle:true,select:item=>selected.push(item),searched:true};
+ const {TrackingRequests}=view.compile('../src/components/connect-tracking.tsx',{
+  useTrackingRequests:()=>workflow,RouteStops:'RouteStops',PartialLoadWarning:'PartialLoadWarning',requestStatusMessages:{},
+ });
+ const render=()=>view.render(TrackingRequests,{sessionId:'session',initialVehicleId:truck});
+ const action=tree=>find(tree,'Button',node=>node.props.message==='Request tracking');
+ const initial=render();
+ assert.equal(action(initial).props.secondary,false);
+ assert.ok(nodes(initial).indexOf(action(initial))<nodes(initial).indexOf(find(initial,'Field')));
+ workflow.suggestedVehicle=false;
+ const manual=render();
+ assert.equal(action(manual).props.secondary,true);
+ assert.ok(nodes(manual).indexOf(action(manual))>nodes(manual).indexOf(find(manual,'Field')));
+ assert.deepEqual(selected,[]);
+ action(manual).props.onPress();assert.deepEqual(selected,[row]);
+ workflow.target.items=[];
+ const empty=render();
+ assert.equal(action(empty),undefined);
+ assert.ok(find(empty,'Copy',node=>node.props.message==='No shared vehicles match your search. Ask a connected transporter to share a vehicle.'));
 });
 
 test('an unverified business owner keeps existing partners with one scoped document action',()=>{
@@ -146,7 +361,69 @@ test('one Back leaves a directly opened single-vehicle sharing record',()=>{
  }
 });
 
-test('providers and drivers find shippers and brokers from their own Manage partners workspace',()=>{
+test('an explicit vehicle shortcut returns from sharing to its caller rather than another vehicle',()=>{
+ const view=runtime({params:{view:'vehicles',vehicle:truck}});
+ let backs=0;
+ const screen=view.compile('../src/screens/network.tsx',{
+  router:{canGoBack:()=>true,back:()=>{backs++;}},
+  AccountVehicleSharing:'AccountVehicleSharing',BusinessCapacitySharing:'BusinessCapacitySharing',
+  canonicalVehicleNumber:value=>value,
+  useAccountQuery:()=>({data:{vehicles:[
+   {id:'22222222-2222-4222-8222-222222222222',label:'Other vehicle',sharingMode:'PRIVATE'},
+   {id:truck,label:'Selected vehicle',sharingMode:'PRIVATE'}
+  ]}})
+ }).default;
+ const tree=view.render(screen);
+ assert.equal(find(tree,'WorkspaceTaskHeader').props.backMessage,'Back');
+ assert.equal(find(tree,'AccountVehicleSharing').props.vehicleId,truck);
+ find(tree,'WorkspaceTaskHeader').props.onBack();
+ assert.equal(backs,1);
+});
+
+test('vehicle picker shows effective access for just the selected partner, never a previous grant during refresh',()=>{
+ const view=runtime(),target={id:'active-connection',name:'Logistics team'};
+ const cases=[
+  {label:'Visible',accountGrants:[{connectionId:target.id,effective:true}]},
+  {label:'Exclusive',accountGrants:[{connectionId:target.id,effective:true,exclusive:true}]},
+  {label:'Paused',externallyShareable:false,accountGrants:[{connectionId:target.id,effective:true,exclusive:true}]},
+  {label:'Other',accountGrants:[{connectionId:'unrelated',effective:true,exclusive:true}]}
+ ];
+ const vehicles=cases.map((item,index)=>({...item,id:'test-'+index,driver:'Driver '+index}));
+ const inventory={data:{vehicles},refresh(){},error:'',loading:false,refreshing:false};
+ const screen=view.compile('../src/screens/network.tsx',{
+  AccountDirectoryNative:'AccountDirectoryNative',LogisticsPartnerDirectory:'LogisticsPartnerDirectory',
+  partnerVehicleAccessLabel,canonicalVehicleNumber:value=>value,useAccountQuery:()=>inventory,
+ }).default;
+ const labels=()=>nodes(view.render(screen)).filter(node=>node.type==='WorkspaceAction').map(node=>node.props.detail);
+ const drivers=vehicles.map(item=>item.driver);
+ find(view.render(screen),'AccountDirectoryNative').props.onShareVehicles(target);
+ assert.deepEqual(labels(),['Can see capacity · Driver 0','Exclusive share · Driver 1','Exclusive share paused · Driver 2','Not shared · Driver 3']);
+ inventory.refreshing=true;assert.deepEqual(labels(),drivers);
+ inventory.refreshing=false;inventory.error='Offline';assert.deepEqual(labels(),drivers);
+ inventory.error='';inventory.data.vehicles[0].accountGrants=[];
+ assert.equal(labels()[0],'Not shared · Driver 0');
+ inventory.data.vehicles[0].businessGrants=[{id:'older-share'}];
+ assert.equal(labels()[0],'Driver 0');
+ find(view.render(screen),'WorkspaceTabs').props.onChange('SHARED');
+ assert.deepEqual(labels(),drivers);
+});
+
+test('a stale sharing link asks for an available vehicle without silently selecting it',()=>{
+ const view=runtime({params:{view:'vehicles',vehicle:'22222222-2222-4222-8222-222222222222'}});
+ const screen=view.compile('../src/screens/network.tsx',{
+  WorkspaceTaskHeader:'WorkspaceTaskHeader',WorkspaceAction:'WorkspaceAction',AccountDirectoryNative:'AccountDirectoryNative',AccountVehicleSharing:'AccountVehicleSharing',BusinessCapacitySharing:'BusinessCapacitySharing',LogisticsPartnerDirectory:'LogisticsPartnerDirectory',WorkspaceTaskPane:({active,children})=>active?children:null,
+  capacitySharingLabel:value=>value,canonicalVehicleNumber:value=>value,useFocusEffect(){},
+  useAccountQuery:path=>({data:path==='/api/mobile/network'?{vehicles:[{id:truck,label:'Vehicle A',driver:'Driver A',sharingMode:'PRIVATE'}]}:{items:[]}})
+ }).default;
+ const tree=view.render(screen);
+ assert.equal(find(tree,'WorkspaceTabs').props.value,'SHARED');
+ assert.equal(find(tree,'AccountVehicleSharing'),undefined);
+ assert.ok(find(tree,'Copy',node=>node.props.message==='This vehicle is no longer available in your workspace.'));
+ find(tree,'WorkspaceAction',node=>node.props.label==='Vehicle A').props.onPress();
+ assert.equal(find(view.render(screen),'AccountVehicleSharing').props.vehicleId,truck);
+});
+
+test('transporters find logistics providers with the same partner tabs as web',()=>{
  for(const role of ['TRANSPORTER','DRIVER']){
   const view=runtime({session:provider({role,operatingModel:role==='DRIVER'?'COMPANY_DRIVER':'FLEET_TRANSPORTER',ownsProviderAccount:role==='TRANSPORTER'})});
   const screen=view.compile('../src/screens/network.tsx',{
@@ -157,8 +434,8 @@ test('providers and drivers find shippers and brokers from their own Manage part
   let tree=view.render(screen);
   const tabs=()=>find(tree,'WorkspaceTabs').props;
   assert.equal(tabs().value,'CONNECTIONS');
-  assert.deepEqual(tabs().items.map(item=>item.id),['CONNECTIONS','FIND','SHARED']);
-  const invites=()=>find(tree,'WorkspaceAction',node=>node.props.message==='Invitations');
+  assert.deepEqual(tabs().items.map(item=>item.id),['CONNECTIONS','SHARED','FIND']);
+  const invites=()=>find(tree,'Pressable',node=>node.props.accessibilityLabel==='Invitations');
   if(role==='TRANSPORTER'){
    invites().props.onPress();tree=view.render(screen);
    assert.ok(find(tree,'PartnerInviteActions'));
@@ -167,7 +444,7 @@ test('providers and drivers find shippers and brokers from their own Manage part
    find(tree,'WorkspaceTaskHeader').props.onBack();tree=view.render(screen);
    assert.equal(tabs().value,'CONNECTIONS');
   }else assert.equal(invites(),undefined);
-  assert.equal(tabs().items.find(item=>item.id==='FIND').message,'Business partners');
+  assert.equal(tabs().items.find(item=>item.id==='FIND').message,'Discover logistics providers');
   tabs().onChange('FIND');tree=view.render(screen);
   const directory=find(tree,'LogisticsPartnerDirectory');
   assert.equal(directory.props.active,true);
@@ -300,16 +577,21 @@ test('native connections clear previously available partner actions on permissio
   }]};
  };
  const {AccountDirectoryNative}=view.compile('../src/components/account-directory.tsx',{
-  transporterKindLabel,ApiError,parseConnectionsPage,ConfirmationButton:'ConfirmationButton',networkTrackingHref:()=>'/tracking',partnerApiPath:path=>path,
+  transporterKindLabel,Link:'Link',ApiError,parseConnectionsPage,ConfirmationButton:'ConfirmationButton',networkTrackingHref:()=>'/tracking',partnerApiPath:path=>path,
   useFocusEffect:callback=>{focus=callback;},setTimeout:callback=>{callback();return 1;},clearTimeout(){},
  });
  const render=()=>view.render(AccountDirectoryNative,{view:'CONNECTIONS',workspace});
  render();const blur=focus();await settle();let tree=render();
  assert.ok(JSON.stringify(tree).includes('Multi Fleet Operator'));
- assert.ok(find(tree,'ActionLink',node=>node.props.message==='Shared vehicles'));
- assert.ok(find(tree,'ConfirmationButton',node=>node.props.message==='Disconnect'));
+ assert.deepEqual(find(tree,'Link').props.href,{pathname:'/transporter',params:{handle:'fleet',origin:'partners'}});
+ assert.equal(find(tree,'ActionLink',node=>node.props.message==='Shared vehicles').props.inline,true);
+ assert.equal(find(tree,'ActionLink',node=>node.props.message==='Open Tracking').props.inline,true);
+ assert.equal(find(tree,'ConfirmationButton',node=>node.props.message==='Disconnect').props.inline,true);
+ workspace.permissions.tracking=false;
+ assert.equal(find(render(),'ActionLink',node=>node.props.message==='Open Tracking'),undefined);
  blur();denied=true;focus();await settle();tree=render();
  assert.equal(find(tree,'ActionLink'),undefined);
+ assert.equal(find(tree,'Link'),undefined);
  assert.equal(find(tree,'ConfirmationButton'),undefined);
  assert.equal(find(tree,'Copy',node=>node.props.message==='No connections'),undefined);
  assert.ok(find(tree,'Button',node=>node.props.message==='Retry'));
@@ -342,6 +624,32 @@ test('native Past chats returns to the page that opened a closed conversation',(
  assert.equal(find(tree,'AppLink',node=>node.props.message==='Support home').props.href,'/support');
 });
 
+test('a failed older-message read keeps a path back to the live chat and its unsent draft',()=>{
+ const view=runtime(),paths=[];
+ const {MemberThread}=view.compile('../src/screens/support-chat.tsx',{
+  KeyboardAvoidingView:'KeyboardAvoidingView',Platform:{OS:'android'},ConfirmationButton:'ConfirmationButton',FilePicker:'FilePicker',
+  useFileSelection:()=>({file:null,setFile(){}}),useForegroundRefresh(){},supportTopic:value=>value,
+  useChatReadReceipts:()=>({pageProps:{},messageLayout(){}}),
+  useAccountQuery:path=>{
+   paths.push(path);
+   return path.includes('?before=')?{data:null,error:'Offline'}:
+    {data:{status:'OPEN',category:'General',messages:[],hasOlder:true,nextBefore:'old'}};
+  },
+ },'\nexport {MemberThread};');
+ const render=()=>view.render(MemberThread,{id:truck});
+ const action=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
+ let tree=render();
+ find(tree,'Field').props.onChangeText('Unsent message');
+ action(tree,'Older messages').props.onPress();
+ tree=render();
+ assert.equal(find(tree,'ErrorText').props.message,'Offline');assert.equal(find(tree,'Field'),undefined);
+ action(tree,'Latest messages').props.onPress();
+ tree=render();
+ assert.equal(find(tree,'Field').props.value,'Unsent message');
+ const path='/api/mobile/support/'+truck;
+ assert.deepEqual(paths,[path,path+'?before=old',path]);
+});
+
 test('native support keeps a draft during lost readback and refresh does not resend it',async()=>{
  const view=runtime(),draft='Tracking confirmation needed';let writes=0,reads=0;
  view.account.request=async(_path,body)=>{writes++;assert.equal(body.body,draft);return{ok:true};};
@@ -349,7 +657,7 @@ test('native support keeps a draft during lost readback and refresh does not res
   KeyboardAvoidingView:'KeyboardAvoidingView',Platform:{OS:'android'},ConfirmationButton:'ConfirmationButton',FilePicker:'FilePicker',
   useFileSelection:()=>({file:null,setFile(){}}),useForegroundRefresh(){},supportTopic:value=>value,
   useChatReadReceipts:()=>({pageProps:{},messageLayout(){}}),
-  useAccountQuery:()=>({data:{status:'OPEN',category:'General',messages:[]},reloadConfirmed:async()=>++reads===2}),
+  useAccountQuery:()=>({data:{status:'OPEN',category:'General',messages:[],hasOlder:true,nextBefore:'old'},reloadConfirmed:async()=>++reads===2}),
  },'\nexport {MemberThread};');
  const render=()=>view.render(MemberThread,{id:truck});
  const field=tree=>find(tree,'Field',node=>node.props.message==='Message');
@@ -358,6 +666,7 @@ test('native support keeps a draft during lost readback and refresh does not res
  action(tree,'Send message').props.onPress();await settle();tree=render();
  assert.equal(field(tree).props.value,draft);
  assert.equal(action(tree,'Send message').props.disabled,true);
+ assert.equal(action(tree,'Older messages').props.disabled,true);
  assert.ok(find(tree,'ErrorText',node=>node.props.message==='Your change was saved. Reload to see the latest details.'));
  action(tree,'Refresh chat').props.onPress();await settle();tree=render();
  assert.equal(field(tree).props.value,'');
@@ -545,6 +854,42 @@ test('native deletion clears an expired or missing receipt before asking for ema
  }
 });
 
+for(const response of ['timeout','missing identifier','created'])test('fleet tracking recovery and ordinary Back have distinct destinations · '+response,async()=>{
+ const {dateOnly}=await import('../../../src/lib/date-calendar.js');
+ const view=runtime({params:{fleetVehicle:truck}});
+ const {default:Shipments}=view.compile('../src/screens/shipments.tsx',{
+  dateOnly,providerShipmentHistoryParams:()=>'',WorkspaceTaskHeader:'WorkspaceTaskHeader',PlacePicker:'PlacePicker',DatePicker:'DatePicker',
+  emptyPlace:()=>({placeRef:'',label:''}),useAccountQuery:()=>({data:{canManage:true,vehicles:[{id:truck,label:'Hino'}],shipments:[]}}),
+  router:{canGoBack:()=>true,back:()=>view.calls.push('back'),replace:href=>view.calls.push(href)},
+ });
+ const draw=()=>view.render(Shipments);
+ const tree=draw();
+ find(tree,'WorkspaceTaskHeader').props.onBack();
+ assert.deepEqual(view.calls,['back']);
+ const places=nodes(tree).filter(node=>node.type==='PlacePicker');
+ places[0].props.onChange({placeRef:'a',label:'Holeta'});
+ places[2].props.onChange({placeRef:'b',label:'Adama'});
+ find(tree,'Field',node=>node.props.message==='Cargo').props.onChangeText('Pallets');
+ find(tree,'DatePicker',node=>node.props.message==='Expected delivery').props.onChange('2027-01-15');
+ let writes=0;
+ const id='11111111-0000-4000-8000-000000000002';
+ view.account.request=async()=>{
+  writes++;
+  if(response==='timeout')throw new ApiError(0,'REQUEST_TIMEOUT','Offline');
+  return response==='created'?{id}:{};
+ };
+ find(draw(),'Button',node=>node.props.message==='Create shipment').props.onPress();await settle();
+ if(response==='created'){
+  assert.equal(writes,1);
+  assert.deepEqual(view.calls,['back',{pathname:'/shipment-detail',params:{id}}]);return;
+ }
+ const uncertain=draw();
+ assert.equal(find(uncertain,'Button',node=>node.props.message==='Create shipment').props.disabled,true);
+ find(uncertain,'Button',node=>node.props.message==='Check saved shipments').props.onPress();
+ assert.equal(writes,1);
+ assert.deepEqual(view.calls,['back','/shipments']);
+});
+
 test('Fleet Map Tracking opens the authorized exact vehicle with blank route cities',()=>{
  for(const eligible of [true,false]){
   const view=runtime({params:{fleetVehicle:truck}});
@@ -592,7 +937,7 @@ test('pure Home navigation preserves current tabs and leaves non-provider destin
  assert.equal(navigation.navigationTarget('/account','/account',provider()),null);
  assert.equal(navigation.navigationTarget('/account','/account',provider(),'market'),'/account?tab=capacity');
  assert.equal(navigation.navigationTarget('/account','/account?tab=vehicles',provider(),'capacity'),'/account?tab=vehicles');
- for(const path of ['/shipments','/featured','/fleet','/'])assert.equal(navigation.navigationTarget(path,'/account',provider()),'/account?tab=capacity');
+ for(const path of ['/shipments','/about','/fleet','/'])assert.equal(navigation.navigationTarget(path,'/account',provider()),'/account?tab=capacity');
  assert.equal(navigation.navigationTarget('/account','/shipments',provider()),'/shipments');
  for(const session of [null,{...provider(),state:'ONBOARDING'},{...provider(),state:'JOIN_FLEET'},{...provider(),access:{granted:false}},provider({role:'CUSTOMER'})])assert.equal(navigation.navigationTarget('/','/account',session),'/account');
  const customer={...provider({role:'CUSTOMER'}),user:{...provider({role:'CUSTOMER'}).user,selectedBusinessWorkspace:{permissions:{capacity:true,tracking:true}}}};
@@ -752,7 +1097,7 @@ test('actual native marker ownership decorates only the loaded public-result int
  function visit(node){if(ts.isVariableDeclaration(node)&&['ownIds','data','ownData'].includes(node.name.getText(source)))declarations.push(node.getText(source));ts.forEachChild(node,visit);}
  visit(source);assert.equal(declarations.length,3);
  const code=ts.transpileModule(`${declarations.map(declaration=>`const ${declaration};`).join('\n')}return {data,ownData};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
- const items=[{id:'public-own'},{id:'public-other'}],actual=new Function('items','ownSignalIds','useMemo','capacityMapData',code)(items,['public-own','private-own','draft-own','off-duty-own'],compute=>compute(),rows=>rows);
+ const items=[{id:'public-own'},{id:'public-other'}],actual=new Function('items','ownSignalIds','useMemo','capacityMapData','useStablePoints',code)(items,['public-own','private-own','draft-own','off-duty-own'],compute=>compute(),rows=>rows,points=>points);
  assert.deepEqual(actual.ownData,[items[0]]);assert.deepEqual(actual.data,[items[1]]);assert.deepEqual([...actual.data,...actual.ownData].map(item=>item.id).sort(),['public-other','public-own']);
 });
 
@@ -772,14 +1117,125 @@ test('the practice task leaves Back to its own labelled control',()=>{
  }
 });
 
-test('the top Sign in button keeps the capacity return only from the private preview',()=>{
+test('the header and More keep the capacity sign-in return only from the private preview',()=>{
  for(const [params,href] of [[{view:'private'},'/account?from=capacity'],[{view:'directory'},'/account']]){
   const view=runtime({session:null,path:'/',params});
   const shell=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
-  const signIn=find(view.render(shell),'Pressable',node=>node.props.accessibilityLabel==='Sign in');
-  signIn.props.onPress();
-  assert.deepEqual(view.calls,[{method:'navigate',href}]);
+  const tree=view.render(shell);
+  find(tree,'Pressable',node=>node.props.accessibilityLabel==='Sign in').props.onPress();
+  find(tree,'Pressable',node=>node.props.accessibilityLabel==='More').props.onPress();
+  const menu=find(view.render(shell),'Modal');
+  find(menu,'Pressable',node=>find(node,'Text',text=>text.props.children.includes('Sign in'))).props.onPress();
+  assert.deepEqual(view.calls,[{method:'navigate',href},{method:'navigate',href}]);
  }
+});
+
+test('More groups work, utilities and resources without duplicate tabs or empty dividers',()=>{
+ const customer=provider({role:'CUSTOMER',operatingModel:null,ownsProviderAccount:false,canManageFleet:false,drivesTruck:false,
+  selectedBusinessWorkspace:{kind:'BROKER',membershipRole:'TEAM',permissions:{capacity:false,tracking:true,team:false}}});
+ const tools=['Support','Account','Updates','Language','|','About','Privacy','Terms','|','Sign out'];
+ for(const [session,expected] of [
+  [null,['Sign in','Language','|','About','Privacy','Terms']],
+  [{...provider(),state:'ONBOARDING'},['Finish account setup','Language','|','About','Privacy','Terms','|','Sign out']],
+  [customer,tools],
+  [provider({drivesTruck:false}),tools],
+  [provider({role:'DRIVER',ownsProviderAccount:false,canManageFleet:false,operatingModel:'COMPANY_DRIVER'}),tools],
+  [provider(),['Manage vehicles','|',...tools]],
+  [provider({role:'DRIVER',operatingModel:'SELF_MANAGED_DRIVER'}),['Manage vehicles','|',...tools]],
+  [provider({operatingModel:'OWNER_OPERATOR'}),['Manage vehicles','|',...tools]],
+ ]){
+  const view=runtime({session,path:'/privacy'}),calls=[];
+  const shell=view.compile('../src/components/navigation-shell.tsx',{ExternalButton:({renderButton,url})=>renderButton(()=>calls.push(url))}).NavigationShell;
+  const start=view.render(shell);
+  const more=find(start,'Pressable',item=>item.props.accessibilityLabel==='More');
+  assert.equal(more.props.accessibilityState.selected,true);
+  more.props.onPress();
+  const menu=find(view.render(shell),'ScrollView');
+  const rows=nodes(menu).filter(node=>node.type==='Pressable'||node.type==='View'&&node.props.style?.height===1);
+  const label=row=>row.type==='View'?'|':find(row,'Text').props.children.join('');
+  assert.deepEqual(rows.map(label),expected);
+  const button=name=>rows.find(row=>label(row)===name);
+  assert.equal(button('Privacy').props.accessibilityState.selected,true);
+  button('Terms').props.onPress();
+  assert.deepEqual(calls,['https://loadgistic.com/terms']);
+  const target=button('Support')?'Support':'About';
+  button(target).props.onPress();
+  assert.deepEqual(view.calls,[{method:'navigate',href:target==='Support'?'/support':'/about'}]);
+  assert.equal(find(view.render(shell),'Modal').props.visible,false);
+ }
+});
+
+test('guest workspace actions preserve audience and the Dispatch return even with compact branding',()=>{
+ for(const [path,params,target] of [
+  ['/',{},'/signup?setup=business'],
+  ['/',{view:'private'},'/signup?from=capacity&setup=business'],
+  ['/for-transporters',{view:'partners'},'/signup?setup=provider'],
+ ]){
+  const view=runtime({path,params,session:null});
+  const shell=view.compile('../src/components/navigation-shell.tsx',{useWindowDimensions:()=>({width:320,fontScale:1})}).NavigationShell;
+  const tree=view.render(shell);
+  assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Language'));
+  assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Sign in'));
+  assert.equal(find(tree,'Image').props.style.width,36);
+  find(tree,'Pressable',node=>node.props.accessibilityLabel==='Sign up').props.onPress();
+  assert.deepEqual(view.calls,[{method:'navigate',href:target}]);
+ }
+});
+
+test('authentication, invitations, private links and pending restoration own their next step',()=>{
+ for(const path of ['/account','/signup','/review-access','/partner-invite','/visitor-tracking','/visitor-shipment','/link-unavailable','/delete-account','/']){
+  const view=runtime({session:null,path,busy:path==='/'});
+  const shell=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
+  const tree=view.render(shell);
+  assert.equal(find(tree,'Pressable',node=>['Sign in','Sign up'].includes(node.props.accessibilityLabel)),undefined,path);
+  find(tree,'Pressable',node=>node.props.accessibilityLabel==='More').props.onPress();
+  assert.equal(find(find(view.render(shell),'Modal'),'Text',node=>node.props.children.includes('Sign in')),undefined,path);
+ }
+ const member=runtime({path:'/',session:provider()});
+ const shell=member.compile('../src/components/navigation-shell.tsx').NavigationShell;
+ const tree=member.render(shell);
+ assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Account'));
+ assert.equal(find(tree,'Pressable',node=>['Sign in','Sign up'].includes(node.props.accessibilityLabel)),undefined);
+});
+
+test('a focused profile gate suppresses generic sign-in until the visitor leaves it',()=>{
+ const view=runtime({session:null,path:'/logistics-provider'});
+ const shell=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
+ const draw=()=>view.render(shell);
+ const setOwner=find(draw(),'ProfileSignInProvider').props.value;
+ let focus;
+ const {ProfileSignIn}=view.compile('../src/components/profile-sign-in.tsx',{
+  createContext:()=>({Provider:'ProfileSignInProvider'}),useContext:()=>setOwner,useFocusEffect:fn=>{focus=fn;},
+ });
+ ProfileSignIn({children:null});
+ const firstBlur=focus(),secondBlur=focus();
+ firstBlur();
+ const gated=draw();
+ assert.equal(find(gated,'Pressable',node=>node.props.accessibilityLabel==='Sign in'),undefined);
+ find(gated,'Pressable',node=>node.props.accessibilityLabel==='More').props.onPress();
+ assert.equal(find(find(draw(),'Modal'),'Text',node=>node.props.children.includes('Sign in')),undefined);
+ secondBlur();
+ const ordinary=draw();
+ assert.ok(find(ordinary,'Pressable',node=>node.props.accessibilityLabel==='Sign in'));
+ assert.ok(find(find(ordinary,'Modal'),'Text',node=>node.props.children.includes('Sign in')));
+});
+
+test('only a gated logistics profile owns sign-in and carries the profile search',async()=>{
+ const api=await import('../src/api/logistics-directory.ts');
+ const {networkProviderIntent}=await import('../../../src/lib/network-return-intent.js');
+ const handle='synthetic-team',view=runtime({session:null,path:'/logistics-provider',params:{handle}});
+ let query={loading:false,data:null,error:'',status:404};
+ const screen=view.compile('../src/screens/logistics-provider.tsx',{...api,networkProviderIntent,usePublicQuery:()=>query,ExampleBadge:'ExampleBadge'}).default;
+ const gated=find(view.render(screen),'ProfileSignIn');
+ find(gated,'Button',node=>node.props.message==='Sign in').props.onPress();
+ assert.deepEqual(view.calls.at(-1),{method:'push',href:{pathname:'/account',params:{from:'partner-discovery',continue:networkProviderIntent(handle)}}});
+ query={loading:false,data:null,error:'Try again',status:503};
+ assert.equal(find(view.render(screen),'ProfileSignIn'),undefined);
+ query={loading:false,data:{items:[{handle,name:'Example team',example:true}]}};
+ const example=view.render(screen);
+ assert.equal(find(example,'ProfileSignIn'),undefined);
+ find(example,'Button',node=>node.props.message==='Add to Network').props.onPress();
+ assert.deepEqual(view.calls.at(-1),{method:'push',href:{pathname:'/account',params:{from:'partner-discovery'}}});
 });
 
 test('actual sign-in routes providers to default work while preserving invitation and onboarding precedence',async()=>{
@@ -857,6 +1313,68 @@ test('linked business Tracking resumes its page and rejects a detail from a diff
 });
 
 
+function partnerRow(id){
+ return {id,status:'ACCEPTED',direction:'OUTGOING',canManage:true,createdAt:'2026-12-01',updatedAt:'2026-12-02',
+  account:{id,name:'Northstar',kind:'ORGANIZATION',handle:'northstar',managerName:null,city:null}};
+}
+test('partner Tracking stops at the exact older connection and bounds automatic lookups',()=>{
+ const connection='11111111-1111-4111-8111-111111111111',workspaceId='22222222-2222-4222-8222-222222222222';
+ for(const match of [2,4]){
+  const workspace={id:workspaceId,kind:'BROKER',permissions:{tracking:true,team:true,capacity:false},membershipRevision:7};
+  const view=runtime({session:provider({role:'CUSTOMER',selectedBusinessWorkspace:workspace}),params:{workspace:workspaceId,connection}});
+  const requests=new Set();
+  const screen=view.compile('../src/screens/business-tracking.tsx',{
+   resolveNetworkTracking,partnerApiPath,parseConnectionsPage,BusinessTrackingSessions:'BusinessTrackingSessions',
+   WorkspaceTaskPane:({active,children})=>active?children:null,
+   useAccountQuery:path=>{
+    const query=new URL(path,'https://local.invalid').searchParams;
+    assert.equal(query.get('workspaceId'),workspaceId);
+    assert.equal(query.get('membershipRevision'),'7');
+    assert.equal(query.get('view'),'accepted');
+    const page=Number(query.get('page'));requests.add(page);
+    const items=Array.from({length:100},(_,i)=>partnerRow('33333333-3333-4333-8333-'+String(page*100+i).padStart(12,'0')));
+    if(page===match)items[55]=partnerRow(connection);
+    return {data:{items,page,pageCount:7,total:700,pageSize:100}};
+   },
+  });
+  let tree=view.render(screen.default);
+  if(match===4){
+   assert.deepEqual([...requests],[1,2,3]);
+   assert.equal(find(tree,'BusinessTrackingSessions'),undefined);
+   find(tree,'Button',node=>node.props.message==='Next page').props.onPress();
+   tree=view.render(screen.default);
+  }
+  find(tree,'BusinessTrackingSessions').props.onCreate();
+  assert.equal(view.calls.at(-1).href.params.search,'northstar');
+  assert.deepEqual([...requests],match===2?[1,2]:[1,2,3,4]);
+ }
+});
+test('native partner Tracking suggests a vehicle search for new requests only and respects return permissions',()=>{
+ const connection='11111111-1111-4111-8111-111111111111',workspaceId='22222222-2222-4222-8222-222222222222',id='33333333-3333-4333-8333-333333333333';
+ const workspace={id:workspaceId,kind:'BROKER',permissions:{tracking:true,team:true,capacity:false},membershipRevision:2};
+ const view=runtime({session:provider({role:'CUSTOMER',selectedBusinessWorkspace:workspace}),params:{workspace:workspaceId,connection}});
+ const items=[partnerRow(connection)];
+ const screen=view.compile('../src/screens/business-tracking.tsx',{
+  resolveNetworkTracking,partnerApiPath,parseConnectionsPage,BusinessTrackingSessions:'BusinessTrackingSessions',
+  WorkspaceTaskPane:({active,children})=>active?children:null,useAccountQuery:()=>({data:{items,page:1,pageSize:100,pageCount:1,total:items.length}}),
+ });
+ const render=()=>view.render(screen.default);
+ const sessions=find(render(),'BusinessTrackingSessions');
+ sessions.props.onCreate();
+ assert.deepEqual(view.calls.at(-1).href.params,{workspace:workspaceId,search:'northstar'});
+ sessions.props.onOpen(id);
+ assert.deepEqual(view.calls.at(-1).href.params,{id,workspace:workspaceId});
+ items.length=0;
+ assert.equal(find(render(),'AppLink').props.href,nativePartnersHref('connections','',workspaceId));
+ workspace.permissions.team=false;
+ workspace.permissions.capacity=true;
+ assert.equal(find(render(),'AppLink').props.href,nativePartnersHref('connections','',workspaceId));
+ workspace.permissions.capacity=false;
+ assert.equal(find(render(),'AppLink').props.href,'/business-tracking');
+ workspace.permissions.tracking=false;
+ assert.equal(find(render(),'AppLink').props.href,'/workspaces');
+});
+
 test('native Tracking stack tasks isolate creation and exact scoped record selection',()=>{
  const id='11111111-1111-4111-8111-111111111111',workspaceId='22222222-2222-4222-8222-222222222222';
  const workspace={id:workspaceId,permissions:{tracking:true,team:true},membershipRevision:2};
@@ -864,6 +1382,8 @@ test('native Tracking stack tasks isolate creation and exact scoped record selec
  const screen=view.compile('../src/screens/business-tracking.tsx',{trackingSessionId,CreateTrackingSession:'CreateTrackingSession',TrackingSessionManager:'TrackingSessionManager'});
  let task=view.render(screen.BusinessTrackingTask);
  assert.equal(find(task,'CreateTrackingSession').props.workspaceId,workspaceId);
+ find(task,'CreateTrackingSession').props.onCheckSaved();
+ assert.deepEqual(view.calls,[{method:'replace',href:'/business-tracking'}]);
  assert.equal(find(task,'TrackingSessionManager'),undefined);
  view.params.id=id;task=view.render(screen.BusinessTrackingTask);
  assert.equal(find(task,'CreateTrackingSession'),undefined);
@@ -891,4 +1411,288 @@ test('native signup email reset preserves the selected audience and avoids anoth
   find(tree,'Field',n=>n.props.message==='Email').props.onChangeText('synthetic@example.test');tree=draw();await find(tree,'Button',n=>n.props.label==='Send code').props.onPress();await settle();tree=draw();assert.ok(find(tree,'Field',n=>n.props.message==='Sign-in code'));assert.ok(find(tree,'Title',n=>n.props.message==='Enter your code'));assert.ok(find(tree,'Copy',n=>n.props.message==='Codes expire after ten minutes and can be used once.'));assert.equal(find(tree,'Title',n=>n.props.message==='Create an account'),undefined);
   find(tree,'Button',n=>n.props.message==='Use another email or resend').props.onPress();tree=draw();assert.equal(find(tree,'Field',n=>n.props.message==='Sign-in code'),undefined);assert.equal(find(tree,'Field',n=>n.props.message==='Email').props.value,'synthetic@example.test');assert.equal(selected().props.accessibilityState.checked,business);assert.equal(requested,1);assert.deepEqual(view.calls,[]);
  }
+});
+
+test('fleet links request the intended roster or single driver after checking the account',async()=>{
+ const {customerFleetRoster,customerFleetSelection}=await import('../src/navigation/customer-app-link.ts');
+ for(const [params,expected] of [
+  [{view:'drivers'},'view=drivers&driverPage=1'],
+  [{view:'drivers',driver:truck},'view=driver&id='+truck],
+  [{view:'devices'},'view=devices'],
+ ]){
+  const view=runtime({params}),paths=[];
+  const screen=view.compile('../src/screens/fleet.tsx',{
+   customerFleetRoster,customerFleetSelection,fleetRosterFilters,fleetVehicleMatches,FleetDevices:'FleetDevices',
+   useAccountQuery(path){paths.push(path);return {data:null,loading:true};},
+  }).default;
+  view.render(screen);
+  assert.deepEqual(paths,['/api/mobile/fleet?'+expected]);
+ }
+ const denied=provider({canManageFleet:false,role:'DRIVER',ownsProviderAccount:false});
+ assert.equal(customerAppLinkDestination(denied,'/fleet?view=drivers&driver='+truck),'/link-unavailable');
+});
+
+test('new support link opens a blank form, keeps history context and respects an existing chat',()=>{
+ const openChat={id:truck,category:'ACCOUNT',status:'OPEN',preview:'Question',updatedAt:'2026-12-06T12:00:00Z'};
+ for(const open of [null,openChat]){
+  const view=runtime({params:{new:'1',page:'2'}}),paths=[];
+  const screen=view.compile('../src/screens/support.tsx',{
+   supportTrackingContextInput:{safeParse:()=>({success:true,data:{}})},useForegroundRefresh(){},formatDeviceDate:value=>value,supportTopic:value=>value,supportTopics:[],Link:'Link',
+   useAccountQuery(path){paths.push(path);return {data:{history:[],open,page:2,pageCount:2}};},
+  }).default;
+  const tree=view.render(screen);
+  assert.equal(paths[0],'/api/mobile/support?page=2');
+  const send=find(tree,'Button',node=>node.props.message==='Send to support');
+  if(open){
+   assert.equal(send,undefined);
+   assert.equal(find(tree,'Link').props.href.params.id,open.id);
+  }else{
+   assert.equal(send.props.disabled,true);
+   find(tree,'Button',node=>node.props.message==='Cancel').props.onPress();
+   assert.ok(find(view.render(screen),'Title',node=>node.props.message==='Past chats'));
+   assert.equal(paths.at(-1),paths[0]);
+  }
+ }
+});
+
+test('native known accounts show only the available identity and reviewed documents',async()=>{
+ const {businessDocumentLabel,businessDocumentState,parseBusinessDirectoryPage}=await import('../../../src/lib/business-directory/client-contract.js');
+ const identity={id:truck,name:'Pine Logistics',handle:'pine-logistics',kind:'BROKER',example:false};
+ const published={...identity,city:'Main town',managerName:'Mimi',documents:[
+  {type:'BUSINESS_LICENSE',verified:true},{type:'IDENTITY',verified:false},{type:'BUSINESS_ADDRESS',verified:false},
+ ].map(row=>({...row,expired:false,reviewedAt:null,expiresOn:null}))};
+ const view=runtime(),paths=[];
+ let item=published,focus;
+ view.account.request=async path=>{paths.push(path);return {items:[item],total:1,page:1,pageCount:1,pageSize:12};};
+ const {BusinessDirectory}=view.compile('../src/components/business-directory.tsx',{
+  useFocusEffect(callback){focus=callback;},setTimeout(callback){callback();return 1;},clearTimeout(){},
+  parseBusinessDirectoryPage,businessDocumentLabel,businessDocumentState,ExampleBadge:'ExampleBadge',
+ });
+ const render=()=>view.render(BusinessDirectory);
+ const labels=tree=>nodes(tree).filter(node=>node.type==='Text'||node.type==='Copy').map(node=>node.props.children.join(''));
+ assert.equal(find(render(),'Field').props.placeholder,'Name or @username');
+ const leave=focus();await settle();
+ let tree=render();
+ const resultLink=find(tree,'Pressable',node=>node.props.accessibilityRole==='link');
+ resultLink.props.onPress();
+ assert.equal(view.calls.at(-1).href.pathname,'/logistics-partner');
+ assert.equal(view.calls.at(-1).href.params.handle,'pine-logistics');
+ const summary=['Pine Logistics','@pine-logistics','Main town','Reviewed documents · 1'];
+ assert.deepEqual(labels(tree),summary);
+ const checks=tree=>find(tree,'Pressable',node=>node.props.accessibilityRole==='button');
+ assert.equal(checks(tree).props.accessibilityState.expanded,false);
+ checks(tree).props.onPress();
+ tree=render();
+ assert.equal(checks(tree).props.accessibilityState.expanded,true);
+ assert.deepEqual(labels(tree),[...summary,'Account manager · Mimi','Business license','Loadgistic reviewed']);
+ checks(tree).props.onPress();
+ tree=render();assert.deepEqual(labels(tree),summary);
+ leave();item=identity;
+ find(tree,'Field').props.onChangeText('@pine-logistics');
+ assert.deepEqual(labels(render()),[]);
+ focus();await settle();
+ assert.equal(new URL(paths.at(-1),'https://loadgistic.com').searchParams.get('q'),'@pine-logistics');
+ assert.equal(new URL(paths.at(-1),'https://loadgistic.com').searchParams.get('includeBasic'),'1');
+ assert.deepEqual(labels(render()),['Pine Logistics','@pine-logistics']);
+ item={...identity,example:true};
+ find(render(),'Field').props.onChangeText('pine');render();focus();await settle();
+ assert.ok(find(render(),'ExampleBadge'));
+ view.account.session.user.hideExamples=true;
+ tree=render();
+ assert.equal(find(tree,'ExampleBadge'),undefined);
+ assert.ok(find(tree,'Copy',node=>node.props.message==='No businesses match this search.'));
+});
+
+const basicTeam={name:'Pine Logistics',handle:'pine-logistics',city:'',coverage:'',phone:null,bio:'',example:false};
+const detailedTeam={...basicTeam,city:'Main town',bio:'Freight forwarding',coverage:'Western routes',phone:'+12025550100'};
+const sampleTeam={...detailedTeam,example:true,phone:null};
+test('native logistics pages enforce separate visitor and member result contracts',async()=>{
+ const {parseLogisticsDirectoryPage:guest,parseMemberLogisticsDirectoryPage:member}=await import('../src/api/logistics-directory.ts');
+ const page=item=>({items:[item],next:null});
+ assert.deepEqual(guest(page(sampleTeam)),page(sampleTeam));
+ for(const item of [basicTeam,detailedTeam,{...basicTeam,example:true}]){
+  assert.throws(()=>guest(page(item)));
+  assert.deepEqual(member(page(item)),page(item));
+ }
+ for(const item of [
+  {...basicTeam,bio:'Private bio'},{...basicTeam,phone:detailedTeam.phone},{...basicTeam,coverage:'Private lane'},
+  {...basicTeam,managerName:'Private name'},{...sampleTeam,phone:detailedTeam.phone},
+ ]){
+  assert.throws(()=>guest(page(item)));assert.throws(()=>member(page(item)));
+ }
+ assert.throws(()=>member({items:[basicTeam,basicTeam],next:null}));
+});
+
+test('native logistics provider lists and profiles request basic identities only with a signed-in viewer',async()=>{
+ const api=await import('../src/api/logistics-directory.ts');
+ const handle=basicTeam.handle;
+ for(const [session,item] of [[null,sampleTeam],[provider(),basicTeam],[provider(),detailedTeam]]){
+  const view=runtime({session,params:{handle}}),reads=[],writes=[];
+  const ports={
+   ...api,Link:'Link',ExampleBadge:'ExampleBadge',ExternalButton:'ExternalButton',
+   usePublicQuery(path,parse,enabled,viewer){
+    const url=new URL(path,'https://loadgistic.com');reads.push(url.searchParams);
+    assert.equal(enabled,true);
+    assert.equal(viewer?.id,session?.user.id);
+    assert.equal(url.searchParams.get('structured'),'1');
+    assert.equal(url.searchParams.get('includeBasic'),session?'1':null);
+    assert.equal(parse,session?api.parseMemberLogisticsDirectoryPage:api.parseLogisticsDirectoryPage);
+    return {data:parse({items:[item],next:null}),loading:false,error:''};
+   },
+   useAccountQuery(path){assert.ok(session);assert.equal(path,api.logisticsDirectoryPath+'/connection?handle='+handle);return {data:{status:null,canRequest:true},replaceConfirmed(){}};},
+  };
+  view.account.request=async path=>{writes.push(path);return {status:'PENDING',canRequest:false};};
+  const {LogisticsDirectory}=view.compile('../src/components/logistics-directory.tsx',ports);
+  const list=view.render(LogisticsDirectory,{partner:!!session,initialQuery:'@pine-logistics'});
+  assert.equal(reads.at(-1).get('q'),'@pine-logistics');
+  assert.deepEqual(find(list,'Link').props.href,{pathname:session?'/logistics-partner':'/logistics-provider',params:{handle}});
+  assert.equal(Boolean(find(list,'ExampleBadge')),item.example);
+  if(!item.city)assert.deepEqual(nodes(list).filter(node=>node.type==='Text').map(node=>node.props.children.join('')),[item.name,'@'+handle]);
+  const detail=view.compile('../src/screens/logistics-provider.tsx',ports).default;
+  const profile=view.render(detail);
+  assert.equal(reads.at(-1).get('handle'),handle);
+  assert.equal(find(profile,'Title').props.children[0],item.name);
+  assert.equal(Boolean(find(profile,'WorkspaceFact')),!!item.city);
+  assert.equal(Boolean(find(profile,'ExampleBadge')),item.example);
+  assert.equal(find(profile,'ExternalButton')?.props.url,item.phone?'tel:'+item.phone:undefined);
+  find(profile,'Button',node=>node.props.message==='Add to Network').props.onPress();await settle();
+  if(session)assert.deepEqual(writes,[api.logisticsDirectoryPath+'/connection?handle='+handle]);
+  else {assert.deepEqual(writes,[]);assert.equal(view.calls.at(-1).href.pathname,'/account');}
+ }
+});
+
+test('native logistics details require verification and hiding them preserves the directory identity',async()=>{
+ const contract=await import('../../../src/lib/logistics-public-profile/contract.ts');
+ const view=runtime(),updates=[];
+ let data={published:false,eligible:false,bio:'',coverage:'',phone:null,version:1};
+ const {BusinessPublicProfile}=view.compile('../src/components/business-public-profile.tsx',{
+  ...contract,ConfirmationButton:'ConfirmationButton',useAccountQuery:()=>({data,replaceConfirmed:value=>{data=value;}}),
+ });
+ const draw=()=>view.render(BusinessPublicProfile,{workspaceId:truck,name:basicTeam.name,handle:basicTeam.handle,city:detailedTeam.city,onSaved(){},onBack(){}});
+ const button=message=>find(draw(),'Button',node=>node.props.message===message);
+ view.account.request=async(path,command)=>{
+  assert.equal(path,'/api/business-workspaces/'+truck+'/public-profile?structured=1');
+  if(command){
+   updates.push(command);
+   const {expectedRevision,...fields}=command;
+   assert.equal(expectedRevision,data.version);
+   data={...data,...fields,version:expectedRevision+1};
+  }
+  return data;
+ };
+ assert.ok(find(draw(),'Copy',node=>node.props.message==='Signed-in members can find your business by name or @username.'));
+ button('Edit profile').props.onPress();
+ assert.equal(button('Publish details'),undefined);
+ assert.ok(button('Save draft'));
+ data={...data,eligible:true};
+ assert.ok(find(draw(),'Copy',node=>node.props.message==='Publish your profile to share your city, services and any phone number you add.'));
+ button('Publish details').props.onPress();await settle();
+ assert.equal(updates.length,1);assert.equal(updates[0].phone,null);
+ const hide=find(draw(),'ConfirmationButton');
+ assert.equal(hide.props.message,'Hide details');
+ assert.match(hide.props.detail,/business name and @username will stay visible/);
+ hide.props.onConfirm();await settle();
+ assert.equal(updates.length,2);assert.equal(updates[1].published,false);
+ assert.ok(find(draw(),'Copy',node=>node.props.message==='Signed-in members can find your business by name or @username.'));
+});
+
+test('native logistics identity stays available when connection actions do not apply',async()=>{
+ const api=await import('../src/api/logistics-directory.ts');
+ for(const [session,check] of [
+  [provider(),true],
+  [provider({ownsProviderAccount:false,role:'DRIVER',operatingModel:'COMPANY_DRIVER'}),false],
+  [provider({review:true}),false],
+ ]){
+  const view=runtime({session,params:{handle:basicTeam.handle}});
+  let reads=0;
+  const screen=view.compile('../src/screens/logistics-provider.tsx',{
+   ...api,usePublicQuery:(_,parse)=>({loading:false,data:parse({items:[basicTeam],next:null})}),
+   useAccountQuery(){reads++;return {data:{status:null,canRequest:false}};},
+  }).default;
+  const tree=view.render(screen);
+  assert.equal(reads,check?1:0);
+  assert.equal(find(tree,'Title').props.children[0],basicTeam.name);
+  assert.equal(find(tree,'ErrorText'),undefined);
+  assert.equal(find(tree,'Button'),undefined);
+  assert.equal(find(tree,'WorkspaceFact'),undefined);
+ }
+});
+
+test('directory matching sends canonical city and vehicle values independent of presentation labels',()=>{
+ const values=logisticsDirectoryFilters({from:'catalog:origin',to:'catalog:destination',fromName:'Origin label',toName:'Destination label',vehicles:'Cargo van,Tractor + Dry Van Trailer',services:'Freight brokerage',after:'broker-one',examples:'0',q:'Cargo'});
+ assert.equal(values.invalid,false);
+ const criteria=logisticsLinks.directoryParams(values.selection);
+ assert.deepEqual(Object.fromEntries(criteria),{from:'catalog:origin',to:'catalog:destination',vehicles:'Cargo van,Tractor + Dry Van Trailer',services:'Freight brokerage'});
+ const returned=new URL(logisticsLinks.logisticsDirectoryHref('https://loadgistic.com/for-transporters/logistics-providers',values));
+ assert.deepEqual(logisticsDirectoryFilters(Object.fromEntries(returned.searchParams)),values);
+ assert.equal(logisticsDirectoryFilters({area:'a',to:'b',from:'c'}).invalid,true);
+ assert.equal(logisticsDirectoryFilters({vehicles:['Cargo van','Pickup truck']}).invalid,true);
+});
+
+test('directory edits verify IDs and direction even when the place labels or choice order change',()=>{
+ const values={published:true,bio:'',phone:null,coverage:'',...logisticsLinks.offering(),vehicles:['Cargo van','Pickup truck'],lanes:[{from:{placeRef:'a'},to:{placeRef:'b'}}]};
+ const stored={...values,vehicles:['Pickup truck','Cargo van'],lanes:[{from:{placeRef:'a',label:'A'},to:{placeRef:'b',label:'B'}}]};
+ assert.equal(logisticsLinks.samePublication(values,stored),true);
+ assert.equal(logisticsLinks.samePublication(values,{...stored,lanes:[{from:{placeRef:'b'},to:{placeRef:'a'}}]}),false);
+ assert.equal(logisticsLinks.samePublication(values,{...stored,vehicles:[]}),false);
+});
+
+test('Tracking keeps records ahead of search until requested and keeps both reference limits',()=>{
+ for(const [collection,limit] of [['shipments',40],['sessions',80]]){
+  const view=runtime(),calls=[];
+  const {TrackingListTools}=view.compile('../src/components/tracking-list-tools.tsx');
+  const props={collection,reference:'',onSearch:value=>{calls.push(value);props.reference=value;},onRefresh:()=>calls.push('reload'),onCreate:()=>calls.push('create'),busy:false};
+  const render=()=>view.render(TrackingListTools,props);
+  const button=label=>find(render(),'Pressable',node=>node.props.accessibilityLabel===label);
+  assert.equal(find(render(),'Field'),undefined);
+  find(render(),'Button').props.onPress();
+  button(collection==='shipments'?'Refresh shipments':'Refresh Tracking').props.onPress();
+  button('Search by your shipment reference').props.onPress();
+  const field=find(render(),'Field');
+  assert.equal(field.props.maxLength,limit);
+  field.props.onChangeText('LGT-45');
+  button('Search').props.onPress();
+  assert.equal(find(render(),'Field').props.value,'LGT-45');
+  button('Clear search').props.onPress();
+  assert.equal(find(render(),'Field'),undefined);
+  assert.deepEqual(calls,['create','reload','LGT-45','']);
+ }
+});
+
+test('the compact transporter inbox preserves requests, failures and the link after accepting',()=>{
+ const view=runtime(),workflow={incoming:[],refresh(){},busy:false};
+ const {TrackingRequests}=view.compile('../src/components/connect-tracking.tsx',{
+  useTrackingRequests:()=>workflow,RouteStops:'RouteStops',PartialLoadWarning:'PartialLoadWarning',requestStatusMessages:{},AppLink:'AppLink',formatWeekdayDate:()=>null,
+ });
+ const render=()=>view.render(TrackingRequests,{refreshInboxRef:{current:null}});
+ assert.equal(find(render(),'Card'),undefined);
+ workflow.error='Try again';
+ assert.equal(find(render(),'ErrorText').props.message,'Try again');
+ workflow.error='';
+ workflow.incoming=[{id:'request',route:[]}];
+ assert.ok(find(render(),'Button',node=>node.props.message==='Accept tracking request'));
+ workflow.incoming=[];
+ workflow.shipment='shipment';
+ assert.equal(find(render(),'AppLink').props.href.params.id,'shipment');
+});
+
+test('Share vehicles keeps the selected business through vehicle selection and clears it on a new task',()=>{
+ const view=runtime();
+ const screen=view.compile('../src/screens/network.tsx',{
+  WorkspaceTaskHeader:'WorkspaceTaskHeader',WorkspaceAction:'WorkspaceAction',AccountDirectoryNative:'AccountDirectoryNative',AccountVehicleSharing:'AccountVehicleSharing',BusinessCapacitySharing:'BusinessCapacitySharing',LogisticsPartnerDirectory:'LogisticsPartnerDirectory',WorkspaceTaskPane:({active,children})=>active?children:null,
+  canonicalVehicleNumber:value=>value,useFocusEffect(){},
+  useAccountQuery:()=>({data:{vehicles:[{id:truck,label:'Vehicle A',sharingMode:'PRIVATE'},{id:'other',label:'Vehicle B',sharingMode:'PRIVATE'}]},refresh(){}})
+ }).default;
+ let tree=view.render(screen);
+ find(tree,'AccountDirectoryNative').props.onShareVehicles({id:'chosen',name:'Chosen team'});
+ tree=view.render(screen);
+ assert.equal(find(tree,'WorkspaceTabs').props.value,'SHARED');
+ find(tree,'WorkspaceAction',node=>node.props.label==='Vehicle A').props.onPress();
+ tree=view.render(screen);
+ assert.equal(find(tree,'AccountVehicleSharing').props.targetConnectionId,'chosen');
+ find(tree,'WorkspaceTaskHeader').props.onBack();
+ find(view.render(screen),'WorkspaceTabs').props.onChange('CONNECTIONS');
+ find(view.render(screen),'WorkspaceTabs').props.onChange('SHARED');
+ find(view.render(screen),'WorkspaceAction',node=>node.props.label==='Vehicle B').props.onPress();
+ assert.equal(find(view.render(screen),'AccountVehicleSharing').props.targetConnectionId,undefined);
 });

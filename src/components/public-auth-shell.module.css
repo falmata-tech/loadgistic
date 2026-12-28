@@ -185,8 +185,18 @@
   background: var(--canvas);
 }
 
-.signInTask :global(.auth-switch-link) { margin: 0; }
+.signupTask :global(.auth-switch-link),
+.signInTask :global(.auth-switch-link) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  font-size: .875rem;
+  line-height: 1.35;
+}
 
+.signupTask :global(.auth-switch-link) a,
 .signInTask :global(.auth-switch-link) a {
   display: inline-flex;
   align-items: center;

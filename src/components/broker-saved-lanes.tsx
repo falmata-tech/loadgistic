@@ -4,14 +4,19 @@ import {SurfaceSkeleton} from './loading-state';
 import React from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {Text} from './localization';
-import {DisclosureSummary} from '@/components/disclosure-summary';
+import {Text,useTranslation} from './localization';
+import {Route} from 'lucide-react';
+import {TrackingDetailDialog} from './tracking-detail-dialog';
 import {savedLaneFeedback,savedLaneMapParams} from '@/lib/broker-saved-lanes.js';
 
 type Lane={id:string;name:string;filters:Record<string,string>};
 type LaneCommand={action:'SAVE';name:string;filters:Record<string,string>;privateMarket:true}|{action:'REMOVE';id:string};
 export function BrokerSavedLanes({workspaceId,filters}:{workspaceId:string;filters:Record<string,string>}){
  const router=useRouter();
+ const {t}=useTranslation();
+ const [open,setOpen]=React.useState(false),[ready,setReady]=React.useState(false);
+ const trigger=React.useRef(null as HTMLButtonElement|null);
+ React.useEffect(()=>setReady(true),[]);
  const [name,setName]=React.useState(''),[lanes,setLanes]=React.useState(null as Lane[]|null);
  const [busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[notice,setNotice]=React.useState('');
  const inFlight=React.useRef(null as AbortController|null);
@@ -37,8 +42,11 @@ export function BrokerSavedLanes({workspaceId,filters}:{workspaceId:string;filte
   }catch{if(!controller.signal.aborted)setError(savedLaneFeedback(''));}
   finally{if(inFlight.current===controller){inFlight.current=null;if(!controller.signal.aborted)setBusy(false);}}
  }
- return <details className="card broker-saved-lanes" onToggle={event=>{if(event.currentTarget.open)void submit();}}>
-  <DisclosureSummary><Text message="Saved lanes"/></DisclosureSummary>
+ return <>
+  <button ref={trigger} className="button secondary small saved-lanes-trigger" type="button" disabled={!ready} title={t('Saved lanes')} aria-haspopup="dialog"
+   onClick={()=>{setOpen(true);void submit();}}><Route size={17} aria-hidden="true"/><span><Text message="Saved lanes"/></span></button>
+  {open&&<TrackingDetailDialog title="Saved lanes" className="broker-saved-lanes" closeLabel="Close"
+   returnFocusRef={trigger} closeOnBackground={false} onClose={()=>setOpen(false)}>
   {error?<div><p role="alert"><Text message={error}/></p><button type="button" className="button secondary small" disabled={busy} onClick={()=>void submit()}><Text message="Refresh"/></button></div>:null}
   {lanes===null&&busy?<SurfaceSkeleton compact label="Loading…"/>:null}
   {notice?<p role="status"><Text message={notice}/></p>:null}
@@ -50,15 +58,15 @@ export function BrokerSavedLanes({workspaceId,filters}:{workspaceId:string;filte
    const query=new URLSearchParams(savedLaneMapParams(lane.filters,workspaceId));
    const href='/?'+query;
    return <div className="broker-lane-row" key={lane.id}>
-    <Link href={href} prefetch={false} onClick={(event:React.MouseEvent<HTMLAnchorElement>)=>{
+    <Link id={`lane-${lane.id}`} href={href} prefetch={false} onClick={(event:React.MouseEvent<HTMLAnchorElement>)=>{
      if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-     const disclosure=event.currentTarget.closest('details');
-     if(disclosure?.open){disclosure.open=false;disclosure.querySelector('summary')?.focus({preventScroll:true});}
+     setOpen(false);
      const current=new URLSearchParams(window.location.search);current.sort();query.sort();
      if(window.location.pathname==='/'&&current.toString()===query.toString()){event.preventDefault();router.refresh();}
     }}>{lane.name}</Link>
-    <button type="button" disabled={busy} className="button secondary small" onClick={()=>void submit({action:'REMOVE',id:lane.id})}><Text message="Remove"/></button>
+    <button type="button" disabled={busy} aria-describedby={`lane-${lane.id}`} className="button secondary small" onClick={()=>void submit({action:'REMOVE',id:lane.id})}><Text message="Remove"/></button>
    </div>;
   })}
- </details>;
+  </TrackingDetailDialog>}
+ </>;
 }

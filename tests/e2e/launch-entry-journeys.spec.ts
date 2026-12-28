@@ -95,9 +95,11 @@ test('Discovery vehicle and provider entry reaches verified first business setup
   const add=card.getByRole('link',{name:'Add to Network',exact:true});const providerTarget=new URL((await add.getAttribute('href'))!,'http://127.0.0.1:3100').searchParams.get('continue')||'';
   await expandPhoneDirectoryDetails(card);
   await card.getByTestId('directory-fleet-list').getByRole('button').first().click();
-  await expect(card.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toBeVisible();await view(page,info,'discovery-vehicle-'+width);
-  await card.getByRole('link',{name:'Dispatch Vehicle',exact:true}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();stage('vehicle-cta-safe-sign-in');
-  await page.goBack({waitUntil:'load'});await expect(card.getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
+  await expect(card.getByRole('link',{name:'Connect with Transporter',exact:true})).toBeVisible();await view(page,info,'discovery-vehicle-'+width);
+  await card.getByRole('link',{name:'Connect with Transporter',exact:true}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();stage('vehicle-cta-safe-sign-in');
+  await page.goBack({waitUntil:'load'});
+  await card.getByRole('navigation',{name:'Transporter search'}).getByRole('button',{name:provider.name,exact:true}).click();
+  await expect(card.getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   await page.goto(networkLoginHref(providerTarget),{waitUntil:'load'});
   await page.getByRole('link',{name:'Sign up',exact:true}).click();await expect(page.getByRole('radio',{name:'Plan freight with your transporters',exact:true})).toBeChecked();
   await expect(page.getByLabel('Business username',{exact:true})).toHaveCount(0);await page.getByLabel('Email',{exact:true}).fill(email);const since=Date.now();
@@ -113,7 +115,7 @@ test('Discovery vehicle and provider entry reaches verified first business setup
   await expect(page.getByRole('heading',{name:'Create a logistics workspace',exact:true})).toBeVisible();
   await expect(page.locator('input[name="handle"]')).toHaveCount(1);await expect(page.getByLabel('Personal username',{exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.getByRole('heading',{name:'How will you use Loadgistic?',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:/Logistics provider/}).click();
+  await page.getByRole('button',{name:/Logistics team/}).click();
   await page.getByLabel('Business name',{exact:true}).fill('Pilot entry '+suffix);await page.getByLabel('Business username',{exact:true}).fill(handle);
   const office=page.getByRole('combobox',{name:'Office city',exact:true});await office.fill('Adama');const cityOption=page.getByRole('option',{name:/Adama/}).first(),cityRetry=page.getByRole('button',{name:'Try again',exact:true});await expect(cityOption.or(cityRetry)).toBeVisible();if(await cityRetry.isVisible())await cityRetry.click();await cityOption.click();const selectedCityRef=await page.locator('input[name="cityPlaceRef"]').inputValue();expect(selectedCityRef).not.toBe('');
   await view(page,info,'business-first-setup-'+width);const created=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/business-workspaces'&&r.request().method()==='POST');
@@ -160,10 +162,10 @@ test('unknown current capacity outcome requires explicit refreshed review before
  const locale=width===320?'om':'en',catalog=locale==='en'?{}:JSON.parse(readFileSync('src/lib/i18n/messages/'+locale+'.json','utf8')),t=(message:string)=>catalog[message]||message;if(locale!=='en')await page.context().addCookies([{name:'loadgistic_language',value:locale,url:'http://127.0.0.1:3100'}]);
  try{
   await page.goto('/app/home',{waitUntil:'load'});await page.getByRole('button',{name:t('Current capacity'),exact:true}).click();const dialog=page.getByRole('dialog',{name:t('Current capacity'),exact:true});await dialog.getByRole('button',{name:t('Edit'),exact:true}).click();
-  const form=page.getByTestId('capacity-form');await expect(form).toBeVisible();await expect(dialog.getByRole('button',{name:t('Manage planned routes'),exact:true})).toBeVisible();const before=await form.locator('input[name="expectedReportId"]').inputValue();expect(before).not.toBe('');
+  const form=page.getByTestId('capacity-form');await expect(form).toBeVisible();await expect(dialog.getByRole('button',{name:t('Planned route'),exact:true})).toBeVisible();const before=await form.locator('input[name="expectedReportId"]').inputValue();expect(before).not.toBe('');
   await page.route('**/api/capacity',async route=>{if(route.request().method()==='POST'){writes++;await route.fulfill({status:503,json:{error:'Changes could not be saved. Please try again.'}});}else await route.continue();});
   await form.getByRole('button',{name:t('Save'),exact:true}).click();await expect(form.getByRole('alert')).toBeInViewport();await view(page,info,'capacity-unknown-'+width);
-  await expect(form.getByRole('button',{name:t('Save'),exact:true})).toBeDisabled();await expect(form.getByRole('button',{name:t('Refresh'),exact:true})).toBeVisible();await expect(dialog.getByRole('button',{name:t('Manage planned routes'),exact:true})).toHaveCount(0);expect(writes).toBe(1);
+  await expect(form.getByRole('button',{name:t('Save'),exact:true})).toBeDisabled();await expect(form.getByRole('button',{name:t('Refresh'),exact:true})).toBeVisible();await expect(dialog.getByRole('button',{name:t('Planned route'),exact:true})).toHaveCount(0);expect(writes).toBe(1);
   await page.unroute('**/api/capacity');let refreshRequested=false;const held=new Promise<void>(resolve=>releaseRefresh=resolve);const refreshMatch=(url:URL)=>url.pathname==='/app/home'&&url.searchParams.has('_rsc');await page.route(refreshMatch,async route=>{refreshRequested=true;await held;await route.continue();});await form.getByRole('button',{name:t('Refresh'),exact:true}).click();await expect(dialog).toHaveCount(0);await expect.poll(()=>refreshRequested).toBe(true);await expect(page.getByRole('button',{name:t('Current capacity'),exact:true})).toBeDisabled();const refreshed=page.waitForResponse(response=>refreshMatch(new URL(response.url())));releaseRefresh();await refreshed;await expect(page.getByRole('button',{name:t('Current capacity'),exact:true})).toBeEnabled();await page.unroute(refreshMatch);await page.getByRole('button',{name:t('Current capacity'),exact:true}).click();await expect(dialog.getByRole('button',{name:t('Edit'),exact:true})).toBeVisible();await view(page,info,'capacity-rechecked-'+width);expect(writes).toBe(1);
  }finally{releaseRefresh();await page.goto('about:blank').catch(()=>{});await logout();}
 });

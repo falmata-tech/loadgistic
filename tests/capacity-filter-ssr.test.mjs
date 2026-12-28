@@ -1,3 +1,4 @@
+import {settleServerTree} from './server-component-tree.mjs';
 import * as networkReturn from '../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,29 +8,31 @@ import {savedLaneFilters} from '../src/lib/broker-saved-lanes.js';
 import {usernameOnboardingUrl} from '../src/lib/account-username.js';
 import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import * as filters from '../src/lib/capacity-filter-values.js';
-import {legacyDispatchQuery} from '../src/lib/seo.js';
+import {isPublicLanding,legacyDispatchQuery} from '../src/lib/seo.js';
 import * as privatePhotoFilters from '../src/lib/business-capacity/photo-filter.js';
 import {managePartnersHref} from '../src/lib/partner-workspace.js';
-function page({admin=false,actor=null,authError=null,capacityError=null,workspaceGranted=true}={}){
+function page({admin=false,actor=null,authError=null,capacityError=null,capacityWait=null,workspaceGranted=true}={}){
  const calls=[],authCalls=[],accessCalls=[];
  const source=readFileSync(new URL(admin?'../src/app/admin/capacity-network/page.tsx':'../src/app/(market)/page.tsx',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const node=(type,props)=>({type,props:props||{}}),imports={
-  'react/jsx-runtime':{jsx:node,jsxs:node},'@/components/localization':{Text:'Text',Localized:'Localized'},'@/components/flash':{Flash:'Flash'},
+  'react':{default:{Suspense:'Suspense'}},'@/components/navigation-link':{NavigationLink:'Link'},'@/components/loading-state':{SurfaceSkeleton:'SurfaceSkeleton'},
+  'react/jsx-runtime':{jsx:node,jsxs:node},'@/components/public-workspace-header':{PublicWorkspaceHeader:'PublicWorkspaceHeader'},'@/components/localization':{Text:'Text',Localized:'Localized'},'@/components/flash':{Flash:'Flash'},
   '@/lib/auth':{getPrivateCapacityEntryUser:async()=>{authCalls.push('private entry');if(authError)throw authError;return actor;},getCurrentUser:async options=>{authCalls.push(options);if(authError)throw authError;return actor;},requireUser:async(roles,options)=>{authCalls.push({roles,options});if(authError)throw authError;return actor;}},
   '@/lib/workspace.js':{getWorkspaceAccess:async user=>{accessCalls.push(user);return{granted:workspaceGranted};}},
   '@/lib/private-capacity.js':{listAccountCapacity:async(_user,query)=>{calls.push(query);return{items:[],hasMore:false,nextCursor:null,pageSize:100};}},
-  '@/lib/business-capacity/supabase':{listBusinessCapacity:async(_user,_workspace,query)=>{calls.push(query);if(capacityError)throw capacityError;return{items:[],hasMore:false,nextCursor:null,pageSize:100};}},
+  '@/lib/business-capacity/supabase':{listBusinessCapacity:async(_user,_workspace,query)=>{calls.push(query);if(capacityError)throw capacityError;await capacityWait;return{items:[],hasMore:false,nextCursor:null,pageSize:100};}},
   '@/lib/business-capacity/photo-filter.js':privatePhotoFilters,'@/lib/vehicle-number.js':{profileVehicleNumber},
-  '@/lib/capacity-market.js':{listPublicCapacityCursor:async query=>{calls.push(query);if(capacityError)throw capacityError;return{items:[]};}},
+  '@/lib/capacity-market.js':{listPublicCapacityCursor:async query=>{calls.push(query);if(capacityError)throw capacityError;await capacityWait;return{items:[]};}},
   '@/lib/account-username.js':{usernameOnboardingUrl},'@/lib/auth-flow.js':{localAuthInboxUrl:()=>null},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/public-site-identity':{PublicSiteIdentity:'PublicSiteIdentity'},
   'next/link':{__esModule:true,default:'Link'},'@/components/invite-transporter':{InviteTransporter:'Invite'},'@/lib/network-return-intent.js':networkReturn,'@/lib/partner-workspace.js':{managePartnersHref},'@/components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'@/lib/broker-saved-lanes.js':{savedLaneFilters},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'Feed'},'@/components/private-capacity-entry':{PrivateCapacityEntry:'PrivateEntry'},'@/lib/platform-copy.js':{capacityIntroduction:{}},'@/lib/capacity-filter-values.js':filters,
-  '@/lib/seo.js':{publicPageMetadata:()=>({}),legacyDispatchQuery},'@/lib/i18n/marketing-metadata':{},'next/navigation':{notFound:()=>{throw new Error('SYNTHETIC_NOT_FOUND');},redirect:path=>{throw new Error(`SYNTHETIC_REDIRECT:${path}`);}},
-  '@/components/practice-entry':{PracticeEntry:'PracticeEntry'},'@/components/business-documents':{BusinessDocuments:'BusinessDocuments'},
+  '@/lib/seo.js':{publicPageMetadata:()=>({}),isPublicLanding,legacyDispatchQuery},'@/lib/i18n/marketing-metadata':{},'next/navigation':{notFound:()=>{throw new Error('SYNTHETIC_NOT_FOUND');},redirect:path=>{throw new Error(`SYNTHETIC_REDIRECT:${path}`);}},
+  '@/components/partner-preview':{PartnerPreview:'PartnerPreview'},'@/components/practice-entry':{PracticeEntry:'PracticeEntry'},'@/components/business-documents':{BusinessDocuments:'BusinessDocuments'},
   'lucide-react':{Network:'Network'},'@/components/page-header':{PageHeader:'Header'}
  };
  const exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in imports, name);return imports[name];},exports);
- return{calls,authCalls,accessCalls,render:query=>exports.default({searchParams:Promise.resolve(query)})};
+ const shell=query=>exports.default({searchParams:Promise.resolve(query)});
+ return{calls,authCalls,accessCalls,shell,render:query=>settleServerTree(shell(query))};
 }
 function find(tree){if(Array.isArray(tree))return tree.map(find).find(Boolean);if(!tree||typeof tree!=='object')return;if(tree.type==='Feed')return tree;return find(tree.props?.children);}
 function businessPage(){
@@ -216,4 +219,32 @@ test('the legacy private workspace URL preserves duplicate filters for the desti
  });
  const current=page(),feed=find(await current.render({view:'private',routeScope:['CURRENT','PLANNED']}));
  assert.ok(feed.props.initial.filterError);assert.equal(current.calls.length,0);
+});
+
+test('slow dispatch data holds only the scoped map and empty-state actions, with one read',async()=>{
+ let release;
+ const capacityWait=new Promise(resolve=>{release=resolve;});
+ const actor={id:'synthetic-owner',role:'CUSTOMER',active:true,selected_business_workspace:{
+  id:'synthetic-team',membershipRevision:2,permissions:{capacity:true}
+ }};
+ const current=page({actor,capacityWait});
+ const nodes=tree=>Array.isArray(tree)?tree.flatMap(nodes):tree?.props?[tree,...nodes(tree.props.children)]:[];
+ try{
+  const shell=await current.shell({view:'private'});
+  const rendered=nodes(shell);
+  assert.equal(rendered.find(node=>node.type==='PublicHeader').props.user.id,actor.id);
+  assert.deepEqual(rendered.filter(node=>node.type==='Link').map(node=>node.props.href),['/?view=directory','/?view=private']);
+  const regions=rendered.filter(node=>node.type==='Suspense');
+  assert.equal(regions.length,2);
+  assert.equal(regions[0].props.fallback,null);
+  assert.equal(regions[1].props.fallback.props.kind,'map');
+  assert.equal(current.calls.length,1);
+  release();
+  const map=regions[1].props.children,feed=await map.type(map.props);
+  assert.equal(feed.type,'Feed');
+  assert.equal(feed.props.apiPath,'/api/business-workspaces/synthetic-team/capacity');
+  const actions=regions[0].props.children;
+  assert.ok(nodes(await actions.type(actions.props)).some(node=>node.type==='PracticeEntry'));
+  assert.equal(current.calls.length,1);
+ }finally{release();}
 });

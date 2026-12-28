@@ -105,6 +105,9 @@ begin
    'accepted_loads','FTL','current_route_places',jsonb_build_array(
     jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
    'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
+  insert into public.account_connections(requester_kind,requester_id,recipient_kind,recipient_id,pair_key,status,requested_by,decided_by)
+  values('PROVIDER_PROFILE',other_profile,'BUSINESS',workspace_id,'BUSINESS:'||workspace_id||'|PROVIDER_PROFILE:'||other_profile,
+    'ACCEPTED',other_provider,broker_id);
   perform public.grant_business_capacity_access(other_provider,other_vehicle,workspace_id);
  end loop;
  -- The synthetic vehicle starts with an OFF_DUTY reset. Remove only that

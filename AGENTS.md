@@ -7,7 +7,7 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 ## Product invariant
 
-Loadgistic helps logistics providers find transporters, see the vehicle space their partners share privately and follow agreed shipments. The account audiences are **Logistics providers** (freight brokers, forwarders and third-party logistics teams that arrange freight) and **Transporters** (Multi Fleet Operator, Single Owner Operator, Self-Managed Driver). Retire standalone enterprise registration and synthetic shipper workspaces. Keep shipment-recipient access, relationships and tracking history. Internal profile roles and old client data shapes still support existing permissions. New logistics registrations require the three approved business documents for network activation, with a licence that covers the freight services the business provides. Keep prior brokerage reviews attached to their original evidence. Discover Transporters lists eligible transporters and published profile details. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Transporters choose what they share. Loadgistic does not publish demand or handle transactions.
+Loadgistic helps logistics teams find transporters, see the vehicle space their partners share privately and follow agreed shipments. The account audiences are **Logistics Teams** (freight brokers, forwarders and third-party logistics teams that arrange freight) and **Transporters** (Multi Fleet Operator, Solo Owner Operator, Self-Managed Driver). Retire standalone enterprise registration and synthetic shipper workspaces. Keep shipment-recipient access, relationships and tracking history. Internal profile roles and old client data shapes still support existing permissions. New logistics registrations require the three approved business documents for network activation, with a licence that covers the freight services the business provides. Keep prior brokerage reviews attached to their original evidence. Signed-out directories, profile links and images show managed examples only. Real profiles require an eligible signed-in viewer. The six public workspace views share one introduction. Keep a short, visible summary on phones above the task tabs. For signed-out Logistics Teams, place Manage partners between Discover Transporters and Dispatch Vehicles. Signed-in Manage partners stays a dedicated destination. Verify the signed-in journey first, including actual connection permissions, recipient selection and returning to a filtered map. Under Transporters, use Manage Fleet, Manage partners and Discover logistics providers. Keep access changes in Manage partners. Link there from the selected vehicle and preserve the return to its filtered map. Use Assign shipment for logistics teams opening a dispatch request. Transporters can Start Tracking for agreed work. Keep customer workspaces focused on the current task. Featured, the TikTok programme and sponsor placements are retired across web, mobile, automation and staff tools. Test guest, member, hidden examples, withdrawn consent and sign-out on web and mobile before changing audience rules. Keep customer tracking behind its private link and code. Signed-in discovery lists eligible members and optional examples. Fleet managers open on the map and new operational workspaces start without demo records. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Transporters choose what they share. Loadgistic does not publish demand or handle transactions.
 
 Owner decision December 8: keep the Capacity and marketplace/profile data
 simulators stopped in hosted production. The related business-sharing, team,
@@ -20,7 +20,7 @@ The older cadence and scheduler design below is historical and applies only if
 the owner explicitly authorizes those simulators again.
 
 Owner decision December 14: require current, vehicle-specific proof of ownership
-or permission to show a Multi Fleet Operator or Single Owner Operator vehicle
+or permission to show a Multi Fleet Operator or Solo Owner Operator vehicle
 in Discovery or to a partner. A Self-Managed Driver can have one active vehicle,
 including a Draft. They retire it before adding or restoring another. Keep the
 retired records and protect unfinished Tracking during retirement.
@@ -42,9 +42,9 @@ shipment data, saved lanes, member contact details and connection history stay
 outside the public directory. Public browsing never creates a connection.
 
 Use **transporter** for the general carrier account in UI, metadata and
-transactional copy. Use **Multi Fleet Operator**, **Single Owner Operator** or
+transactional copy. Use **Multi Fleet Operator**, **Solo Owner Operator** or
 **Self-Managed Driver** when the task depends on the operating model. Use
-**logistics provider** for the freight-arranging account. Preserve technical
+**logistics team** for the freight-arranging account. Preserve technical
 identifiers, compatibility values and customer-authored text.
 
 Do not add consumer-delivery framing, package-delivery roles, Internal Fleet, auctions, forced scanning, fake metrics, or complex capacity analytics.
@@ -133,6 +133,11 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   details an explicit choice. Back restores the map, selection,
   camera and committed filters. Keep the wide-screen results pane when useful;
   do not stack its complete contents below a phone map by default.
+- Keep connection requests in Discover Transporters. Dispatch Vehicles always
+  presents vehicles shared by existing partners, including in the signed-out
+  preview. Check the same vehicle from each tab. Guest calls and tracking
+  requests go to sign-in without a demo identity or a connection request.
+  Verify member phone consent and the vehicle selected in the tracking form.
 - Check that map controls leave marker and cluster targets reachable on a short
   screen. Preserve the reader's camera on a refresh with unchanged geometry.
 - Use an accessible dialog for one bounded decision, preview, or edit. Keep the
@@ -197,9 +202,15 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   Current route, Planned routes and Preferred routes when available. A fleet
   driver's identity belongs to their assigned vehicle inside the eligible
   capacity view. Keep approximate location and its source and freshness together.
-- Disclose the example private network once per page. Allow visitors to browse
-  vehicles, routes and existing photos. Contact, add-to-network and fresh-photo
-  actions enter business signup. Keep source and permission checks on the server.
+- Mark managed profiles, vehicles and shipments with a compact localized badge
+  on the record. Keep demo and practice explanations out of headings, help and
+  action labels. Keep the listing preference inside Account. Apply it to every
+  member search and count before pagination, including direct URLs. Visitors
+  only see managed records. Let them inspect vehicles, routes and existing
+  photos. Require sign-in for changes and discard the managed target at sign-in.
+  Keep source and permission
+  checks on the server. Check map, actions and overlays together on small phones
+  and aim for 80–90% of the screen for the working area including controls.
   Render vehicle details inside their profile section and verify that a direct
   vehicle link lands below the sticky header on desktop and phone.
 
@@ -414,6 +425,10 @@ authorized shipment owner can see.
   After the agent's review passes, run the required full tests/release gates.
   Deployment still requires the owner's explicit request and all production gates.
 
+- For shared shell, map, navigation, data-loading or query changes, follow
+  [workspace size and loading checks](docs/operations/RESPONSIVE_PERFORMANCE.md).
+  Record the before and after for the affected users, including the smallest
+  usable screen, first interaction, repeated navigation and result completeness.
 - Performance-only requests authorize optimization of the existing experience,
   not a redesign or additional user work. Establish the existing appearance,
   click sequence, automatic behavior and result completeness before editing.

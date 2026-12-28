@@ -46,7 +46,7 @@ begin
   (other_owner,'falmatad97+gps-other-'||other_owner||'@gmail.com',now(),now(),'{"fixture_source":"loadgistic"}','{"fixture_key":"user-transporter"}'),
   (employee,'gps-employee-'||employee||'@loadgistic.local',now(),now(),'{"fixture_source":"loadgistic"}','{}'),
   (admin_id,'gps-admin-'||admin_id||'@loadgistic.local',now(),now(),'{"fixture_source":"loadgistic"}','{}'),
-  (broker_actor,'gps-broker-'||broker_actor||'@example.invalid',now(),now(),'{}','{}');
+  (broker_actor,'gps-broker-'||broker_actor||'@example.invalid',now(),now(),'{"fixture_source":"loadgistic"}','{}');
  update profiles set role='TRANSPORTER',active=true,drives_truck=true where id=owner_id;
  update profiles set role='TRANSPORTER',active=true,drives_truck=false where id=other_owner;
  update profiles set role='ADMIN',active=true where id=admin_id;

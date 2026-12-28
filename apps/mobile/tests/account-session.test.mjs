@@ -138,3 +138,27 @@ test('late timeout after sign-out cannot restore a retained actor or restart tok
  await h.controller.refresh();const refresh=h.controller.refresh();await h.controller.signOut();old.reject(new ApiError(0,'REQUEST_TIMEOUT','Old error'));
  assert.equal(await refresh,null);assert.equal(h.controller.snapshot().session,null);assert.equal(h.stored(),null);assert.equal(await h.controller.resume(),null);assert.equal(rotations,2);
 });
+
+test('failed restores publish only retry or sign-in states, never a momentary guest session',async()=>{
+ for(const status of [0,503,401,403]){
+  const snapshots=[];let requests=0;
+  const h=setup({changed:()=>snapshots.push(h.controller.snapshot()),request:async()=>{
+   requests++;
+   if(requests===1)throw new ApiError(status,status===401?'SIGN_IN_REQUIRED':'UNAVAILABLE','Unable to sign in.');
+   return identity(2);
+  }});
+  await h.controller.refresh();
+  assert.ok(snapshots.length>0);
+  for(const state of snapshots){
+   assert.equal(state.session,null);
+   assert.ok(state.error);
+   assert.equal(state.restoreRetryable,status===0||status===503);
+  }
+  const next=await h.controller.refresh();
+  if(status===401||status===403){
+   assert.equal(next,null);assert.equal(requests,1);assert.equal(h.stored(),null);
+  }else{
+   assert.equal(requests,2);assert.equal(next.user.id,'user-2');
+  }
+ }
+});

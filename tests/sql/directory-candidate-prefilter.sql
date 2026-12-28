@@ -43,6 +43,23 @@ begin
   insert into public.company_pages(provider_profile_id,published) values(provider,false);
   insert into directory347_fixtures values(actor,provider,label,true);
  end loop;
+ -- A guest page must reach an example beyond a full page of ordinary profiles.
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}'
+  where id=actor;
+ if not exists(select from public.transporter_directory_page(prefix,'',1,null) item where item->>'handle'=label)
+  or exists(select from public.transporter_directory_page('',prefix||'public-001',12,null))
+  or not exists(select from public.transporter_directory_page('',prefix||'public-001',12,actor))
+  or exists(select from public.transporter_directory_page('',label,12,gen_random_uuid()))
+  or has_function_privilege('anon','public.transporter_directory_page(text,text,integer,uuid)','EXECUTE')
+  or has_function_privilege('authenticated','public.logistics_directory_page(text,text,text,boolean,uuid)','EXECUTE')
+ then raise exception 'DIRECTORY_VIEWER_SCOPE';end if;
+ perform public.set_own_example_visibility(actor,true);
+ if exists(select from public.transporter_directory_page('',label,12,actor))
+  or not exists(select from public.transporter_directory_page('',label,12,null))
+  or not exists(select from public.transporter_directory_page('',prefix||'public-001',12,actor))
+ then raise exception 'DIRECTORY_HIDDEN_EXAMPLES';end if;
+ perform public.set_own_example_visibility(actor,false);
+ update auth.users set raw_app_meta_data=null where id=actor;
  -- Hundreds of private/stale reservations must never consume a public page.
  actor:=gen_random_uuid();provider:=gen_random_uuid();label:=prefix||'private-000';
  insert into auth.users(id,email,email_confirmed_at) values(actor,'directory347-'||actor||'@example.invalid',now());

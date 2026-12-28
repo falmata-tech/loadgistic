@@ -1,0 +1,297 @@
+[
+  {
+    "service": "brokerage",
+    "name": "Abay Grain Freight Brokerage",
+    "handle": "abay-grain",
+    "owner": "Saba Ayele",
+    "city": "builtin:bahir dar",
+    "coverage": "Bahir Dar, Debre Markos and Addis Ababa",
+    "bio": "We arrange return loads for vehicles delivering supplies to mills. Most collections are bagged grain or flour. We work with dry box trucks and covered stake bodies.",
+    "vehicles": [
+      "Medium Box Truck",
+      "Heavy Rigid Stake Body Truck"
+    ],
+    "areas": [
+      "builtin:bahir dar",
+      "builtin:debre markos"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:bahir dar",
+        "to": "builtin:addis ababa"
+      },
+      {
+        "from": "builtin:addis ababa",
+        "to": "builtin:bahir dar"
+      }
+    ]
+  },
+  {
+    "service": "forwarding",
+    "name": "Biftu Freight Forwarders",
+    "handle": "biftu-forwarding",
+    "owner": "Kadir Abdisa",
+    "city": "builtin:mojo",
+    "coverage": "Mojo, Adama, Awash and Djibouti",
+    "bio": "We coordinate collection from factories, dry port appointments and onward transport for export cargo. We need carriers who can confirm vehicle details before the gate closes.",
+    "vehicles": [
+      "Tractor + Dry Van Trailer",
+      "Heavy Rigid Stake Body Truck + Trailer"
+    ],
+    "areas": [
+      "builtin:mojo",
+      "builtin:adama"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:mojo",
+        "to": "builtin:awash"
+      }
+    ]
+  },
+  {
+    "service": "3pl",
+    "name": "Chilalo Third-Party Logistics",
+    "handle": "chilalo-3pl",
+    "owner": "Hana Tadesse",
+    "city": "builtin:adama",
+    "coverage": "Adama, Asella and Shashemene",
+    "bio": "We store packaged food in Adama and deliver mixed orders to wholesalers. We use box trucks for full loads and cargo vans for smaller replenishment runs.",
+    "vehicles": [
+      "Cargo van",
+      "Mini Box Truck",
+      "Light Box Truck"
+    ],
+    "areas": [
+      "builtin:adama",
+      "builtin:asella"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:adama",
+        "to": "builtin:asella"
+      }
+    ]
+  },
+  {
+    "service": "brokerage",
+    "name": "Dega Freight Brokerage",
+    "handle": "dega-freight",
+    "owner": "Amanuel Tesfaye",
+    "city": "builtin:kombolcha",
+    "coverage": "Kombolcha, Dessie, Woldiya and Mekelle",
+    "bio": "We match transporters with textile and packaging loads from local factories. Share your next empty date and how much covered space you have for the return trip.",
+    "vehicles": [
+      "Medium Box Truck",
+      "Light Stake Body Truck"
+    ],
+    "areas": [
+      "builtin:kombolcha",
+      "builtin:dessie",
+      "builtin:woldiya"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:kombolcha",
+        "to": "builtin:mekelle"
+      }
+    ]
+  },
+  {
+    "service": "forwarding",
+    "name": "Eastern Gate Freight Forwarders",
+    "handle": "eastern-gate",
+    "owner": "Nasteho Abdi",
+    "city": "builtin:dire dawa",
+    "coverage": "Dire Dawa, Harar, Jigjiga and Berbera",
+    "bio": "We arrange road transport between warehouses and border transfer points for bagged goods and packaged freight. We confirm the handover point and required paperwork before pickup.",
+    "vehicles": [
+      "Heavy Rigid Stake Body Truck",
+      "Medium Box Truck"
+    ],
+    "areas": [
+      "builtin:dire dawa",
+      "builtin:jigjiga"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:dire dawa",
+        "to": "builtin:jigjiga"
+      },
+      {
+        "from": "builtin:harar",
+        "to": "builtin:jigjiga"
+      }
+    ]
+  },
+  {
+    "service": "3pl",
+    "name": "Fura Third-Party Logistics",
+    "handle": "fura-3pl",
+    "owner": "Selam Bekele",
+    "city": "builtin:hawassa",
+    "coverage": "Hawassa, Yirga Alem, Dilla and Yirgacheffe",
+    "bio": "We combine orders from several producers at one depot. We work with drivers who can collect from more than one site and return signed delivery receipts.",
+    "vehicles": [
+      "Cargo van",
+      "Mini Stake Body Truck",
+      "Light Box Truck"
+    ],
+    "areas": [
+      "builtin:hawassa",
+      "builtin:dilla"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:dilla",
+        "to": "builtin:hawassa"
+      }
+    ]
+  },
+  {
+    "service": "brokerage",
+    "name": "Gibe Freight Brokerage",
+    "handle": "gibe-brokers",
+    "owner": "Mulu Abebe",
+    "city": "builtin:jimma",
+    "coverage": "Jimma, Welkite and Addis Ababa",
+    "bio": "We book clean, dry vehicles for coffee cooperatives and arrange return loads of packaging materials. We confirm the bag count and loading time with each driver.",
+    "vehicles": [
+      "Medium Box Truck",
+      "Medium Stake Body Truck"
+    ],
+    "areas": [
+      "builtin:jimma"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:jimma",
+        "to": "builtin:addis ababa"
+      },
+      {
+        "from": "builtin:addis ababa",
+        "to": "builtin:jimma"
+      }
+    ]
+  },
+  {
+    "service": "forwarding",
+    "name": "Highland Air Freight Forwarders",
+    "handle": "highland-air",
+    "owner": "Tigist Fikru",
+    "city": "builtin:addis ababa",
+    "coverage": "Addis Ababa, Bishoftu and the airport cargo terminal",
+    "bio": "We coordinate airport cargo collections and delivery to industrial sites. We look for enclosed vans and box trucks that can meet short collection windows.",
+    "vehicles": [
+      "Cargo van",
+      "Mini Box Truck",
+      "Light Box Truck"
+    ],
+    "areas": [
+      "builtin:addis ababa",
+      "builtin:bishoftu"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:addis ababa",
+        "to": "builtin:bishoftu"
+      }
+    ]
+  },
+  {
+    "service": "3pl",
+    "name": "Kora Third-Party Logistics",
+    "handle": "kora-3pl",
+    "owner": "Ismail Ali",
+    "city": "builtin:jigjiga",
+    "coverage": "Jigjiga, Harar and Dire Dawa",
+    "bio": "We receive packaged household goods at our depot and split them into store orders. Our routes involve several drops, with returns collected on the last stop.",
+    "vehicles": [
+      "Cargo van",
+      "Light Box Truck",
+      "Medium Box Truck"
+    ],
+    "areas": [
+      "builtin:jigjiga",
+      "builtin:harar",
+      "builtin:dire dawa"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:jigjiga",
+        "to": "builtin:dire dawa"
+      }
+    ]
+  },
+  {
+    "service": "brokerage",
+    "name": "Lakeside Freight Brokerage",
+    "handle": "lakeside-loads",
+    "owner": "Bontu Tola",
+    "city": "builtin:bishoftu",
+    "coverage": "Bishoftu, Batu and Hawassa",
+    "bio": "We arrange morning collections of fruit and vegetables from packing sheds. We agree on crate space, ventilation and unloading times with the transporter before each trip.",
+    "vehicles": [
+      "Pickup truck",
+      "Pickup stake body",
+      "Mini Open Body Truck"
+    ],
+    "areas": [
+      "builtin:bishoftu",
+      "builtin:batu"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:batu",
+        "to": "builtin:hawassa"
+      }
+    ]
+  },
+  {
+    "service": "forwarding",
+    "name": "Marda Freight Forwarders",
+    "handle": "marda-forwarding",
+    "owner": "Yusuf Hassen",
+    "city": "builtin:harar",
+    "coverage": "Harar, Dire Dawa, Awash and Djibouti",
+    "bio": "We group export orders from coffee warehouses for onward shipment. We arrange loading appointments and check that vehicles have covered space for bagged coffee.",
+    "vehicles": [
+      "Heavy Rigid Stake Body Truck + Trailer",
+      "Tractor + Dry Van Trailer"
+    ],
+    "areas": [
+      "builtin:harar",
+      "builtin:dire dawa"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:harar",
+        "to": "builtin:awash"
+      }
+    ]
+  },
+  {
+    "service": "3pl",
+    "name": "Tana Third-Party Logistics",
+    "handle": "tana-3pl",
+    "owner": "Rahel Getachew",
+    "city": "builtin:gondar",
+    "coverage": "Gondar, Debre Tabor and Bahir Dar",
+    "bio": "We manage stock and scheduled deliveries of farm supplies for regional dealers. We use flatbeds for equipment and covered trucks for cartons and sacks.",
+    "vehicles": [
+      "Medium Stake Body Truck",
+      "Light Stake Body Truck",
+      "Medium Box Truck"
+    ],
+    "areas": [
+      "builtin:gondar",
+      "builtin:debre tabor"
+    ],
+    "lanes": [
+      {
+        "from": "builtin:gondar",
+        "to": "builtin:bahir dar"
+      }
+    ]
+  }
+]

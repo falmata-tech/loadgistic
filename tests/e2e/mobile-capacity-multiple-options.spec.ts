@@ -3,7 +3,7 @@ import type {Page} from 'playwright-core';
 import {VEHICLE_CONFIGURATIONS} from '../../src/lib/vehicle-configurations';
 import {calendarDay,todayDate} from '../../src/lib/date-calendar';
 import {capacityJourneyTime} from '../../src/lib/capacity-journey.js';
-import {capacityIntroduction} from '../../src/lib/platform-copy.js';
+import {publicWorkspaceIntro} from '../../src/lib/platform-copy.js';
 import {directoryResultsButton} from './directory-filter-helper';
 import sharp from 'sharp';
 import {writeFileSync} from 'node:fs';
@@ -183,7 +183,7 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
  const dispatchCanvas=dispatch.locator('.maplibregl-canvas');
  await expect(dispatchCanvas).toBeVisible({timeout:45_000});await mapPainted(page);
  const originalDispatchMap=await dispatchCanvas.boundingBox(),originalDispatchCanvas=await dispatchCanvas.elementHandle();
- await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
+ await expect(page.getByText(publicWorkspaceIntro.description,{exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  const panel=page.getByTestId('dispatch-filter-dialog');
  await expect(panel.getByRole('heading',{name:'Vehicle filters',exact:true})).toBeVisible();
@@ -196,7 +196,7 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
   return true;
  })).toBe(true);
  const panelBox=await panel.boundingBox(),dispatchMap=await dispatchCanvas.boundingBox();
- await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toHaveCount(0);
+ await expect(page.getByText(publicWorkspaceIntro.description,{exact:true})).toHaveCount(0);
  expect(await originalDispatchCanvas!.evaluate(element=>element.isConnected)).toBe(true);
  const geometry=await panel.evaluate(element=>{
   const ancestors=[];
@@ -221,10 +221,21 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
  await page.screenshot({path:info.outputPath('dispatch-filters-map-context-320.png'),scale:'css'});
  await panel.getByRole('button',{name:'Close filters',exact:true}).click();
  await expect(panel).toHaveCount(0);
- await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
+ await expect(page.getByText(publicWorkspaceIntro.description,{exact:true})).toHaveCount(0);
  expect(await originalDispatchCanvas!.evaluate(element=>element.isConnected)).toBe(true);
  await expect.poll(()=>dispatchCanvas.boundingBox()).toEqual(originalDispatchMap);
- await dispatchCanvas.click({trial:true});
+ // Live clusters can occupy the canvas centre. Verify the dismissed modal
+ // releases an actual patch of map without clicking through a vehicle pin.
+ const exposedMapPoint=await dispatchCanvas.evaluate(canvas=>{
+  const {x,y,width,height}=canvas.getBoundingClientRect();
+  for(const fy of [.5,.65,.35,.75])for(const fx of [.5,.25,.75,.1,.9]){
+   const left=Math.round(width*fx),top=Math.round(height*fy);
+   if(document.elementFromPoint(x+left,y+top)===canvas)return {x:left,y:top};
+  }
+  return null;
+ });
+ expect(exposedMapPoint).not.toBeNull();
+ await dispatchCanvas.click({trial:true,position:exposedMapPoint!});
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await expect(panel.getByRole('heading',{name:'Vehicle filters',exact:true})).toBeVisible();
  await panel.getByRole('button',{name:'Routes and preferred areas',exact:true}).click();
@@ -271,5 +282,5 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
  await panel.getByRole('button',{name:'Show vehicles',exact:true}).click();
  expect((await applied).ok()).toBe(true);
  await expect(panel).toHaveCount(0);
- await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
+ await expect(page.getByText(publicWorkspaceIntro.description,{exact:true})).toHaveCount(0);
 });

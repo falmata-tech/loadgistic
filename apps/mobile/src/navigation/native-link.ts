@@ -4,7 +4,8 @@ import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import {initialPrivateCapacityFilters,privateCapacityLinkFields} from '../api/discovery.ts';
 import {customerAppLinkHref,customerAppLinkTask,customerLinkUuid} from './customer-app-link.ts';
 import {logisticsHandle} from '../api/logistics-directory.ts';
-import {logisticsDirectoryPath} from '../../../../src/lib/logistics-directory-links.ts';
+import {criteriaKeys,logisticsDirectoryFilters,logisticsDirectoryPath} from '../../../../src/lib/logistics-directory-links.ts';
+import {isMarketingAttribution} from '../../../../src/lib/marketing-attribution.js';
 import {marketingLocalePage} from '../../../../src/lib/i18n/marketing-routing.js';
 // This runs before Router's query parser. Do not log incoming URLs: they may
 // contain credentials even when rejected. No network or session mutation here.
@@ -12,7 +13,7 @@ const unavailable = '/link-unavailable';
 const simpleRoutes = new Set(['/', '/account', '/account-details', '/account-settings', '/account-security',
   '/driver-photo', '/fleet', '/manage-capacity', '/shipments', '/network',
   '/regular-service', '/support', '/billing', '/documents', '/profile',
-  '/featured', '/visitor-tracking', '/about', '/privacy', '/delete-account', '/review-access', '/workspaces', '/practice', '/link-unavailable']);
+  '/visitor-tracking', '/about', '/privacy', '/delete-account', '/review-access', '/workspaces', '/practice', '/link-unavailable']);
 const recordRoutes = new Set(['/shipment-detail', '/shipment-manage', '/visitor-shipment', '/support-chat']);
 const uuid=customerLinkUuid;
 const workspaceAliases=new Map([
@@ -32,7 +33,13 @@ function customerWebsiteLink(route:string,params:URLSearchParams){
  }
  if(route==='/app/support'){
   if(!params.size)return customerAppLinkHref('/account','/support');
-  if(params.size===1&&params.has('conversation'))return customerAppLinkHref('/account','/support-chat?'+new URLSearchParams({id:params.get('conversation')!}));
+  if(params.has('conversation')){
+   if(params.getAll('conversation').length!==1||[...params.keys()].some(key=>key!=='conversation'&&key!=='page'))return unavailable;
+   const chat=new URLSearchParams({id:params.get('conversation')!});
+   for(const page of params.getAll('page'))chat.append('page',page);
+   return customerAppLinkHref('/account','/support-chat?'+chat);
+  }
+  if(!params.has('category'))return customerAppLinkHref('/account','/support?'+params);
   if(params.size===2&&params.get('new')==='1'&&params.get('category')==='GPS_SETUP')return customerAppLinkHref('/account','/support?category=GPS_SETUP');
   if(params.getAll('new').length===1&&params.get('new')==='1'&&params.get('category')==='LOAD_TRACKING'){
    params.delete('new');return customerAppLinkHref('/account','/support?'+params);
@@ -49,6 +56,9 @@ function customerWebsiteLink(route:string,params:URLSearchParams){
  const record=recordAliases.get(parent);
  if(!record)return '';
  if(!uuid.test(id)||params.has('id'))return unavailable;
+ // This return hint belongs to an existing Home navigation stack.
+ // A shared URL may open cold, with another driver or with the fleet owner.
+ if(record==='/shipment-detail'&&params.getAll('from').length===1&&params.get('from')==='driver-home')params.delete('from');
  params.set('id',id);
  return customerAppLinkHref('/account',record+'?'+params);
 }
@@ -78,8 +88,19 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     else if (url.protocol === 'https:' && ['loadgistic.com', 'www.loadgistic.com'].includes(url.hostname) && !url.port) route = url.pathname;
     else return unavailable;
     route = route.replace(/\/$/, '') || '/';
+    // Retired bookmarks return to the main workspace without accepting data.
+    if(/^\/(?:browse\/(?:am|om|so)\/)?featured$/.test(route))return url.search||url.hash?unavailable:'/';
     const marketing=marketingLocalePage(route);
-    if(marketing?.path==='/for-transporters'||marketing?.path===logisticsDirectoryPath)route=marketing.path;
+    // Use the matching in-app surface without changing the person's saved
+    // language. The install page remains a website-only destination.
+    if(marketing&&['/','/about','/for-transporters',logisticsDirectoryPath].includes(marketing.path))route=marketing.path;
+    // Strip campaign fields on public HTTPS links only. Authentication,
+    // invitations, private records and customer links retain strict parsing.
+    if((relative||url.protocol==='https:')&&['/','/about','/privacy','/for-transporters',logisticsDirectoryPath].includes(route)){
+      for(const key of [...url.searchParams.keys()]){
+        if(isMarketingAttribution(key))url.searchParams.delete(key);
+      }
+    }
     if(route===partnerInvitePath){
      const token=partnerInviteFromFragment(url.hash);
      if(url.search)return unavailable;
@@ -90,7 +111,8 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     // entered in the screen; a link never grants access by itself.
     const trackingLink=route.match(/^\/track\/([A-Za-z0-9_-]{43})$/);
     if(trackingLink)return url.search||url.hash?unavailable:`/visitor-tracking?linkToken=${trackingLink[1]}`;
-    if (route === '/track') route = '/visitor-tracking';
+    // A bare legacy page can only explain how to get a new link. No lookup by ID.
+    if(route==='/track')return url.search||url.hash?unavailable:'/visitor-tracking';
     const sharedAlias=route==='/shared-capacity'||route==='/app/business/capacity';
     const profileAlias=route.match(/^\/(?:@|%40|(?:app\/)?providers\/|companies\/)([a-z0-9][a-z0-9_-]{1,63})$/i);
     if(url.hash&&(!(route==='/transporter'||profileAlias)||!url.searchParams.has('vehicle')&&!url.searchParams.has('truck')))return unavailable;
@@ -104,19 +126,34 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     }
     const params = new URLSearchParams();
     const logisticsProfile=/^\/for-transporters\/logistics-providers\/([^/]+)$/.exec(route);
+    const previewRoles=url.searchParams.getAll('role');
+    if(logisticsProfile||route==='/logistics-provider'||route==='/for-transporters'||route===logisticsDirectoryPath){
+      if(previewRoles.length&&(previewRoles.length>1||!['fleet','owner','driver'].includes(previewRoles[0])))return unavailable;
+    }
     if(logisticsProfile||route==='/logistics-provider'){
       const handle=logisticsProfile?.[1]||url.searchParams.get('handle');
       if(!logisticsHandle(handle))return unavailable;
       if(!logisticsProfile&&url.searchParams.getAll('handle').length!==1)return unavailable;
       route='/logistics-provider';params.set('handle',handle);
-      const filters=entries.filter(([key])=>logisticsProfile||key!=='handle');
-      if(!copyLogisticsFilters(filters,params))return unavailable;
+      if(previewRoles.length)params.set('role',previewRoles[0]);
+      const filters=entries.filter(([key])=>key!=='role'&&(logisticsProfile||key!=='handle'));
+      // A shared known-account link opens the same profile. Web lookup
+      // history is irrelevant in a new app session and must not be replayed.
+      const known=logisticsProfile&&filters.some(([key])=>key==='knownPage');
+      if(known){
+        if(filters.some(([key])=>!['knownPage','knownQuery'].includes(key))||
+          new Set(filters.map(([key])=>key)).size!==filters.length||
+          !/^[1-9]\d{0,3}$/.test(url.searchParams.get('knownPage')||'')||
+          (url.searchParams.get('knownQuery')||'').length>120)return unavailable;
+      }else if(!copyLogisticsFilters(filters,params))return unavailable;
     }else if(route==='/for-transporters'||route===logisticsDirectoryPath){
       const views=url.searchParams.getAll('view');
-      if(views.length&&(route===logisticsDirectoryPath||views.length>1||!['workspace','partners'].includes(views[0])))return unavailable;
-      const filters=entries.filter(([key])=>key!=='view');
-      const view=route===logisticsDirectoryPath?'partners':views[0]||(filters.length?'partners':'');
+      if(views.length&&(route===logisticsDirectoryPath||views.length>1||!['workspace','partners','directory'].includes(views[0])))return unavailable;
+      const filters=entries.filter(([key])=>key!=='view'&&key!=='role');
+      const legacyDirectory=views[0]==='partners'&&!previewRoles.length&&filters.length>0;
+      const view=route===logisticsDirectoryPath||legacyDirectory?'directory':views[0]||(filters.length?'directory':'');
       route='/for-transporters';if(view)params.set('view',view);
+      if(previewRoles.length)params.set('role',previewRoles[0]);
       if(!copyLogisticsFilters(filters,params))return unavailable;
     }else if(route==='/visitor-tracking'&&entries.length){
       if(entries.length!==1||entries[0][0]!=='linkToken'||!/^[A-Za-z0-9_-]{43}$/.test(entries[0][1]))return unavailable;
@@ -189,7 +226,8 @@ export function normalizeNativeLink(path: unknown, development = false): string 
         if(key==='truck'&&uuid.test(value))params.set(key,value);
         else if(key==='vehicle'&&profileVehicleNumber(value))params.set(key,profileVehicleNumber(value));
         else if(key==='example'&&value==='1')continue;
-        else if(key==='origin'&&['directory','capacity','tracking'].includes(value))params.set(key,value);
+        else if(key==='from'&&!url.searchParams.has('origin')&&['dispatch','partners'].includes(value))params.set('origin',value==='dispatch'?'capacity':'partners');
+        else if(key==='origin'&&['directory','capacity','tracking','partners'].includes(value))params.set(key,value);
         else return unavailable;
       }
       if(url.searchParams.get('example')==='1'){params.delete('truck');params.delete('vehicle');}
@@ -220,6 +258,7 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       }
       for(const [key,value]of entries){
         if(key==='q'&&value.length<=120)params.set('q',value);
+        else if(key==='view'&&value==='partners'&&entries.length===1)params.set('view',value);
         else if(key==='view'&&['private','directory','example'].includes(value))params.set('view',value);
         else if(key==='workspace'&&url.searchParams.get('view')==='private'&&uuid.test(value))params.set(key,value.toLowerCase());
         else if(key==='partners'&&url.searchParams.get('view')==='private'&&['connections','find'].includes(value))params.set(key,value);
@@ -239,8 +278,8 @@ export function normalizeNativeLink(path: unknown, development = false): string 
 
 function copyLogisticsFilters(entries:[string,string][],target:URLSearchParams){
  for(const [key,value] of entries){
-  if(target.has(key)||!(key==='q'&&value.length<=100||key==='after'&&logisticsHandle(value)||key==='examples'&&(value==='0'||value==='1')))return false;
+  if(target.has(key)||!(key==='q'&&value.length<=100||key==='after'&&logisticsHandle(value)||key==='examples'&&(value==='0'||value==='1')||criteriaKeys.some(field=>field===key)))return false;
   target.set(key,value);
  }
- return true;
+ return !logisticsDirectoryFilters(Object.fromEntries(entries)).invalid;
 }

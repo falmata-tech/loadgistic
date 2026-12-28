@@ -1,3 +1,4 @@
+import * as customerLinks from '../src/lib/tracking-sessions/customer-links.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -13,9 +14,11 @@ function fixture(status='IN_TRANSIT'){
 }
 function page(shipment,user={id:actor,role:'DRIVER'},selfAssigned=true){
  const ports={
+  '@/lib/tracking-sessions/customer-links':customerLinks,
+  '@/components/customer-tracking-access':{CustomerTrackingAccess:'CustomerTrackingAccess'},
   '@/components/display-date':{DisplayDate:'Date'},'@/lib/ui':{displayStatus:value=>value},'@/lib/tracking-progress.js':{trackingNextStatuses,trackingIssueRecovery},'@/components/localization':{Text:'Text',Localized:'Localized'},'next/link':{default:'Link'},
   '@/lib/lifecycle.js':{getTrackingRecovery:async()=>({id,actions:['CORRECT'],revision:'exact-revision'})},'@/components/lifecycle-controls':{TrackingRecoveryControls:'Recovery'},'@/components/tracking-proof-link':{TrackingProofLink:'Proof'},'@/components/demo-tracking-label':{DemoTrackingLabel:'Demo'},'@/lib/demo-tracking-identity.js':{isDemoTrackingShipment:()=>false},'next/navigation':{redirect:path=>{throw Error('REDIRECT:'+path);},notFound:()=>{throw Error('NOT_FOUND');}},'lucide-react':new Proxy({},{get:(_o,key)=>key}),
-  '@/lib/auth':{requireUser:async()=>user},'@/lib/provider-tracking.js':{getProviderShipment:async()=>shipment},'@/lib/provider-shipment-history.js':{providerShipmentHistoryParams:()=> 'page=2'},'@/components/page-header':{PageHeader:'Header'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'Status'},'@/components/provider-tracking-controls':{ProviderTrackingControls:'Progress'},'@/components/tracking-location-map':{TrackingLocationMap:'Map'},'@/components/tracking-map-data':{trackingMapData:()=>({route:[{label:'Adama'},{label:'Addis'},{label:'Hawassa'}]})},'@/lib/provider-workspace.js':{providerWorkspaceCapabilities:()=>({drivesTruck:selfAssigned,currentDrivenVehicleId:selfAssigned?'vehicle':null})},'@/components/workspace-task-dialog':{WorkspaceTaskDialog:'Editor'},'@/components/tracking-partner-form':{TrackingPartnerForm:'Partner'},'@/components/tracking-session-manager':{TrackingShipmentLinks:'Agreement'},'@/components/provider-shipment-refresh':{ProviderShipmentRefresh:'Refresh'},'@/components/tracking-activity':{TrackingActivity:'Activity'},'@/lib/support/tracking-context':{supportForTrackingHref:()=>'/app/support?shipment='+id},'@/components/record-task-dialog':{RecordTaskDialog:'Task'},'@/components/provider-shipment-detail.module.css':{default:new Proxy({},{get:(_o,key)=>key})},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'}
+  '@/lib/auth':{requireUser:async()=>user},'@/lib/provider-tracking.js':{getProviderShipment:async()=>shipment},'@/lib/provider-shipment-history.js':{providerShipmentHistoryParams:()=> 'page=2'},'@/components/page-header':{PageHeader:'Header'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'Status'},'@/components/provider-tracking-controls':{ProviderTrackingControls:'Progress'},'@/components/tracking-location-map':{TrackingLocationMap:'Map'},'@/components/tracking-map-data':{trackingMapData:()=>({route:[{label:'Adama'},{label:'Addis'},{label:'Hawassa'}]})},'@/lib/provider-workspace.js':{providerWorkspaceCapabilities:()=>({ownsProviderAccount:user.owner===true,drivesTruck:selfAssigned,currentDrivenVehicleId:selfAssigned?'vehicle':null})},'@/components/workspace-task-dialog':{WorkspaceTaskDialog:'Editor'},'@/components/tracking-partner-form':{TrackingPartnerForm:'Partner'},'@/components/tracking-session-manager':{TrackingShipmentLinks:'Agreement'},'@/components/provider-shipment-refresh':{ProviderShipmentRefresh:'Refresh'},'@/components/tracking-activity':{TrackingActivity:'Activity'},'@/lib/support/tracking-context':{supportForTrackingHref:()=>'/app/support?shipment='+id},'@/components/record-task-dialog':{RecordTaskDialog:'Task'},'@/components/provider-shipment-detail.module.css':{default:new Proxy({},{get:(_o,key)=>key})},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'}
  };
  const code=ts.transpileModule(readFileSync('src/app/app/provider-shipments/[id]/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,exports={};new Function('require','exports',code)(key=>{assert.ok(key in ports,key);return ports[key];},exports);return query=>exports.default({params:Promise.resolve({id}),searchParams:Promise.resolve(query||{})});
 }
@@ -36,4 +39,15 @@ test('completed record removes progress/waiting controls and retains email, revi
 });
 test('unclaimed partner setup and denied/provider scopes retain their original boundaries',async()=>{
  const shipment=fixture();shipment.can_add_partner=true;const tree=await page(shipment)({});assert.equal(find(tree,'Partner').props.shipmentId,id);await assert.rejects(page(null)({}),/NOT_FOUND/);await assert.rejects(page(shipment,{id:actor,role:'CUSTOMER'})({}),/REDIRECT:\/app\/home/);
+});
+
+test('only unclaimed fleet loads offer a direct customer workflow while every authorized driver retains partner handoff',async()=>{
+ for(const [model,owner] of [['FLEET_TRANSPORTER',true],['SELF_MANAGED_DRIVER',true],['OWNER_OPERATOR',true],['COMPANY_DRIVER',false]]){
+  const current=await page({...fixture(),can_add_partner:true},{id:actor,owner,role:model==='FLEET_TRANSPORTER'?'TRANSPORTER':'DRIVER',provider_operating_model:model})({});
+  assert.equal(Boolean(find(current,'Agreement',n=>n.props.directCustomer)),model==='FLEET_TRANSPORTER');
+  assert.equal(Boolean(find(current,'Task',n=>n.props.title==='Customer links')),owner&&model!=='FLEET_TRANSPORTER');
+  assert.equal(find(current,'Partner').props.shipmentId,id);
+ }
+ const managed=await page({...fixture(),can_add_partner:false},{id:actor,role:'TRANSPORTER',owner:true,provider_operating_model:'FLEET_TRANSPORTER'})({});
+ assert.equal(find(managed,'Agreement',n=>n.props.directCustomer),undefined);
 });

@@ -5,9 +5,7 @@ import {capacityJourneyWindow} from '@/lib/capacity-journey.js';
 import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE} from '@/lib/trip-plan';
 const leg=z.object({route_id:z.string().uuid().optional(),reserved:z.number().int().min(0).max(100).nullable().optional(),confirm_estimate:z.boolean().optional(),points:z.array(z.object({placeRef:z.string().min(1).max(180)}).strict()).min(2).max(5),starts:z.string().max(40),ends:z.string().max(40),inquiries:z.boolean()}).strict();
 const start=z.object({action:z.literal('START'),assignment:z.string().uuid(),revision:z.number().int().nonnegative(),current_id:z.string().uuid().nullable(),route_id:z.string().uuid(),available_percent:z.number().int().min(0).max(100),accepted_loads:z.enum(['FTL','PTL','BOTH']).optional()}).strict().refine(v=>v.available_percent!==100||v.accepted_loads!==undefined);
-// Keep the bounded legacy input shape long enough to return the specific
-// recovery message when an older client tries to save multiple future legs.
-const edit=z.object({assignment:z.string().uuid(),revision:z.number().int().nonnegative(),legs:z.array(leg).max(12)}).strict();
+const edit=z.object({assignment:z.string().uuid(),revision:z.number().int().nonnegative(),legs:z.array(leg).max(MAX_UPCOMING_ROUTES)}).strict();
 async function handle(request:Request,write:boolean){
  try{
   const actor=await businessActor(request);await businessLimit(actor,write?'trip-plan-write':'trip-plan-read',write?30:120);
@@ -15,9 +13,12 @@ async function handle(request:Request,write:boolean){
   if(!vehicle.success)return businessJson({error:{message:'Choose a vehicle.'}},400);
   let command=null,rpc='vehicle_trip_workspace';
   if(write){
-   const parsed=z.union([edit,start]).safeParse(await businessBody(request));if(!parsed.success)return businessJson({error:{message:'Check the route cities and times.'}},400);
+   const body=await businessBody(request);
+   if(body&&typeof body==='object'&&'legs' in body&&Array.isArray(body.legs)&&body.legs.length>MAX_UPCOMING_ROUTES){
+    return businessJson({error:{message:ROUTE_LIMIT_MESSAGE}},409);
+   }
+   const parsed=z.union([edit,start]).safeParse(body);if(!parsed.success)return businessJson({error:{message:'Check the route cities and times.'}},400);
    if('action' in parsed.data){command=parsed.data;rpc='start_vehicle_planned_route';}
-   else if(parsed.data.legs.length>MAX_UPCOMING_ROUTES)return businessJson({error:{message:ROUTE_LIMIT_MESSAGE}},409);
    else try{command={...parsed.data,legs:parsed.data.legs.map(l=>{const window=capacityJourneyWindow(l.starts,l.ends);return {...l,starts:window.start,ends:window.end};})};}
    catch{return businessJson({error:{message:'Check the route cities and times.'}},400);}
   }

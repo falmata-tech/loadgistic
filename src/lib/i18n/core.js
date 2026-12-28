@@ -21,6 +21,9 @@ const feedbackPatterns=Object.freeze([
 ]);
 export const FEEDBACK_TEMPLATE_MESSAGES=Object.freeze(feedbackPatterns.map(pattern=>pattern.message));
 export function translateFeedback(messages,locale,message,fallback){
+  // Network and browser exceptions are implementation details in every locale.
+  if(/^(?:REQUEST_TIMEOUT|CONNECTION_FAILED|INVALID_RESPONSE|signal timed out|The operation timed out\.?|Failed to fetch|Load failed|Network request failed)$/i.test(message.trim()))
+    return translateMessage(messages,fallback);
   const known=locale==='en'||(Object.hasOwn(messages,message.trim())&&typeof messages[message.trim()]==='string'&&messages[message.trim()].trim());
   if(!known)for(const pattern of feedbackPatterns){
     const match=pattern.expression.exec(message.trim());

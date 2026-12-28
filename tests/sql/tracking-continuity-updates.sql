@@ -1,5 +1,7 @@
 -- FEAT-TRK-001. A real accepted agreement and clock sweep create only private in-app Updates.
 begin;
+-- The pre-team shipment is later attached to a legacy enterprise.
+-- Seed that pre-394 grant via the private, postgres-only historical implementation.
 set local search_path = public, extensions, pg_temp;
 set local statement_timeout = '45s';
 
@@ -56,7 +58,7 @@ begin
   perform assign_telematics_device(manager, jsonb_build_object('deviceId', result ->> 'id', 'vehicleId', vehicle, 'expectedRevision', result ->> 'revision'));
   perform select_telematics_location_source(manager, jsonb_build_object('vehicleId', vehicle, 'source','GPS','precisionKm',10,'expectedRevision','1970-01-01T00:00:00Z'));
   select array_agg(id order by id) into place_ids from (select id from place_catalog where latitude is not null order by id limit 2) places;
-  perform create_provider_tracking_with_recipients(manager, jsonb_build_object('id',shipment, 'vehicle_id',vehicle,
+  perform loadgistic_tracking.create_provider_tracking_with_recipients(manager, jsonb_build_object('id',shipment, 'vehicle_id',vehicle,
     'origin_place_ref',place_ids[1], 'destination_place_ref',place_ids[2], 'cargo_summary','Local Updates fixture',
     'tracking_mode','LOCATION_AND_STATUS','expected_delivery_date',current_date + 2,
     'code','LGX-' || upper(substr(replace(shipment::text,'-',''),1,8)), 'customer_email',owner_id || '@example.invalid',

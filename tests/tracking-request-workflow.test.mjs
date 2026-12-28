@@ -75,3 +75,79 @@ test('a deliberate vehicle search replaces the Dispatch suggestion and restores 
  assert.deepEqual(h.calls.at(-1),{action:'SEARCH',sessionId,query:''});
  assert.deepEqual(workflow.target.items,[]);assert.equal(workflow.searched,false);
 });
+
+test('an older search response never exposes disconnected vehicles or permits a different driver',async()=>{
+ const disconnected={...other,connected:false};
+ const h=harness(()=>({...available,items:[vehicle,disconnected]}));
+ h.render();await Promise.resolve();
+ const linked=h.render();
+ assert.equal(linked.suggestedVehicle,true);
+ linked.setQuery('Fleet');
+ await linked.select(vehicle);
+ assert.equal(h.calls.length,1,'editing invalidates even an earlier click handler');
+ await h.render().search();
+ const manual=h.render();
+ assert.equal(manual.suggestedVehicle,false);
+ assert.deepEqual(manual.target.items,[vehicle]);
+ await manual.select(disconnected);await manual.select(other);
+ await manual.select({...vehicle,driverId:other.driverId});
+ assert.equal(h.calls.length,2,'an unmatched vehicle or stale driver cannot submit');
+});
+
+test('the exact dispatch target cannot silently fall back to another match',async()=>{
+ const h=harness(()=>({...available,items:[other,{...vehicle,connected:false}]}));
+ h.render();await Promise.resolve();
+ for(const command of ['search','refresh']){
+  await h.render()[command]();
+  const w=h.render();
+  assert.equal(w.searched,true);assert.deepEqual(w.target.items,[]);
+  assert.equal(w.suggestedVehicle,true);
+ }
+ h.render().setQuery('New search');
+ await h.render().refresh();
+ assert.equal(h.calls.at(-1).query,'','a status refresh must not reintroduce the old selection');
+ assert.equal(h.render().query,'New search');
+ assert.deepEqual(h.render().target.items,[]);
+});
+
+test('a revoked share between search and selection clears stale results and can be searched again',async()=>{
+ let revoked=false;
+ const h=harness(command=>{
+  if(command.action==='SELECT'){
+   revoked=true;
+   throw Object.assign(Error(),{code:'TRACKING_SESSION_CHANGED'});
+  }
+  return revoked?{...available,items:[]}:available;
+ });
+ h.render();await Promise.resolve();
+ const selected=h.render();await selected.select(vehicle);
+ let w=h.render();assert.equal(w.error,'This selection is no longer available in this workspace.');
+ assert.equal(w.target,null);
+ await selected.select(vehicle);
+ assert.equal(h.calls.filter(c=>c.action==='SELECT').length,1);
+ w.setQuery('Other transporter');
+ await h.render().search();w=h.render();
+ assert.equal(w.error,'');assert.equal(w.searched,true);assert.deepEqual(w.target.items,[]);
+});
+
+test('expired requests never offer a vehicle even when older responses include matches',async()=>{
+ const h=harness(()=>({...available,status:'EXPIRED'}));
+ h.render();await Promise.resolve();
+ const w=h.render();
+ assert.equal(w.target.status,'EXPIRED');assert.equal(w.searched,false);
+ assert.deepEqual(w.target.items,[]);await w.select(vehicle);assert.equal(h.calls.length,1);
+});
+
+test('owner-driver labels collapse only the same repeated name and keep the correct target',async()=>{
+ const label=vehicleNumber+' · Hana · Hana';
+ const h=harness(command=>command.action==='SELECT'?{...requested,selected:label}:
+  {...available,items:[{...vehicle,label},{...other,label:'LG-VEH-002 · Hana · Hana Transport'}]});
+ h.render();await Promise.resolve();
+ h.render().setQuery('Hana');
+ await h.render().search();
+ const w=h.render();
+ assert.deepEqual(w.target.items.map(row=>row.label),[vehicleNumber+' · Hana','LG-VEH-002 · Hana · Hana Transport']);
+ await w.select(w.target.items[0]);
+ assert.equal(h.calls.at(-1).vehicleId,vehicle.vehicleId);
+ assert.equal(h.render().target.selected,vehicleNumber+' · Hana');
+});

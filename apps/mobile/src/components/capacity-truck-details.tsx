@@ -1,3 +1,4 @@
+import {ExampleBadge} from './example-badge';
 import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {useState,type ReactNode} from 'react';
 import {Image,Pressable,StyleSheet,Text,View} from 'react-native';
@@ -41,41 +42,75 @@ export function CapacityDocumentGroups({truck}:{truck:CapacitySignal}){
  </View>;
 }
 
-export function CapacityTruckContact({truck,profile=false,hideProfile=false,inline=false,trackingHref,additionalActions,onOpenProfile}:{truck:CapacitySignal;profile?:boolean;hideProfile?:boolean;inline?:boolean;trackingHref?:string;additionalActions?:ReactNode;onOpenProfile:()=>void}){
+type ContactProps={
+ truck:CapacitySignal;
+ profile?:boolean;
+ hideProfile?:boolean;
+ inline?:boolean;
+ trackingHref?:string;
+ previewDispatch?:boolean;
+ compact?:boolean;
+ additionalActions?:ReactNode;
+ onOpenProfile:()=>void;
+};
+
+export function CapacityTruckProfile({truck,profile,onOpenProfile,inline}:ContactProps){
+ const {t}=useLanguage();
+ if(!truck.handle)return null;
+ return <Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id})}:{})}}} asChild>
+  <Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.profile,inline&&styles.inlineProfile])}><Text style={styles.actionText}>{t(profile?'Vehicle capacity profile':'Transporter profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
+ </Link>;
+}
+
+export function CapacityTruckContact({truck,profile=false,hideProfile=false,inline=false,trackingHref,previewDispatch=false,compact=false,additionalActions,onOpenProfile}:ContactProps){
  const {t}=useLanguage(),[error,setError]=useState('');
+ const preview=previewDispatch&&truck.accountIsDemo===true;
  const driver=truck.accountIsDemo?null:externalDestination(`tel:${truck.driverPhone}`);
  const destination=driver||(truck.accountIsDemo?null:externalDestination(`tel:${truck.providerPhone}`));
- const callLabel=t(driver?'Call driver':'Call transporter');
+ const callLabel=t(driver||(preview&&truck.driver)?'Call driver':'Call transporter');
  const showProfile=!hideProfile&&Boolean(truck.handle);
- if(!trackingHref&&!destination&&!showProfile&&!additionalActions)return null;
- const call=destination?<Pressable accessibilityRole="button" accessibilityLabel={callLabel} onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={trackingHref?[styles.profile,inline&&styles.inlineCall]:[styles.call,inline&&styles.inlineCall]}>
-  <AppIcon name="phone" size={18} color={trackingHref?palette.blue:palette.surface}/><Text style={trackingHref?styles.actionText:styles.callText}>{callLabel}</Text>
+ const track=preview?'/account?from=capacity':trackingHref;
+ if(!track&&!destination&&!showProfile&&!additionalActions)return null;
+ const callStyle=StyleSheet.flatten([track||compact?styles.profile:styles.call,inline&&!compact&&styles.inlineCall,compact&&styles.compactCall]);
+ const callContent=<>
+  <AppIcon name="call" size={18} color={track||compact?palette.blue:palette.surface}/>
+  {!compact&&<Text style={track?styles.actionText:styles.callText}>{callLabel}</Text>}
+ </>;
+ const call=preview?<Link href="/account?from=capacity" asChild>
+  <Pressable accessibilityRole="link" accessibilityLabel={callLabel} onPress={onOpenProfile} style={callStyle}>{callContent}</Pressable>
+ </Link>:destination?<Pressable accessibilityRole="button" accessibilityLabel={callLabel} onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={callStyle}>
+  {callContent}
+ </Pressable>:track?<Pressable disabled accessibilityRole="button" accessibilityState={{disabled:true}} accessibilityLabel={callLabel} accessibilityHint={t('Phone not published')} style={[callStyle,{opacity:.55}]}>
+  {callContent}
  </Pressable>:null;
- return <View style={[!inline&&styles.contact,!!trackingHref&&styles.trackingContact]}>
-  {!!trackingHref&&<View style={styles.dispatchActions}>
-   {call??<Pressable disabled accessibilityRole="button" accessibilityState={{disabled:true}} accessibilityLabel={callLabel} accessibilityHint={t('Phone not published')} style={[styles.profile,styles.inlineCall,{opacity:.55}]}>
-    <AppIcon name="phone" size={18} color={palette.muted}/><Text style={styles.actionText}>{callLabel}</Text>
-   </Pressable>}
-   <Link href={trackingHref} asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.call,styles.inlineCall])}><AppIcon name="tracking" size={18} color={palette.surface}/><Text style={styles.callText}>{t('Start Tracking')}</Text></Pressable></Link>
+ return <View style={[!inline&&styles.contact,!!track&&styles.trackingContact]}>
+  {(!!track||compact)&&<View style={styles.dispatchActions}>
+   {call}
+   {!!track&&<Link href={track} asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.call,inline&&!compact&&styles.inlineCall])}>{!compact&&<AppIcon name="tracking" size={18} color={palette.surface}/>}<Text style={styles.callText}>{t('Assign shipment')}</Text></Pressable></Link>}
+   {compact&&additionalActions}
   </View>}
-  {Boolean(showProfile||additionalActions||(!trackingHref&&destination))&&<View style={[styles.contactRow,inline&&styles.inlineActions]}>
-   {!trackingHref&&call}
-   {showProfile&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id})}:{})}}} asChild>
-    <Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.profile,inline&&styles.inlineProfile])}><Text style={styles.actionText}>{t(profile?'Vehicle capacity profile':'Transporter profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
-   </Link>}
+  {!compact&&Boolean(showProfile||additionalActions||(!track&&destination))&&<View style={[styles.contactRow,inline&&styles.inlineActions]}>
+   {!track&&call}
+   {showProfile&&<CapacityTruckProfile truck={truck} profile={profile} onOpenProfile={onOpenProfile} inline={inline}/>}
    {additionalActions}
   </View>}
   <ErrorText message={error?t(error):''}/>
  </View>;
 }
 
-export function CapacityTruckDetails({truck,showAvailability=false,examplesDisclosed=false}:{truck:CapacitySignal;showAvailability?:boolean;examplesDisclosed?:boolean}){
+export function CapacityTruckDetails({truck,showAvailability=false,compact=false,connected=false}:{truck:CapacitySignal;showAvailability?:boolean;compact?:boolean;connected?:boolean}){
  const {t}=useLanguage();
  const percent=availableSpacePercent(truck.status,truck.availablePercent,truck.availablePercentReportedAt);
  const load=emptyShipmentPreferenceLabel(percent,truck.acceptedLoads);
  const vehicleFacts=[truck.platformNumber,t(truck.configuration)].filter(Boolean).join(' · ');
  const provider=truck.handle?'@'+truck.handle:truck.provider!==truck.driver?truck.provider:'';
  const people=[truck.driver,provider].filter(Boolean).join(' · ');
+ const badges=<>{connected&&<Text style={styles.connected}>{t('Connected')}</Text>}{truck.accountIsDemo&&<ExampleBadge kind="vehicle"/>}</>;
+ if(compact)return <View style={styles.identity}>
+  <View style={styles.compactTitle}><Text numberOfLines={1} style={[styles.name,{flexShrink:1}]}>{truck.truck}</Text></View>
+  <Text numberOfLines={1} style={styles.meta}>{[truck.platformNumber,truck.driver,truck.provider!==truck.driver?truck.provider:''].filter(Boolean).join(' · ')}</Text>
+  {(connected||truck.accountIsDemo)&&<View style={styles.compactTitle}>{badges}</View>}
+ </View>;
  return <View style={styles.vehicleFacts}>
   <View style={styles.hero}>
    <View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:35}}/></View>
@@ -83,7 +118,7 @@ export function CapacityTruckDetails({truck,showAvailability=false,examplesDiscl
     <Text accessibilityRole="header" style={styles.name}>{truck.truck}</Text>
     <Text style={styles.meta}>{vehicleFacts}</Text>
     {!!people&&<View style={styles.people}>{!!truck.portrait&&!!truck.driver&&<PublicCardImage path={truck.portrait} label={truck.driver} portrait compact identity="person"/>}<Text style={[styles.meta,styles.identity]}>{people}</Text></View>}
-    {truck.accountIsDemo&&!examplesDisclosed&&<Text style={styles.meta}>{t('Example vehicle')}</Text>}
+    {(connected||truck.accountIsDemo)&&<View style={styles.compactTitle}>{badges}</View>}
    </View>
   </View>
   {showAvailability&&truck.currentVisible&&<View style={styles.availability}>
@@ -96,6 +131,9 @@ export function CapacityTruckDetails({truck,showAvailability=false,examplesDiscl
 }
 
 const styles=StyleSheet.create({
+ connected:{fontWeight:'700',fontSize:12,lineHeight:16,color:palette.bluePressed},
+ compactTitle:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:4},
+ compactCall:{flex:0,width:44},
  vehicleFacts:{gap:5},
  hero:{flexDirection:'row',alignItems:'center',gap:9},
  illustration:{width:52,height:42,borderRadius:8,borderWidth:1,borderColor:palette.borderSoft,backgroundColor:palette.canvas,justifyContent:'center'},

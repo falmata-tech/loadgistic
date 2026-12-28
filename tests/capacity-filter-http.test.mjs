@@ -43,6 +43,20 @@ test('retired guest Capacity cannot be reopened by valid or invalid filters',asy
  assert.equal((await search.get('view=private&status=EMPTY&status=PARTIAL')).status,410);assert.equal(search.calls.length,0);
  assert.equal((await search.get('view=loadgistic&status=EMPTY&status=PARTIAL')).status,410);assert.equal(search.calls.length,0);
 });
+test('guest Dispatch scopes map and search to one exact transporter and rejects ambiguous handles',async()=>{
+ for(const path of ['../src/app/api/public/capacity/route.ts','../src/app/api/capacity-search/route.ts']){
+  const api=route(path);
+  for(const query of ['provider=one,two','provider=one&provider=two','provider=%20','provider=@one','provider=%25','providers=one,two','provider='+'a'.repeat(65)]){
+   assert.equal((await api.get(query)).status,400,query);
+  }
+  assert.equal(api.calls.length,0);
+  assert.equal((await api.get('provider=one-fleet&status=PARTIAL')).status,200);
+  const db=capacityDatabaseFilters(api.calls[0][0]);
+  assert.equal(db.provider,'one-fleet');
+  assert.equal(db.status,'PARTIAL');
+  assert.equal((await api.get('provider=')).status,200,'clearing the current filter should display every demo partner');
+ }
+});
 test('public map repository failure is a non-cacheable503 without internal cause or fake empty results',async()=>{
  const api=route('../src/app/api/public/capacity/route.ts',true,new Error('PRIVATE_REPOSITORY_SENTINEL',{cause:{code:'57014',details:'PRIVATE_CAUSE_SENTINEL'}}));
  const failed=await api.get('status=PARTIAL&vehicleCategory=Cargo+van');

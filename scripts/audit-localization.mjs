@@ -69,7 +69,7 @@ for(const {message,file,line}of fixedApiFeedback()){
 }
 for(const message of FEEDBACK_TEMPLATE_MESSAGES)if(!messages.has(message))messages.set(message,['src/lib/i18n/core.js:feedbackPatterns']);
 // Product names, units, literal examples and numeric notation intentionally stay unchanged.
-const unchanged=new Set(['Loadgistic','Isuzu','NPR','WhatsApp','km','km.','MB.','AM','EAT.','+251…','07:30–09:00 EAT','35000','10 km','25 km','50 km','100 km','200 km','name@example.com','https://example.com','https://www.tiktok.com/@loadgistic/live','LG-RV-XXXX-XXXX-XXXX-XXXX','LG-XXXX-XXXX-XXXX-XXXX']);
+const unchanged=new Set(['Loadgistic','Isuzu','NPR','WhatsApp','km','km.','MB.','AM','EAT.','+251…','07:30–09:00 EAT','35000','10 km','25 km','50 km','100 km','200 km','name@example.com','https://example.com','LG-RV-XXXX-XXXX-XXXX-XXXX','LG-XXXX-XXXX-XXXX-XXXX']);
 const unchangedRaw=new Set(['IMEI','GT06','Teltonika','JT808','km','km ·','EAT']);
 const pendingRaw=unmarked.filter(entry=>!unchangedRaw.has(entry.text));
 const missing=[...messages].filter(([key])=>!unchanged.has(key)).map(([key,locations])=>({message:key,locales:languages.filter(language=>!catalogs[language][key]),locations})).filter(entry=>entry.locales.length);

@@ -1,1 +1,3 @@
-export {RouteLoading as default} from '@/components/route-loading';
+import {AccountEntryLoading} from '@/components/route-loading';
+
+export default function Loading(){return <AccountEntryLoading kind="form"/>;}

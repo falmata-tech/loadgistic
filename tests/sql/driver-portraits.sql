@@ -32,6 +32,16 @@ begin
   perform pg_temp.expect_portrait_denied(format('select activate_driver_portrait(%L,%L,true)',other_driver,first_id),'NOT_FOUND');
   perform activate_driver_portrait(actor,first_id,true);
   if public_driver_portrait_file(first_id)->>'file_path'<>reference then raise exception 'ACTIVE_UNREADABLE';end if;
+  if directory_driver_portrait_file(first_id,null) is not null
+    or directory_driver_portrait_file(first_id,gen_random_uuid()) is not null
+    or directory_driver_portrait_file(first_id,other_driver)->>'file_path' is distinct from reference
+  then raise exception 'REAL_PORTRAIT_SCOPE';end if;
+  update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=actor;
+  perform set_own_example_visibility(other_driver,true);
+  if directory_driver_portrait_file(first_id,null)->>'file_path' is distinct from reference
+    or directory_driver_portrait_file(first_id,other_driver) is not null
+    or directory_driver_portrait_file(first_id,actor)->>'file_path' is distinct from reference
+  then raise exception 'DEMO_PORTRAIT_SCOPE';end if;
   if discard_pending_driver_portrait(actor,first_id) then raise exception 'AMBIGUOUS_RESPONSE_DELETED_ACTIVE';end if;
   perform activate_driver_portrait(actor,first_id,true); -- retry does not duplicate audit/state
   if (select count(*) from audit_logs where actor_user_id=actor and action='DRIVER_PORTRAIT_UPDATED')<>1 then raise exception 'NON_IDEMPOTENT_RETRY';end if;
@@ -41,7 +51,7 @@ begin
 
   second_id:=reserve_driver_portrait(actor,'supabase://provider-profile/driver-portrait/2026-09-14/'||gen_random_uuid()||'.jpg',1000);
   perform activate_driver_portrait(actor,second_id,true);
-  if public_driver_portrait_file(first_id) is not null or public_driver_portrait_file(second_id) is null then raise exception 'REPLACE_FAILED';end if;
+  if directory_driver_portrait_file(first_id,null) is not null or public_driver_portrait_file(first_id) is not null or public_driver_portrait_file(second_id) is null then raise exception 'REPLACE_FAILED';end if;
   update profiles set active=false where id=actor;
   if public_driver_portrait_file(second_id) is not null then raise exception 'INACTIVE_PUBLIC';end if;
   perform pg_temp.expect_portrait_denied(format('select remove_driver_portrait(%L)',actor),'FORBIDDEN');

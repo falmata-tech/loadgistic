@@ -78,7 +78,7 @@ test('a shared-city chooser can reveal independently tappable markers without mo
  assert.equal(roomy.slots.length,3);
  assert.equal(roomy.slots[0].members[0],fleet);
  assert.deepEqual(roomy.slots.slice(1).map(slot=>slot.members),[[first],[second]]);
- assert.deepEqual(roomy.slots.map(slot=>slot.ordinal),[undefined,1,2]);
+ assert.deepEqual(roomy.slots.map(slot=>slot.separated),[undefined,true,true]);
  assert.notDeepEqual(roomy.slots[1].offset,roomy.slots[2].offset);
  assert.deepEqual(roomy.slots.slice(1).map(slot=>slot.points[0]),[points[0],points[0]]);
  assert.deepEqual(first.point,city);

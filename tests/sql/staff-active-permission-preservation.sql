@@ -15,8 +15,8 @@ begin
  update profiles set role='ADMIN',active=true,full_name='Synthetic private administrator' where id=admin_id;
  update profiles set role='SUPPORT',active=true,full_name='Synthetic private staff' where id in(staff_id,other_id);
  update profiles set role='DRIVER',active=true,full_name='Synthetic private customer' where id=customer_id;
- insert into support_agent_profiles(user_id,active,available,max_open_conversations,can_manage_customers,can_manage_operations,can_manage_trust,can_manage_billing,can_manage_support,can_manage_brokerage,can_manage_featured)
- values(staff_id,true,true,7,true,true,true,true,true,false,true),(other_id,true,false,3,true,false,false,false,false,false,true);
+ insert into support_agent_profiles(user_id,active,available,max_open_conversations,can_manage_customers,can_manage_operations,can_manage_trust,can_manage_billing,can_manage_support,can_manage_brokerage)
+ values(staff_id,true,true,7,true,true,true,true,true,false),(other_id,true,false,3,true,false,false,false,false,false);
  insert into support_conversations(id,customer_user_id,assigned_agent_user_id,category,status) values(member_chat,customer_id,staff_id,'ACCOUNT','OPEN');
  insert into guest_support_conversations(id,email,email_digest,phone,status,assigned_agent_user_id) values(guest_chat,'synthetic-guest@example.test',repeat('c',64),'+251900000142','OPEN',staff_id);
  insert into support_messages(conversation_id,sender_user_id,body) values(member_chat,customer_id,'Synthetic retained member message');

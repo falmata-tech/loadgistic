@@ -26,11 +26,15 @@ export async function issueNativeTrackingLink(page:Page,email:string,shipmentId:
  finally{await owner.close();}
 }
 export async function openNativeTrackingLink(page:Page,link:{url:string;code:string}){
- const trackingId=decodeURIComponent(new URL(link.url).pathname.split('/').pop()||'');
- expect(trackingId.length).toBeGreaterThan(0);
- await page.goto(preview+'/visitor-tracking',{waitUntil:'domcontentloaded'});
+ // Expo web has no Android intents. Use the native destination exercised in
+ // native-link.test.mjs, derived exclusively from the issued customer URL.
+ const url=new URL(link.url);
+ const token=/^\/track\/([A-Za-z0-9_-]{43})\/?$/.exec(url.pathname)?.[1];
+ if(!token||url.search||url.hash)throw Error('INVALID_NATIVE_TRACKING_FIXTURE');
+ await page.goto(preview+'/visitor-tracking?linkToken='+token,{waitUntil:'domcontentloaded'});
+ await expect(page.getByText('Follow your shipment',{exact:true})).toBeVisible();
  await expect(page.getByLabel('Your email',{exact:true})).toHaveCount(0);
- await page.getByLabel('Tracking ID',{exact:true}).fill(trackingId);
+ await expect(page.getByLabel('Tracking ID',{exact:true})).toHaveCount(0);
  await page.getByLabel('Tracking code',{exact:true}).fill(link.code);
  const opened=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/access'&&response.request().method()==='POST');
  await page.getByRole('button',{name:'Open tracking',exact:true}).click();const response=await opened;expect(response.status()).toBe(200);

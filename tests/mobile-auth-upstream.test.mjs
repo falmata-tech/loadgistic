@@ -5,6 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import ts from 'typescript';
 import {z} from 'zod';
 import {nativePushCommand} from '../src/lib/native-push-policy.js';
+import {requestEmailOtp} from '../src/lib/otp-delivery.ts';
 
 const authUser={id:'local-user',email:'tester@example.invalid'};
 const issued={user:authUser,access_token:'issued-access',refresh_token:'rotated-refresh',expires_at:2000000000};
@@ -36,6 +37,7 @@ function harness(){
   hasJoinableFleetInvitation:async()=>false,managedProviderSignupEligible:async()=>false,
  });
  const {POST}=load('src/app/api/mobile/auth/[action]/route.ts',{
+  requestEmailOtp,createSessionToken:()=> 'accepted-handoff',
   ...service,normalizeManagedAuthEmail:value=>value,isNumericEmailOtp:value=>/^\d{6}$/.test(value),verifySessionToken:()=>({sub:'mobile-login:'+authUser.email}),
   checkRateLimit:async()=>({allowed:true}),requestKey:()=> 'synthetic-local',
  });
@@ -47,6 +49,26 @@ function harness(){
  }
  return {state,calls,service,client,call};
 }
+
+test('mobile requests give a code handoff only on explicit Auth acceptance',async()=>{
+ const h=harness();
+ for(const [send,status,errorCode] of [
+  [async()=>({error:{status:429,message:'private details'}}),429,'PLEASE_WAIT'],
+  [async()=>({error:{status:403,message:'private details'}}),503,'CODE_NOT_SENT'],
+  [async()=>{throw Error('private details');},503,'CODE_NOT_SENT'],
+  [async()=>({error:null}),200,null],
+ ]){
+  h.client.auth.signInWithOtp=send;
+  const response=await h.call('request',{email:authUser.email});
+  assert.equal(response.status,status);
+  assert.equal(response.cache,'private, no-store');
+  assert.doesNotMatch(JSON.stringify(response.body),/private details|tester@example/);
+  if(errorCode){
+   assert.equal(response.body.error.code,errorCode);
+   assert.equal(response.body.handoff,undefined);
+  }else assert.equal(response.body.handoff,'accepted-handoff');
+ }
+});
 
 test('temporary Auth failures leave bearer validation and refresh explicitly retryable',async()=>{
  for(const [problem,status] of [[{status:429},429],[{status:408},503],[{status:502},503],[{name:'AuthRetryableFetchError'},503],[{name:'AuthUnknownError'},503]]){

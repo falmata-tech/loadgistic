@@ -1,20 +1,63 @@
 ---
 id: FEAT-FTR-001
-title: Daily Featured Transport Provider programme
+title: Featured programme retirement
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-ADM-001, FEAT-MKT-001, FEAT-PRV-001, FEAT-SPN-001, FEAT-UIX-001, FEAT-VER-001, FEAT-IAM-001, FEAT-SUP-001]
-problem: Capacity seekers need a concise daily introduction to useful truck types and the Drivers operating them, while Loadgistic needs a manageable live programme that does not consume the entire day or turn provider eligibility into an endorsement.
-behavior: Hosted account rotation introduces up to eight eligible Transport Provider accounts per scheduled day under FEAT-CON-001, preserving saved/manual selections and completed-round fairness. Every provider and sponsor interval fits within 22:30–23:59 Africa/Addis_Ababa, with at least ten minutes per provider. The public programme is Daily Featured on TikTok LIVE. The hosted ledger through 220 and November 12 public web readback confirm the evening window; installed Android acceptance remains separate. Historical contracts below do not override this account-based evening programme.
+problem: The programme is retired. Old links and cached permissions must not continue to expose advertising or schedule actions.
+behavior: Remove public and staff interfaces, automation, data endpoints and permissions. Retain historical records for controlled recovery. Preserve independent account access and financial controls.
 contracts: [FeaturedTruckTypeRotation, FeaturedTruckCandidate, FeaturedTruckDay, FeaturedTruckSlot, FeaturedTruckAdminCommand, PublicFeaturedTruckProjection, FeaturedTruckBoardLayout, FeaturedDaySchedule, FeaturedScheduleEntry, FeaturedScheduleConfig, DailyTikTokBroadcast]
-observability: [FEATURED_DAY_SAVED audit, FEATURED_DAY_PUBLISHED audit, FEATURED_DAY_AUTO_PUBLISHED audit, PLATFORM_CONTROLS_UPDATED audit, bounded worker counts, administrator roster-gap state]
-rollout: Account rotation 208 and evening-window 210 are installed on the hosted ledger. Preserve saved/manual selections, past schedules and round history. Further changes require exact-source authorization, schedule/privacy tests and responsive workflow evidence under the normal release contract; ledger presence does not qualify installed Android or a confirmed TikTok broadcast.
+observability: [retired_route_status, application_role_denial, staff_permission_preservation, absence_of_scheduled_work]
+rollout: Remove app callers and jobs before applying migration 375. Rehearse restoration with a compatible server in isolation before rollback.
 ---
 
-# Daily Featured Transport Provider programme
+# Featured programme retirement — December 21
 
-An eligible public provider can be featured through its profile. The
-**Explore example vehicles** action is available only when that provider has
-a vehicle in the public example Dispatch projection. The daytime programme
-and profile action remain available when the example lookup is unavailable.
+This decision supersedes all programme requirements below.
+
+Given an anonymous visitor, member, administrator or staff member, when
+they open the product, then no programme link, marketing placement, settings
+or staff permission appears. Old addresses must reveal no record data.
+Given a legacy client, when it requests a retired operation, then it cannot
+load, create, edit or publish a lineup, broadcast or advertisement.
+Given a scheduled job or API role, when it tries to access the retired
+programme, then there is no accessible RPC or table. Subscription assistance,
+active accounts, private sharing, tracking and unrelated staff access survive.
+
+## Historical reference only
+
+## Daily Featured Transport Provider programme
+
+## Signed-out showcase and member programme — December 20
+
+Given a visitor opens Featured transporters on web or through the mobile
+endpoint, when Loadgistic renders the demo, then it reads up to eight distinct
+managed transporter profiles from the example directory. Only published
+example portraits, names, handles, service bases, account types and vehicle
+counts are eligible. Both experiences use **Featured** in navigation and show
+**Featured transporters** with the **Daily Featured on TikTok LIVE** programme
+name. Identify each example with a profile badge on its card and preview.
+The programme name alone never asserts that a broadcast is scheduled or live. Publication
+status, custom day copy, timetables, sponsor data, contact details, video
+links and real vehicle numbers stay outside this response. If the demo
+read fails, show retry without falling back to the editorial programme.
+Anonymous query flags cannot select the member projection.
+
+Given a signed-in member opens Featured, when the app verifies their own
+identity, then the saved roster, eligible sponsors and broadcast settings
+remain available subject to the member's example preference. A verified
+identity is required even if the mobile client asks for a specific audience.
+Cards open a focused preview with one **View profile** action. The profile
+owns its vehicle list. Returning on web restores the Featured board.
+Staff scheduling and rotation permissions stay unchanged.
+
+Before releasing the clients, apply the managed directory and demo-image
+projections and migration 372. The service-only member query scopes results to
+the selected provider keys and marks examples in the same database read. Only
+the server can read this projection. On rollback retain this additive function
+until no server uses it. Check one empty guest list, one published roster, and an invalid
+bearer with the mobile client. Monitor the existing Featured read failure
+category. To roll back a failing demo projection, retain the visibility
+guard and show the retry state. Never substitute a real schedule. Historical
+programme descriptions below refer to the signed-in experience.
 
 Hosted migrations 208/210 implement [FEAT-CON-001](FEAT-CON-001.md)'s distinct
 Transport Provider account rounds and the evening window. On November 12 the
@@ -679,9 +722,8 @@ Given the phone programme includes its schedule and a sponsor\
 When the board renders\
 Then compact heading spacing keeps the first truck row within the existing 281px board-offset budget, retaining readable text and 44px controls.
 
-The public Featured projection exposes a bounded relative map link only for an
-Open Empty/Partial signal. It strips the internal capacity field with the other
-internal identifiers; private/unavailable signals never produce a map link.
+The December 20 profile-only handoff supersedes the earlier example map link.
+Featured never queries a capacity report to render a profile action.
 
 ### Release regression fixture — October 7
 

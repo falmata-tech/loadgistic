@@ -10,6 +10,7 @@ import { errorMessage } from '@/lib/errors';
 import {getProviderPublication} from '@/lib/provider-authority.js';
 import {profileVehicleNumber} from '@/lib/vehicle-number.js';
 import {readOwnerFleetMap} from '@/lib/fleet-map-server.js';
+import {capacityLocationSource,selectedCapacityLocation} from '@/lib/capacity-location-selection.js';
 import {fleetRosterFilters} from '@/lib/fleet-roster.js';
 export const runtime = 'nodejs';
 const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -30,7 +31,20 @@ function fleetPage(params:URLSearchParams,key:string){
  const value=params.get(key);
  return value&&/^[1-9][0-9]{0,4}$/.test(value)?Math.min(10000,Number(value)):1;
 }
-function fleetVehicles(vehicles:unknown[],capacities:unknown[]){
+// Only the focused, authorized vehicle read needs the driver record link.
+// A selected source describes the setup. The displayed fix may predate a
+// source change, so never date it with the capacity report's timestamp.
+function vehicleAssignment(row:Record<string,unknown>,driver:Record<string,unknown>,capacity?:Record<string,unknown>){
+ const selection=object(row.location_selection);
+ const timestamp=(value:unknown)=>typeof value==='string'&&Number.isFinite(Date.parse(value))?{updatedAt:value}:null;
+ const locationSource=capacityLocationSource(selection);
+ const fix=selectedCapacityLocation({
+  selection:{source:locationSource,selectedAt:selection.selectedAt},
+  published:timestamp(capacity?.location_updated_at),phone:timestamp(object(row.driver_location).updatedAt)
+ });
+ return {driverId:typeof driver.id==='string'?driver.id:null,locationSource,locationUpdatedAt:fix?.updatedAt??null};
+}
+function fleetVehicles(vehicles:unknown[],capacities:unknown[],detail=false){
  const latest=new Map<string,Record<string,unknown>>();
  for(const value of capacities){const capacity=object(value),id=String(capacity.vehicle_id||'');if(id&&!latest.has(id))latest.set(id,capacity);}
  return vehicles.map(value => { const row = object(value), driver = object(row.assigned_driver),capacity=latest.get(String(row.id)); return {
@@ -41,6 +55,7 @@ function fleetVehicles(vehicles:unknown[],capacities:unknown[]){
         ...(typeof row.external_sharing_permitted==='boolean'?{externallyShareable:row.external_sharing_permitted}:{}),
         capacityStatus:typeof capacity?.status==='string'?capacity.status:null,
         sharingMode:typeof capacity?.sharing_mode==='string'?capacity.sharing_mode:null,
+        ...(detail?vehicleAssignment(row,driver,capacity):{}),
         image: vehicleConfigurationImage(String(row.cargo_configuration || row.category || '')), driver: typeof driver.name === 'string' ? driver.name : null,
  }; });
 }
@@ -92,7 +107,7 @@ async function readFleetTask(user:FleetActor,params:URLSearchParams,view:string)
   const id=z.string().uuid().safeParse(params.get('id'));
   if(!id.success)throw new MobileError(400,'INVALID_INPUT','Check the vehicle or driver details.');
   const found=await getFleetVehiclePage(user,{vehicleId:id.data,page:1,pageSize:1,filters:fleetRosterFilters()});
-  return {...base,canAddTruck:!base.singleTruck||found.activeTotal===0,activeTotal:found.activeTotal,vehicles:fleetVehicles(found.items,found.capacities)};
+  return {...base,canAddTruck:!base.singleTruck||found.activeTotal===0,activeTotal:found.activeTotal,vehicles:fleetVehicles(found.items,found.capacities,true)};
  }
  if(view==='choices'){
   const choices=await getFleetVehiclePage(user,{page:fleetPage(params,'truckPage'),pageSize:10,filters:fleetRosterFilters({query:filters.query}),optionsOnly:true});

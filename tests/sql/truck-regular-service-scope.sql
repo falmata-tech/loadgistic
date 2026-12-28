@@ -12,7 +12,7 @@ do $scope$
 declare owner_id uuid:=gen_random_uuid();org uuid:=gen_random_uuid();driver_a uuid:=gen_random_uuid();driver_b uuid:=gen_random_uuid();
  outsider uuid:=gen_random_uuid();other_org uuid:=gen_random_uuid();independent uuid:=gen_random_uuid();independent_provider uuid:=gen_random_uuid();independent_truck uuid;independent_new uuid;independent_route uuid;truck_a uuid;truck_b uuid;cap_a uuid;cap_b uuid;route_a uuid;route_b uuid;legacy uuid:=gen_random_uuid();
  places jsonb;other_places jsonb;first_lat double precision;first_lng double precision;far_lat double precision;far_lng double precision;viewport jsonb;city_ref text;region text;handle text:='regular-'||org;command_a jsonb;command_b jsonb;
- original jsonb;legacy_before jsonb;workspace jsonb;payload jsonb;statement text;signature text;observed_a integer;observed_b integer;featured record;before_audit bigint;page_id uuid;admin_id uuid;authority_source uuid;broker_actor uuid:=gen_random_uuid();broker_workspace uuid;
+ original jsonb;legacy_before jsonb;workspace jsonb;payload jsonb;statement text;signature text;observed_a integer;observed_b integer;before_audit bigint;page_id uuid;admin_id uuid;authority_source uuid;broker_actor uuid:=gen_random_uuid();broker_workspace uuid;
  marker text:='Legacyservicessentinel140';about_marker text:='Aboutsearchsentinel140';
 begin
  select current_route_points_json into strict places from capacities where availability_geometry='ROUTE' and jsonb_array_length(current_route_points_json)>=2 limit 1;
@@ -36,7 +36,7 @@ begin
  (outsider,'regular-other-'||outsider||'@example.test',now(),'{"full_name":"Synthetic unrelated owner"}'),
  (independent,'regular-independent-'||independent||'@example.test',now(),'{"full_name":"Synthetic independent Driver"}'),
  (broker_actor,'regular-broker-'||broker_actor||'@example.invalid',now(),'{}');
- update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(owner_id,independent);
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(owner_id,independent,broker_actor);
  update profiles set role='TRANSPORTER',active=true where id in(owner_id,outsider);
  update profiles set role='DRIVER',active=true where id in(driver_a,driver_b,independent);
  update profiles set role='SHIPPER',active=true where id=broker_actor;
@@ -109,6 +109,8 @@ begin
  perform pg_temp.assert_regular(not exists(select 1 from jsonb_array_elements(workspace->'corridors') r where r->>'id'=legacy::text),'LEGACY_ROUTE_PROJECTED');
  workspace:=provider_capacity_workspace(driver_a);
  perform pg_temp.assert_regular(jsonb_array_length(workspace->'corridors')=1 and workspace->'corridors'->0->>'vehicle_id'=truck_a::text and workspace->'corridors'->0->>'driver_user_id'=driver_a::text,'DRIVER_SCOPE_OR_SCOPE_IDS_WRONG');
+ insert into public.account_connections(requester_kind,requester_id,recipient_kind,recipient_id,pair_key,status,requested_by,decided_by)
+ values('BUSINESS',broker_workspace,'ORGANIZATION',org,'BUSINESS:'||broker_workspace||'|ORGANIZATION:'||org,'ACCEPTED',broker_actor,owner_id);
  insert into business_capacity_grants(vehicle_id,workspace_id,created_by)
  values(truck_a,broker_workspace,owner_id),(truck_b,broker_workspace,owner_id);
  for statement in select unnest(array[
@@ -175,19 +177,6 @@ begin
  perform pg_temp.denied_regular(format('select replace_provider_regular_capacity(%L,%L,%L)',driver_a,route_a,command_a),'FORBIDDEN');
  perform pg_temp.denied_regular(format('select remove_provider_regular_capacity(%L,%L)',owner_id,route_a),'REGULAR_TRUCK_DRIVER_REQUIRED');
  perform pg_temp.denied_regular(format('select remove_provider_regular_capacity(%L,%L,%L,%L)',owner_id,route_b,truck_a,driver_a),'NOT_FOUND');
- -- Featured uses one bounded authorized public statement with matching Driver.
- observed_a:=0;observed_b:=0;
- for featured in select * from featured_truck_regular_signals(array[truck_a,truck_b]) loop
-  if featured.vehicle_id=truck_a then
-   observed_a:=observed_a+1;perform pg_temp.assert_regular(featured.driver_user_id=driver_a and featured.regular_signal->>'id'=route_a::text,'FEATURED_TRUCK_A_PAIR_WRONG');
-  else observed_b:=observed_b+1;perform pg_temp.assert_regular(featured.driver_user_id=driver_b and featured.regular_signal->>'id'=route_b::text,'FEATURED_TRUCK_B_PAIR_WRONG');end if;
- end loop;
- perform pg_temp.assert_regular(observed_a=1 and observed_b=1,'FEATURED_PAIR_ROWS_MISSING');
- perform pg_temp.assert_regular(not exists(select 1 from featured_truck_regular_signals(array[]::uuid[])),'EMPTY_FEATURED_SCOPE_NOT_EMPTY');
- perform pg_temp.denied_regular('select * from featured_truck_regular_signals(null)','INVALID_FEATURED_TRUCK_SCOPE');
- perform pg_temp.denied_regular('select * from featured_truck_regular_signals(array[null]::uuid[])','INVALID_FEATURED_TRUCK_SCOPE');
- perform pg_temp.denied_regular(format('select * from featured_truck_regular_signals(array[%L,%L]::uuid[])',truck_a,truck_a),'INVALID_FEATURED_TRUCK_SCOPE');
- perform pg_temp.denied_regular(format('select * from featured_truck_regular_signals(array_fill(%L::uuid,array[101]))',truck_a),'INVALID_FEATURED_TRUCK_SCOPE');
  -- A changed assignment excludes old-pair geometry and rejects its stale commands.
  perform update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',driver_b,'vehicle_id',truck_a,'can_manage_capacity',true));
  perform pg_temp.denied_regular(format('select replace_provider_regular_capacity(%L,%L,%L)',owner_id,route_a,command_a),'TRUCK_DRIVER_CHANGED');
@@ -196,16 +185,11 @@ begin
  perform pg_temp.assert_regular(not exists(select 1 from public_capacity_page(jsonb_build_object('capacity_id',cap_a)) projected
   where coalesce(jsonb_array_length(projected.payload->'recurring_corridors'),0)>0),'STALE_PAIR_PUBLIC_ROUTE_VISIBLE');
  perform pg_temp.assert_regular((select count(*)=2 from profile_routes where id in(route_a,route_b)),'STALE_PAIR_HISTORY_REMOVED');
- select * into featured from featured_truck_regular_signals(array[truck_a]);
- perform pg_temp.assert_regular(not found or (featured.driver_user_id=driver_b and featured.regular_signal is null),'FEATURED_STALE_PAIR_ROUTE_VISIBLE');
  perform set_provider_capacity_sharing(owner_id,truck_a,'PRIVATE');
- perform pg_temp.assert_regular(not exists(select 1 from featured_truck_regular_signals(array[truck_a])),'PRIVATE_TRUCK_FEATURED_REGULAR_EXPOSED');
  perform pg_temp.denied_regular(format('select set_provider_capacity_sharing(%L,%L,%L,%L,%L)',owner_id,truck_a,'EXCLUSIVE','regular-exclusive@example.test',repeat('5',64)),'EMAIL_CAPACITY_RETIRED');
- perform pg_temp.assert_regular(not exists(select 1 from featured_truck_regular_signals(array[truck_a])),'RETIRED_EXCLUSIVE_TRUCK_FEATURED_REGULAR_EXPOSED');
  perform set_provider_capacity_sharing(owner_id,truck_a,'BOTH');
  update capacities set updated_at=now()-interval '1 second' where vehicle_id=truck_a;
  perform set_provider_assigned_vehicle_duty(driver_b,jsonb_build_object('vehicle_id',truck_a,'on_duty',false));
- perform pg_temp.assert_regular(not exists(select 1 from featured_truck_regular_signals(array[truck_a])),'OFF_DUTY_TRUCK_FEATURED_REGULAR_EXPOSED');
  perform refresh_provider_capacity_location(driver_b,jsonb_build_object('vehicle_id',truck_a,'approximate_lat',9,'approximate_lng',38,'location_precision_km',20));
  perform publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',truck_a,'status','EMPTY','accepted_loads','BOTH','availability_geometry','ROUTE','location_source','PRESERVE_DRIVER','current_route_places',places,'sharing_mode','BOTH'));
  -- A personal provider may retire a truck and add another; the new pair must
@@ -247,14 +231,9 @@ begin
  perform pg_temp.assert_regular(not(payload ? 'services') and payload->>'about'=about_marker,'SERVICES_METADATA_OR_ABOUT_WRONG');
  perform pg_temp.assert_regular(not capacity_search_matches(jsonb_build_object('vehicle_id',truck_a,'provider_organization_id',org,'provider_name','Synthetic Regular fleet','provider_handle',handle),jsonb_build_object('q',marker)),'LEGACY_SERVICES_SEARCHABLE');
  perform pg_temp.assert_regular(capacity_search_matches(jsonb_build_object('vehicle_id',truck_a,'provider_organization_id',org,'provider_name','Synthetic Regular fleet','provider_handle',handle),jsonb_build_object('q',about_marker)),'ABOUT_SEARCH_REMOVED');
- for payload in select public_featured_provider_candidates(array[region]) loop
-  if payload->>'provider_organization_id'=org::text then
-   perform pg_temp.assert_regular(coalesce(payload->>'services','')='' and payload->'regular_signal'='null'::jsonb,'FEATURED_ACCOUNT_SERVICES_OR_ROUTE_EXPOSED');
-  end if;
- end loop;
  perform pg_temp.assert_regular((select to_jsonb(r)=legacy_before from profile_routes r where id=legacy),'LEGACY_ROUTE_REBOUND_OR_REMOVED');
  for signature in select unnest(array['public.add_provider_regular_capacity(uuid,jsonb)','public.replace_provider_regular_capacity(uuid,uuid,jsonb)',
- 'public.remove_provider_regular_capacity(uuid,uuid,uuid,uuid)','public.regular_capacity_vehicle_scope(uuid,uuid,uuid)','public.featured_truck_regular_signals(uuid[])']) loop
+ 'public.remove_provider_regular_capacity(uuid,uuid,uuid,uuid)','public.regular_capacity_vehicle_scope(uuid,uuid,uuid)']) loop
   perform pg_temp.assert_regular(not has_function_privilege('anon',signature,'EXECUTE') and not has_function_privilege('authenticated',signature,'EXECUTE'),'REGULAR_BROWSER_RPC_GRANTED');
  end loop;
  perform pg_temp.assert_regular(strpos(pg_get_functiondef('public.capacity_search_metadata(jsonb)'::regprocedure),'capacity_search_metadata_pre_social167')>0

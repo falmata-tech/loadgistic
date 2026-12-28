@@ -54,6 +54,53 @@ test('Capacity basemap fills the preview workspace without a footer action',asyn
   }
 });
 
+test('short Dispatch selection leaves the map usable and keeps partner actions separate from Discovery',async({page},info)=>{
+  test.skip(info.project.name!=='mobile-chromium','This regression covers compact map layouts.');
+  test.setTimeout(100_000);
+  const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
+  expect(response.ok()).toBe(true);
+  const {items}=await response.json();
+  const sample=items.find((row:{account_is_demo:boolean;assigned_driver_first_name?:string;current_signal_geometry_visible?:boolean;current_route_points?:unknown[];location_lat?:number;location_lng?:number})=>
+    row.account_is_demo&&row.assigned_driver_first_name&&row.current_signal_geometry_visible!==false&&row.current_route_points?.length&&row.location_lat!=null&&row.location_lng!=null);
+  expect(sample,'A managed example with a driver and a current trip is required').toBeTruthy();
+  await page.setViewportSize({width:629,height:600});
+  await page.goto('/?view=private&truck='+encodeURIComponent(sample.id),{waitUntil:'domcontentloaded'});
+  const card=page.getByTestId('capacity-vehicle-identity'),map=page.locator('.public-capacity-map .leaflet-container');
+  const key=page.getByRole('button',{name:'Map key',exact:true});
+  const signals=page.getByRole('button',{name:'Capacity signals',exact:true});
+  await expect(card).toBeVisible({timeout:45_000});
+  await expect(card.getByRole('link',{name:'Assign shipment',exact:true})).toHaveAttribute('href','/login?from=shared-capacity');
+  await expect(card.getByRole('link',{name:'Call driver',exact:true})).toHaveAttribute('href','/login?from=shared-capacity');
+  await expect(card.getByRole('link',{name:/Connect with Transporter|Add to Network|Transporter profile/})).toHaveCount(0);
+  await expect(card.getByRole('button',{name:'Documents',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('group',{name:'Map details',exact:true})).toHaveCount(0);
+  for(const [width,height] of [[629,600],[690,390],[304,574],[320,568]]){
+    await page.setViewportSize({width,height});
+    await expect(page.locator('[data-workspace-summary]')).toBeInViewport({ratio:.99});
+    for(const target of [key,signals,card,map,page.locator('.leaflet-control-zoom')])await expect(target).toBeInViewport({ratio:.99});
+    await expect.poll(()=>map.evaluate(el=>el.clientHeight)).toBeGreaterThanOrEqual(height<500?160:width<=320?216:200);
+    await expect.poll(()=>card.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await clearTouchTargets(page,'.capacity-map-controls button,.leaflet-control-zoom a,[data-map-key],.dispatch-card-exit,[data-testid="capacity-vehicle-identity"] :is(a,button)');
+    await key.click({trial:true});
+    await page.screenshot({path:info.outputPath(`dispatch-selected-${width}.png`),scale:'css'});
+  }
+  await key.click();
+  await expect(page.getByRole('dialog').getByText('Approximate location',{exact:true})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(key).toBeFocused();
+  await signals.click();
+  const menu=page.getByRole('group',{name:'Map details',exact:true});
+  await expect(menu).toBeInViewport();
+  await menu.getByRole('button',{name:'Current route',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByTestId('current-route-details')).toBeVisible();
+  await page.getByRole('button',{name:'Close map signal details',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(signals).toBeFocused();
+  await card.getByRole('link',{name:'Call driver',exact:true}).click();
+  await expect(page).toHaveURL(url=>url.pathname+url.search==='/login?from=shared-capacity');
+});
+
 test('private Tracking identifies the site to the tile provider without sharing the load link',async({page,baseURL})=>{
   test.setTimeout(90_000);
   const origin=new URL(baseURL!).origin;
@@ -71,7 +118,7 @@ test('private Tracking identifies the site to the tile provider without sharing 
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content','no-referrer');
 });
 
-test('Tracking accepts a copied ID or an opened link over the same empty map',async({page,context},info)=>{
+test('Tracking link opens a code-only form over a neutral map',async({page,context},info)=>{
   test.setTimeout(90_000);
   await context.setExtraHTTPHeaders({'x-forwarded-for':info.project.name.includes('mobile')?'127.0.0.246':'127.0.0.245'});
   const privateRequests:string[]=[];
@@ -79,7 +126,7 @@ test('Tracking accepts a copied ID or an opened link over the same empty map',as
   const phone=info.project.name.includes('mobile');
   for(const width of phone?[390,320]:[1440,1024]){
     await page.setViewportSize({width,height:phone?(width===320?640:844):900});
-    await page.goto('/track');await basemapReady(page,'.tracking-entry-map .leaflet-container');
+    await page.goto('/track/'+'a'.repeat(43));await basemapReady(page,'.tracking-entry-map .leaflet-container');
     await expect(page.getByRole('heading',{name:'Follow your shipment',exact:true})).toBeVisible();
     await expect(page.locator('.tracking-entry-map .leaflet-marker-pane>*,.tracking-entry-map .leaflet-overlay-pane>*')).toHaveCount(0);
     await expect(page.getByLabel('Email',{exact:true})).toHaveCount(0);await expect(page.getByLabel('6-digit email code')).toHaveCount(0);
@@ -92,15 +139,9 @@ test('Tracking accepts a copied ID or an opened link over the same empty map',as
       return {mapBehindForm:map.left<=form.left&&map.right>=form.right&&map.top<=form.top&&map.bottom>=form.bottom,fillsAvailableSpace:map.bottom<=contentEnd+1&&contentEnd-map.bottom<=10,companyFooterFits:compact?getComputedStyle(footer).display==='none':footerBox.height>0&&footerBox.bottom<=innerHeight+1,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
     })).toEqual({mapBehindForm:true,fillsAvailableSpace:true,companyFooterFits:true,noOverflow:true});
     await expect(page.getByLabel('Tracking link',{exact:true})).toHaveCount(0);
-    await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();
+    await expect(page.getByLabel('Tracking ID',{exact:true})).toHaveCount(0);
     await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();
-    await expect(page.getByRole('link',{name:'Sign in to view your shipments'})).toHaveAttribute('href','/login?from=tracking');
-    if(width===(phone?320:1024)){
-      await page.goto('/track/'+'a'.repeat(43));await basemapReady(page,'.tracking-entry-map .leaflet-container');
-      await expect(page.getByLabel('Tracking ID',{exact:true})).toHaveCount(0);
-    }else{
-      await page.getByLabel('Tracking ID',{exact:true}).fill('a'.repeat(43));
-    }
+    await expect(page.locator('.tracking-unlock-panel input')).toHaveCount(1);
     await page.getByLabel('Tracking code',{exact:true}).fill('ABCD-EF23');
     await clearTouchTargets(page,'.tracking-entry-map .leaflet-control-zoom a,.tracking-entry-map .leaflet-control-attribution a,.public-mobile-nav a');
     await page.getByRole('button',{name:'Open tracking',exact:true}).click({trial:true});

@@ -1,4 +1,4 @@
-import {registeredTrackingOwner,cleanupTrackingOwnerFixtures,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
+import {registeredLogisticsOwner,cleanupTrackingOwnerFixtures,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
 import {expect,test} from './browser-test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -71,6 +71,16 @@ test('capture focused responsive shell and Tracking review',async({page,context}
   await expect(page.getByTestId('capacity-summary').locator('.capacity-setting-truck-marker')).toBeVisible();
   await waitForMapTiles(page,'[data-testid="capacity-summary"]');
   await settleDevelopmentOverlay(page);
+  if((page.viewportSize()?.width??0)<=530){
+    const controls=page.getByTestId('capacity-summary').locator('[data-driver-tools]');
+    const layout:{top:number;height:number;width:number}[]=await controls.evaluate((nav:Element)=>Array.from(nav.querySelectorAll(':scope > button,:scope > a'),child=>{
+      const {top,height,width}=child.getBoundingClientRect();
+      return {top,height,width};
+    }));
+    expect(layout.length).toBeGreaterThan(1);
+    expect(new Set(layout.map(button=>Math.round(button.top))).size).toBe(1);
+    expect(layout.every(button=>button.height>=44&&button.width>=44)).toBe(true);
+  }
   await capture(page,path.join(output,`${project}-driver-home.png`));
   const currentWorkspace=await getProviderCapacityWorkspace(await auditIdentity(localAuditService(),'driver@loadgistic.local'));
   const currentTruck=currentWorkspace.vehicles[0];expect(currentTruck.assigned_driver?.id).toBeTruthy();
@@ -106,8 +116,8 @@ test('capture focused responsive shell and Tracking review',async({page,context}
   await choosePlace(page,'Passing through city (optional)','Adama',/Adama, Ethiopia/i);
   await choosePlace(page,'Destination','Dire Dawa',/Dire Dawa, Ethiopia/i);
   await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));
-  ownerEmail=`shell-review-${actor.suffix}@example.test`;await registeredTrackingOwner(service,ownerEmail);
-  await page.getByLabel('Shipment owner email',{exact:true}).fill(ownerEmail);
+  ownerEmail=`shell-review-${actor.suffix}@example.test`;await registeredLogisticsOwner(service,ownerEmail);
+  await page.getByLabel('Logistics team email',{exact:true}).fill(ownerEmail);
   await page.getByLabel('Status and approximate location').check();
   await page.getByRole('button',{name:'Start Tracking'}).click();
   await expect(page.getByRole('button',{name:'Tracking agreement',exact:true})).toBeVisible();

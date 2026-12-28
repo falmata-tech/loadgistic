@@ -1,18 +1,25 @@
 # Google Play listing review
 
-The December 15 draft covers the upcoming Loadgistic release. The [copy draft](listing-en-US.copy.json) introduces the logistics provider and transporter workspaces, private Dispatch, Tracking and practice records. The [published manifest](../../listing-en-US.json) remains the reference for what testers currently see.
+The [English draft](listing-en-US.copy.json) covers both audiences. Real profiles require sign-in, vehicle signals depend on partner access, and customers need a private link and separate code. Team Tracking remains available after sign-in. The [previous code 20 copy](../android-20/listing-en-US.copy.json) is preserved for comparison. The [older manifest](../../listing-en-US.json) predates code 20.
 
-The existing [feature graphic](../../feature-graphic-1024x500.png) works for this release. It shows a fleet garage, an independent driver marker, trucks and a van, a route and a shared-space card in the Loadgistic palette. Retain the existing app icon and the graphic’s asset declaration.
+Keep the existing [feature graphic](../../feature-graphic-1024x500.png) and app icon. The garage, driver, vehicles, route and available-space card still represent the product.
 
-## Screenshots
+## Plan for the next phone captures
 
-| Published screenshot | Release check |
-| --- | --- |
-| Discover transporters | Replace with the new provider panel and map. Show a selected provider and its vehicle list. |
-| Explore a dispatch network | Replace with a current example that shows estimated space, routes and reported locations. |
-| Find vehicles for your next load | Compare the installed candidate’s filters and replace the capture if labels or layout changed. |
-| Follow an agreed shipment | Confirm the installed screen still matches the published Tracking ID and code flow. |
+Use signed-in workspaces with managed synthetic data. Open the actual task, let the map and labels settle, and check the selected record and Back before accepting each frame. Keep any built-in account or vehicle badge. Avoid credentials, personal contact details, customer codes, private locations and developer overlays.
 
-Capture replacements from the exact installed Android candidate using synthetic records. Keep clipping, device chrome, private details and draft forms out of the frame. Record the source commit, app version and installation source with the raw screenshots. The older code 19 QA captures predate the current build.
+| Order | Task | Reason to replace the code 20 frame |
+| --- | --- | --- |
+| 1 | Discover a transporter and open its details | The old screen has retired audience labels and a prominent profile switch. |
+| 2 | Find space in a connected dispatch network | The old preview has a large introduction and overlapping marker groups. |
+| 3 | Open a fleet vehicle on the operator’s map | The old filter sheet misses fleet management. |
+| 4 | Report space from a driver’s map | The old guest Tracking ID form is retired. |
+| 5 | Follow an agreed shipment in team Tracking | The old transporter screen shows a list of actions that the map has replaced. |
 
-The Play listing is shared by Internal and Closed testing. Compare the copy and images in both track contexts after submission. Keep the current testers and retain Ethiopia and the United States for Closed testing.
+Local development captures are layout evidence only. For publication, repeat on the exact Play-installed Android candidate. Keep original device frames, dimensions, hashes, package, version, installation source and commit together. Compare them against the [Google Play preview requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en). Check that the app content is unobstructed at phone size, select the approved images in order, and confirm the shared listing in both Internal and Closed testing. Preserve the existing testers and Closed testing countries.
+
+## December 27 Android review
+
+The local 1.4.5 (21) emulator run produced all five layouts at 1080 × 2400. Discovery and Dispatch used the same logistics account. For the fleet frame, choose a vehicle to show its assigned driver, capacity and controls. For Home, use an assigned driver with fresh capacity and an active shipment. Follow that card into Tracking for the fifth frame.
+
+The development build places a tools badge over the account icon. Capture the final screens in the Play install without that badge. Use managed records with a realistic shipment reference, no customer names or contact details and a readable route. Keep the app's own example badges. Do not edit them out of a screenshot.

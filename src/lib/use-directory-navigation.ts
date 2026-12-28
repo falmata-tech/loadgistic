@@ -100,7 +100,7 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   const parent=parents.at(-1);
   if(!parent)return null;
   const sameProvider=parent.chosen===view.chosen;
-  const destination=sameProvider?(fleet?'Fleet vehicles':'Transporter details'):parent.clusterKeys?.length?'Back to map':'Find transporters';
+  const destination=parent.groupExpanded?'Back to results':sameProvider?(fleet?'Fleet vehicles':'Transporter details'):parent.clusterKeys?.length?'Back to map':'Find transporters';
   return {destination,search:!handle&&sameProvider&&parents.length>1};
  }
  const remember=React.useCallback((patch:Partial<Pick<View,'camera'|'scroll'>>)=>{

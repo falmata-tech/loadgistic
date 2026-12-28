@@ -22,7 +22,7 @@ test('fresh email verification changes login identity and deactivation retains h
   // A direct closure request is denied before sending mail while work remains.
   const blocked=await page.evaluate(async()=>{const r=await fetch('/api/account/security/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'DEACTIVATE',confirm:'DEACTIVATE'})});return {status:r.status,result:await r.json()};});
   expect(blocked.status).toBe(409);expect(blocked.result.blockers).toContain('ACTIVE_TRUCKS');
-  await security.getByRole('button',{name:'Change login email',exact:true}).click();const emailDialog=page.getByRole('dialog',{name:'Change login email',exact:true});await emailDialog.getByLabel('New login email').fill(newEmail);
+  await security.getByRole('button',{name:'Change sign-in email',exact:true}).click();const emailDialog=page.getByRole('dialog',{name:'Change sign-in email',exact:true});await emailDialog.getByLabel('New sign-in email').fill(newEmail);
   let requestedAt=Date.now();await emailDialog.getByRole('button',{name:'Send verification code'}).click();await expect(security.getByLabel('Current email code')).toBeVisible();
   const code=await localMailpitNumericCode(actor.email,requestedAt,'Your Loadgistic sign-in code');
   const beforeTarget=accountSecurityIdentity((await page.context().cookies()).find((cookie:any)=>cookie.name==='lg_account_security')?.value);
@@ -52,7 +52,7 @@ test('fresh email verification changes login identity and deactivation retains h
    const confirmed=checked(await service.auth.admin.getUserById(actor.id)).user;
    if(confirmed.email===newEmail&&!confirmed.new_email)break;
   }
-  await expect(page.getByText('Login email changed.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Sign-in email changed.',{exact:true})).toBeVisible();
   await page.screenshot({path:path.join(screenshots,`${info.project.name}-email-confirmed.png`),fullPage:true});
   const profile=checked(await service.from('profiles').select('email,active,role').eq('id',actor.id).single());expect(profile).toEqual({email:newEmail,active:true,role:'DRIVER'});
   expect(checked(await service.auth.admin.getUserById(actor.id)).user.email).toBe(newEmail);

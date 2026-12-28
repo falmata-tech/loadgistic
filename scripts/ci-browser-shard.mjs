@@ -19,7 +19,7 @@ const sourceFiles=new Set(readdirSync(path.join(root,'tests/e2e'))
 const projects=new Set(['desktop-chromium','mobile-chromium']);
 const resultCategories=new Map([['failed','FAILED'],['timedOut','TIMED_OUT'],['interrupted','INTERRUPTED'],['passed','UNEXPECTED_PASS']]);
 const knownAxeRules=new Set(axe.getRules().map(rule=>rule.ruleId));
-const publicA11yRoutes=new Set(['/','/shared-capacity','/featured','/about','/privacy','/terms','/track','/login','/apply','/@blueline-transport']);
+const publicA11yRoutes=new Set(['/','/shared-capacity','/about','/privacy','/terms','/track','/login','/apply','/@blueline-transport']);
 const authenticatedA11yCases=new Map([
  ...['/app/home','/app/fleet','/app/provider-shipments','/app/company-page','/app/verification','/app/support','/app/more','/app/menu']
   .map(route=>[`fleet transporter ${route} has no serious accessibility violations`,{role:'FLEET_TRANSPORTER',route}]),
@@ -32,8 +32,8 @@ const accessibilityStages=new Map([
  ['accessibility: assert results','ASSERT_RESULTS']
 ]);
 const portraitCases=new Map([
- ["independent Driver controls their public portrait while Featured keeps the provider's separate identity",'SELF_MANAGED'],
- ["company Driver controls their public portrait while Featured keeps the provider's separate identity",'COMPANY']
+ ["independent Driver controls their public portrait separately from the transporter profile",'SELF_MANAGED'],
+ ["company Driver controls their public portrait separately from the transporter profile",'COMPANY']
 ]);
 const sourceLine=value=>Number.isSafeInteger(value)&&value>0&&value<=1_000_000?value:null;
 const trackingSmokeTitle='provider starts Tracking for one owner, who shares status with a viewer after verifying email';
@@ -377,7 +377,7 @@ function runJson(args){
 function main(){
  const shard=Number(process.argv[2]);
  if(!Number.isInteger(shard)||shard<1||shard>8)throw Error('CI_BROWSER_SHARD_NUMBER_REQUIRED');
- const args=[`--shard=${shard}/8`,'--grep-invert=@featured-prepare','--retries=0','--workers=1'];
+ const args=[`--shard=${shard}/8`,'--retries=0','--workers=1'];
  const listed=runJson([...args,'--list']);
  if(listed.result.status!==0||!listed.report){reportBrowserShardFailure('TEST_LIST_UNAVAILABLE',shard,null,undefined,listed.evidence);process.exitCode=1;return;}
  const executed=runJson(args);

@@ -1,3 +1,4 @@
+import * as customerLinks from '../../../src/lib/tracking-sessions/customer-links.ts';
 import {formatDeviceDate} from '../src/localization/device-date.ts';
 import {trackingLocationCopy} from '../src/localization/location-copy.ts';
 import test from 'node:test';
@@ -13,8 +14,8 @@ import {ApiError} from '../src/api/response.ts';
 import {trackingNextStatuses} from '../../../src/lib/tracking-progress.js';
 const id='16000000-0000-4000-8000-000000000001',shipmentId='16000000-0000-4000-8000-000000000002',linkId='16000000-0000-4000-8000-000000000003';
 const view=()=>({id,reference:'Saved load',state:'CONNECTED',revision:0,workspaceId:null,shipmentId,route:[{placeRef:'A',label:'A',coordinate:[38,9]},{placeRef:'B',label:'B',coordinate:[39,10]}],cargoSummary:'Saved cargo',pickupDate:'',deliveryDate:'',capabilities:{canIssueLink:true,canRevokeLink:true,canAcceptProvider:false,canReview:true,canManageTeam:false},links:[],tracking:{shipmentId,code:'Reference',status:'IN_TRANSIT',updatedAt:'2027-01-15T08:00:00Z',trackingMode:'STATUS_ONLY',location:null,events:[]}});
-const issue={link:{id:linkId,url:`https://loadgistic.com/track/${'a'.repeat(43)}`,code:'ABCD-EF23',expiresAt:'2027-01-22T08:00:00Z',allowLocation:false}},reply=data=>({ok:true,data});
-const savedLink={id:linkId,createdAt:'2027-01-15T08:00:00Z',expiresAt:issue.link.expiresAt,revokedAt:null,allowLocation:false};
+const issue={link:{id:linkId,url:`https://loadgistic.com/track/${'a'.repeat(43)}`,code:'ABCD-EF23',expiresAt:new Date(Date.now()+7*86400000).toISOString(),allowLocation:false}},reply=data=>({ok:true,data});
+const savedLink={id:linkId,createdAt:new Date().toISOString(),expiresAt:issue.link.expiresAt,revokedAt:null,allowLocation:false};
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 function screen(){
@@ -32,12 +33,20 @@ function screen(){
   return slots[index].value;
  };
  const React={...hooks,createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}})},AppState={currentState:'active',addEventListener:(_,fn)=>{listeners.add(fn);return {remove:()=>listeners.delete(fn)};}};
- const hosts=Object.fromEntries(['TrackingAgreementDetails','TrackingAgreementFields','TrackingContinuityStatus','TrackingRequests','PartialLoadWarning','Text','View','Button','Card','Copy','ErrorText','Field','LoadingSpinner','LoadingSkeleton','Title','Choices','PrivateFile','TrackingMap','Switch','TrackingTeamAccess','PlacePicker','DatePicker','AppLink','WorkspaceTabs','WorkspaceTaskPane','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TrackingDetailTask','ScrollView','TrackingActivityButton'].map(name=>[name,name]));
+ const hosts=Object.fromEntries(['TrackingAgreementDetails','TrackingAgreementFields','TrackingContinuityStatus','TrackingRequests','PartialLoadWarning','Text','View','Button','Card','Copy','ErrorText','Field','LoadingSpinner','LoadingSkeleton','Title','Choices','PrivateFile','TrackingMap','Switch','TrackingTeamAccess','PlacePicker','DatePicker','AppLink','WorkspaceTabs','WorkspaceTaskPane','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TrackingDetailTask','ScrollView','TrackingActivityButton','TrackingCustomerAccess','ConfirmationButton'].map(name=>[name,name]));
  const t=(text,values={})=>text.replace(/\{(\w+)\}/g,(_,key)=>String(values[key]));
- const ports={React,trackingNextStatuses,router:{canGoBack:()=>false,replace(){}},useTrackingActivityOpen:()=>{},formatDeviceDate,trackingLocationCopy,...hooks,...hosts,...contracts,...agreementDraft,...refreshPolicy,...sessionStatus,AppState,Share:{share:async()=>{}},trackingLinkToken,ApiError,palette:{ink:'#123'},emptyPlace:{},__DEV__:false,statusLabel:value=>value,useAccount:()=>account,useLanguage:()=>({t,locale:'en'}),useFocusEffect:fn=>hooks.useEffect(fn,[fn]),trackingData:(raw,schema)=>{assert.equal(raw.ok,true);return schema.parse(raw.data);},setInterval:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearInterval:timer=>{timer.cleared=true;}};
+ const ports={React,...customerLinks,trackingNextStatuses,router:{canGoBack:()=>false,replace(){}},useTrackingActivityOpen:()=>{},formatDeviceDate,trackingLocationCopy,...hooks,...hosts,...contracts,...agreementDraft,...refreshPolicy,...sessionStatus,AppState,Share:{share:async()=>{}},trackingLinkToken,ApiError,palette:{ink:'#123'},emptyPlace:()=>({placeRef:'',label:''}),__DEV__:false,statusLabel:value=>value,useAccount:()=>account,useLanguage:()=>({t,locale:'en'}),useFocusEffect:fn=>hooks.useEffect(fn,[fn]),trackingData:(raw,schema)=>{assert.equal(raw.ok,true);return schema.parse(raw.data);},setInterval:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearInterval:timer=>{timer.cleared=true;}};
  const compile=(path)=>{const input=readFileSync(new URL(path,import.meta.url),'utf8'),parsed=ts.createSourceFile(path,input,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);return exports;};
  Object.assign(ports,compile('../src/hooks/account-query.ts'));Object.assign(ports,compile('../src/hooks/foreground-refresh.ts'));const component=compile('../src/components/tracking-session-manager.tsx');
- return {calls,port,timers,render(next=props){props=next;cursor=0;const wrapper=component.TrackingSessionManager(props),tree=wrapper.type(wrapper.props);queued.splice(0).forEach(fn=>fn());return tree;},renderLinks(input){cursor=0;return component.TrackingShipmentLinks(input);},background(){AppState.currentState='background';for(const listener of listeners)listener('background');},unmount(){for(const slot of slots)slot?.cleanup?.();}};
+ let control;
+ return {calls,port,timers,
+  renderDraft(input){
+   cursor=0;
+   const tree=component.CreateTrackingSession(input);
+   queued.splice(0).forEach(fn=>fn());
+   return tree;
+  },
+  control(input){control??=compile('../src/components/tracking-customer-access.tsx').TrackingCustomerAccess;cursor=0;const tree=control(input);queued.splice(0).forEach(fn=>fn());return tree;},render(next=props){props=next;cursor=0;const wrapper=component.TrackingSessionManager(props),tree=wrapper.type(wrapper.props);queued.splice(0).forEach(fn=>fn());return tree;},renderLinks(input){cursor=0;return component.TrackingShipmentLinks(input);},background(){AppState.currentState='background';for(const listener of listeners)listener('background');},unmount(){for(const slot of slots)slot?.cleanup?.();}};
 }
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...(['WorkspaceTaskPane','TrackingDetailTask'].includes(tree.type)&&!tree.props.active?[]:nodes(tree.props?.children))];
 const find=(tree,type,message)=>nodes(tree).find(node=>node.type===type&&(!message||node.props.message===message));
@@ -50,6 +59,41 @@ function openPane(h,tree,pane){
  const direct=find(tree,'Button','Review your transporter');if(direct){direct.props.onPress();return h.render();}
  find(tree,'Button','Shipment details').props.onPress();tree=h.render();find(tree,'WorkspaceAction','Review').props.onPress();return h.render();
 }
+test('uncertain Dispatch creation offers saved Tracking without cancelling back to the map',async()=>{
+ const h=screen(),actions=[];
+ const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false,
+  pickup:{label:'Holeta',placeRef:'a'},delivery:{label:'Adama',placeRef:'b'}};
+ const render=()=>h.renderDraft({workspaceId:id,trip,onCancel:()=>actions.push('back'),onCheckSaved:()=>actions.push('saved')});
+ try{
+  const draft=render();
+  find(draft,'Button','Cancel').props.onPress();
+  find(draft,'Field','Cargo').props.onChangeText('Pallets');
+  find(draft,'DatePicker','Expected delivery').props.onChange('2027-01-15');
+  h.port.request=async()=>{throw new ApiError(0,'REQUEST_TIMEOUT','Offline');};
+  find(render(),'Button','Continue to request').props.onPress();await settle();
+  const uncertain=render();
+  assert.equal(find(uncertain,'Button','Continue to request').props.disabled,true);
+  find(uncertain,'Button','Check saved Tracking').props.onPress();
+  assert.deepEqual(actions,['back','saved']);
+  assert.equal(h.calls.filter(call=>call.body).length,1);
+ }finally{h.unmount();}
+});
+test('Dispatch prepares a shipment request and leaves ordinary Tracking creation independent',()=>{
+ const h=screen(),notice='Tracking starts when the transporter accepts your request.';
+ const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false};
+ const dispatch=h.renderDraft({workspaceId:id,trip});
+ assert.ok(find(dispatch,'Title','Assign shipment'));
+ assert.ok(find(dispatch,'Copy',notice));
+ assert.ok(find(dispatch,'Button','Continue to request'));
+ assert.equal(find(dispatch,'Button','Assign shipment'),undefined);
+ const ordinary=h.renderDraft({workspaceId:id});
+ assert.ok(find(ordinary,'Title','Create Tracking session'));
+ assert.ok(find(ordinary,'Button','Create Tracking session'));
+ assert.equal(find(ordinary,'Copy',notice),undefined);
+ assert.equal(h.calls.some(call=>call.body),false);
+ h.unmount();
+});
+
 test('legacy shipment Tracking retries a failed exact binding without opening another shipment or workspace',async()=>{
  const h=screen(),workspaceId='16000000-0000-4000-8000-000000000004';
  const props={shipmentId,workspaceId};
@@ -140,6 +184,10 @@ test('native refresh hides the code and Share when revocation is confirmed',asyn
  const h=screen();let tree=openPane(h,await ready(h),'sharing');
  find(tree,'Button','Create customer link').props.onPress();await settle();tree=h.render();
  assert.ok(secret(tree));
+ assert.equal(find(tree,'Copy','Tracking ID'),undefined);
+ assert.ok(find(tree,'Copy','Tracking link'));
+ assert.ok(find(tree,'Copy','Tracking code'));
+ assert.deepEqual(find(tree,'TrackingCustomerAccess').props.target,{sessionId:id});
  h.port.request=async()=>reply({...view(),links:[{...savedLink,revokedAt:'2027-01-16T08:00:00Z'}]});
  await h.timers.find(timer=>!timer.cleared).fn();await settle();h.render();tree=h.render();
  assert.equal(secret(tree),false);assert.equal(find(tree,'Button','Share link and code'),undefined);
@@ -197,4 +245,89 @@ test('permission-driven child removal releases its guard and a late response can
  const replacement=screen(),next=deferred();tree=await ready(replacement);tree=replacement.render({sessionId:id,onBusyChange:changed});tree=openPane(replacement,tree,'sharing');replacement.port.request=async()=>next.promise;find(tree,'Button','Create customer link').props.onPress();assert.equal(parentBusy,true);
  pending.reject(new ApiError(403,'FORBIDDEN','No longer authorized'));await settle();assert.equal(parentBusy,true);assert.deepEqual(busy,[true,false,true]);assert.equal(h.calls.filter(call=>call.body).length,1);
  next.reject(new ApiError(503,'UNAVAILABLE','Interrupted'));await settle();assert.equal(parentBusy,false);assert.equal(replacement.calls.filter(call=>call.body).length,1);replacement.unmount();
+});
+
+test('customer access checks the exact target and requires confirmed authority before one protected command',async()=>{
+ for(const target of [{shipmentId},{sessionId:id}]){
+  const h=screen(),busy=[],saved=deferred();
+  const props={target,disabled:false,onBusyChange:value=>busy.push(value)};
+  h.port.request=async(path,body)=>body?saved.promise:reply({canEnd:true,ended:false});
+  assert.equal(h.control(props),null);await settle();
+  const button=h.control(props);assert.equal(button.type,'ConfirmationButton');
+  assert.equal(button.props.confirm,'End customer access');assert.equal(button.props.cancel,'Cancel');
+  assert.match(button.props.detail,/permanently/);
+  assert.equal(h.calls.length,1);assert.equal(h.calls[0].path,'/api/tracking/customer-access?'+new URLSearchParams(target));
+  button.props.onConfirm();button.props.onConfirm();await settle();
+  assert.equal(h.calls.length,2);assert.equal(h.calls[1].path,'/api/tracking/customer-access');assert.deepEqual(h.calls[1].body,target);
+  assert.deepEqual(busy,[true]);
+  saved.resolve(reply({canEnd:false,ended:true}));await settle();
+  assert.equal(h.control(props).props.message,'Customer access ended');
+  assert.deepEqual(busy,[true,false]);h.unmount();
+ }
+});
+test('no access command for viewers or invalid permission data, including an ambiguous write',async()=>{
+ const props={target:{shipmentId},disabled:false,onBusyChange:()=>{}};
+ for(const access of [{canEnd:false,ended:false},{canEnd:true,ended:true},{canEnd:true,extra:true}]){
+  const h=screen();h.port.request=async()=>reply(access);
+  h.control(props);await settle();assert.equal(find(h.control(props),'ConfirmationButton'),undefined);assert.equal(h.calls.length,1);
+ }
+ const h=screen();let ended=false;
+ h.port.request=async(path,body)=>{if(body){ended=true;throw Error('network interrupted');}return reply({canEnd:!ended,ended});};
+ h.control(props);await settle();h.control(props).props.onConfirm();await settle();
+ const failed=h.control(props);assert.ok(find(failed,'ErrorText'));assert.equal(find(failed,'ConfirmationButton'),undefined);
+ await find(failed,'Button','Refresh').props.onPress();await settle();
+ assert.equal(h.control(props).props.message,'Customer access ended');assert.equal(h.calls.filter(call=>call.body).length,1);
+});
+
+test('owner cutoff clears the one-time code, blocks sibling actions and preserves confirmation after permissions disappear',async()=>{
+ const h=screen();let tree=openPane(h,await ready(h),'sharing');
+ find(tree,'Button','Create customer link').props.onPress();await settle();tree=h.render();
+ const control=find(tree,'TrackingCustomerAccess');assert.ok(secret(tree));
+ control.props.onBusyChange(true);tree=h.render();assert.equal(secret(tree),false);
+ assert.equal(find(tree,'Button','Create customer link').props.disabled,true);
+ h.port.request=async()=>reply({...view(),capabilities:{...view().capabilities,canIssueLink:false,canRevokeLink:false}});
+ await control.props.onSettled(true);control.props.onBusyChange(false);await settle();tree=h.render();
+ assert.ok(find(tree,'Copy','Customer access ended'));
+ assert.equal(find(tree,'Button','Create customer link'),undefined);
+ assert.equal(find(tree,'Button','Share link and code'),undefined);
+ assert.equal(find(tree,'Button','Revoke link'),undefined);
+ assert.equal(secret(tree),false);
+ tree=openPane(h,tree,'progress');assert.ok(find(tree,'TrackingMap'));h.unmount();
+});
+
+test('expired and revoked customer links keep their history without offering active sharing controls',async()=>{
+ const h=screen(),yesterday=new Date(Date.now()-86400000).toISOString();
+ h.port.request=async()=>reply({...view(),links:[{...savedLink,expiresAt:yesterday},{...savedLink,id:shipmentId,revokedAt:yesterday}]});
+ const tree=openPane(h,await ready(h),'sharing');
+ assert.equal(find(tree,'Button','Revoke link'),undefined);
+ assert.equal(find(tree,'TrackingCustomerAccess'),undefined);
+ const labels=nodes(tree).filter(node=>node.type==='Copy').map(node=>node.props.children[0]);
+ assert.ok(labels.includes('Expired'));assert.ok(labels.includes('Revoked'));
+ assert.ok(find(tree,'Button','Create customer link'));h.unmount();
+});
+
+test('direct links open a document checklist before the fleet is eligible and never issue on a missing capability',async()=>{
+ for(const needs of [undefined,['FLEET_MINIMUM'],[]]){
+  const h=screen(),data=view();data.capabilities.directLinkRequirements=needs;
+  data.capabilities.canIssueLink=!needs?.length;
+  h.port.request=async()=>reply(data);
+  const props={sessionId:id,sharingOnly:true,directCustomer:true};
+  h.render(props);await settle();const tree=h.render(props);
+  assert.equal(Boolean(find(tree,'Button','Your documents')),Boolean(needs?.length));
+  assert.equal(Boolean(find(tree,'Button','Create customer link')),needs?.length===0);
+  h.unmount();
+ }
+});
+
+test('fleet links offer approximate location only for a location-enabled shipment',async()=>{
+ for(const enabled of [false,true]){
+  const h=screen(),data=view();
+  data.capabilities.directLinkRequirements=[];
+  data.tracking.trackingMode=enabled?'LOCATION_AND_STATUS':'STATUS_ONLY';
+  h.port.request=async()=>reply(data);
+  const props={sessionId:id,sharingOnly:true,directCustomer:true};
+  h.render(props);await settle();const tree=h.render(props);
+  assert.equal(Boolean(find(tree,'Switch')),enabled);
+  h.unmount();
+ }
 });

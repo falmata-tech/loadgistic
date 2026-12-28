@@ -11,7 +11,7 @@ import {AppIcon} from './app-icon';
 import {ApiError} from '../api/response';
 
 type Photo={id:string;vehicleId:string;receivedAt:string;contentPath:string;captureVerification?:'NEAR_REPORTED_LOCATION'|'CAMERA_ONLY'|null};
-type BusinessPhotoState={currentRoute?:{id:string}|null;photo:Photo|null;request:{id:string;status:string;requestedAt:string}|null};
+type BusinessPhotoState={currentRoute:{id:string}|null;photo:Photo|null;request:{id:string;status:string;requestedAt:string}|null};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId,compact=false,additionalActions}:{workspaceId:string;vehicleId:string;routeId:string;compact?:boolean;additionalActions?:ReactNode}){
@@ -20,7 +20,7 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId,compact=f
  const query=useAccountQuery<BusinessPhotoState>(collection);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[localPending,setLocalPending]=useState(false);
  const key=useRef<string|null>(null),requested=useRef<{id:string;requestedAt:string}|null>(null),lock=useRef(false);
- const canUseRoute=Boolean(query.data&&(query.data.currentRoute===undefined||query.data.currentRoute?.id===routeId));
+ const canUseRoute=Boolean(routeId&&query.data?.currentRoute?.id===routeId);
  const photo=canUseRoute?query.data?.photo||null:null;
  const pending=localPending||query.data?.request?.status==='PENDING';
 

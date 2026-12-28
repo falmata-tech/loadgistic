@@ -7,11 +7,23 @@ export const logisticsDirectoryPath='/api/public/logistics-directory';
 export const logisticsHandle=(value:unknown):value is string=>handleSchema.safeParse(value).success;
 
 const directoryPage=z.object({items:z.array(logisticsPublicProfile).max(12),next:handleSchema.nullable()}).strict();
-export function parseLogisticsDirectoryPage(value:unknown):LogisticsDirectoryPage{
+function directoryResult(value:unknown,signedIn:boolean):LogisticsDirectoryPage{
  const result=directoryPage.safeParse(value);
- if(!result.success||result.data.items.some((profile,index)=>index>0&&profile.handle<=result.data.items[index-1].handle)||result.data.next&&result.data.next!==result.data.items.at(-1)?.handle)
-  throw Error('Could not load logistics providers. Try again.');
+ if(!result.success||result.data.items.some((profile,index)=>
+   !signedIn&&(!profile.example||!profile.city.trim())||
+   profile.example&&profile.phone!==null||
+   index>0&&profile.handle<=result.data.items[index-1].handle
+  )||result.data.next&&result.data.next!==result.data.items.at(-1)?.handle)
+  throw Error('Could not load logistics teams. Try again.');
  return result.data;
+}
+
+export function parseLogisticsDirectoryPage(value:unknown):LogisticsDirectoryPage{
+ return directoryResult(value,false);
+}
+
+export function parseMemberLogisticsDirectoryPage(value:unknown):LogisticsDirectoryPage{
+ return directoryResult(value,true);
 }
 
 export function parseLogisticsConnection(value:unknown):LogisticsConnection{

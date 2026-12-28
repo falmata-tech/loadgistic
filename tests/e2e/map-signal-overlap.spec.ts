@@ -104,19 +104,25 @@ test('coincident routes and preferred coverage remain separately tappable throug
   await page.route('**/api/public/capacity?**',(route:any)=>{
     const loop=[...points,points[0]],reverseLoop=[...loop].reverse();
     const truck={...original,id:rendererId,vehicle_id:rendererId,provider_name:'Synthetic overlap renderer',status:'EMPTY',current_signal_geometry_visible:true,location_precision_km:20,work_radius_km:20,
-      planned_legs:[],matched_routes:[],
+      location_is_last_reported:false,planned_legs:[],matched_routes:[],
       availability_geometry:'ROUTE',current_route_points:loop,
       recurring_corridors:[{id:'overlap-renderer-fixture',geometry:routeMode?'ROUTE':'RADIUS',area_boundary:[...points].reverse(),route_points:reverseLoop,area_center_label:'Synthetic overlap test'}]};
     return route.fulfill({json:{items:[truck],hasMore:false,nextCursor:null}});
   });
   for(const mode of ['area','closed-route']){
+    // Stop the previous map's polling before switching fixtures. A late
+    // response from its document can otherwise win the next navigation's wait.
+    if(mode==='closed-route')await page.goto('about:blank');
     routeMode=mode==='closed-route';
     // A distinct renderer identity cannot reuse the initial Leaflet marker's
     // accessible marker name. Verify the viewport fixture before selecting its marker.
     const loaded=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/public/capacity'&&response.request().method()==='GET');
     await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
     const response=await loaded;expect(response.ok()).toBe(true);
-    expect(await response.json()).toMatchObject({items:[{id:rendererId,provider_name:'Synthetic overlap renderer',availability_geometry:'ROUTE'}],hasMore:false,nextCursor:null});
+    expect(await response.json()).toMatchObject({items:[{
+      id:rendererId,provider_name:'Synthetic overlap renderer',availability_geometry:'ROUTE',
+      recurring_corridors:[{geometry:routeMode?'ROUTE':'RADIUS'}],
+    }],hasMore:false,nextCursor:null});
     await closeCapacityFilters(page);
     await page.locator('.capacity-truck-map-marker[aria-label*="Synthetic overlap renderer"]').click();
     await closeCapacityFilters(page);
@@ -124,14 +130,9 @@ test('coincident routes and preferred coverage remain separately tappable throug
     await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:20000});
     const current='.map-current-route';
     await expect(page.locator(current)).toBeVisible();
-    // The approximate location outline is intentionally hidden when it would
-    // be too small to distinguish from the vehicle marker.
     const locationOutline=page.locator('.map-location-privacy-circle');
-    for(let step=0;step<4&&await locationOutline.count()===0;step++){
-      await page.locator('.leaflet-control-zoom-in').click();
-      await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
-    }
-    await expect(locationOutline).toBeAttached();
+    await expect(locationOutline).toBeInViewport();
+    await expect(page.locator('.map-location-radius')).toBeInViewport();
     for(let zoom=0;zoom<2;zoom++){
       if(zoom){
         // Search keeps its complete result set; zoom must change geometry, not refetch it.
@@ -165,10 +166,16 @@ test('coincident routes and preferred coverage remain separately tappable throug
         else await page.mouse.click(point!.x,point!.y);
         const panel=capacityDetails(page);
         await expect(panel.getByRole('heading',{level:3}),`${mode} zoom ${zoom}: ${label}`).toContainText(new RegExp(label,'i'));
+        await expect(page.locator('.map-interactive-signal'), 'Inspection must isolate a single authorized signal').toHaveCount(1);
+        await expect(signal).toBeAttached();
+        if(selector!=='.map-location-privacy-circle')await expect(page.locator('.capacity-truck-map-marker')).toHaveCount(0);
         await panel.getByRole('button',{name:'Close map signal details'}).click();
+        await expect(page.locator('.map-current-route,.map-regular-corridor')).toHaveCount(2);
+        await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
         await signal.focus();await page.keyboard.press('Enter');await expect(panel).toBeVisible();
         await panel.getByRole('button',{name:'Close map signal details'}).click();
         if(selector!=='.map-location-privacy-circle'){
+          await stableSignal(signal);
           const near=await signal.evaluate((path:SVGPathElement,touchMargin:number)=>{
             const paths=[...document.querySelectorAll<SVGPathElement>('.map-current-route,.map-regular-corridor,.map-planned-leg,.map-location-privacy-circle')];
             const map=path.closest('.leaflet-container')!;

@@ -6,6 +6,8 @@
   color: var(--ink);
 }
 
+.page[data-member-directory] { width: min(1280px, calc(100% - 16px)); }
+
 .panel {
   min-width: 0;
   border: 1px solid var(--line);
@@ -23,14 +25,26 @@
 .page h1 { font-size: clamp(1.3rem, 2.3vw, 1.9rem); line-height: 1.18; overflow-wrap: anywhere; }
 .page h2 { font-size: 1rem; }
 .page p { color: var(--muted); overflow-wrap: anywhere; }
+.visitorPage { display: grid; width: calc(100% - 16px); margin: 0 auto; gap: 8px; color: var(--ink); }
+.visitorPage .panel { padding-top: 12px; }
+.visitorPage .record :is(h2, p) { margin: 0; overflow-wrap: anywhere; }
+.visitorPage .record h2 { font-size: 1rem; }
+@media (max-width: 760px) {
+  .visitorPage { width: calc(100% - 8px); gap: 3px; padding-bottom: 24px; }
+}
 .search {
   display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr) auto auto;
   gap: 6px;
   padding: 0 16px 12px;
 }
-.search input { min-width: 0; min-height: 44px; }
-.search button { padding-inline: 10px; justify-content: center; }
+.field { position: relative; min-width: 0; }
+.field .clear { position:absolute; inset-inline-end:0; inset-block:0; width:44px; display:grid; place-items:center; color:var(--muted); border-radius:8px; }
+.field .clear:hover { color:var(--blue); }
+.field:has(.clear) input { padding-inline-end:44px; }
+.field:has(.clear) input::-webkit-search-cancel-button { display:none; }
+.search input { width:100%; min-width: 0; min-height: 44px; }
+.search > button { padding-inline: 10px; justify-content: center; }
 .search svg, .back svg, .fact svg { width: 17px; height: 17px; flex: none; }
 .results {
   padding: 0;
@@ -43,6 +57,10 @@
 .record > div { flex: 1; min-width: 0; }
 .record h2 { overflow-wrap: anywhere; }
 .record p { font-size: .85rem; margin-top: 3px; line-height: 1.32; }
+.identity { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; color: var(--muted); }
+.identity > span[data-example] { margin-inline-start: 0; }
+.city { display: inline-flex; align-items: center; gap: 3px; }
+.city svg { flex: none; width: 14px; height: 14px; }
 .record:is(:hover,:focus-visible) { background: var(--blue-soft); }
 .icon {
   display: grid;
@@ -64,6 +82,7 @@
 }
 .empty > a { justify-self: start; }
 .paging { justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--line); }
+.detailPage { width: min(800px, calc(100% - 16px)); gap: 8px; }
 .back { width: fit-content; min-height: 42px; color: var(--blue); font-weight: 750; }
 .profileHeading { align-items: start; padding: 18px; }
 .profileHeading p { margin-top: 5px; }
@@ -77,7 +96,43 @@
   .page { gap: 8px; }
   .heading, .record { padding: 11px; }
   .search { padding-inline: 11px; }
-  .search button { padding-inline: 7px; }
+  .search > button { padding-inline: 7px; }
   .search input { font-size: .88rem; }
   .profileHeading, .profileSection, .profileActions { padding: 12px; }
+}
+@media (max-width: 440px) {
+  .search > button { min-width: 44px; min-height: 44px; }
+  .search > button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 380px) {
+  .record > .icon { display: none; }
+}
+
+.record p.services {color:var(--blue-dark,var(--blue));font-size:.82rem;font-weight:650}
+.record p.coverage {color:var(--muted);font-size:.87rem}
+.profileSection:empty {display:none}
+@media(min-width:940px){
+ .record>div {display:grid;align-items:center;column-gap:18px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+ .record h2,.record .identity {grid-column:1}
+ .services {grid-column:2;grid-row:1}
+ .record p.coverage {grid-column:2;grid-row:2}
+}
+
+.page[data-member-directory] { gap: 4px; }
+.memberTools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.memberTools .back, .lookup { min-height: 44px; font-size: .88rem; font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+.lookup { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); text-align: end; text-decoration: none; }
+.lookup:hover { text-decoration: underline; }
+.memberTools svg { flex: none; }
+.lookup svg { width: 15px; height: 15px; }
+@media (max-width: 700px) {
+  .memberTools { gap: 6px; }
+  .memberTools .back, .lookup { font-size: .8rem; gap: 4px; }
 }

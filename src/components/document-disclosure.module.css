@@ -1,0 +1,63 @@
+/* The surrounding badge owns the border and status colour. */
+details > summary.trigger {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 8px;
+}
+
+details > summary.trigger > :global(.app-disclosure-label) { flex: 1; }
+details > summary.trigger:focus-visible { outline-offset: -2px; }
+
+@media (hover: hover) {
+  details > summary.trigger:hover {
+    background: var(--blue-soft);
+    box-shadow: inset 0 0 0 1px var(--blue);
+  }
+}
+
+/* Compact badges place the status below the name. Full rows keep it beside the name. */
+details.badge { max-width: 100%; min-width: 0; }
+:global(.verification-badges.compact) details.badge { padding: 0; }
+:global(.verification-badges.compact) details.badge > summary.trigger { padding: 6px 8px; }
+details.badge > summary.trigger {
+  grid-template-columns: 18px minmax(0, 1fr) 16px;
+  row-gap: 2px;
+}
+details.badge > summary.trigger > :global(.app-disclosure-chevron) {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+:global(.verification-group.rows) details.badge { grid-column: 1 / -1; }
+:global(.verification-group.rows) details.badge > summary.trigger {
+  grid-template-columns: 18px minmax(0, 1fr) fit-content(42%) 16px;
+  gap: 6px;
+  padding-inline: 8px;
+}
+:global(.verification-group.rows) details.badge > summary.trigger > :global(.app-disclosure-chevron) {
+  grid-column: 4;
+  grid-row: 1;
+}
+:global(.verification-group.rows) details.badge > summary.trigger > small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Expanded evidence stays in the reading order, including inside narrow dialogs. */
+details.badge > :global(.verification-badge-details) {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  padding: 4px 8px 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+details.badge > :global(.verification-badge-details) > span {
+  font-size: .8rem;
+  font-weight: 500;
+  line-height: 1.4;
+}

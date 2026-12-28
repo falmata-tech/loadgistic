@@ -1,3 +1,5 @@
+import {customerLinkChecklist,customerLinkGuide} from '../../../../src/lib/tracking-sessions/customer-links';
+import {TrackingListTools} from './tracking-list-tools';
 import {PracticeEntry} from './practice-entry';
 import {formatDeviceDate} from '../localization/device-date';
 import {trackingLocationCopy} from '../localization/location-copy';
@@ -35,18 +37,24 @@ import {useForegroundRefresh} from '../hooks/foreground-refresh';
 import {canKeepIssuedTrackingLink,canManageTrackingRequest,TRACKING_REFRESH_INTERVAL_MS,TRACKING_SESSION_REFRESH_INTERVAL_MS,trackingSessionIsActive,trackingSessionRefreshDelay} from '../../../../src/lib/tracking-refresh-policy.js';
 import {trackingSessionStatusMessage} from '../../../../src/lib/tracking-sessions/status';
 import {TrackingActivityButton} from './tracking-activity';
+import {TrackingCustomerAccess} from './tracking-customer-access';
 import {useTrackingActivityOpen} from '../hooks/tracking-activity-open';
 type Business={id:string;name:string;handle:string};
-type ManagerProps={initialVehicleSearch?:string;initialVehicleId?:string;sessionId:string;workspaceId?:string;businesses?:Business[];onSessionRead?:(session:TrackingSessionView)=>void;showSupport?:boolean;sharingOnly?:boolean;agreementOnly?:boolean;onBusyChange?:(busy:boolean)=>void;onBack?:()=>void};
+type ManagerProps={initialVehicleSearch?:string;initialVehicleId?:string;sessionId:string;workspaceId?:string;businesses?:Business[];onSessionRead?:(session:TrackingSessionView)=>void;showSupport?:boolean;sharingOnly?:boolean;agreementOnly?:boolean;directCustomer?:boolean;onBusyChange?:(busy:boolean)=>void;onBack?:()=>void};
 export function TrackingSessionManager(props:ManagerProps){
  const account=useAccount();return <TrackingSessionManagerView key={`${account.session?.user.id||''}:${props.sessionId}:${props.workspaceId||''}`} {...props}/>;
 }
-function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initialVehicleSearch='',initialVehicleId,onSessionRead,showSupport=true,sharingOnly=false,agreementOnly=false,onBusyChange,onBack}:ManagerProps){
- const account=useAccount(),{t,locale}=useLanguage(),path=`/api/tracking/sessions/${sessionId}`,query=useAccountQuery<unknown>(`${path}?view=manager&terms=1&proofCapture=1&activity=1${workspaceId?`&workspaceId=${workspaceId}`:''}`);
+function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initialVehicleSearch='',initialVehicleId,onSessionRead,showSupport=true,sharingOnly=false,agreementOnly=false,directCustomer=false,onBusyChange,onBack}:ManagerProps){
+ const account=useAccount(),{t,locale}=useLanguage(),path=`/api/tracking/sessions/${sessionId}`,query=useAccountQuery<unknown>(`${path}?view=manager&terms=1&proofCapture=1&activity=1${directCustomer?'&directLinks=1':''}${workspaceId?`&workspaceId=${workspaceId}`:''}`);
  const [issued,setIssued]=useState<TrackingSessionIssue|null>(null),[days,setDays]=useState('7'),[allowLocation,setAllowLocation]=useState(false),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState(''),lock=useRef(false);
  const [rating,setRating]=useState(''),[reviewNote,setReviewNote]=useState(''),[reviewTerms,setReviewTerms]=useState(false);
  const [pane,setPane]=useState('overview'),[relatedBusy,setRelatedBusy]=useState(false),relatedLock=useRef(false);
  const relatedChanged=useCallback((value:boolean)=>{relatedLock.current=value;setRelatedBusy(value);},[]);
+ const [accessEnded,setAccessEnded]=useState(false);
+ const customerChange=useCallback((pending:boolean)=>{
+  relatedChanged(pending);onBusyChange?.(pending);
+  if(pending)setIssued(null);
+ },[relatedChanged,onBusyChange]);
  const mounted=useRef(false),[seenData,setSeenData]=useState(query.data);
  const data=useMemo(()=>{
   if(!query.data)return null;
@@ -61,7 +69,7 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  useEffect(()=>{const listener=AppState.addEventListener('change',state=>{if(state!=='active')setIssued(null);});return()=>listener.remove();},[]);
  const refreshFailures=useRef(0),nextRetryAt=useRef(0),refreshQuery=query.refreshConfirmed;
  const autoRefresh=useCallback(async()=>{
-  if(lock.current||Date.now()<nextRetryAt.current)return;
+  if(lock.current||relatedLock.current||Date.now()<nextRetryAt.current)return;
   const success=await refreshQuery();
   refreshFailures.current=success?0:Math.min(2,refreshFailures.current+1);
   nextRetryAt.current=success?0:Date.now()+trackingSessionRefreshDelay(refreshFailures.current);
@@ -69,8 +77,12 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  const poll=trackingSessionIsActive(data)||Boolean(issued);
  useForegroundRefresh(autoRefresh,Boolean(data),poll?TRACKING_SESSION_REFRESH_INTERVAL_MS:null);
  useEffect(()=>{if(data)onSessionRead?.(data);},[data,onSessionRead]);
- async function change(action:'ISSUE'|'REVOKE'|'APPROVE'|'REVIEW',linkId?:string){if(lock.current||uncertain||!data||action==='ISSUE'&&!canIssueCustomerLink||action==='REVOKE'&&!canRevokeCustomerLink||action==='REVIEW'&&(!reviewTerms||!Number.isInteger(Number(rating))||Number(rating)<1||Number(rating)>5))return;lock.current=true;setBusy(true);onBusyChange?.(true);if(action==='REVOKE'&&issued?.link.id===linkId)setIssued(null);setError('');try{
-  const endpoint=path+(action==='APPROVE'?'/approve':action==='REVIEW'?'/review':`/links${action==='REVOKE'?`?linkId=${linkId}`:''}`),body=action==='REVIEW'?{rating:Number(rating),note:reviewNote.trim(),termsAccepted:true}:{...workspaceId?{workspaceId}:{},...action==='ISSUE'?{expiresInDays:Number(days),allowLocation}:{}};
+ // A team may request location before the transporter accepts a shipment.
+ // A status-only agreement never offers or submits that request.
+ const offerLocation=data?.tracking?.trackingMode==='LOCATION_AND_STATUS'||(!directCustomer&&data?.state==='PENDING_PROVIDER'&&!data.tracking);
+ const locationLabel=directCustomer?customerLinkGuide.location:'Include approximate location if the transporter shares it.';
+ async function change(action:'ISSUE'|'REVOKE'|'APPROVE'|'REVIEW',linkId?:string){if(lock.current||relatedLock.current||uncertain||!data||action==='ISSUE'&&!canIssueCustomerLink||action==='REVOKE'&&!canRevokeCustomerLink||action==='REVIEW'&&(!reviewTerms||!Number.isInteger(Number(rating))||Number(rating)<1||Number(rating)>5))return;lock.current=true;setBusy(true);onBusyChange?.(true);if(action==='REVOKE'&&issued?.link.id===linkId)setIssued(null);setError('');try{
+  const endpoint=path+(action==='APPROVE'?'/approve':action==='REVIEW'?'/review':`/links${action==='REVOKE'?`?linkId=${linkId}`:''}`),body=action==='REVIEW'?{rating:Number(rating),note:reviewNote.trim(),termsAccepted:true}:{...workspaceId?{workspaceId}:{},...action==='ISSUE'?{expiresInDays:Number(days),allowLocation:offerLocation&&allowLocation}:{}};
   const raw=await account.request(endpoint,body,action==='REVOKE'?{method:'DELETE'}:undefined);
   if(!mounted.current)return;
   if(action==='ISSUE'){const value=trackingData(raw,trackingSessionIssueSchema);if(!trackingLinkToken(value.link.url,__DEV__))throw Error();setIssued(value);}
@@ -82,6 +94,7 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  async function shareIssued(){
   if(!issued||!canIssueCustomerLink)return;
   try{
+   if(!(Date.parse(issued.link.expiresAt)>Date.now())){setIssued(null);return;}
    const result=await Share.share({message:`${issued.link.url}\n${t('Tracking code')}: ${issued.link.code}`});
    if(result.action===Share.sharedAction)void account.request('/api/tracking/activity',{action:'SHARE',sessionId,linkId:issued.link.id,openId:randomUUID()}).catch(()=>{if(mounted.current)setError('Some tracking activity could not be recorded.');});
   }catch{if(mounted.current)setError('Could not open sharing. Select the link and code to copy them.');}
@@ -105,6 +118,7 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
    if(mounted.current){lock.current=false;setBusy(false);onBusyChange?.(false);}
   }
  }
+ async function accessSettled(ended:boolean){if(ended)setAccessEnded(true);setUncertain(true);await refresh();}
  async function refresh(){if(await query.reloadConfirmed()){setUncertain(false);setError('');refreshFailures.current=0;nextRetryAt.current=0;}}
  if(!data)return <View style={{minHeight:240,gap:12}}><ErrorText message={query.error||(!query.loading?'Could not load Tracking. Please refresh and try again.':'')}/>{query.loading?<LoadingSkeleton/>:<Button secondary message="Refresh Tracking" onPress={()=>void refresh()}/>}</View>;
  const reported=data.state==='CONNECTED'&&data.tracking?.trackingMode==='LOCATION_AND_STATUS'?data.tracking.location:null;
@@ -113,11 +127,13 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  const canRequest=canManageTrackingRequest(data);
  const terms=data.continuityTerms;
  const hasAgreement=Boolean(terms&&(terms.accepted||terms.proposed||terms.canPropose));
- const canIssueCustomerLink=!agreementOnly&&data.capabilities.canIssueLink;
- const canRevokeCustomerLink=!agreementOnly&&data.capabilities.canRevokeLink;
+ const canIssueCustomerLink=!agreementOnly&&!accessEnded&&data.capabilities.canIssueLink;
+ const canRevokeCustomerLink=!agreementOnly&&!accessEnded&&data.capabilities.canRevokeLink;
  const customerLinks=agreementOnly?[]:data.links;
+ const now=Date.now();
+ const liveCustomerLinks=customerLinks.filter(link=>!link.revokedAt&&Date.parse(link.expiresAt)>now);
  const canManageTeam=!agreementOnly&&data.workspaceId===null&&Boolean(data.shipmentId)&&data.capabilities.canManageTeam===true&&businesses.length>0;
- const canSeeCustomerLinks=canIssueCustomerLink||customerLinks.length>0;
+ const canSeeCustomerLinks=canIssueCustomerLink||customerLinks.length>0||accessEnded;
  const canReview=Boolean(data.tracking?.review||data.capabilities.canReview);
  const allowed=['overview','details',...(data.tracking?['progress']:[]),...(canRequest?['request']:[]),...(canSeeCustomerLinks?['links']:[]),...(hasAgreement?['agreement']:[]),...(canReview?['review']:[])];
  const active=allowed.includes(pane)?pane:'overview';
@@ -126,10 +142,27 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  const feedback=<><ErrorText message={error||query.error}/>{(uncertain||query.error)&&<Button secondary message="Refresh Tracking" busy={busy||query.refreshing} onPress={()=>void refresh()}/>}</>;
  const latestUnloading=data.tracking?.events.filter(event=>event.status==='UNLOADING'&&event.hasProof).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0];
  const progress=<View style={{gap:12}}>{data.tracking?.events.map(event=><View key={event.id} style={{gap:5,paddingVertical:10,borderBottomWidth:1,borderColor:palette.borderSoft}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text><Copy>{formatDeviceDate(event.createdAt,locale)}</Copy>{!!event.note&&<Copy>{event.note}</Copy>}{data.capabilities.canReadProof&&event.hasProof&&<>{event.proofCaptureVerification==='CAMERA_ONLY'&&<Copy message="Taken in app"/>}<PrivateFile label={t('Open proof')} load={async()=>trackingData(await account.request(`${path}/proof/${event.id}?format=base64`),{parse:value=>value})}/></>}</View>)}</View>;
- const links=<View style={{gap:14}}>
-  {canIssueCustomerLink&&issued&&<Card><Title message="Save this link and code"/><Copy message="They are shown once. Share both privately with the intended person."/><Copy message="Tracking link"/><Text selectable style={{color:palette.ink}}>{issued.link.url}</Text><Copy message="Tracking ID"/><Text selectable style={{color:palette.ink}}>{trackingLinkToken(issued.link.url,__DEV__)}</Text><Copy message="Tracking code"/><Text selectable style={{fontSize:22,fontWeight:'700',color:palette.ink}}>{issued.link.code}</Text><Copy>{t('Expires')}: {formatDeviceDate(issued.link.expiresAt,locale)}</Copy><Button secondary message="Share link and code" onPress={()=>void shareIssued()}/></Card>}
-  {canIssueCustomerLink&&<View style={{gap:12}}><Copy message="Link expiry"/><Choices compact value={days} options={[1,7,14,30].map(value=>({id:String(value),label:`${value} ${t(value===1?'day':'days')}`}))} onChange={setDays} disabled={busy||uncertain}/><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Switch accessibilityLabel={t('Include approximate location if the transporter allows it.')} value={allowLocation} onValueChange={setAllowLocation} disabled={busy||uncertain}/><View style={{flex:1}}><Copy message="Include approximate location if the transporter allows it."/></View></View><Button message="Create customer link" disabled={uncertain} busy={busy} onPress={()=>void change('ISSUE')}/></View>}
-  {canSeeCustomerLinks&&<><Title message="Shared links"/>{!customerLinks.length?<Copy message="No links created yet."/>:customerLinks.map(link=><View key={link.id} style={{gap:8}}><Copy>{t(link.revokedAt?'Revoked':'Expires')}: {formatDeviceDate(link.revokedAt||link.expiresAt,locale)}</Copy>{canRevokeCustomerLink&&!link.revokedAt&&<Button secondary message="Revoke link" busy={busy} disabled={uncertain} onPress={()=>void change('REVOKE',link.id)}/>}</View>)}</>}
+ const needed=directCustomer?data.capabilities.directLinkRequirements:undefined;
+ const links=directCustomer&&!needed?<Copy>{t(customerLinkGuide.unavailable)}</Copy>:accessEnded?<Copy message="Customer access ended"/>:<View style={{gap:14}}>
+  {!!needed?.length&&<Card>
+   <Title>{t(customerLinkGuide.missing)}</Title>
+   {needed.map(key=><Copy key={key}>{'• '+t(customerLinkChecklist[key])}</Copy>)}
+   <Button compact secondary message="Your documents" onPress={()=>router.push('/documents')}/>
+  </Card>}
+  {canIssueCustomerLink&&issued&&Date.parse(issued.link.expiresAt)>now&&<Card><Title message="Save this link and code"/><Copy message="They are shown once. Share both privately with the intended person."/><Copy message="Tracking link"/><Text selectable style={{color:palette.ink}}>{issued.link.url}</Text><Copy message="Tracking code"/><Text selectable style={{fontSize:22,fontWeight:'700',color:palette.ink}}>{issued.link.code}</Text><Copy>{t('Expires')}: {formatDeviceDate(issued.link.expiresAt,locale)}</Copy><Button secondary message="Share link and code" onPress={()=>void shareIssued()}/></Card>}
+  {canIssueCustomerLink&&<View style={{gap:12}}><Copy message="Link expiry"/><Choices compact value={days} options={[1,7,14,30].map(value=>({id:String(value),label:`${value} ${t(value===1?'day':'days')}`}))} onChange={setDays} disabled={busy||relatedBusy||uncertain}/>{offerLocation&&<View style={{flexDirection:'row',alignItems:'center',gap:10}}><Switch accessibilityLabel={t(locationLabel)} value={allowLocation} onValueChange={setAllowLocation} disabled={busy||relatedBusy||uncertain}/><View style={{flex:1}}><Copy>{t(locationLabel)}</Copy></View></View>}<Button message="Create customer link" disabled={relatedBusy||uncertain} busy={busy} onPress={()=>void change('ISSUE')}/></View>}
+  {(sharingOnly||active==='links')&&liveCustomerLinks.length>0&&<TrackingCustomerAccess
+   key={liveCustomerLinks.map(link=>link.id).join(',')}
+   target={{sessionId}} disabled={busy||uncertain} onBusyChange={customerChange} onSettled={accessSettled}/>}
+  {canSeeCustomerLinks&&<><Title message="Shared links"/>
+   {!customerLinks.length?<Copy message="No links created yet."/>:customerLinks.map(link=>{
+    const live=!link.revokedAt&&Date.parse(link.expiresAt)>now;
+    return <View key={link.id} style={{gap:8}}>
+     <Copy>{t(link.revokedAt?'Revoked':live?'Expires':'Expired')}: {formatDeviceDate(link.revokedAt||link.expiresAt,locale)}</Copy>
+     {canRevokeCustomerLink&&live&&<Button secondary message="Revoke link" busy={busy} disabled={relatedBusy||uncertain} onPress={()=>void change('REVOKE',link.id)}/>}
+    </View>;
+   })}
+  </>}
  </View>;
  const agreement=<TrackingAgreementDetails session={data} disabled={busy||uncertain} onChange={changeAgreement}/>;
  const review=data.tracking?.review?<Card><Title message="Your review"/><Copy>{data.tracking.review.rating} / 5</Copy>{!!data.tracking.review.note&&<Copy>{data.tracking.review.note}</Copy>}</Card>:data.capabilities.canReview?<Card><Title message="Rating"/><Choices compact value={rating} options={[5,4,3,2,1].map(value=>({id:String(value),label:String(value)}))} onChange={setRating} disabled={busy||uncertain}/><Field message="Comment (optional)" value={reviewNote} onChangeText={setReviewNote} maxLength={1000} multiline editable={!busy&&!uncertain}/><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Switch accessibilityLabel={t('I agree to the Terms and content rules.')} value={reviewTerms} onValueChange={setReviewTerms} disabled={busy||uncertain}/><View style={{flex:1}}><Copy message="I agree to the Terms and content rules."/></View></View><AppLink href="https://loadgistic.com/terms" target="_blank" message="Terms"/><Button message="Publish review" busy={busy} disabled={uncertain||!rating||!reviewTerms} onPress={()=>void change('REVIEW')}/></Card>:null;
@@ -171,7 +204,7 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  </View>;
 }
 
-export function TrackingShipmentLinks({shipmentId,workspaceId,agreementOnly=false,autoOpen=false,onBusyChange}:{shipmentId:string;workspaceId?:string;agreementOnly?:boolean;autoOpen?:boolean;onBusyChange?:(busy:boolean)=>void}){
+export function TrackingShipmentLinks({shipmentId,workspaceId,agreementOnly=false,directCustomer=false,autoOpen=false,onBusyChange}:{shipmentId:string;workspaceId?:string;agreementOnly?:boolean;directCustomer?:boolean;autoOpen?:boolean;onBusyChange?:(busy:boolean)=>void}){
  const account=useAccount(),request=account.request,[session,setSession]=useState<TrackingSessionView|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),lock=useRef(false),started=useRef(false);
  const open=useCallback(async()=>{
   if(lock.current)return;
@@ -184,7 +217,7 @@ export function TrackingShipmentLinks({shipmentId,workspaceId,agreementOnly=fals
   finally{lock.current=false;setBusy(false);onBusyChange?.(false);}
  },[onBusyChange,request,shipmentId,workspaceId]);
  useEffect(()=>{if(autoOpen&&!started.current){started.current=true;void open();}},[autoOpen,open]);
- return session?<TrackingSessionManager key={session.id} sessionId={session.id} workspaceId={workspaceId} showSupport={false} sharingOnly agreementOnly={agreementOnly} onBusyChange={onBusyChange}/>:<View style={{gap:12}}><ErrorText message={error}/>{autoOpen&&!error?<LoadingSpinner/>:<Button secondary message={error?'Try again':agreementOnly?'Tracking agreement':'Customer links'} busy={busy} onPress={()=>void open()}/>}</View>;
+ return session?<TrackingSessionManager key={session.id} sessionId={session.id} workspaceId={workspaceId} showSupport={false} sharingOnly directCustomer={directCustomer} agreementOnly={agreementOnly} onBusyChange={onBusyChange}/>:<View style={{gap:12}}><ErrorText message={error}/>{autoOpen&&!error?<LoadingSpinner/>:<Button secondary message={error?'Try again':agreementOnly?'Tracking agreement':'Customer links'} busy={busy} onPress={()=>void open()}/>}</View>;
 }
 type BusinessTrackingSessionsProps={
  workspaceId?:string;
@@ -198,7 +231,7 @@ export function BusinessTrackingSessions(props:BusinessTrackingSessionsProps){
 function BusinessTrackingList({workspaceId,onCreate,onOpen}:BusinessTrackingSessionsProps){
  const {t}=useLanguage();
  const [page,setPage]=useState(1);
- const [draftReference,setDraftReference]=useState(''),[reference,setReference]=useState('');
+ const [reference,setReference]=useState('');
  const searchBody=useMemo(()=>reference&&workspaceId?{workspaceId,page,reference}:undefined,[workspaceId,page,reference]);
  const path=searchBody?'/api/tracking/sessions/search':`/api/tracking/sessions?page=${page}${workspaceId?`&workspaceId=${workspaceId}`:''}`;
  const query=useAccountQuery<unknown>(path,searchBody);
@@ -217,16 +250,11 @@ function BusinessTrackingList({workspaceId,onCreate,onOpen}:BusinessTrackingSess
  const error=query.error||(!query.loading&&query.data&&!data?'Could not load Tracking sessions. Please try again.':'');
  useForegroundRefresh(query.refresh,Boolean(data?.sessions.some(trackingSessionIsActive)),TRACKING_REFRESH_INTERVAL_MS);
  return <View style={{gap:12}} testID="tracking-session-list">
-  {onCreate&&<Button message="Create Tracking session" onPress={onCreate}/>}
-  {!!workspaceId&&<View style={{gap:8}}>
-   <Field message="Search by your shipment reference" value={draftReference} maxLength={80} onChangeText={setDraftReference} onSubmitEditing={()=>search(draftReference)}/>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-    <Button compact secondary message="Search" onPress={()=>search(draftReference)}/>
-    {!!reference&&<Button compact secondary message="Clear" onPress={()=>{setDraftReference('');search('');}}/>}
-   </View>
-  </View>}
+  <TrackingListTools collection="sessions" onCreate={onCreate}
+    reference={reference} onSearch={workspaceId?search:undefined}
+    onRefresh={()=>void query.reload()} busy={query.loading||query.refreshing}/>
   <ErrorText message={error}/>
-  {query.loading&&!query.data?<LoadingSkeleton layout="list"/>:<View style={{alignSelf:'flex-start'}}><Button compact secondary message="Refresh Tracking" busy={query.refreshing} onPress={()=>void query.reload()}/></View>}
+  {query.loading&&!query.data&&<LoadingSkeleton layout="list"/>}
   {data&&!data.sessions.length&&<><Copy message={reference?'No shipments match that reference.':'No Tracking sessions yet.'}/>{!reference?<PracticeEntry/>:null}</>}
   {data?.sessions.map(session=><Button key={session.id} secondary label={`${session.brokerReference||session.reference} · ${session.cargoSummary} · ${t(trackingSessionStatusMessage(session))}`} onPress={()=>onOpen(session.id)}/>)}
   {data&&data.pageCount>1&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
@@ -235,7 +263,7 @@ function BusinessTrackingList({workspaceId,onCreate,onOpen}:BusinessTrackingSess
   </View>}
  </View>;
 }
-export function CreateTrackingSession({workspaceId,trip,onCreated,onCancel}:{workspaceId:string;trip?:TrackingTripDraft;onCreated:(session:TrackingSessionView)=>void;onCancel:()=>void}){
+export function CreateTrackingSession({workspaceId,trip,onCreated,onCancel,onCheckSaved}:{workspaceId:string;trip?:TrackingTripDraft;onCreated:(session:TrackingSessionView)=>void;onCancel:()=>void;onCheckSaved:()=>void}){
  const account=useAccount(),{t}=useLanguage(),[pickup,setPickup]=useState(()=>trip?.pickup??emptyPlace()),[passing,setPassing]=useState(()=>trip?.passing??emptyPlace()),[delivery,setDelivery]=useState(()=>trip?.delivery??emptyPlace()),[cargo,setCargo]=useState(''),[brokerReference,setBrokerReference]=useState(''),[pickupDate,setPickupDate]=useState(''),[deliveryDate,setDeliveryDate]=useState(''),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState(''),lock=useRef(false);
  const [includeTerms,setIncludeTerms]=useState(false);
  const [windowValue,setWindowValue]=useState(String(minimumReportingWindowMinutes));
@@ -273,8 +301,12 @@ export function CreateTrackingSession({workspaceId,trip,onCreated,onCancel}:{wor
  }
 
  return <Card>
-  <Title message={trip?'Start Tracking request':'Create Tracking session'} />
-  {trip?<><Copy>{t('Vehicle')} · {trip.vehicleNumber}</Copy>{trip.extraStops?<Copy message="Choose one passing-through city for this shipment."/>:null}</>:<Copy message="Save the route, then choose a vehicle to invite." />}
+  <Title message={trip?'Assign shipment':'Create Tracking session'} />
+  {trip?<>
+   <Copy>{t('Vehicle')} · {trip.vehicleNumber}</Copy>
+   <Copy message="Tracking starts when the transporter accepts your request."/>
+   {trip.extraStops?<Copy message="Choose one passing-through city for this shipment."/>:null}
+  </>:<Copy message="Save the route, then choose a vehicle to invite." />}
   <PlacePicker label="Pickup city" value={pickup} onChange={setPickup} disabled={disabled} />
   <PlacePicker label="Passing through city (optional)" value={passing} onChange={setPassing} disabled={disabled} />
   {Boolean(passing.label)&&<Button secondary message="Remove stop" disabled={disabled} onPress={()=>setPassing(emptyPlace())} />}
@@ -288,6 +320,6 @@ export function CreateTrackingSession({workspaceId,trip,onCreated,onCancel}:{wor
    changeHandlingNote={setHandlingNote} disabled={disabled} />}
   <ErrorText message={error} />
   <Button message={trip?'Continue to request':'Create Tracking session'} busy={busy} disabled={uncertain} onPress={()=>void create()} />
-  <Button secondary message={uncertain?'Check saved Tracking':'Cancel'} busy={busy} onPress={onCancel} />
+  <Button secondary message={uncertain?'Check saved Tracking':'Cancel'} busy={busy} onPress={uncertain?onCheckSaved:onCancel} />
  </Card>;
 }

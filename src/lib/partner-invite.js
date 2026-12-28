@@ -33,3 +33,13 @@ export function canRetryPartnerInvitePreview(problem){
  const status=problem instanceof Error?problem.status:undefined;
  return typeof status!=='number'||status===0||status===429||status>=500;
 }
+
+// The secret is returned only once. A refreshed list, not possession of the
+// secret, determines whether the sender may still display or share that link.
+export function partnerInviteShareUntil(items,id,now=Date.now()){
+ if(!id||!Array.isArray(items))return 0;
+ const invite=items.find(item=>item?.id===id);
+ if(invite?.status!=='PENDING'||typeof invite.expiresAt!=='string')return 0;
+ const until=Date.parse(invite.expiresAt);
+ return until>now?until:0;
+}

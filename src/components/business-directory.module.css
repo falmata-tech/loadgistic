@@ -32,10 +32,13 @@
 .documentCard .licenceStatus{margin-top:16px}
 .requirements{display:grid;gap:0;list-style:none;margin:14px 0 0;padding:0;width:100%;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .requirements>li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line);font-size:.85rem}
-.requirements>li:last-child{border-bottom:0}.requirements>li>svg{width:18px;height:18px;color:var(--blue);flex:none}.requirements>li>strong{font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.requirements>li:last-child{border-bottom:0}.requirements>li>svg{width:18px;height:18px;color:var(--blue);flex:none}.requirementDetails>strong{font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.requirementDetails,.renewalSummary{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.requirementDetails small,.renewalSummary small{font-size:.8rem;line-height:1.4;color:var(--muted)}
+.renewLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .requirementState{font-size:.76rem;font-weight:650;color:var(--muted);line-height:1.3}.requirementState[data-reviewed=true]{color:var(--blue)}
 .activationCard .requirements{margin:0}
-@media(max-width:480px){.requirements>li{grid-template-columns:18px minmax(0,1fr);gap:5px 10px}.requirements>li>svg{grid-row:1/3}.requirementState{grid-column:2}}
+@media(max-width:480px){.requirements>li{grid-template-columns:18px minmax(0,1fr);gap:5px 10px}.requirements>li>svg{align-self:start}.requirements>li>button{grid-column:2;justify-self:start;min-height:44px}}
 
 /* Business document tasks retain their identity and Close control while the form scrolls. */
 .dialog{padding:0;max-height:calc(100dvh - 24px)}
@@ -49,3 +52,159 @@
 .dialog form.body{margin:0;gap:14px}
 
 .body[hidden]{display:none}
+
+/* The identity opens the profile. Document status is a separate disclosure. */
+.knownList {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--record-line);
+  border-radius: 12px;
+}
+.knownRow + .knownRow { border-top: 1px solid var(--line); }
+.knownLink {
+  display: grid;
+  grid-template-columns: 38px minmax(0,1fr) 20px;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  color: var(--ink);
+  text-decoration: none;
+}
+a.knownLink:hover { background: var(--blue-soft); }
+a.knownLink:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
+.knownLink > svg { width: 18px; color: var(--blue); }
+.knownLink > svg:first-child { width: 38px; height: 38px; padding: 8px; background: var(--blue-soft); border-radius: 10px; }
+.knownLink h2 { font-size: 1rem; margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.knownMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: .84rem; margin-top: 3px; overflow-wrap: anywhere; }
+.knownMeta bdi { min-width: 0; }
+.knownChecks { margin: 0 16px 12px 66px; max-width: 36rem; }
+.knownChecks .badges { margin: 10px 0; }
+.knownChecks .badges strong { white-space: normal; flex: 1; }
+.knownChecks .badges li { gap: 8px; }
+.knownChecks p { font-size: .9rem; margin: 10px 0; }
+@media (max-width: 530px) {
+ .knownLink { gap: 9px; padding: 12px; }
+ .knownChecks { margin-inline: 12px; }
+}
+
+/* Keep one entry into discovery beside the owned records. */
+.networkBar { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.networkBar .tabs { margin: 0; border: 0; }
+.directory:has(>.networkBar, >.connectionHeading) { gap: 12px; }
+.discover, .open, .disconnect {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  color: var(--blue);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.discover { margin-inline-start: auto; }
+.discover svg, .open svg { width: 17px; height: 17px; flex: none; }
+.discover:hover, .open:hover, .disconnect:hover { text-decoration: underline; }
+.disconnect { color: var(--muted); font-size: .82rem; }
+.disconnect:disabled, .open:disabled { opacity: .6; cursor: default; }
+
+.lookupPanel { display: grid; min-width: 0; gap: 10px; }
+.lookup { position: relative; min-width: 0; }
+.lookup label { display: block; }
+.lookup input { width: 100%; min-height: 46px; padding-inline-end: 48px; }
+.lookup > svg, .lookup > button { position: absolute; top: 50%; transform: translateY(-50%); }
+.lookup > svg { width: 18px; height: 18px; inset-inline-end: 14px; color: var(--muted); pointer-events: none; }
+.lookup > button { width: 44px; height: 44px; inset-inline-end: 1px; border: 0; background: none; }
+
+.connectionsList { background: var(--surface); border: 1px solid var(--record-line); border-radius: 12px; }
+.connectionsList:empty, .connectionActions:empty { display: none; }
+.connection + .connection { border-top: 1px solid var(--line); }
+.connection { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 10px 14px; }
+.connection header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.connection header > svg { width: 36px; height: 36px; padding: 8px; flex: none; color: var(--blue); background: var(--blue-soft); border-radius: 10px; }
+.connection header > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.connection h2 { font-size: 1rem; margin: 2px 0; line-height: 1.3; overflow-wrap: anywhere; }
+.connection .handle { display: block; font-size: .8rem; line-height: 1.35; }
+.connection .handle:first-child { color: var(--blue); font-weight: 650; }
+.connectionActions { display: flex; gap: 4px 16px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .connection { display: block; padding: 10px 12px; }
+  .connection:has(.disconnect) { padding-bottom: 2px; }
+  .connectionActions { gap: 0 10px; }
+  .connectionActions:has(.disconnect) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; }
+  .connectionActions:has(> :nth-child(3)) { grid-template-columns: minmax(0,1.22fr) minmax(0,1fr) minmax(0,1fr); gap: 4px; }
+  .connectionActions .open, .disconnect { font-size: .8rem; line-height: 1.25; text-align: center; }
+  .connectionActions .open:first-child { text-align: start; justify-self: start; }
+  .disconnect { text-align: end; justify-self: end; }
+  .connectionActions svg { display: none; }
+}
+@media (max-width: 700px) {
+  .connectionHeading { padding: 0; gap: 8px; flex-wrap: nowrap; }
+  .connectionHeading h2 { font-size: 1rem; min-width: 0; overflow-wrap: anywhere; }
+  .connectionHeading .discover { width: auto; text-align: end; font-size: .82rem; }
+  .networkBar .tabs { flex: 1; width: auto; min-width: 0; }
+  .networkBar .tabs button { padding: 5px 2px; min-height: 50px; }
+  .networkBar .tabs svg, .discover svg { display: none; }
+  .discover { width: 37%; font-size: .76rem; line-height: 1.2; text-align: center; }
+}
+
+.documentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 650;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.documentLink:disabled { opacity: .55; cursor: default; }
+.documentLink:hover { text-decoration: underline; }
+.documentLink svg { width: 16px; height: 16px; flex: none; }
+.documentCard > .documentLink { color: var(--muted); }
+.documentCard > .requirements { margin-top: 6px; }
+@media (max-width: 480px) {
+  .documentCard > .heading { gap: 8px; flex-wrap: nowrap; }
+  .documentCard > .heading h3 { font-size: .96rem; overflow-wrap: anywhere; }
+  .documentCard > .heading > .documentLink { text-align: end; font-size: .8rem; }
+  .documentCard > .heading > .documentLink svg { display: none; }
+  .documentCard .requirements > li { grid-template-columns: 16px minmax(0,1fr) auto; gap: 7px; padding: 9px; align-items: center; }
+  .documentCard .requirements > li > svg { width: 16px; height: 16px; }
+  .documentCard .requirements > li > button {
+    grid-column: 3;
+    padding: 5px 0;
+    min-height: 44px;
+    max-width: 5rem;
+    border: 0;
+    color: var(--blue);
+    white-space: normal;
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.profileLink {
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  text-decoration: none;
+}
+.profileLink svg { flex: none; color: var(--blue); }
+.profileLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.connection header:has(.profileLink) { position: relative; min-height: 44px; }
+.connection header .profileLink::after { content: ''; position: absolute; inset: 0; }
+.connection header:has(.profileLink:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 5px; }

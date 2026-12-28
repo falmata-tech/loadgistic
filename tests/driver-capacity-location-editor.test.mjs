@@ -10,7 +10,7 @@ const snapshot=(source='MOBILE')=>({vehicleId:'truck',source,precisionKm:5,revis
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
 const button=(tree,message)=>nodes(tree).find(node=>node.type==='button'&&nodes(node.props.children).some(child=>child.props?.message===message));
 
-function editorHarness(source,onDuty,capture=async()=>savedPhone,override={}){
+function editorHarness(source,onDuty,capture=async()=>savedPhone,override={},failRequest=()=>false){
  let slots=[],cursor=0;const effects=[],calls=[],saved=[];
  const changed=(a,b)=>!a||a.length!==b.length||a.some((value,index)=>value!==b[index]);
  const React={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),
@@ -21,7 +21,9 @@ function editorHarness(source,onDuty,capture=async()=>savedPhone,override={}){
  const parsed=ts.createSourceFile('driver-capacity-location-editor.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const sourceCode=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))));
  const code=ts.transpileModule(sourceCode,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText;
- const exports={},ports={React,SurfaceSkeleton:"SurfaceSkeleton",localizedSavedUpdate,parseDriverLocationSelection,fetch:async(_url,options)=>{calls.push(options?.method||'GET');return {ok:true,json:async()=>options?.method==='POST'?{ok:true,result:{revision:'2026-10-18T12:02:00Z'}}:{...snapshot(source),...override}};},
+ const exports={},ports={React,SurfaceSkeleton:"SurfaceSkeleton",localizedSavedUpdate,parseDriverLocationSelection,fetch:async(_url,options)=>{calls.push(options?.method||'GET');
+   if(failRequest(calls.at(-1)))throw new DOMException('signal timed out','TimeoutError');
+   return {ok:true,json:async()=>options?.method==='POST'?{ok:true,result:{revision:'2026-10-18T12:02:00Z'}}:{...snapshot(source),...override}};},
   readDriverLocation:async()=>{calls.push('CAPTURE');return capture();},saveDriverLocation:async()=>{calls.push('PHONE_REPORT');return savedPhone;},
   capacityPrivacyRadii:()=>[1,3,5,10,20],nextCapacityPrivacyRadius:value=>value||10,locationSourceLabel:()=>'',
   useTranslation:()=>({t:value=>value}),Text:'Text',ManualTruckLocation:'ManualTruckLocation',
@@ -91,4 +93,23 @@ test('a malformed selection retains Cancel and an explicit retry without source 
  const h=editorHarness('INFERRED',false);let form=h.render();assert.ok(button(form,'Cancel'));await settle();form=h.render();
  assert.ok(button(form,'Try again'));assert.equal(button(form,'Save location').props.disabled,true);assert.equal(button(form,'Use my phone'),undefined);
  assert.deepEqual(h.calls,['GET']);
+});
+
+test('a timed-out location read can be retried without capturing or writing',async()=>{
+ let slow=true;
+ const h=editorHarness('MOBILE',true,undefined,{},()=>slow);
+ h.render();await settle();let form=h.render();
+ assert.ok(nodes(form).some(node=>node.props.role==='alert'&&node.props.children.includes('The connection took too long. Try again.')));
+ assert.equal(button(form,'Save location').props.disabled,true);
+ slow=false;button(form,'Try again').props.onClick();h.render();await settle();form=h.render();
+ assert.equal(button(form,'Save location').props.disabled,false);
+ assert.deepEqual(h.calls,['GET','GET']);
+});
+
+test('a location-source timeout asks for confirmation and never retries a write automatically',async()=>{
+ const h=editorHarness('GPS',true,undefined,{},method=>method==='POST');
+ h.render();await settle();let form=h.render();
+ button(form,'Use my phone').props.onClick();form=h.render();await form.props.onSubmit({preventDefault(){}});form=h.render();
+ assert.ok(nodes(form).some(node=>node.props.role==='alert'&&node.props.children.includes('Saving took too long. Refresh to check whether it saved before trying again.')));
+ assert.deepEqual(h.calls,['GET','CAPTURE','POST']);assert.deepEqual(h.saved,[]);
 });

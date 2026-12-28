@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {capacityIntroduction,platformAbout,signupBenefits} from '../src/lib/platform-copy.js';
+import {capacityIntroduction,publicWorkspaceIntro,platformAbout,signupBenefits} from '../src/lib/platform-copy.js';
 import {loadEffectiveWebCatalogs} from '../scripts/lib/effective-i18n-catalogs.mjs';
-const audienceMessages=()=>platformAbout.audiences.flatMap(audience=>[audience.label,audience.heading,audience.summary,audience.action,...audience.facts.flat(),audience.details,audience.requirements]);
-const aboutMessages=()=>[platformAbout.title,platformAbout.body,platformAbout.kicker,platformAbout.visualAlt,...platformAbout.flow,platformAbout.detailsTitle,platformAbout.requirementsTitle,platformAbout.transporterChoiceLabel,...platformAbout.sections.map(section=>section.label),...audienceMessages()];
+const aboutMessages=()=>[platformAbout.title,platformAbout.body,platformAbout.searchDescription,platformAbout.visualAlt,...platformAbout.sections.flatMap(section=>[section.label,section.summary,section.action])];
 
 test('the web introductions, native guest dispatch preview, and shared About story are localized',async()=>{
   const catalogs=await loadEffectiveWebCatalogs();
@@ -12,7 +11,7 @@ test('the web introductions, native guest dispatch preview, and shared About sto
   const {gpsMessages}=await import('../src/lib/i18n/gps-messages.ts');
   const {trackingSharingMessages}=await import('../src/lib/i18n/tracking-sharing-messages.ts');
   const {businessWorkspaceMessages}=await import('../src/lib/i18n/business-workspace-messages.ts');
-  const messages=[...Object.values(capacityIntroduction),...aboutMessages(),...signupBenefits.business,...signupBenefits.provider,'See how Loadgistic works','Plan freight with your transporters','Manage vehicles and share capacity'];
+  const messages=[...Object.values(publicWorkspaceIntro),'Assign shipment','Tracking starts when the transporter accepts your request.',...Object.values(capacityIntroduction),...aboutMessages(),...signupBenefits.business,...signupBenefits.provider,'See how Loadgistic works','Plan freight with your transporters','Manage vehicles and share capacity'];
   for(const locale of ['am','om','so']){
     const catalog=catalogs[locale];
     for(const message of messages){assert.ok(catalog[message]?.trim()&&catalog[message]!==message,`${locale}: ${message}`);const native={...catalog,...nativeMessages[locale],...gpsMessages[locale],...trackingSharingMessages[locale],...businessWorkspaceMessages[locale]};assert.ok(native[message]?.trim()&&native[message]!==message,`native ${locale}: ${message}`);}
@@ -20,11 +19,14 @@ test('the web introductions, native guest dispatch preview, and shared About sto
   for(const file of ['src/app/(market)/page.tsx','apps/mobile/src/screens/capacity.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
     if(file.startsWith('src/')){
+      assert.match(source,/!user\?<PublicWorkspaceHeader>/);
       assert.match(source,/capacityIntroduction\.title/);
       assert.match(source,/capacityIntroduction\.privatePreviewDescription/);
     }else{
-      assert.doesNotMatch(source,/capacityIntroduction\.(title|webDescription)/);
-      assert.match(source,/guestPreview&&!filtersOpen&&<View[^>]*>\s*<Text[^>]*>\{t\(capacityIntroduction\.privatePreviewTitle\)\}<\/Text>\s*<Text[^>]*>\{t\(capacityIntroduction\.privatePreviewDescription\)\}/);
+      assert.match(source,/const guestPreview=showModeSwitch&&!session&&!account&&!business/);
+      // Opening a sheet keeps the underlying header and map in the same place.
+      assert.match(source,/const showIntro=guestPreview&&!\(directory\?inspectingDirectory:focusedSearch\|\|width<690&&selected\)/);
+      assert.match(source,/showIntro&&<PublicWorkspaceHeader compact=\{width<690\}/);
     }
     assert.doesNotMatch(source,/capacityIntroduction\.body/);
     assert.match(source,/Discover Transporters/);assert.match(source,/Dispatch Vehicles/);
@@ -32,7 +34,7 @@ test('the web introductions, native guest dispatch preview, and shared About sto
   for(const file of ['src/components/about-audiences.tsx','apps/mobile/src/screens/about.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
     assert.match(source,/platformAbout\.sections\.map/);
-    assert.match(source,/platformAbout\.audiences\.slice\(1\)\.map/);
+    assert.doesNotMatch(source,/platformAbout\.audiences|role=.tablist/);
   }
 });
 
@@ -49,47 +51,21 @@ test('signup benefits match the actual two account jobs across web and native',(
 });
 
 test('the public network tabs explain discovery and dispatch and About explains each audience’s work',()=>{
-  assert.match(capacityIntroduction.title,/find transporters.*freight/i);
-  assert.match(capacityIntroduction.webDescription,/compare multi fleet operators, single owner operators and self-managed drivers.*connect to see.*they share/i);
-  assert.match(capacityIntroduction.privatePreviewTitle,/space.*next load/i);
-  assert.match(capacityIntroduction.privatePreviewDescription,/sample map.*sign in.*space, routes and locations your partners share/i);
-  assert.match(platformAbout.body,/transport partners.*available space privately.*agreed shipments.*delivery/i);
-  assert.deepEqual(platformAbout.sections.map(section=>section.label),['Logistics providers','Transporters']);
-  assert.deepEqual(platformAbout.audiences.slice(1).map(audience=>audience.label),['Self-Managed Driver','Single Owner Operator','Multi Fleet Operator']);
-  // Benefits stay skimmable; operational conditions belong in their focused details.
-  for(const audience of platformAbout.audiences){
-    assert.equal(audience.facts.length,4);
-    assert.equal(audience.factIcons.length,audience.facts.length);
-    assert.ok(audience.summary.trim()&&audience.details.trim()&&audience.requirements.trim());
-    for(const [heading,body] of audience.facts)assert.ok(heading.trim()&&body.trim());
-  }
-  assert.equal(platformAbout.flow.length,3);
-  const [shipping,individual,owner,fleet]=platformAbout.audiences;
-  const benefits=audience=>audience.facts.flat().join(' ');
-  assert.match(shipping.summary,/brokers, forwarders and third-party logistics teams.*customer loads.*partners choose to share/i);
-  assert.match(individual.summary,/truck or van you drive with permission.*businesses you choose/i);
-  assert.match(owner.summary,/where you operate.*logistics providers.*available space/i);
-  assert.match(fleet.heading,/trucks and vans/i);
-  assert.match(fleet.summary,/assign drivers.*which vehicles each partner can see/i);
-  assert.match(benefits(shipping),/preferred routes or areas.*reviewed documents.*shipment ratings.*invite.*already know/i);
-  assert.match(benefits(shipping),/compare space, routes and locations.*when they last updated.*agreeing on a load/i);
-  assert.match(benefits(shipping),/connected transporters.*authorized teammates.*start Tracking.*shipment you agree/i);
-  assert.match(benefits(shipping),/follow the shipment.*expiring Tracking link.*your customer/i);
-  assert.match(shipping.details,/estimate.*confirm availability.*directly.*status updates alone or agreed location sharing.*owner confirms unloading.*Support/i);
-  assert.match(shipping.requirements,/current owner.*National ID.*business licence.*business location proof.*approved/i);
-  assert.match(benefits(individual),/preferred route or area.*selected partners.*customer exclusively or several partners.*withdraw access/i);
-  assert.match(benefits(individual),/current route.*fresh cargo-space photo.*one future planned route.*space estimate/i);
-  assert.match(benefits(individual),/Tracking.*fresh loading and unloading evidence.*Support/i);
-  assert.match(individual.details,/Discovery.*preferred coverage.*not your private capacity or current location.*phone location.*help connecting compatible GPS.*precision.*Estimated space for a future trip does not mean cargo has been loaded/i);
-  assert.match(individual.requirements,/one vehicle.*own or have permission.*Retire it before adding or restoring another one.*National ID, business licence and location reviews are optional/i);
-  assert.match(benefits(fleet),/filter your list or map.*vehicle’s space, driver and location source/i);
-  assert.match(benefits(fleet),/Assign drivers.*report capacity or update Tracking/i);
-  assert.match(benefits(fleet),/each vehicle.*exclusive access.*withdraw sharing/i);
-  assert.match(benefits(fleet),/drivers and shipment owners.*fresh handover evidence.*owner.*unloading confirmation/i);
-  assert.match(fleet.details,/preferred routes for the fleet.*individual vehicles.*preferred route or area.*current space separate from the space estimate for one future trip.*phone location or assisted compatible GPS.*precision.*Support/i);
-  assert.match(fleet.requirements,/Each vehicle needs verified proof.*before it can appear.*or be shared.*National ID, business licence and location reviews are optional/i);
-  for(const entry of platformAbout.audiences.slice(1))assert.equal(entry.href,'/signup?audience=PROVIDER');
-  const copy=JSON.stringify([capacityIntroduction,platformAbout]);
+  for(const text of Object.values(capacityIntroduction))assert.doesNotMatch(text,/\b(demo|practice|examples?|sample)\b/i);
+  assert.match(capacityIntroduction.title,/find freight transporters.*routes/i);
+  assert.match(capacityIntroduction.webDescription,/fleets, drivers and service areas.*connect with transporters.*customers’ freight/i);
+  assert.match(capacityIntroduction.privatePreviewTitle,/vehicle.*next load/i);
+  assert.match(capacityIntroduction.privatePreviewDescription,/available space, routes and departure times.*sign in to dispatch.*transporters share/i);
+  assert.equal(platformAbout.title,'About Loadgistic');
+  assert.match(platformAbout.body,/logistics teams and transporters.*match freight.*pickup to delivery/i);
+  assert.deepEqual(platformAbout.sections.map(section=>[section.label,section.href]),[
+    ['Logistics Teams','/signup?audience=BUSINESS'],['Transporters','/signup?audience=PROVIDER']
+  ]);
+  const [logistics,transporters]=platformAbout.sections;
+  assert.match(logistics.summary,/find transporters.*space they share.*dispatch.*customer/i);
+  assert.match(transporters.summary,/one vehicle or a fleet.*assign drivers.*available space.*choose which partners see your routes and location/i);
+  assert.ok(platformAbout.sections.every(section=>section.action.trim()&&section.summary.length<=160));
+  const copy=JSON.stringify([capacityIntroduction,publicWorkspaceIntro,platformAbout]);
   assert.doesNotMatch(copy,/paid subscription|guaranteed availability|automatic alerts|\bour fleet\b|\btransport providers?\b/i);
 });
 
@@ -106,9 +82,12 @@ test('customer-facing app and campaign copy excludes implementation and priority
   assert.equal(candidate.package,listing.package);
   assert.equal(candidate.appName,listing.appName);
   assert.ok(candidate.shortDescription.length<=80&&candidate.fullDescription.length<=4000&&candidate.releaseNotes.length<=500);
-  for(const claim of [/logistics providers/i,/self-managed drivers/i,/owner-operators/i,/fleet operators/i,
+  for(const claim of [/logistics teams/i,/self-managed drivers/i,/owner-operators/i,/fleet operators/i,
     /reported locations your partners choose to share/,/agree on the work/,/status updates without location tracking/,
-    /private practice records/])assert.match(candidate.fullDescription,claim);
+    /manage your fleet/i,/tracking link/i,/code separately/i,/access ends/i])assert.match(candidate.fullDescription,claim);
+  for (const text of [candidate.shortDescription,candidate.fullDescription,candidate.releaseNotes]) {
+    assert.doesNotMatch(text,/\b(?:practice|examples?|demo|tracking ID|enterprise shippers?)\b/i);
+  }
   const customerFields=[...Object.values(capacityIntroduction),listing.releaseNotes.text,...aboutMessages(),listing.appName,listing.shortDescription,listing.fullDescription,candidate.shortDescription,candidate.fullDescription,candidate.releaseNotes,...listing.phoneScreenshots.map(row=>row.title),campaign.profileBio,...campaign.formats.flatMap(row=>[...row.headline,row.status]),...Object.values(campaign.captions).flatMap(row=>Object.values(row))];
   const internalNote=/capacity, routes and availability first|tracking after agreement\.|tracking is secondary|owner approval|release gates|FEAT-[A-Z]|source commit|implementation plan/i;
   for(const text of customerFields){assert.doesNotMatch(text,internalNote);assert.doesNotMatch(text,/example (network|truck|capacity)|open market|public capacity/i);}

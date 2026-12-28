@@ -36,12 +36,12 @@ test('admin lists the transporter type and keeps a fleet employee in Driver acce
   const profile=await page.request.get('/api/public/transporter-directory?handle=abebe-owner-operator');
   const [{name}]=(await profile.json()).items;
   await page.goto('/admin/operations?view=WORKSPACES&q='+encodeURIComponent(name),{waitUntil:'domcontentloaded'});
-  const row=page.locator('article').filter({hasText:'Single Owner Operator'}).filter({hasText:name});
+  const row=page.locator('article').filter({hasText:'Solo Owner Operator'}).filter({hasText:name});
   await expect(row.first()).toBeVisible();
   const record=await row.first().getByRole('link',{name:'Open',exact:true}).getAttribute('href');
   expect(record).toMatch(/^\/admin\/operations\/workspaces\//);
   await page.goto(record!,{waitUntil:'domcontentloaded'});
-  await expect(page.getByText('Single Owner Operator',{exact:true})).toBeVisible({timeout:30000});
+  await expect(page.getByText('Solo Owner Operator',{exact:true})).toBeVisible({timeout:30000});
   await page.goto('/admin/operations/users/'+driver.id,{waitUntil:'domcontentloaded'});
   await expect(page.getByText('Fleet driver',{exact:true}).first()).toBeVisible({timeout:30000});
   await expect(page.getByRole('heading',{name:'Works with',exact:true})).toBeVisible();

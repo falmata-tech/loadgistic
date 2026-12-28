@@ -36,3 +36,53 @@ test('an empty queue or provider failure never undoes a committed approval or re
  const failed=route();let attempts=0;failed.ports['@/lib/email-delivery'].deliverPendingShipmentEmails=async limit=>{attempts++;assert.equal(limit,5);throw Error('SYNTHETIC_DELIVERY_FAILURE');};
  const committed=await failed.post();await assert.doesNotReject(failed.jobs[0]());assert.equal(committed,failed.saved);assert.equal(committed.status,200);assert.equal(attempts,1);assert.equal(failed.calls.filter(x=>x[0]==='approve').length,1);
 });
+
+test('only saved provider completion schedules mail, and a mail outage cannot turn the save into an error',async()=>{
+ const source=ts.transpileModule(readFileSync('src/app/api/provider-shipments/[id]/status/route.ts','utf8'),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+ }).outputText;
+ for(const status of ['COMPLETED','IN_TRANSIT','FORBIDDEN']){
+  const jobs=[],deliveries=[],exports={};
+  let commits=0;
+  const ports={
+   'next/server.js':{NextResponse:Response,after:job=>jobs.push(job)},
+   'next/cache':{revalidatePath:()=>{}},
+   '@/lib/auth':{getCurrentUser:async()=>({id:'driver'})},
+   '@/lib/provider-tracking.js':{updateProviderShipmentStatus:async()=>{
+    commits++;
+    if(status==='FORBIDDEN')throw Error('FORBIDDEN');
+    return {status};
+   }},
+   '@/lib/provider-tracking/status-location.js':{statusLocationOrNull:()=>null},
+   '@/lib/provider-tracking/proof-photo':{prepareTrackingProof:async()=>null},
+   '@/lib/private-storage.js':{},
+   '@/lib/private-upload-commit.js':{commitPrivateUpload:(_upload,commit)=>commit()},
+   '@/lib/email-delivery':{deliverPendingShipmentEmails:async limit=>{deliveries.push(limit);throw Error('SMTP unavailable');}},
+   '@/lib/origin.js':{mutationOriginAllowed:()=>true},
+   '@/lib/redirects':{
+    text:(form,key)=>String(form.get(key)||''),
+    redirectWith:(request,path,key,value)=>{
+     const target=new URL(path,request.url);
+     target.searchParams.set(key,value);
+     return Response.redirect(target,303);
+    }
+   },
+   '@/lib/errors':{errorMessage:()=> 'Unavailable'},
+   '@/lib/provider-workspace.js':{}
+  };
+  new Function('require','exports',source)(name=>{assert.ok(name in ports,'unreviewed route port');return ports[name];},exports);
+  const request=new Request('https://loadgistic.com/api/provider-shipments/'+sessionId+'/status',{
+   method:'POST',headers:{accept:'application/json'},body:new FormData()
+  });
+  const response=await exports.POST(request,{params:Promise.resolve({id:sessionId})});
+  assert.equal(response.status,status==='FORBIDDEN'?403:200);
+  assert.deepEqual(deliveries,[]);
+  assert.equal(jobs.length,status==='COMPLETED'?1:0);
+  if(status==='COMPLETED'){
+   assert.equal(new URL((await response.json()).next).searchParams.get('success'),'Tracking complete');
+   await assert.doesNotReject(jobs[0]());
+   assert.deepEqual(deliveries,[2]);
+  }
+  assert.equal(commits,1);
+ }
+});

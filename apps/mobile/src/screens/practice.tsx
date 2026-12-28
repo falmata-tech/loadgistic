@@ -53,15 +53,15 @@ function Practice({profile}:{profile:Parameters<typeof practiceSections>[0]}){
   finally{flight.current=false;setSaving(false);}
  }
  return <Page>
-  <WorkspaceTaskHeader title={t('Practice workspace')} backMessage="Back to workspace" onBack={leave}/>
+  <WorkspaceTaskHeader title={t('Workspace tour')} backMessage="Back to workspace" onBack={leave}/>
   {query.loading?<LoadingSkeleton layout="detail"/>:typeof hidden!=='boolean'?<>
-   <ErrorText message="Practice could not be loaded. Try again."/>
+   <ErrorText message="Could not load the tour. Try again."/>
    <Button secondary message="Try again" onPress={()=>void query.reload()}/>
   </>:<Card>
-   <Copy message={hidden?'Your practice examples are hidden.':'These practice examples are private. They cannot be published or used for real shipments.'}/>
-   <Button compact secondary busy={saving} message={hidden?'Show practice examples':'Hide practice examples'} onPress={()=>void save(!hidden)}/>
+   <Copy message={hidden?'Your tour is hidden.':'This tour is read-only.'}/>
+   <Button compact secondary busy={saving} message={hidden?'Show tour':'Hide tour'} onPress={()=>void save(!hidden)}/>
   </Card>}
-  {failed?<ErrorText message="Your practice preference could not be saved. Try again."/>:null}
+  {failed?<ErrorText message="Could not save your preference. Try again."/>:null}
   {hidden===false&&section?<>
    {sections.length>1?<View style={styles.choices} accessibilityRole="tablist">{sections.map((item,index)=><Button key={item.title} compact secondary={sectionIndex!==index} label={t(item.title)} onPress={()=>setSectionIndex(index)}/>)}</View>:null}
    <Text accessibilityRole="header" style={styles.heading}>{t(section.title)}</Text>

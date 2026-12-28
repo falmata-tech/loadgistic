@@ -1,7 +1,7 @@
 // Fixed diagnostic fields only. Never retain API messages, identity data or URLs.
 const cases=new Map([
  ['Operations keeps the selected shipment map while details and proof history open as focused tasks',{file:'admin-tracking-layout.spec.ts',scenario:'ADMIN_TRACKING_LAYOUT'}],
- ...['independent','company'].map(kind=>[`${kind} Driver controls their public portrait while Featured keeps the provider's separate identity`,{file:'driver-portraits.spec.ts',scenario:'PORTRAIT_REPLACEMENT'}]),
+ ...['independent','company'].map(kind=>[`${kind} Driver controls their public portrait separately from the transporter profile`,{file:'driver-portraits.spec.ts',scenario:'PORTRAIT_REPLACEMENT'}]),
  ['a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',{file:'restricted-driver-location-refresh.spec.ts',scenario:'RESTRICTED_PHONE_OBSERVER'}],
  ['fleet assigns an unverified driver, then email-code login unlocks the same assignment',{file:'fleet-onboarding.spec.ts',scenario:'FLEET_ASSIGNMENT'}],
  ['driving Transport Provider OWNED signs up, explicitly assigns a truck and publishes after location permission',{file:'fleet-onboarding.spec.ts',scenario:'DRIVING_OWNED'}],

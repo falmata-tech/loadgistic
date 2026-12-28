@@ -51,7 +51,12 @@ export async function privateCapacityViewer(page:Page,vehicleId:string){
   const providerOwner=vehicle.organization_id
    ?checked(await db.from('organization_members').select('user_id').eq('organization_id',targetId).eq('membership_role','OWNER').single()).user_id
    :checked(await db.from('provider_profiles').select('user_id').eq('id',targetId).single()).user_id;
-  actorId=checked(await createAuditUser(db,{email:handle+'@loadgistic.local',email_confirm:true})).user.id;
+  // Callers use both managed marketplace examples and temporary non-example
+  // profiles. Match the new viewer to the original owner's server marker.
+  const owner=checked(await db.auth.admin.getUserById(providerOwner)).user;
+  const managedExample=['loadgistic','loadgistic-production-pilot-v1'].includes(owner.app_metadata?.fixture_source);
+  actorId=checked(await createAuditUser(db,{email:handle+'@loadgistic.local',email_confirm:true,
+   ...(managedExample?{app_metadata:{fixture_source:'loadgistic'}}:{})})).user.id;
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic',last_name:'Profile viewer',full_name:'Synthetic profile viewer'}).eq('id',actorId));
   checked(await db.rpc('accept_content_policy',{actor_user_id:actorId,policy_version:'2026-10-09'}));
   workspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:actorId,command:{kind:'BROKER',name:'Synthetic profile viewer',handle}})).id;
@@ -63,6 +68,6 @@ export async function privateCapacityViewer(page:Page,vehicleId:string){
   const response=await page.request.get(`/api/business-workspaces/${workspaceId}/capacity`);
   expect(response.ok(),'The new broker can read its private network').toBe(true);
   expect((await response.json()).items.some((item:{vehicle_id:string})=>item.vehicle_id===vehicleId),'The exact granted vehicle is visible').toBe(true);
-  return {workspaceId,actorId,handle,cleanup};
+  return {workspaceId,actorId,handle,grantId,cleanup};
  }catch(error){await cleanup();throw error;}
 }

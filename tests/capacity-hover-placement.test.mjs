@@ -42,3 +42,11 @@ function assertContained(position,area,size){
   assert.ok(position.left>=area.left&&position.top>=area.top);
   assert.ok(position.left+size.width<=area.right&&position.top+size.height<=area.bottom);
 }
+
+test('a toolbar above a pin and a key below leave the side free for the preview',()=>{
+  const toolbar={left:190,top:10,right:480,bottom:100};
+  const key={left:120,top:392,right:365,bottom:469};
+  const pos=capacityHoverPlacement(markerAt(288,215),bounds,card,[toolbar,key]);
+  assertContained(pos,bounds,card);
+  assert.equal(pos.direction,'right');
+});

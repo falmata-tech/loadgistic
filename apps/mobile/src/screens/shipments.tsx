@@ -1,3 +1,4 @@
+import {TrackingListTools} from '../components/tracking-list-tools';
 import {dateOnly} from '../../../../src/lib/date-calendar';
 import {DatePicker} from '../components/date-picker';
 import {useLanguage} from '../localization/provider';
@@ -12,6 +13,8 @@ import { ApiError } from '../api/http';
 import { statusLabel, type TrackingWorkspace } from '../api/tracking';
 import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSkeleton } from '../components/ui';
 import { Choices } from '../components/choices';
+import {PickerSheet} from '../components/picker-sheet';
+import {canonicalVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import {TrackingDemoLabel} from '../components/tracking-demo-label';
 import {isDemoTrackingShipment} from '../../../../src/lib/demo-tracking-identity.js';
 import {workspaceCapabilities} from '../navigation/destinations';
@@ -23,13 +26,22 @@ import {providerShipmentHistoryParams} from '../../../../src/lib/provider-shipme
 export default function Shipments() {
  const {t}=useLanguage();
  const {fleetVehicle}=useLocalSearchParams<{fleetVehicle?:string}>();
- const [reference,setReference]=useState(''),[draftReference,setDraftReference]=useState(''),[page,setPage]=useState(1);
+ const [reference,setReference]=useState(''),[page,setPage]=useState(1);
  const account = useAccount(), query = useAccountQuery<TrackingWorkspace>(`/api/mobile/shipments?${providerShipmentHistoryParams({page,reference})}`);
  const [creating, setCreating] = useState(false);
+ const refreshRequestsRef=useRef<null|(()=>void)>(null);
  const reloadShipments=query.reload;
+ function refreshList(){
+  refreshRequestsRef.current?.();
+  void reloadShipments();
+ }
  const closeCreate=useCallback(()=>{setCreating(false);void reloadShipments();},[reloadShipments]);
  const backToFleet=()=>{if(router.canGoBack())router.back();else router.replace('/account?tab=vehicles');};
- function search(value:string){setReference(value.trim());setPage(1);}
+ function search(value:string){
+  const next=value.trim();
+  if(next===reference&&page===1)refreshList();
+  else {setReference(next);setPage(1);}
+ }
  if (account.busy) return <Page><LoadingSkeleton layout="list" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
  if(fleetVehicle!==undefined){
@@ -42,19 +54,14 @@ export default function Shipments() {
  if (creating && query.data?.canManage) return <CreateTracking workspace={query.data} onClose={closeCreate}/>;
  const showSearch=query.data?query.data.canManage&&query.data.page!==undefined:Boolean(reference||page>1);
  const currentPage=query.data?.page??1,pageCount=query.data?.pageCount??1;
- return <Page key="shipments"><Title message={"Tracking"}/><Copy message={"Keep customers informed after you agree the transport work."}/><ErrorText message={query.error} />
+ return <Page key="shipments" compact><Title message="Tracking"/><ErrorText message={query.error} />
+  {Boolean(query.data||query.error||showSearch) && <TrackingListTools
+    collection="shipments" onCreate={query.data?.canManage&&!reference?()=>setCreating(true):undefined}
+    onSearch={showSearch?search:undefined} reference={reference}
+    onRefresh={refreshList} busy={query.loading||query.refreshing}/>}
   {!query.data && !query.error && <LoadingSkeleton layout="list" accessibilityLabel="Loading shipments" />}
-  <Button secondary message="Refresh shipments" onPress={() => { void query.reload(); }} busy={query.loading||query.refreshing} />
-  {query.data?.canManage&&!reference&&<TrackingRequests/>}
-  {query.data?.canManage && !reference && <Button message="Start tracking" onPress={() => setCreating(true)} />}
+  {query.data?.canManage&&!reference&&<TrackingRequests refreshInboxRef={refreshRequestsRef}/>}
   {query.data && !query.data.canManage && <Copy message={"Your fleet owner can enable Tracking access for you."}/>}
-  {showSearch&&<Card>
-   <Field message="Search by your shipment reference" value={draftReference} maxLength={40} autoCapitalize="characters" returnKeyType="search" onChangeText={setDraftReference} onSubmitEditing={()=>search(draftReference)}/>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-    <Button secondary message="Search" onPress={()=>search(draftReference)}/>
-    {!!reference&&<Button secondary message="Clear search" onPress={()=>{setDraftReference('');search('');}}/>}
-   </View>
-  </Card>}
   {query.data?.canManage&&query.data.shipments.length===0&&<Copy message={reference?'No shipments match that reference.':'No shipments yet.'}/>}
   {query.data?.shipments.map(item => <Card key={item.id}><Title>{item.origin} → {item.destination}</Title>{isDemoTrackingShipment(item.id)&&<TrackingDemoLabel/>}<Copy>{item.code} · {t(statusLabel(item.status))}</Copy><Copy>{item.truck} · {item.driver}</Copy><Copy>{item.cargo}</Copy><AppLink href={{ pathname: '/shipment-detail', params: { id: item.id } }} style={{ color: '#155eef', paddingVertical: 12 }} message={"Open shipment"}/></Card>)}
   {pageCount>1&&<Card>
@@ -64,6 +71,25 @@ export default function Shipments() {
   </Card>}
   {!!query.data?.shipments.length&&query.data.page===undefined&&<Copy>{t('Showing the latest {count} shipments.',{count:query.data.shipments.length})}</Copy>}
  </Page>;
+}
+function ShipmentVehiclePicker({vehicles, value, onChange, disabled}: {
+ vehicles: TrackingWorkspace['vehicles']; value: string; onChange: (id:string)=>void; disabled: boolean;
+}) {
+ const {t}=useLanguage();
+ // A null query closes the picker and discards the last search without changing the draft.
+ const [query,setQuery]=useState<string|null>(null);
+ if(vehicles.length<=3)return <Choices value={value} options={vehicles} onChange={onChange} disabled={disabled}/>;
+ const current=vehicles.find(vehicle=>vehicle.id===value);
+ const needle=canonicalVehicleNumber(query||'').toLowerCase();
+ const matches=needle?vehicles.filter(vehicle=>vehicle.label.toLowerCase().includes(needle)):vehicles;
+ return <>
+  <Button secondary label={current?.label||t('Choose a vehicle')} disabled={disabled} onPress={()=>setQuery('')}/>
+  {query!==null&&<PickerSheet title={t('Vehicle and assigned driver')} count={matches.length} onClose={()=>setQuery(null)}
+   search={<Field message="Search vehicles" value={query} onChangeText={setQuery} autoCapitalize="none" maxLength={80}/>}>
+   {matches.length?<Choices value={value} options={matches} disabled={disabled} onChange={id=>{onChange(id);setQuery(null);}}/>
+    :<Copy message="No vehicles match this search."/>}
+  </PickerSheet>}
+ </>;
 }
 function CreateTracking({ workspace, onClose,selectedVehicle,onCreated }: { workspace: TrackingWorkspace; onClose: () => void;selectedVehicle?:string;onCreated?:(id:string)=>void }) {
  const account = useAccount(), lock = useRef(false);
@@ -88,23 +114,27 @@ function CreateTracking({ workspace, onClose,selectedVehicle,onCreated }: { work
   lock.current = true; setBusy(true); setError('');
   try {
    const result = await account.request('/api/mobile/shipments', { vehicleId, originPlaceRef: origin.placeRef, ...(passing.placeRef?{passingPlaceRef:passing.placeRef}:{}), destinationPlaceRef: destination.placeRef, cargoSummary: cargo.trim(), customerEmail: email.trim(), expectedPickupDate: pickup.trim(), expectedDeliveryDate: delivery.trim(), trackingMode: location ? 'LOCATION_AND_STATUS' : 'STATUS_ONLY' }) as { id: string };
+   if(!result||typeof result.id!=='string'||!customerLinkUuid.test(result.id))throw new ApiError(503,'INVALID_RESPONSE','Could not start tracking.');
    if(onCreated)onCreated(result.id);else{onClose();router.push({pathname:'/shipment-detail',params:{id:result.id}});}
   } catch (error) {
    if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) { setUncertain(true); setError('We could not confirm the result. Check your shipments before starting again; this shipment may already be saved.'); }
    else setError(error instanceof Error ? error.message : 'Could not start tracking.');
   } finally { lock.current = false; setBusy(false); }
  }
- return <Page><WorkspaceTaskHeader title={t('New shipment')} backMessage={selectedVehicle?'Back to vehicles':'Back to Tracking'} onBack={back}/><Card>{workspace.vehicles.length ? <><Copy message={"Vehicle and assigned driver"}/>{selectedVehicle?<Copy>{workspace.vehicles.find(vehicle=>vehicle.id===selectedVehicle)?.label}</Copy>:!workspaceCapabilities(account.session).canManageFleet?<Copy>{workspace.vehicles[0]?.label}</Copy>:<Choices value={vehicleId} options={workspace.vehicles} onChange={setVehicle} disabled={busy} />}
+ return <Page><WorkspaceTaskHeader title={t('New shipment')} backMessage={selectedVehicle?'Back to vehicles':'Back to Tracking'} onBack={back}/><Card>{workspace.vehicles.length ? <><Copy message="Vehicle and assigned driver"/>
+  {selectedVehicle?<Copy>{workspace.vehicles.find(vehicle=>vehicle.id===selectedVehicle)?.label}</Copy>
+   :workspace.vehicles.length===1||!workspaceCapabilities(account.session).canManageFleet?<Copy>{workspace.vehicles[0]?.label}</Copy>
+   :<ShipmentVehiclePicker vehicles={workspace.vehicles} value={vehicleId} onChange={setVehicle} disabled={busy}/>}
   <PlacePicker label="Pickup city" value={origin} onChange={setOrigin} disabled={busy} />
   <PlacePicker label="Passing through city (optional)" value={passing} onChange={setPassing} disabled={busy}/>
   {passing.placeRef?<Button secondary message="Remove passing-through city" disabled={busy} onPress={()=>setPassing(emptyPlace())}/>:null}
   <PlacePicker label="Delivery city" value={destination} onChange={setDestination} disabled={busy} />
   <Field message="Cargo" value={cargo} onChangeText={setCargo} maxLength={500} editable={!busy} />
-  <Copy message="Enter the shipment owner’s email now or add it later."/><Field message="Shipment owner email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={!busy} />
+  <Copy message={account.session?.user.operatingModel==='FLEET_TRANSPORTER'&&account.session.user.ownsProviderAccount?'Add a logistics team on Loadgistic now or later. Leave this blank for a direct shipment.':'Add a logistics team now or later. They can send tracking links to customers.'}/><Field message="Logistics team email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={!busy} />
   <DatePicker message="Expected pickup" value={pickup} onChange={setPickup} disabled={busy} /><DatePicker message="Expected delivery" value={delivery} onChange={setDelivery} required disabled={busy} />
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Switch accessibilityLabel="Include approximate location" value={location} onValueChange={setLocation} disabled={busy} /><Copy message={"Include approximate location"}/></View>
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Switch accessibilityLabel="Include approximate location" value={location} onValueChange={setLocation} disabled={busy} /><View style={{flex:1}}><Copy message="Include approximate location"/></View></View>
   {location?<Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/>:<Copy message="Customers see shipment status updates without a location."/>}
   <ErrorText message={error} /><Button message="Create shipment" busy={busy} disabled={uncertain} onPress={() => { void create(); }} /></> : <Copy message={"No assigned vehicle is available. Add a vehicle and assign its driver first."}/>}
-  {uncertain&&<Button secondary message="Check saved shipments" busy={busy} onPress={back}/>}
+  {uncertain&&<Button secondary message="Check saved shipments" busy={busy} onPress={selectedVehicle?()=>router.replace('/shipments'):back}/>}
  </Card></Page>;
 }

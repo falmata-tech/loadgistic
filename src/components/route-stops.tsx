@@ -4,24 +4,24 @@ import {capacityRouteStyle,type CapacityRouteKind} from '@/lib/capacity-route-st
 type Props={labels:string[];kind:CapacityRouteKind;routeIndex?:number;compact?:boolean};
 
 export function RouteStops({labels,kind,routeIndex=0,compact=false}:Props){
-  const arrow=React.useId();
   const style=capacityRouteStyle(kind,routeIndex);
   if(!labels.length)return null;
-  return <ol className="signal-route-stops" style={{'--route-ink':style.color} as React.CSSProperties}>
+  // Only abbreviate an entirely domestic itinerary. Preserve each complete
+  // accessible name, including the country, and never deduplicate return stops.
+  const domestic=labels.length>1&&labels.every(label=>/^.+, Ethiopia$/.test(label));
+  const twoWay=kind==='regular';
+  return <ol className="signal-route-stops" role="list" data-compact={compact||undefined}
+    style={{'--route-ink':style.color} as React.CSSProperties}>
     {labels.map((label,index)=>{
-      const reverse=index%2===1;
+      const city=domestic?label.slice(0,-', Ethiopia'.length):label;
       return <li key={index}>
-        <div className="route-stop-place">
-          <span className="signal-stop-number" aria-hidden="true">{index+1}</span>
-          <span className="route-stop-label">{label}</span>
-        </div>
-        {index<labels.length-1?<svg className="route-stop-connector" aria-hidden="true" focusable="false">
-          {index===0?<defs><marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-            <path d="M1 1 L7 4 L1 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-          </marker></defs>:null}
-          <line x1={reverse?'97%':'3%'} x2={reverse?'3%':'97%'} y1="3" y2={compact?'10':'19'} stroke="currentColor" strokeWidth="1.8"
-            markerEnd={`url(#${arrow})`} markerStart={kind==='regular'?`url(#${arrow})`:undefined}/>
-        </svg>:null}
+        {index>0&&<svg className="route-stop-connector" viewBox="0 0 20 16"
+          aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 8h16m-5-5 5 5-5 5"/>
+          {twoWay&&<path d="M7 3 2 8l5 5"/>}
+        </svg>}
+        <span className="route-stop-label">{city}{domestic&&<span className="sr-only">{label.slice(city.length)}</span>}</span>
       </li>;
     })}
   </ol>;

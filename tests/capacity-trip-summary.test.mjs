@@ -4,11 +4,11 @@ import {capacityTripSummary} from '../src/lib/capacity-trip-summary.js';
 
 const t=(message,values={})=>message.replace(/\{(\w+)\}/g,(_,key)=>values[key]);
 const points=[{label:'Alpha, Country A'},{label:'Bravo, Country A'}];
-const base={current:false,number:2,points,starts:'2026-12-05T06:00:00Z',ends:'2026-12-05T12:00:00Z',locale:'en',t};
+const base={current:false,points,starts:'2026-12-05T06:00:00Z',ends:'2026-12-05T12:00:00Z',locale:'en',t};
 test('each trip keeps its own clock, direction and space estimate',context=>{
  context.mock.timers.enable({apis:['Date'],now:new Date('2026-07-06T12:00:00Z')});
  const future=capacityTripSummary({...base,space:65});
- assert.equal(future.title,'Planned route 2');assert.equal(future.endpoints,'Alpha → Bravo');
+ assert.equal(future.title,'Planned route');assert.equal(future.endpoints,'Alpha → Bravo');
  assert.match(future.when,/^Saturday, December 5(?: at |, )9:00 AM → 3:00 PM EAT$/);
  assert.match(capacityTripSummary({...base,ends:'2026-12-05T22:00:00Z'}).when,/^Saturday, December 5(?: at |, )9:00 AM → Sunday, December 6(?: at |, )1:00 AM EAT$/);
  assert.equal(future.space,'Estimated space available: 35%');

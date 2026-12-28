@@ -26,7 +26,7 @@ export function businessFailure(error:unknown):Response {
 const messages:Record<string,string>={SAVED_LANE_LIMIT:'Remove a saved lane before adding another.',SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',INVALID_ORIGIN:'Use this app to save changes.',
  INVALID_BUSINESS_INPUT:'Check the information and try again.',ACCOUNT_HANDLE_UNAVAILABLE:'That username is already in use. Choose another.',INVALID_ACCOUNT_HANDLE:'Choose a valid handle using lowercase letters, numbers, underscores or hyphens.',BUSINESS_FORBIDDEN:'You do not have access to this workspace.',BUSINESS_IDENTITY_REQUIRED:'This account cannot access a logistics workspace.',
  BUSINESS_CITY_REQUIRED:'Choose a city or town',
- LOGISTICS_PROVIDER_SIGNUP_ONLY:'New workspaces are for logistics providers. Update the app to create a logistics workspace.',
+ LOGISTICS_PROVIDER_SIGNUP_ONLY:'New workspaces are for logistics teams. Update the app to create a logistics workspace.',
  BUSINESS_REVISION_CONFLICT:'This workspace changed. Refresh before saving.',BUSINESS_HANDLE_UNAVAILABLE:'That workspace handle is already in use.',
  BUSINESS_OWNER_HANDOVER_REQUIRED:'Transfer ownership or archive the workspace before leaving.',BUSINESS_INVITATION_UNAVAILABLE:'This invitation is no longer available.',
  PROVIDER_VERIFICATION_REQUIRED:'Verify ownership or permission to use this vehicle before sharing it.',

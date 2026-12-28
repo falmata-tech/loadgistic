@@ -22,7 +22,7 @@ import {
 import {networkAuthContinuation,networkPostLoginTarget,networkWorkspaceHref} from '../src/lib/network-return-intent.js';
 import {signupAudience,signupEntry} from '../src/lib/signup-audience.js';
 
-function browserOtpVerification(replies){
+function browserOtpVerification(replies,{expired=false}={}){
   const raw=readFileSync('src/app/api/applications/email-otp/verify/route.ts','utf8'),calls=[];
   const ast=ts.createSourceFile('verify/route.ts',raw,ts.ScriptTarget.Latest,true);
   const source=ts.createPrinter().printFile(ts.factory.updateSourceFile(ast,ast.statements.filter(node=>!ts.isImportDeclaration(node))));
@@ -31,14 +31,14 @@ function browserOtpVerification(replies){
   const ports={
     MANAGED_AUTH_ERROR,MANAGED_AUTH_UNAVAILABLE,isNumericEmailOtp,managedAccountLoginDestination,
     networkAuthContinuation,networkPostLoginTarget,networkWorkspaceHref,signupAudience,signupEntry,
-    MANAGED_SIGNUP_COOKIE:'signup',MANAGED_OAUTH_COOKIE:'oauth',readProviderSignupHandoff:()=>({email:actor.email}),
+    MANAGED_SIGNUP_COOKIE:'signup',MANAGED_OAUTH_COOKIE:'oauth',readProviderSignupHandoff:()=>expired?null:{email:actor.email},
     redirectUrl:(request,path)=>new URL(path,request.url),text:(form,key)=>String(form.get(key)||''),
     requestKey:()=> 'local-key',checkRateLimit:async()=>({allowed:true}),usesPersonalUsername:()=>false,
     getManagedCurrentUser:async()=>({id:actor.id,active:true,role:'CUSTOMER'}),
     NextResponse:{redirect:(location,status)=>({status,headers:new Headers({Location:location.href}),cookies:{set(){}}})},
     createSupabaseRouteClient:()=>({auth:{
       verifyOtp:async({type})=>{calls.push(type);const error=replies.shift();return{data:{user:error?null:actor},error};},
-      signOut:async()=>calls.push('signOut'),
+      signOut:async options=>calls.push('signOut:'+options?.scope),
     }}),
   };
   const exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
@@ -47,6 +47,16 @@ function browserOtpVerification(replies){
   const request={url:'http://127.0.0.1:3100/api/applications/email-otp/verify',cookies:{get:()=>null},formData:async()=>form};
   return {run:()=>exports.POST(request),calls};
 }
+
+test('expired browser handoffs restart email entry with the existing destination and no verification attempt',async()=>{
+  const h=browserOtpVerification([],{expired:true});
+  const response=await h.run(),location=new URL(response.headers.get('Location'));
+  assert.equal(location.pathname,'/login');
+  assert.equal(location.searchParams.has('step'),false);
+  assert.equal(location.searchParams.get('error'),'The code is incorrect or expired. Request a fresh code if needed.');
+  assert.equal(location.searchParams.get('continue'),'/@shared-transporter?vehicle=LG-VEH-O01');
+  assert.deepEqual(h.calls,[]);
+});
 
 test('browser verification retains the code step and exact continuation on upstream retryable errors',async()=>{
   for(const [error,message] of [
@@ -69,13 +79,18 @@ test('browser verification uses the alternate email verifier only for an ordinar
   assert.deepEqual(alternate.calls,['signup','email']);
   const revoked=browserOtpVerification([{status:403,code:'user_banned'}]);
   assert.equal(new URL((await revoked.run()).headers.get('Location')).searchParams.get('error'),MANAGED_AUTH_ERROR);
-  assert.deepEqual(revoked.calls,['signup','signOut']);
+  assert.deepEqual(revoked.calls,['signup','signOut:local']);
   const unknownDenial=browserOtpVerification([{status:403,message:'Upstream denied access'}]);
   assert.equal(new URL((await unknownDenial.run()).headers.get('Location')).searchParams.get('error'),MANAGED_AUTH_ERROR);
-  assert.deepEqual(unknownDenial.calls,['signup','signOut']);
+  assert.deepEqual(unknownDenial.calls,['signup','signOut:local']);
   const unavailable=browserOtpVerification([{status:403,code:'otp_expired'},{status:503}]);
   assert.equal(new URL((await unavailable.run()).headers.get('Location')).searchParams.get('error'),MANAGED_AUTH_UNAVAILABLE);
   assert.deepEqual(unavailable.calls,['signup','email']);
+  const wrongCode=browserOtpVerification([{status:403,code:'otp_expired'},{status:403,code:'otp_expired'}]);
+  const restart=new URL((await wrongCode.run()).headers.get('Location'));
+  assert.equal(restart.searchParams.get('error'),'The code is incorrect or expired. Request a fresh code if needed.');
+  assert.equal(restart.searchParams.get('step'),'code');
+  assert.deepEqual(wrongCode.calls,['signup','email','signOut:local']);
 });
 
 test('managed callback is fixed to the deployment-owned HTTPS origin',()=>{
@@ -194,9 +209,9 @@ test('local Google OAuth uses an ignored environment boundary and a dedicated ca
   assert.match(starter,/stdio:\['ignore','ignore','inherit'\]/);
   assert.match(starter,/local-google-not-configured\.apps\.googleusercontent\.com/);
   assert.doesNotMatch(starter,/console\.log\([^)]*clientSecret/);
-  // Validation, ordinary browser shards and isolated Featured rotation cases
+  // Validation and browser shards
   // each start their own Supabase instance through the guarded local wrapper.
-  assert.equal((workflow.match(/node scripts\/ci-start-local-supabase\.mjs/g)||[]).length,3);
+  assert.equal((workflow.match(/node scripts\/ci-start-local-supabase\.mjs/g)||[]).length,2);
 });
 
 test('sign-in is separate from account-type selection and explains the local inbox',()=>{
