@@ -8,7 +8,7 @@ import {requireUser} from '@/lib/auth';
 import {canManageProviderVehicles,getFleetDriverPage,getFleetDriver,getFleetVehiclePage} from '@/lib/fleet.js';
 import {pendingFleetInvitations} from '@/lib/fleet-driver-management';
 import {fleetReturnPath} from '@/lib/fleet-navigation.js';
-import {fleetRosterFilters,fleetRosterParams} from '@/lib/fleet-roster.js';
+import {fleetRosterFilters,fleetRosterParams,fleetPublicationLabel} from '@/lib/fleet-roster.js';
 import {capacityReadUnavailable,getProviderCapacityWorkspace} from '@/lib/provider-capacity.js';
 import {CapacityWorkspaceRetry} from './capacity-workspace-retry';
 import {getVerificationCenter} from '@/lib/verification.js';
@@ -181,7 +181,7 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
         {source?<span className={styles.driver}><SourceIcon aria-hidden="true"/><span><Text message="Selected source"/> · <Text message={locationSourceLabel(source)}/></span></span>:null}
        </div>
        <div className={styles.location}>{stale?<span className={styles.stale}><Clock3 aria-hidden="true"/><Text message="Location out of date"/></span>:null}<strong>{location?.area||<Text message="Location not updated"/>}</strong><span>{location?.updatedAt?<DisplayDate value={location.updatedAt} time/>:<Text message="No location timestamp"/>}</span></div>
-       <div className={styles.states}><span className={'status '+(vehicle.publication_status==='LIVE'?'verified':'expired')}><Text message={vehicle.publication_status==='LIVE'?'Published':'Draft'}/></span>{cap?<StatusPill status={cap.status}/>:null}{vehicle.publication_status==='LIVE'&&vehicle.authority?.externallyShareable===false?<span className="meta"><Text message="Private vehicle"/></span>:null}</div>
+       <div className={styles.states}><span className={vehicle.publication_status==='LIVE'?'status':'status expired'}><Text message={fleetPublicationLabel(vehicle.publication_status,vehicle.authority?.externallyShareable)}/></span>{cap?<StatusPill status={cap.status}/>:null}</div>
        <Link href={vehicleHref(vehicle.id)} className="button secondary small"><Eye aria-hidden="true"/><Text message="View vehicle"/></Link>
       </article>;
      })}</div>:<div className={styles.empty}><Truck aria-hidden="true"/><h2><Text message={activeTotal?'No vehicles match your filters.':'No vehicles added yet.'}/></h2>{!activeTotal?<p><Text message="Add the first vehicle before publishing capacity or starting Tracking."/></p>:null}</div>}

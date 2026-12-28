@@ -1,6 +1,7 @@
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditFleetDriver,auditFleetProvider,auditProvider,checked,localAuditService} from './audit-helpers';
 import {auditLogin} from './audit-helpers';
 import {expect,test} from './browser-test';
+import type {Page} from 'playwright-core';
 import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
@@ -8,6 +9,16 @@ import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 import {calendarDay} from '../../src/lib/date-calendar';
 
 async function login(page:any,email='driver@loadgistic.local'){await auditLogin(page,email);}
+
+async function expectReportedSpace(page:Page,percent:string){
+  const summary=page.getByTestId('capacity-summary');
+  const marker=summary.locator('.capacity-setting-truck-marker');
+  await expect(marker.locator('.vehicle-marker-space')).toBeVisible();
+  await expect(marker.locator('.vehicle-marker-space')).toHaveText(percent+'%');
+  await expect(marker).toHaveAccessibleName(new RegExp('Available space: '+percent+'% · Capacity updated: Today'));
+  await expect(summary.locator('header.sr-only')).toContainText('Available space: '+percent+'%');
+  await expect(summary.locator('.capacity-summary-map-header')).toHaveCount(0);
+}
 
 async function save(page:any,dialog:any,button='Save',endpoint='/api/capacity'){
   const saved=page.waitForResponse((response:any)=>response.url().endsWith(endpoint)&&response.request().method()==='POST',{timeout:30_000});
@@ -19,6 +30,7 @@ async function save(page:any,dialog:any,button='Save',endpoint='/api/capacity'){
 
 test('focused capacity dialogs keep map, discard drafts, save preferences and recover from errors',async({page,context}:{page:any;context:any},testInfo:any)=>{
   test.setTimeout(90_000);
+  page.setDefaultTimeout(30_000);
   const service=localAuditService(),actor=await auditProvider(service,'capacity-dialogs');let vehicleId='';
   try{
   vehicleId=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'Dialog editor',model:'Assigned truck',plate:`CDLG-${actor.suffix}`,cargoConfiguration:'Pickup truck',trailerInterchangeable:false})).id;
@@ -28,9 +40,11 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await publishProviderCapacity(actor,{vehicleId,status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',visibility:'PRIVATE',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:20,currentRoutePlaces:routePlaces});
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:9.03,longitude:38.76});
-  const automatic=page.waitForResponse((response:any)=>response.url().endsWith('/api/capacity/location'));
-  await login(page,actor.email);
-  expect((await automatic).ok()).toBe(true);
+  const [automatic]=await Promise.all([
+    page.waitForResponse((response:any)=>response.url().endsWith('/api/capacity/location')&&response.request().method()==='POST'),
+    login(page,actor.email),
+  ]);
+  expect(automatic.ok()).toBe(true);
   const map=page.getByTestId('capacity-summary').locator('.leaflet-container');
   await expect(map).toBeVisible();
   await map.evaluate((element:HTMLElement)=>element.setAttribute('data-original-map','yes'));
@@ -38,10 +52,19 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   const capacity=page.getByRole('button',{name:'Current capacity',exact:true});
   const sharing=page.getByRole('button',{name:'Who can see it?',exact:true});
   const rail=page.getByRole('navigation',{name:'Capacity signals',exact:true});
-  await expect(rail.locator('button, a')).toHaveCount(5);
+  await expect(rail.locator('button, a')).toHaveCount(6);
+  await expect(rail.getByRole('button',{name:'Current trip photo',exact:true})).toBeEnabled();
   await expect(rail.getByRole('button',{name:/^Edit current coverage:/})).toHaveCount(0);
   await expect(rail.getByRole('button',{name:/^Edit shipment preferences:/})).toHaveCount(0);
-  const mapHeader=page.locator('.capacity-summary-map-header');
+  const expectClearMarker=async()=>{
+    await expectReportedSpace(page,'100');
+    const marker=map.locator('.capacity-setting-truck-marker');
+    await expect.poll(async()=>{
+      const truck=await marker.boundingBox(),tools=await rail.boundingBox();
+      return Boolean(truck&&tools&&tools.y+tools.height<=truck.y);
+    },{message:'The action bar must leave the truck and its available space visible'}).toBe(true);
+    await expect(marker).toBeInViewport({ratio:1});
+  };
   await capacity.click();
   const previewDialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
   await expect(previewDialog).toBeVisible();
@@ -66,8 +89,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await expect(previewDialog).toHaveCount(0);
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:testInfo.outputPath('fleet-capacity-home-phone.png')});
-  let headerBounds=await mapHeader.boundingBox(),railBounds=await rail.boundingBox();
-  expect(railBounds!.y).toBeGreaterThanOrEqual(headerBounds!.y+headerBounds!.height);
+  await expectClearMarker();
   const locationDock=page.locator('.capacity-location-dock');
   const mobileNavigation=page.getByRole('navigation',{name:'Mobile navigation',exact:true});
   await locationDock.scrollIntoViewIfNeeded();
@@ -75,8 +97,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   expect(dockBounds!.y+dockBounds!.height+8).toBeLessThanOrEqual(navigationBounds!.y);
   await page.setViewportSize({width:320,height:640});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  headerBounds=await mapHeader.boundingBox();railBounds=await rail.boundingBox();
-  expect(railBounds!.y).toBeGreaterThanOrEqual(headerBounds!.y+headerBounds!.height);
+  await expectClearMarker();
   await expect(capacity).toBeInViewport();
   await locationDock.scrollIntoViewIfNeeded();
   const narrowDockBounds=await locationDock.boundingBox(),narrowNavigationBounds=await mobileNavigation.boundingBox();
@@ -111,7 +132,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   if(nextStatus==='Partial')await dialog.getByLabel('Available space',{exact:true}).fill('45');
   await save(page,dialog);
   await expect(capacity).toBeEnabled({timeout:15000});
-  await expect(mapHeader).toContainText(`Available space: ${nextStatus==='Partial'?45:100}%`);
+  await expectReportedSpace(page,nextStatus==='Partial'?'45':'100');
   await sharing.click();
   dialog=page.getByRole('dialog',{name:'Who can see it?',exact:true});
   await expect(dialog.getByRole('button',{name:'Empty',exact:true})).toHaveCount(0);
@@ -165,11 +186,16 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   if(originalStatus==='EMPTY')await dialog.getByRole('radio',{name:'Partial or full vehicle shipments',exact:true}).check();
   await save(page,dialog);
   await expect(capacity).toBeEnabled({timeout:15000});
-  await expect(mapHeader).toContainText(`Available space: ${originalSpace}%`);
+  await expectReportedSpace(page,originalSpace);
   await sharing.click();
   await manageSharing.click();
   await expect(page.getByRole('tab',{name:'Vehicle sharing',exact:true})).toHaveAttribute('aria-selected','true',{timeout:20_000});
-  await expect(page.locator(`[data-vehicle-sharing="${vehicleId}"]`)).toHaveAttribute('aria-pressed','true');
+  // The sole vehicle opens directly. A stale target below must still
+  // require an explicit selection, even with a single vehicle.
+  await expect(page).toHaveURL((url:URL)=>url.pathname==='/app/network'&&url.searchParams.get('vehicle')===vehicleId);
+  await expect(page.locator('[data-vehicle-sharing]')).toHaveCount(0);
+  const sharingDetails=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Dialog editor Assigned truck',exact:true})});
+  await expect(sharingDetails.getByRole('link',{name:'Return to capacity',exact:true})).toHaveAttribute('href','/app/home');
   await expect(page.getByRole('heading',{name:'Who can see this vehicle',exact:true})).toBeVisible();
   // A stale link must not fall back to editing the first accessible vehicle.
   await page.goto('/app/network?view=vehicles&vehicle=00000000-0000-4000-8000-000000000000');
@@ -224,16 +250,18 @@ test('regular service and location edit in bounded dialogs with real saves',asyn
   await expect(map).toHaveAttribute('data-original-map','yes');
   const currentLane=map.locator('.capacity-setting-current-route'),corridorLane=map.locator('.capacity-setting-corridor-route');
   await expect(currentLane).toBeVisible();await expect(corridorLane).toBeVisible({timeout:20_000});
-  const lanes=await map.evaluate((element:HTMLElement)=>{
+  // Leaflet fits the saved corridor and projects its parallel lane on the
+  // next zoom/resize. Check the actual visible clearance after that fit.
+  await expect.poll(()=>map.evaluate((element:HTMLElement)=>{
     const current=element.querySelector<SVGPathElement>('.capacity-setting-current-route')!;
     const corridor=element.querySelector<SVGPathElement>('.capacity-setting-corridor-route')!;
     const a=current.getPointAtLength(current.getTotalLength()/2),b=corridor.getPointAtLength(corridor.getTotalLength()/2);
-    return {gap:Math.hypot(a.x-b.x,a.y-b.y),halfStroke:(Number(current.getAttribute('stroke-width'))+Number(corridor.getAttribute('stroke-width')))/2};
-  });
-  expect(lanes.gap,'current and Corridor routes need separately visible strokes').toBeGreaterThan(lanes.halfStroke);
+    const halfStroke=(Number(current.getAttribute('stroke-width'))+Number(corridor.getAttribute('stroke-width')))/2;
+    return Math.hypot(a.x-b.x,a.y-b.y)-halfStroke;
+  }),{message:'Current and preferred routes need separately visible strokes'}).toBeGreaterThan(0);
   const locationAction=page.getByRole('navigation',{name:'Capacity signals'}).getByRole('button',{name:'Location',exact:true});
   await expect(locationAction).toBeEnabled({timeout:20000});
-  await map.locator('.map-point-callout').filter({has:page.locator('.capacity-setting-truck-marker')}).click();
+  await map.getByRole('button',{name:/^Approximate vehicle location · Driver’s phone · Available space: 100%/}).click();
   const location=page.getByRole('dialog',{name:'Approximate location',exact:true});
   await expect(location.getByTestId('capacity-form')).toHaveCount(0);
   await location.getByRole('button',{name:'Edit',exact:true}).click();
@@ -476,7 +504,7 @@ test('transporter continues a current route or starts its one planned route and 
     await commitTrip('Confirm and start route');
     await expect(dialog).not.toBeVisible();
     await expect(page.getByRole('button',{name:'Current capacity',exact:true})).toBeEnabled({timeout:15000});
-    await expect(page.getByTestId('capacity-summary').locator('.capacity-summary-map-header')).toContainText('Available space: 35%');
+    await expectReportedSpace(page,'35');
     const started=await (await page.request.get('/api/mobile/capacity/trip-plan?vehicle='+vehicleId)).json();
     expect(started.current_id).toEqual(saved.legs[0].route_id);expect(started.legs).toEqual([]);
     const competing=await Promise.all([25,75].map(reserved=>postPlan(started.revision,[{...newLeg,reserved}])));

@@ -1,5 +1,5 @@
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation';
-import { useRef,useState,type ReactNode } from 'react';
+import { useRef,useState,type ReactNode,type RefObject } from 'react';
 import {useLanguage} from '../localization/provider';
 import { Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
 import { capacityFilterValues,capacityFilterValue,type TruckFilters } from '../api/discovery';
@@ -35,7 +35,7 @@ function Documents({label,value,onChange,options}:{label:string;value:string;onC
  return <View style={{gap:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(label)}</Text>{options.map(([id,title])=>{const checked=selected.includes(id);return <Pressable key={id} accessibilityRole="checkbox" accessibilityLabel={t(title)} accessibilityState={{checked}} aria-checked={checked} onPress={()=>onChange((checked?selected.filter(item=>item!==id):[...selected,id]).join(','))} style={{minHeight:46,padding:12,borderRadius:12,borderWidth:1,borderColor:checked?palette.blue:palette.border,backgroundColor:checked?'#eaf1ff':'#fff',flexDirection:'row',alignItems:'center',gap:10}}><View style={{width:22,height:22,borderRadius:5,borderWidth:1,borderColor:checked?palette.blue:'#8a9bb4',backgroundColor:checked?palette.blue:'#fff',alignItems:'center',justifyContent:'center'}}>{checked&&<AppIcon name="check" size={17} color="#fff"/>}</View><Text style={{color:palette.ink,flex:1}}>{t(title)}</Text></Pressable>;})}</View>;
 }
 type ProviderScope={workspaceId:string;request:(path:string)=>Promise<unknown>};
-export function DiscoveryFilters({initial,configurations,onApply,onClose,onClearProfile,privateBusiness=false,privateRoutes=privateBusiness,providerScope}:{initial:TruckFilters;configurations:Configuration[];onApply:(filters:TruckFilters)=>void;onClose:()=>void;onClearProfile?:()=>void;privateBusiness?:boolean;privateRoutes?:boolean;providerScope?:ProviderScope}) {
+export function DiscoveryFilters({initial,configurations,onApply,onClose,onClearProfile,privateBusiness=false,privateRoutes=privateBusiness,providerScope,mapSurface}:{initial:TruckFilters;configurations:Configuration[];onApply:(filters:TruckFilters)=>void;onClose:()=>void;onClearProfile?:()=>void;privateBusiness?:boolean;privateRoutes?:boolean;providerScope?:ProviderScope;mapSurface?:RefObject<View|null>}) {
  const {t}=useLanguage();
  const [draft,setDraft]=useState<TruckFilters>(()=>{const {loadType:_retiredControl,...visibleFilters}=initial;return {...visibleFilters,...(visibleFilters.departAfter?{departAfter:capacityJourneyInput(visibleFilters.departAfter)}:{}),
   ...(visibleFilters.arriveBy?{arriveBy:capacityJourneyInput(visibleFilters.arriveBy)}:{})};}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[openGroups,setOpenGroups]=useState(()=>({...CAPACITY_FILTER_DEFAULT_SECTIONS})),epoch=useRef(0);
@@ -66,7 +66,7 @@ export function DiscoveryFilters({initial,configurations,onApply,onClose,onClear
    {expanded?<View style={styles.groupBody}>{children}</View>:null}
   </View>;
  };
- return <MapFilterSheet title="Vehicle filters" closeLabel="Close filters" onClose={cancel} testID="dispatch-filter-dialog" backdropTestID="dispatch-filter-backdrop">
+ return <MapFilterSheet mapSurface={mapSurface} title="Vehicle filters" closeLabel="Close filters" onClose={cancel} testID="dispatch-filter-dialog" backdropTestID="dispatch-filter-backdrop">
  <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
  {onClearProfile&&<View style={{gap:8}}><Copy message="Showing selected profile vehicles"/><Button secondary message="Show all transporters" onPress={()=>{onClearProfile();onClose();}}/></View>}
  {!onClearProfile&&providerScope&&group('providers','users',<DispatchProviderFilter {...providerScope} value={draft.providers||''} onChange={value=>set('providers',value)}/>)}

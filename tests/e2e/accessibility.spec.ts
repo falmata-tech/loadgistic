@@ -176,7 +176,9 @@ test.describe('server-rendered Capacity actions before hydration',()=>{
         const rail=page.getByRole('navigation',{name:'Capacity signals'});
         await expect(rail).toBeVisible();
         const actions=rail.getByRole('button');
-        await expect(actions).toHaveCount(5);
+        await expect(actions).toHaveCount(6);
+        expect(await actions.evaluateAll(elements=>elements.map(element=>element.getAttribute('data-tool'))))
+          .toEqual(['CAPACITY','PLANNED','LOCATION','RECURRING','PHOTO','SHARING']);
         for(const action of await actions.all())await expect(action).toBeDisabled();
 
         let reachedByTab=false;
@@ -201,7 +203,14 @@ test.describe('server-rendered Capacity actions before hydration',()=>{
         expect(scan.violations.map(violation=>({id:violation.id,targets:violation.nodes.map(node=>node.target)})))
           .toEqual([]);
 
-        const dimensions=await rail.evaluate(element=>({client:element.clientHeight,scroll:element.scrollHeight}));
+        const dimensions=await rail.evaluate(element=>({client:element.clientHeight,scroll:element.scrollHeight,
+          clientWidth:element.clientWidth,scrollWidth:element.scrollWidth}));
+        if(dimensions.scrollWidth>dimensions.clientWidth+1){
+          await page.keyboard.press('ArrowRight');
+          await expect.poll(()=>rail.evaluate(element=>element.scrollLeft)).toBeGreaterThan(0);
+          await page.keyboard.press('ArrowLeft');
+          await expect.poll(()=>rail.evaluate(element=>element.scrollLeft)).toBe(0);
+        }
         if(dimensions.scroll>dimensions.client+1){
           await page.keyboard.press('Home');
           await expect.poll(()=>rail.evaluate(element=>element.scrollTop)).toBe(0);

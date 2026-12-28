@@ -59,7 +59,7 @@ export default function TrackingLocationMapLeaflet({route,location,locationLabel
     <BaseMapTiles/>
     <MapZoomControls position="bottomright"/>
     <FitShipment route={route} location={location}/>
-    <Polyline positions={positions} pathOptions={{className:'tracking-planned-route',color:'#155eef',weight:4,dashArray:'9 8'}} interactive={false}/>
+    <Polyline positions={positions} className="tracking-planned-route" pathOptions={{color:'#155eef',weight:4,dashArray:'9 8'}} interactive={false}/>
     {route.map((point,index)=>{
       // The card already names every stop. Keep adjacent stops legible even
       // when their names are long or two stops share a city.
@@ -72,7 +72,7 @@ export default function TrackingLocationMapLeaflet({route,location,locationLabel
         <Tooltip direction="auto"><span className="tracking-city-label">{label}</span></Tooltip>
       </MapCalloutMarker>;
     })}
-    {location?<Circle center={[location.coordinate[1],location.coordinate[0]]} radius={location.radiusKm*1000} pathOptions={{className:'tracking-approximate-circle',color:capacityMapColors.location,weight:3,dashArray:'8 7',fillColor:capacityMapColors.location,fillOpacity:.1}}><Tooltip direction="top">{reportedArea}</Tooltip></Circle>:null}
+    {location?<Circle center={[location.coordinate[1],location.coordinate[0]]} radius={location.radiusKm*1000} className="tracking-approximate-circle" pathOptions={{color:capacityMapColors.location,weight:3,dashArray:'8 7',fillColor:capacityMapColors.location,fillOpacity:.1}}><Tooltip direction="top">{reportedArea}</Tooltip></Circle>:null}
     {location&&!truck&&publishedSource?<MapPointMarker position={[location.coordinate[1],location.coordinate[0]]} radius={6} className="tracking-reported-center" label={markerLabel} fill={capacityMapColors.location} weight={2}>
       {markerTooltip}
     </MapPointMarker>:null}

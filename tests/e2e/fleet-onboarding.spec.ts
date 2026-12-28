@@ -59,7 +59,8 @@ async function showVehicleDetails(page:any){
 }
 
 fleetTest('fleet assigns an unverified driver, then email-code sign-in unlocks the same assignment',async({page,browser,registerFleetCleanup},info)=>{
-  fleetTest.setTimeout(info.project.name==='mobile-chromium'?540_000:420_000);
+  // Both viewports exercise the full two-vehicle workflow across two sessions.
+  fleetTest.setTimeout(540_000);
   const started=Date.now();
   page.setDefaultNavigationTimeout(45_000);
   nextEnv.loadEnvConfig(process.cwd(),true,{info(){},error(){}});
@@ -126,7 +127,8 @@ fleetTest('fleet assigns an unverified driver, then email-code sign-in unlocks t
     await expect(page.getByRole('checkbox',{name:/^I drive a vehicle/})).not.toBeChecked();
     await page.getByLabel('Account phone',{exact:true}).fill('+251900000011');
     await page.getByRole('button',{name:'Create transporter workspace'}).click();
-    await expect(page).toHaveURL(/\/app\/home\/vehicles$/);
+    // Signup lands on Home before the role-specific redirect to Vehicles.
+    await page.waitForURL(/\/app\/home\/vehicles$/,{waitUntil:'domcontentloaded'});
     await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','vehicles');
     await expect(page.getByRole('heading',{name:'No vehicles added yet.',exact:true})).toBeVisible({timeout:15000});
     const workspace=await service.from('organizations').select('id,type').eq('handle',fleetHandle).single();
@@ -231,7 +233,6 @@ fleetTest('fleet assigns an unverified driver, then email-code sign-in unlocks t
     }));
 
     async function permissions(capacityAllowed:boolean,trackingAllowed:boolean){
-      await page.goto('/app/fleet');
       const row=await openFleetDriver(page,{name:driverName},true);
       await row.getByLabel('Capacity updates',{exact:true}).setChecked(capacityAllowed);
       await row.getByLabel('Tracking updates',{exact:true}).setChecked(trackingAllowed);
@@ -462,7 +463,20 @@ fleetTest('fleet assigns an unverified driver, then email-code sign-in unlocks t
     await driverPage.reload();
     const dutyAction=driverPage.getByRole('button',{name:'Duty status',exact:true});
     const dutyDialog=driverPage.getByRole('dialog',{name:'Duty status',exact:true});
-    const offDuty=dutyDialog.getByRole('button',{name:'Go Off Duty',exact:true});
+    // A native duty POST redirects to a streamed driver home. Wait for the
+    // specific saved state before checking the controls on the new page.
+    async function changeDuty(state:'On'|'Off'){
+      const [home]=await Promise.all([
+        driverPage.waitForResponse(response=>{
+          const url=new URL(response.url());
+          return response.request().isNavigationRequest()&&url.pathname==='/app/home'
+            &&url.searchParams.get('success')===`Vehicle is ${state} Duty.`;
+        },{timeout:45_000}),
+        dutyDialog.getByRole('button',{name:`Go ${state} Duty`,exact:true}).click()
+      ]);
+      expect(home.status()).toBe(200);
+      await home.finished();
+    }
     await dutyAction.scrollIntoViewIfNeeded();
     if(info.project.name.includes('mobile')){
       const action=await dutyAction.boundingBox(),navigation=await driverPage.getByRole('navigation',{name:'Mobile navigation'}).boundingBox();
@@ -471,7 +485,7 @@ fleetTest('fleet assigns an unverified driver, then email-code sign-in unlocks t
       expect(action!.height).toBeGreaterThanOrEqual(44);
     }
     await dutyAction.click();
-    await offDuty.click();
+    await changeDuty('Off');
     await expect(driverPage.locator('.capacity-summary-map-header')).toContainText('Off Duty');
     await dutyAction.click();
     await expect(dutyDialog.getByRole('button',{name:'Go On Duty',exact:true})).toBeDisabled();
@@ -485,12 +499,14 @@ fleetTest('fleet assigns an unverified driver, then email-code sign-in unlocks t
     expect((await renewedSave).status()).toBe(200);await expect(renewedLocation).toHaveCount(0);
     await dutyAction.click();
     await expect(dutyDialog.getByRole('button',{name:'Go On Duty',exact:true})).toBeEnabled();
-    await dutyDialog.getByRole('button',{name:'Go On Duty',exact:true}).click();
+    await changeDuty('On');
     await expect(dutyAction).toBeEnabled();
-    await expect(driverPage.locator('.capacity-summary-map-header')).toContainText('Available space');
+    const restored=driverPage.getByTestId('capacity-summary').locator('.capacity-setting-truck-marker');
+    await expect(restored).toBeVisible();
+    await expect(restored).toHaveAccessibleName(/Available space: \d+%/);
     await driverPage.screenshot({path:info.outputPath('owner-managed-duty-restored.png'),fullPage:true});
 
-    checkpoint('DRIVER_OFFBOARD');await page.goto('/app/fleet');
+    checkpoint('DRIVER_OFFBOARD');
     const managed=await openFleetDriver(page,{name:driverName});await managed.getByRole('link',{name:'Contact',exact:true}).click();
     await page.getByRole('button',{name:'Edit contact',exact:true}).click();
     await managed.getByLabel('Driver name',{exact:true}).fill(`Updated Driver ${suffix}`);
@@ -652,7 +668,9 @@ for(const useBasis of ['OWNED','PERMISSION']){
    await dialog.getByRole('button',{name:'Use my location',exact:true}).click();await expect(dialog.getByText(/Location ready/)).toBeVisible();
    await dialog.getByRole('button',{name:'Save',exact:true}).click();await expect(dialog).toHaveCount(0);
    await expect(page.getByRole('button',{name:'Current capacity',exact:true})).toBeEnabled();
-   await expect(page.locator('.capacity-summary-map-header')).toContainText('Available space: 100%');
+   const publishedMarker=page.getByTestId('capacity-summary').locator('.capacity-setting-truck-marker');
+   await expect(publishedMarker).toHaveAccessibleName(/Available space: 100%/);
+   await expect(publishedMarker.getByText('100%',{exact:true})).toBeVisible();
    const published=await service.from('capacities').select('updated_by,visibility,location_lat,location_precision_km').eq('vehicle_id',vehicleId).order('updated_at',{ascending:false}).limit(1).single();
    expect(published.error).toBeNull();expect(published.data).toMatchObject({updated_by:userId,visibility:'PRIVATE',location_precision_km:10});expect(published.data!.location_lat).not.toBe(9.03);
    await expect(page.getByTestId('capacity-summary').locator('.leaflet-container')).toBeVisible();

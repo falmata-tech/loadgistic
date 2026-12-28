@@ -74,6 +74,15 @@ test('business document scope and uncertain upload recovery',async({page},info)=
   await page.goto('/app/business/account');
   await page.getByRole('button',{name:'Manage documents',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Business documents',exact:true});
+  const readDocuments=async(view:'summary'|'history')=>{
+   const reloaded=page.waitForResponse(response=>{
+    const url=new URL(response.url());
+    return url.pathname===endpoint&&url.searchParams.get('view')===view&&response.request().method()==='GET';
+   });
+   const action=view==='summary'?'Refresh documents':'Submitted documents';
+   await dialog.getByRole('button',{name:action,exact:true}).click();
+   expect((await reloaded).status()).toBe(200);
+  };
   await dialog.getByRole('button',{name:'Submit document',exact:true}).click();
   const type=dialog.getByRole('combobox',{name:'Document type',exact:true}),name=dialog.getByLabel('Document name',{exact:true}),file=dialog.getByLabel('Choose file',{exact:true});
   const png=await sharp({create:{width:128,height:96,channels:3,background:'#1645b7'}}).png().toBuffer();
@@ -96,7 +105,7 @@ test('business document scope and uncertain upload recovery',async({page},info)=
   await page.getByRole('button',{name:'Manage documents',exact:true}).click();await expect(dialog).toBeVisible();
   await expect(name).toHaveValue('Second-pass address');expect(await file.evaluate(input=>(input as HTMLInputElement).files?.length)).toBe(1);await expect(send).toBeDisabled();
   await page.unroute(endpointMatch,beforeWrite);
-  await dialog.getByRole('button',{name:'Refresh documents',exact:true}).click();
+  await readDocuments('summary');
   await expect(dialog.getByRole('button',{name:'Resume draft',exact:true})).toBeVisible();
   await expect(send).toBeDisabled();await expect(name).toHaveValue('Second-pass address');expect(await file.evaluate(input=>(input as HTMLInputElement).files?.length)).toBe(1);
   const close=dialog.getByRole('button',{name:'Close',exact:true});
@@ -111,9 +120,9 @@ test('business document scope and uncertain upload recovery',async({page},info)=
   const lostWrite=page.waitForEvent('requestfailed',request=>new URL(request.url()).pathname===endpoint&&request.method()==='POST');
   await send.click();await lostWrite;await expect(send).toBeDisabled();await expect(dialog.getByText('Could not confirm submission. Check your documents before sending it again.',{exact:true})).toBeVisible();
   await page.unroute(endpointMatch,afterWrite);
-  await dialog.getByRole('button',{name:'Refresh documents',exact:true}).click();
+  await readDocuments('summary');
   await expect(dialog.getByText('Document submitted for review.',{exact:true})).toHaveCount(0);
-  await dialog.getByRole('button',{name:'Submitted documents',exact:true}).click();
+  await readDocuments('history');
   await expect(dialog.getByRole('heading',{name:'Submitted documents',exact:true})).toBeVisible();
   await expect(dialog.locator('form')).toHaveCount(0);
   await expect(dialog.getByRole('heading',{name:'Second-pass address',exact:true})).toBeVisible();
@@ -244,16 +253,20 @@ test('driver location remains visible from a fresh compact entry through viewpor
   const marker=map.locator('.capacity-setting-truck-marker');await expect(marker).toBeVisible();
   async function inView(){await expect.poll(async()=>{const host=await map.boundingBox(),point=await marker.boundingBox();return Boolean(host&&point&&point.x>=host.x&&point.x+point.width<=host.x+host.width&&point.y>=host.y&&point.y+point.height<=host.y+host.height);},{timeout:10000}).toBe(true);}
   await inView();
-  const planned=page.getByRole('button',{name:'Planned route',exact:true});await planned.click();
+  const tools=page.getByRole('navigation',{name:'Capacity signals',exact:true});
+  const planned=tools.getByRole('button',{name:'Planned route',exact:true});
+  const tripData=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/capacity/trip-plan'&&response.request().method()==='GET');
+  await planned.click();
   const plan=page.getByRole('dialog',{name:'Planned route',exact:true});await expect(plan).toBeVisible();
-  await expect(plan.locator('.trip-route-loading')).toHaveCount(0);
+  expect((await tripData).status()).toBe(200);
+  await expect(plan.getByRole('region',{name:'Loading…',exact:true})).toHaveCount(0);
   await expect(plan.locator('.trip-route-row:not(.trip-route-current)')).toHaveCount(1);
   await page.screenshot({path:info.outputPath('driver-single-planned-route-320.png')});await page.keyboard.press('Escape');await expect(plan).toHaveCount(0);
   await inView();await page.screenshot({path:info.outputPath('driver-fresh-320.png')});
   await page.setViewportSize({width:1440,height:960});await inView();await page.screenshot({path:info.outputPath('driver-wide-1440.png')});
   await page.setViewportSize({width:320,height:800});await inView();await page.screenshot({path:info.outputPath('driver-resized-320.png')});
   await page.goto('/app/fleet/new',{waitUntil:'load'});await expect(page).toHaveURL(url=>url.pathname==='/app/home');
-  await expect(page.getByTestId('capacity-summary')).toBeVisible();await expect(page.getByRole('button',{name:'Current capacity',exact:true})).toBeEnabled();
+  await expect(page.getByTestId('capacity-summary')).toBeVisible();await expect(tools.getByRole('button',{name:'Current capacity',exact:true})).toBeEnabled();
   await expect(page.getByRole('button',{name:'Add vehicle',exact:true})).toHaveCount(0);
   writeFileSync(info.outputPath('route-results.json'),JSON.stringify([{role:'Employed driver',width:320,requested:'/app/fleet/new',final:page.url(),outcome:'Authorized driver home; fleet creation denied',positive:'capacity-summary and Current capacity enabled'}],null,2));
  }finally{await page.goto('about:blank',{waitUntil:'commit'}).catch(()=>{});await logout();}

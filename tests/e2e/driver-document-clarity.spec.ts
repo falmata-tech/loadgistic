@@ -25,24 +25,43 @@ test('vehicle management names its Driver and keeps unreviewed fleet vehicles pr
   const row=page.locator('#driver-access article').filter({has:page.locator(`a[href*="driver=${driverId}"]`)});
   await expect(row.getByRole('link',{name:'Manage',exact:true})).toBeVisible();
   await row.getByRole('link',{name:'Manage',exact:true}).click();
-  await expect(page).toHaveURL(/\/app\/home\/vehicles\?view=drivers&driver=[a-f0-9-]+/,{timeout:20000});
+  await expect(page).toHaveURL((url:URL)=>url.pathname==='/app/home/vehicles'
+    &&url.searchParams.get('view')==='drivers'&&url.searchParams.get('driver')===driverId
+    &&url.searchParams.get('layout')==='map',{timeout:20000});
   const expectedDriver=await page.locator('#driver-access h2').innerText();
   await page.locator('#driver-access').getByRole('link',{name:'View vehicle',exact:true}).click();
   await page.getByRole('navigation',{name:'Vehicle'}).getByRole('link',{name:'Vehicle details'}).click();
   await expect(page).toHaveURL((url:URL)=>url.pathname===`/app/fleet/${vehicleId}`&&url.searchParams.get('view')==='details',{timeout:20000});
   await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText(expectedDriver);
-  await expect(page.getByRole('link',{name:'Manage driver'})).toHaveAttribute('href',`/app/home/vehicles?view=drivers&vehicle=${vehicleId}&driver=${driverId}`);
+  const manage=new URL(await page.getByRole('link',{name:'Manage driver',exact:true}).getAttribute('href'),page.url());
+  expect(manage.pathname).toBe('/app/home/vehicles');
+  expect(manage.searchParams.get('layout')).toBe('map');
+  expect(manage.searchParams.get('view')).toBe('drivers');
+  expect(manage.searchParams.get('vehicle')).toBe(vehicleId);
+  expect(manage.searchParams.get('driver')).toBe(driverId);
   const db=localAuditService(),publication=page.getByRole('region',{name:'Vehicle publication',exact:true});
   await expect(page.getByText('Vehicle authority not verified',{exact:true})).toBeVisible();
   await expect(publication.getByRole('button',{name:'Go live',exact:true})).toBeEnabled();
   const published=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${vehicleId}/publication`&&response.request().method()==='POST');
-  await publication.getByRole('button',{name:'Go live',exact:true}).click();expect((await published).status()).toBe(303);
+  const readback=page.waitForResponse((response:import('playwright-core').Response)=>{
+    const url=new URL(response.url());
+    return response.request().isNavigationRequest()&&response.request().method()==='GET'
+      &&url.pathname==='/app/fleet/'+vehicleId&&url.searchParams.get('view')==='details'&&url.searchParams.has('success');
+  });
+  await publication.getByRole('button',{name:'Go live',exact:true}).click({noWaitAfter:true});
+  expect((await published).status()).toBe(303);
+  const details=await readback;
+  expect(details.status()).toBe(200);
+  expect(await details.finished()).toBeNull();
   await expect(publication.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
   const savedVehicle=checked(await db.from('vehicles').select('publication_status,organization_id').eq('id',vehicleId).single());
   expect(savedVehicle.publication_status).toBe('LIVE');
   expect(checked(await db.from('verification_requests').select('id').in('subject_id',[vehicleId,savedVehicle.organization_id]))).toHaveLength(0);
   const [vehicleAuthority]=checked(await db.rpc('provider_vehicle_authority_states',{requested_vehicle_ids:[vehicleId]}));
   expect(vehicleAuthority.authority.externallyShareable).toBe(false);
+  await expect(page.locator('.fleet-truck-detail-page .status').filter({hasText:'Private vehicle'})).toBeInViewport();
+  await expect(page.getByText('Vehicle is live.',{exact:true})).toHaveCount(0);
+  await expect(publication.getByRole('heading',{name:'Private vehicle',exact:true})).toBeVisible();
   await expect(publication.getByText('Vehicle visibility follows its verification and sharing settings.',{exact:true})).toBeVisible();
   await expect(page.getByText('This vehicle stays private until ownership or permission to use it is verified.',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

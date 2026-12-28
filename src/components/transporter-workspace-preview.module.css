@@ -54,7 +54,9 @@
   .side { display: block; border-left: 1px solid var(--line); overflow-y: auto; }
   .listButton { display: none; }
 }
-.side h2 { margin: 16px 14px 0; font-size: 1rem; }
+.rosterHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; }
+.rosterHeading h2 { margin: 0; font-size: 1rem; }
+.rosterHeading > a { min-height: 44px; }
 .roster { display: grid; gap: 10px; padding: 14px; }
 .back, .record {
   min-width: 0;
@@ -100,7 +102,7 @@
 .summary .inline svg { width: 14px; height: 14px; }
 .summary strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 @media (min-width: 1000px) and (max-height: 790px) {
-  .side h2 { margin: 9px 10px 0; }
+  .rosterHeading { padding: 6px 10px 0; }
   .side .roster { gap: 6px; padding: 8px; }
   .side .record { padding: 5px 6px; gap: 6px; }
   .side .vehicleArt { width: 44px; height: 42px; }

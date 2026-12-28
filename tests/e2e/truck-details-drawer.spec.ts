@@ -36,9 +36,26 @@ async function currentPairModalFixture(page:any,journalPath:string){
   record('PREFERRED_ROUTE_CREATED',{routeId});
   const saved=checked(await db.from('profile_routes').select('assigned_vehicle_id,assigned_driver_user_id,route_points_json').eq('id',routeId).single());
   expect(saved).toMatchObject({assigned_vehicle_id:vehicleId,assigned_driver_user_id:actor.id});expect(saved.route_points_json).toHaveLength(2);
-  const response=await page.request.get(`/api/public/capacity?provider=${encodeURIComponent(`truck-modal-${actor.suffix}`)}&status=PARTIAL`);expect(response.ok()).toBe(true);
+  // A published, managed example can still be outside the visitor's 19-vehicle network.
+  const provider='truck-modal-'+actor.suffix;
+  const published=checked(await db.rpc('public_capacity_page',{query:{provider,status:'PARTIAL'}}));
+  expect(published).toHaveLength(1);
+  const report=published[0].payload;
+  expect(report.vehicle_id).toBe(vehicleId);expect(report.current_route_points).toHaveLength(2);
+  expect(report.recurring_corridors).toHaveLength(1);expect(report.recurring_corridors[0].route_points).toHaveLength(2);
+  const denied=await page.request.get('/api/public/capacity?'+new URLSearchParams({provider,status:'PARTIAL'}));
+  expect(denied.ok()).toBe(true);
+  expect(await denied.json()).toMatchObject({items:[],hasMore:false});
+
+  // Use the designated read-only mobile-source example with both a current
+  // corridor and a distinct preferred route, independent of report order.
+  const response=await page.request.get('/api/public/capacity?provider=genet-tadesse-transport&status=PARTIAL&routeScope=CURRENT&exampleLocations=1');
+  expect(response.ok()).toBe(true);
   const result=await response.json();expect(result.items).toHaveLength(1);const truck=result.items[0];
-  expect(truck.vehicle_id).toBe(vehicleId);expect(truck.current_route_points).toHaveLength(2);expect(truck.recurring_corridors).toHaveLength(1);expect(truck.recurring_corridors[0].route_points).toHaveLength(2);
+  expect(truck).toMatchObject({account_is_demo:true,platform_number:'LG-VEH-O06',provider_handle:'genet-tadesse-transport',status:'PARTIAL',
+    current_signal_geometry_visible:true,location_precision_km:40,available_percent:70});
+  expect(truck.current_route_points).toHaveLength(3);expect(truck.recurring_corridors).toHaveLength(1);
+  expect(truck.recurring_corridors[0].route_points).toHaveLength(2);
   expect(JSON.stringify(result)).not.toMatch(/storage_path|original_name|supabase:\/\/verification/);
   record('FIXTURE_READY',{capacityId:truck.id});
   return {truck,cleanup,checkpoint:(event:string)=>record(event)};
@@ -67,11 +84,11 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  try{
  if(info.project.name==='desktop-chromium'){
   await page.goto(`/?status=PARTIAL&provider=${encodeURIComponent(truck.provider_handle)}`);
-  const truckMarker=page.getByRole('button',{name:/Available space: 45%/}).first();
+  const truckMarker=page.getByRole('button',{name:/LG-VEH-O06.*Available space: 70%/});
   await expect(truckMarker).toBeVisible({timeout:30000});
   await truckMarker.hover();
   const preview=page.locator('[data-marker-preview]');
-  await expect(preview.getByText('45%',{exact:true})).toBeVisible();
+  await expect(preview.getByText('70%',{exact:true})).toBeVisible();
   await expect(preview.getByText('Available space',{exact:true})).toBeVisible();
   // Secondary coverage stays on the accessible marker and selected inspector.
   await expect(preview).toContainText('Current route');
@@ -98,14 +115,18 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  await expect(marker).toHaveAccessibleName(/Driver’s phone|Simulated driver phone/);
  await expect(sourceBadge.locator('svg rect')).toHaveCount(1);
  const location=page.getByRole('button',{name:'Current Location',exact:true}),regular=page.locator('[data-signal="regular"]'),capacity=page.getByRole('button',{name:'Current route',exact:true});
+ // A deep link paints its marker before Leaflet fits the selected vehicle.
+ // Record the framed view, including the route and the visible marker.
+ await expect(marker).toBeInViewport({ratio:1});
+ await expect(map.locator('.map-current-route').first()).toBeVisible();
  const before=await cameraView(page);
  const identity=await dispatchVehicleDetails(page);
  await expect(identity.getByRole('link',{name:'Transporter profile',exact:true})).toHaveCount(1);
  await closeCompactDispatchSheet(page);
  await openDispatchSignals(page);await location.click();await expect(card).toHaveAccessibleName('Current Location');
- expect(truck.location_area).toMatch(/^Around .+, Ethiopia$/);
- await expect(card.getByText(truck.location_area,{exact:true})).toBeVisible();
- await expect(card.getByText('Within 10 km of the map pin',{exact:true})).toBeVisible();
+ expect(truck.location_area).toMatch(/^.+, Ethiopia$/);
+ await expect(card.getByText('Around '+truck.location_area.replace(/^Around /,''),{exact:true})).toBeVisible();
+ await expect(card.getByText('Within 40 km of the map pin',{exact:true})).toBeVisible();
  await expect(card).toContainText('Approximate, not live');
  await expect(map.locator('.map-location-radius')).toBeVisible();
  await expect(map.locator('.map-current-route,.map-regular-corridor')).toHaveCount(0);
@@ -114,10 +135,12 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  await expect(card).toHaveRole(compact?'dialog':'region');
  expect(await card.evaluate((el:HTMLElement)=>el.matches(':modal'))).toBe(compact);
  await expect(card).not.toContainText('share private capacity with your email');
- await expect(card).not.toContainText('Available space: 45%');await expect(card).not.toContainText('Partial capacity');
+ await expect(card).not.toContainText('Available space: 70%');await expect(card).not.toContainText('Partial capacity');
  await page.screenshot({path:info.outputPath('truck-modal.png')});
  await page.keyboard.press('Escape');await expect(card).toHaveCount(0);await expect(compact?page.getByTestId('dispatch-signal-chooser'):location).toBeFocused();await expect(marker).toBeVisible();
- await openDispatchSignals(page);await capacity.click();await expect(card.locator('.signal-route-stops li')).toHaveCount(2);await expect(card).toContainText('Available space: 45%');
+ await openDispatchSignals(page);await capacity.click();
+ await expect(card.locator('.signal-route-stops .route-stop-label')).toHaveText(truck.current_route_points.map((point:{label:string})=>point.label));
+ await expect(card).toContainText('Available space: 70%');
  await expectCapacityDetailLayout(card);
  await expect(map.locator('.map-current-route')).toBeVisible();
  await expect(map.locator('.map-regular-corridor,.map-location-radius')).toHaveCount(0);
@@ -144,12 +167,17 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  await expect(card).toHaveCount(0);
  await openDispatchSignals(page);await location.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#2f70da');
  await card.getByRole('button',{name:'Close map signal details'}).click();
- await openDispatchSignals(page);await regular.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#526276');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
+ await openDispatchSignals(page);await regular.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#526276');await expect(card).toContainText('Both directions');
+ await expect(card.locator('.signal-route-stops .route-stop-label')).toHaveText(truck.recurring_corridors[0].route_points.map((point:{label:string})=>point.label));
  await expect(map.locator('.map-regular-corridor')).toBeVisible();
  await expect(map.locator('.map-current-route,.map-location-radius')).toHaveCount(0);
  await page.screenshot({path:info.outputPath('regular-modal.png')});
  await card.getByRole('button',{name:'Close map signal details'}).click();await expect(marker).toBeVisible();
- expect(sameCamera(await cameraView(page),before)).toBe(true);
+ await expect(card).toHaveCount(0);
+ await expect.poll(async()=>{
+  const restored=await cameraView(page);
+  return sameCamera(restored,before)?'restored':{before,restored};
+ }).toBe('restored');
  await expect(exit).toHaveCount(1);
  const exitBox=await exit.boundingBox();expect(exitBox.width).toBe(44);expect(exitBox.height).toBe(44);
  if(compact){

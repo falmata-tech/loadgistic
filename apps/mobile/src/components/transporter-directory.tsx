@@ -301,7 +301,7 @@ function DirectoryWorkspace({canConnect,partnerAction,onInspect,handle='',signed
    bottom={showZoom?zoomBottomInset+(compactZoom?zoomButtonSize+2:zoomButtonSize*2+2)+toolbarGap:20}
    onOpen={nav.expandGroup} onClose={()=>nav.closeGroup(Platform.OS==='web')}/>}
   </View>
-  {draft&&<MapFilterSheet title="Filters" closeLabel="Close" onClose={closeFilters} testID="directory-filters" backdropTestID="directory-filter-backdrop">
+  {draft&&<MapFilterSheet mapSurface={canvasRef} title="Filters" closeLabel="Close" onClose={closeFilters} testID="directory-filters" backdropTestID="directory-filter-backdrop">
    <ScrollView style={s.filterBody} contentContainerStyle={s.paneContent} keyboardShouldPersistTaps="handled">
     {directoryFilterGroups.map(group=><View key={group.label} style={s.filterGroup}><Text accessibilityRole="header" style={s.filterGroupTitle}>{t(group.label)}</Text>
      {group.label==='Preferred coverage'&&<Text style={s.detail}>{t('Both places must be on the same preferred route or in the same preferred area.')}</Text>}

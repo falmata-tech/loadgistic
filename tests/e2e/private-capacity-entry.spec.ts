@@ -420,7 +420,7 @@ test('one or several transporters of each type keep their own selectable city pi
       for(const m of group)await expect(directoryPin(directory,directoryMarkerLabel(m)).locator('[data-directory-member]')).toBeVisible();
       await firstMarker.click();
     }else await choices.getByRole('button',{name:directoryMarkerLabel(group[0]),exact:true}).click();
-    await expect(card).toBeVisible();await card.getByRole('button',{name:'Back to map',exact:true}).click();
+    await expect(card).toBeVisible();await card.getByRole('button',{name:'Back to results',exact:true}).click();
     await expect(choices.getByRole('button',{name:directoryMarkerLabel(group[0]),exact:true})).toBeVisible();
     await closeDirectoryGroupList(directory,choices,info.project.name==='mobile-chromium');
    }else{await expect(card).toBeVisible();await card.getByRole('button',{name:'Find transporters',exact:true}).click();}

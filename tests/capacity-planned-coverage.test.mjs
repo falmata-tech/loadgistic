@@ -62,7 +62,8 @@ test('reported location keeps its separate uncertainty circle alongside Planned 
  assert.deepEqual(circle.props.center,[8,37]);
  assert.deepEqual(all.find(node=>node.type==='MapPointMarker').props.position,[8,37]);
  assert.equal(circle.props.radius,5000);
- assert.deepEqual(circle.props.pathOptions,{className:'capacity-location-radius',...capacityLocationRadiusPaint});
+ assert.equal(circle.props.className,'capacity-location-radius');
+ assert.deepEqual(circle.props.pathOptions,capacityLocationRadiusPaint);
  const event={};circle.props.eventHandlers.click(event);
  assert.equal(event.propagationStopped,true);assert.deepEqual(selections,['LOCATION']);
  assert.equal(all.filter(node=>node.type==='OffsetPolyline').length,2);

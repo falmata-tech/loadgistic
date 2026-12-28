@@ -37,7 +37,7 @@ const stops=z.array(place).max(5),journeyTimes={starts:timestamp.nullable(),ends
 const percentage=z.number().min(0).max(100).nullable();
 const coverage=z.array(z.object({id:key,geometry:z.enum(['ROUTE','RADIUS']),route_points:stops,area_boundary:stops}));
 const fleetMapRows=z.array(z.object({
- id:key,label:z.string(),number:z.string(),plate:z.string().optional(),configuration:z.string(),publicationState:z.string(),
+ id:key,label:z.string(),number:z.string(),plate:z.string().optional(),configuration:z.string(),publicationState:z.string(),externallyShareable:z.boolean().optional(),
  driver:z.object({id:key,name:z.string(),phone:z.string().nullable()}).nullable(),
  locationSource:z.enum(['GPS','MOBILE']).nullable().optional(),
  canStartTracking:z.boolean(),reportedSpace:z.boolean().optional(),
@@ -98,6 +98,7 @@ export function projectFleetMap(workspace){
   });
   return {id:text(vehicle.id),label:[vehicle.make,vehicle.model].filter(Boolean).join(' '),number:profileVehicleNumber(vehicle.platform_number),
    plate:text(vehicle.plate),configuration:text(vehicle.cargo_configuration||vehicle.category),publicationState:text(vehicle.publication_status),
+   ...(typeof vehicle.authority?.externallyShareable==='boolean'?{externallyShareable:vehicle.authority.externallyShareable}:{}),
    driver:driverId?{id:driverId,name:text(driver.name),phone:text(driver.phone)||null}:null,
    reportedSpace:['EMPTY','PARTIAL'].includes(cap?.status),
    canStartTracking:vehicle.publication_status==='LIVE'&&Boolean(driverId)&&data.access?.can_manage_tracking!==false,

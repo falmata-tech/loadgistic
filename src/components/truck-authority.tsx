@@ -1,3 +1,4 @@
+import {fleetPublicationLabel} from '@/lib/fleet-roster.js';
 import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {BadgeCheck,Check,FileText,KeyRound,ShieldCheck,Truck} from 'lucide-react';
@@ -35,9 +36,9 @@ export function TruckAuthorityBadges({authority}:{authority?:TruckAuthority|null
 }
 export function VehicleSharingNotice({hidden,documentsHref}:{hidden:boolean;documentsHref?:string}){
  if(!hidden)return null;
- return <div className="permission-note"><ShieldCheck aria-hidden="true"/><div><strong><Text message="Private vehicle"/></strong><p><Text message="This vehicle stays private until ownership or permission to use it is verified."/></p>{documentsHref?<Link className="button secondary small" href={documentsHref}><Text message="Vehicle documents"/></Link>:null}</div></div>;
+ return <div className="permission-note"><ShieldCheck aria-hidden="true"/><div><p><Text message="This vehicle stays private until ownership or permission to use it is verified."/></p>{documentsHref?<Link className="button secondary small" href={documentsHref}><Text message="Vehicle documents"/></Link>:null}</div></div>;
 }
-export function TruckPublicationControl({vehicleId,state,returnTo}:{vehicleId:string;state?:string|null;returnTo?:string}){
+export function TruckPublicationControl({vehicleId,state,returnTo,externallyShareable}:{vehicleId:string;state?:string|null;returnTo?:string;externallyShareable?:boolean}){
  const live=state==='LIVE';
- return <Localized as="section" copy={["aria-label"]} className="card stack" aria-label="Vehicle publication"><div className="page-header compact-header"><div><h2><Truck aria-hidden="true"/><Text message={live?'Published':'Draft'}/></h2><p className="meta"><Text message={live?'Vehicle visibility follows its verification and sharing settings.':'This vehicle is saved privately. Take it live to report capacity.'}/></p></div><form action={`/api/fleet/vehicles/${vehicleId}/publication`} method="post"><input type="hidden" name="state" value={live?'DRAFT':'LIVE'}/><input type="hidden" name="returnTo" value={returnTo||`/app/fleet/${vehicleId}`}/><button className={`button ${live?'secondary':'success'}`}><Text message={live?'Move to draft':'Go live'}/></button></form></div></Localized>;
+ return <Localized as="section" copy={["aria-label"]} className="card stack" aria-label="Vehicle publication"><div className="page-header compact-header"><div><h2><Truck aria-hidden="true"/><Text message={fleetPublicationLabel(state,externallyShareable)}/></h2><p className="meta"><Text message={live?'Vehicle visibility follows its verification and sharing settings.':'This vehicle is saved privately. Take it live to report capacity.'}/></p></div><form action={`/api/fleet/vehicles/${vehicleId}/publication`} method="post"><input type="hidden" name="state" value={live?'DRAFT':'LIVE'}/><input type="hidden" name="returnTo" value={returnTo||`/app/fleet/${vehicleId}`}/><button className={`button ${live?'secondary':'success'}`}><Text message={live?'Move to draft':'Go live'}/></button></form></div></Localized>;
 }

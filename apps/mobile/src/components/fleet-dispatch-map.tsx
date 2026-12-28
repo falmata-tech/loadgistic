@@ -411,7 +411,7 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
   <View style={styles.inspectorHeader}>
    {!memberPhone&&!!detailTitle&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={()=>setSignal(backKey?{vehicle:active.id,key:backKey}:null)} style={styles.close}><AppIcon name="back" color={palette.blue}/></Pressable>}
    <View style={styles.identity}><View style={styles.nameRow}><Text accessibilityRole="header" style={styles.heading}>{active.title}</Text>{previewActions&&<ExampleBadge kind="vehicle"/>}</View>
-    <Text style={styles.note}>{[active.number,active.driver||t('No driver assigned'),deviceLabel&&t(deviceLabel)].filter(Boolean).join(' · ')}</Text>
+    <Text style={styles.note}>{[active.number,active.driver||t('No driver assigned'),deviceLabel&&t(deviceLabel),!previewActions&&active.privateVehicle&&t('Private vehicle')].filter(Boolean).join(' · ')}</Text>
     <View style={styles.nameRow}>
      <Text style={styles.capacity}>{capacityLabel(active,t)}</Text>
      {!!warning&&<Text style={styles.stale}>{t(warning)}</Text>}

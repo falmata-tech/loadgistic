@@ -24,26 +24,34 @@ async function login(page:Page,email:string,mode:'LOGIN'|'SIGNUP'='LOGIN'){
 async function chooseFile(page:Page,button:Locator,path:string,name:string){
  const chosen=page.waitForEvent('filechooser');await button.click();await (await chosen).setFiles({name,mimeType:'image/jpeg',buffer:readFileSync(path)});await expect(page.getByText(name,{exact:true})).toBeVisible();
 }
-// The authenticated preview uses an in-memory data URI. Compare the actual
-// pixels' source bytes against the download for this ID without logging either.
-const portraitReads=new WeakMap<Page,Map<string,import('playwright-core').Response>>();
-function watchPortraits(page:Page){
- const reads=new Map<string,import('playwright-core').Response>();
+// Chromium can hand a Blob to the page without retaining a DevTools body.
+// Capture the real local upstream bytes before forwarding the same response.
+// Keep both the authenticated request and the comparison out of the trace.
+const portraitReads=new WeakMap<Page,Map<string,{status:number,type:string,data:string}>>();
+async function watchPortraits(page:Page){
+ const reads=new Map<string,{status:number,type:string,data:string}>();
  portraitReads.set(page,reads);
- page.on('response',response=>{
-  const path=new URL(response.url()).pathname;
-  if(response.ok()&&path.startsWith('/api/public/driver-portraits/'))reads.set(path,response);
+ await page.route(preview+'/api/public/driver-portraits/*',async route=>{
+  const request=route.request();
+  if(request.method()!=='GET')return route.fallback();
+  const upstream=await route.fetch({maxRedirects:0});
+  const path=new URL(request.url()).pathname;
+  reads.set(path,{status:upstream.status(),type:upstream.headers()['content-type']||'',data:Buffer.from(await upstream.body()).toString('base64')});
+  await route.fulfill({response:upstream});
  });
 }
 async function publicPortrait(page:Page,expectedPath:string){
  const picture=page.getByRole('img',{name:'Your driver photo',exact:true});
  await expect.poll(()=>portraitReads.get(page)?.has(expectedPath),{timeout:30_000}).toBe(true);
- const response=portraitReads.get(page)!.get(expectedPath)!;
- const bytes=Buffer.from(await response.body()).toString('base64');
+ const {status,type,data:bytes}=portraitReads.get(page)!.get(expectedPath)!;
+ expect(status).toBe(200);
+ expect(type).toMatch(/^image\/jpeg\b/);
+ expect(bytes.length).toBeGreaterThan(0);
  await expect.poll(()=>picture.evaluate((element,data)=>{
   const image=element instanceof HTMLImageElement?element:element.querySelector('img');
-  return !!image?.complete&&image.naturalWidth===512&&image.src.startsWith('data:image/')&&image.src.endsWith(','+data);
- },bytes),{timeout:30_000}).toBe(true);
+  return {decoded:!!image?.complete,width:image?.naturalWidth,height:image?.naturalHeight,
+   inMemory:image?.src.startsWith('data:image/'),matches:image?.src.endsWith(','+data)};
+ },bytes),{timeout:30_000}).toEqual({decoded:true,width:512,height:512,inMemory:true,matches:true});
  return expectedPath;
 }
 async function photoPost(page:Page,button:string,endpoint='/api/mobile/account/portrait'){
@@ -206,7 +214,7 @@ test('Expo saved Driver photo with a failed preview read recovers through Refres
   checked(await db.rpc('set_provider_driving_mode',{actor_user_id:actor.id,requested_drives_truck:true}));
   await page.route('**/api/mobile/account/portrait',route=>{if(route.request().method()==='GET'&&failRead)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'This service is temporarily unavailable. Please try again.'}})});return route.continue();});page.on('request',request=>{if(new URL(request.url()).pathname==='/api/mobile/account/portrait'&&request.method()==='POST')writes++;});
   await login(page,actor.email);await page.getByRole('button',{name:'Account',exact:true}).click();await page.getByRole('button',{name:'Your driver photo',exact:true}).click();await expect(page.getByRole('img',{name:'Your driver photo',exact:true})).toBeVisible();await page.getByRole('button',{name:'Change driver photo',exact:true}).click();await chooseFile(page,page.getByRole('button',{name:'Choose file',exact:true}),'public/marketing/drivers/driver-male-cargo-van-v1.jpg','Driver preview recovery.jpg');await page.getByRole('switch',{name:'I agree to show this photo to signed-in members.',exact:true}).check();failRead=true;await photoPost(page,'Save photo');await expect(page.getByText('Your photo was saved. Refresh to load the current preview.',{exact:true})).toBeVisible();await expect(page.getByRole('alert').filter({hasText:'This service is temporarily unavailable.'})).toBeVisible();await expect(page.getByRole('img',{name:'Your driver photo',exact:true})).toHaveCount(0);expect(writes).toBe(1);const stored=checked(await db.from('driver_portrait_uploads').select('id').eq('user_id',actor.id).eq('state','ACTIVE').single());
-  watchPortraits(page);failRead=false;const read=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/account/portrait'&&response.request().method()==='GET');await page.getByRole('button',{name:'Refresh photo',exact:true}).click();expect((await read).ok()).toBe(true);await publicPortrait(page,`/api/public/driver-portraits/${stored.id}`);expect(writes).toBe(1);await expect(page.getByText('Your photo was saved. Refresh to load the current preview.',{exact:true})).toHaveCount(0);expect(checked(await db.from('driver_portrait_uploads').select('id').eq('user_id',actor.id).eq('state','ACTIVE').single())).toEqual(stored);
+  await watchPortraits(page);failRead=false;const read=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/account/portrait'&&response.request().method()==='GET');await page.getByRole('button',{name:'Refresh photo',exact:true}).click();expect((await read).ok()).toBe(true);await publicPortrait(page,`/api/public/driver-portraits/${stored.id}`);expect(writes).toBe(1);await expect(page.getByText('Your photo was saved. Refresh to load the current preview.',{exact:true})).toHaveCount(0);expect(checked(await db.from('driver_portrait_uploads').select('id').eq('user_id',actor.id).eq('state','ACTIVE').single())).toEqual(stored);
  }finally{await page.unroute('**/api/mobile/account/portrait');await removeDriverPortrait({...actor,active:true});checked(await db.from('audit_logs').delete().eq('actor_user_id',actor.id));checked(await db.auth.admin.deleteUser(actor.id));}
 });
 
@@ -215,7 +223,7 @@ test('Expo personal account edits and separate profile and Driver photos preserv
  const db=localAuditService(),actor=await auditProvider(db,'native-identity'),driver={...actor,active:true},chosenAccountName='Abdi Ali Transport';let vehicleId='';const errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));
  const member=await browser.newContext({baseURL:'http://127.0.0.1:3100'});
  let memberLogout:Awaited<ReturnType<typeof localSupportLogin>>|undefined;
- watchPortraits(page);
+ await watchPortraits(page);
  try{
   memberLogout=await localSupportLogin(await member.newPage(),actor.id);
   checked(await db.rpc('set_provider_driving_mode',{actor_user_id:actor.id,requested_drives_truck:true}));

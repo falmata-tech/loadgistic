@@ -95,7 +95,7 @@ function RestrictedAvailability({tracking,vehicles,latestByVehicle,preferredCove
       {key:available?'OFF':'ON',label:'Duty status',open:()=>openSignal('DUTY')},
       {key:'LOCATION',label:'Location',open:()=>openSignal('LOCATION')},
       coverage.length>0&&{key:'RECURRING',label:coverage.length>1?groupLabel:preferredLabel,open:()=>openSignal('RECURRING')},
-      {key:'PHOTO',render:<ProviderCargoSpacePhoto key={truck.id} vehicleId={truck.id}
+      {key:'PHOTO',render:disabled=><ProviderCargoSpacePhoto key={truck.id} disabled={disabled} vehicleId={truck.id}
         driverVehicleLabel={`${truck.make} · ${truck.model}`} canUpload={canUploadPhoto} canRemove={false}/>},
 
     ]}/>

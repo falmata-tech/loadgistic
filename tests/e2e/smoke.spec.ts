@@ -1,6 +1,7 @@
 import {auditOpenRecordTask} from './audit-helpers';
 import {auditOpenShipmentTask} from './audit-helpers';
 import {capacityRouteStyle} from '../../src/lib/capacity-route-style.js';
+import {selectedVehicleDiameter} from '../../src/lib/capacity-cluster-callouts.js';
 import {expectGeographicCallout} from './map-marker-placement-helper';
 import {expandPhoneDirectoryDetails} from './directory-filter-helper';
 import {workspaceIntroFor} from './workspace-intro-helper';
@@ -17,6 +18,7 @@ import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {localSupportLogin} from './provider-support-helper';
+import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {localAuditService,checked,auditLogin,auditTrackingOwnerLogin,acceptAuditContentPolicy,auditProvider,auditFleetProvider,auditDeleteVehicles,auditAssignAndPublishSelfDrivenVehicle} from './audit-helpers';
 import {getProviderCapacityWorkspace,addProviderRegularCapacity,publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
@@ -378,16 +380,37 @@ test('capacity Market keeps truck markers and bounded map batches alongside sear
   expect(result.nextCursor).toBeTruthy();
 });
 
-test('heavy rigid trailer trucks keep their own recognizable map artwork',async({page}:{page:any})=>{
+test('heavy rigid trailer trucks keep their own recognizable map artwork',async({page},info)=>{
+  test.setTimeout(120_000);
   const configuration='Heavy Rigid Stake Body Truck + Trailer';
-  const truck=await findCapacitySignal(page,{vehicleCategory:configuration},()=>true);
-  expect(truck).toBeTruthy();
-  expect(truck.cargo_configuration).toBe(configuration);
-  await page.goto(`/?vehicleCategory=${encodeURIComponent(configuration)}&truck=${encodeURIComponent(truck.id)}`);
-  const marker=page.locator('.capacity-truck-map-marker.selected.trailer-configuration');
-  await expect(marker).toBeVisible();
-  await expect(marker.locator('img')).toHaveAttribute('src','/vehicle-configurations/heavy-rigid-stake-body-truck-trailer.jpg');
-  await expect(await dispatchVehicleDetails(page)).toContainText('Trailer');
+  // This example belongs to the wider catalog. Only its connected recipient
+  // can select it in Dispatch, even when a visitor knows its configuration.
+  const db=localAuditService();
+  const vehicle=checked(await db.from('vehicles').select('id,organization_id,provider_profile_id,cargo_configuration')
+    .eq('platform_number','LG-VEH-O12').single());
+  expect(vehicle.cargo_configuration).toBe(configuration);
+  expect(checked(await db.rpc('capacity_example_account',{owner_org:vehicle.organization_id,owner_profile:vehicle.provider_profile_id}))).toBe(true);
+  expect(await findCapacitySignal(page,{vehicleCategory:configuration,exampleLocations:'1'},item=>item.vehicle_id===vehicle.id)).toBeNull();
+  const viewer=await privateCapacityViewer(page,vehicle.id);
+  try{
+    writeFileSync(info.outputPath('trailer-viewer.private.json'),JSON.stringify({actorId:viewer.actorId,workspaceId:viewer.workspaceId,grantId:viewer.grantId})+'\n',{mode:0o600});
+    const query=new URLSearchParams({vehicleCategory:configuration,exampleLocations:'1'});
+    const response=await page.request.get(`/api/business-workspaces/${viewer.workspaceId}/capacity?${query}`);
+    expect(response.ok()).toBe(true);
+    const {items}=await response.json();
+    expect(items).toHaveLength(1);
+    const [truck]=items;
+    expect(truck).toMatchObject({vehicle_id:vehicle.id,cargo_configuration:configuration});
+    await page.goto(`/?view=private&${query}&truck=${encodeURIComponent(truck.id)}`);
+    const marker=page.locator('.capacity-truck-map-marker.selected.trailer-configuration');
+    await expect(marker).toBeVisible({timeout:30_000});
+    await expect(marker.locator('img')).toHaveAttribute('src','/vehicle-configurations/heavy-rigid-stake-body-truck-trailer.jpg');
+    await expect.poll(()=>marker.locator('img').evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+    await expect(await dispatchVehicleDetails(page)).toContainText('Trailer');
+  }finally{
+    await viewer.cleanup();
+    expect((await db.auth.admin.getUserById(viewer.actorId)).error?.status).toBe(404);
+  }
 });
 
 test('map clusters dense capacity and keeps truck and overlapping signal dialogs within the viewport',async({page}:{page:any},info:any)=>{
@@ -488,22 +511,28 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(selectedMarker.locator('.vehicle-marker-image')).toHaveCSS('background-color','rgb(35, 54, 88)');
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveClass(/\bpartial\b/);
   const selectedMarkerFit=await selectedMarker.evaluate((element:HTMLElement)=>{const marker=element.getBoundingClientRect();const image=element.querySelector('img')!.getBoundingClientRect();const content=element.querySelector('.vehicle-marker-content')!.getBoundingClientRect();const frame=getComputedStyle(element.querySelector('.vehicle-marker-image')!);return {markerWidth:marker.width,markerHeight:marker.height,imageWidth:image.width,imageHeight:image.height,contentWidth:content.width,contentHeight:content.height,outlineWidth:parseFloat(frame.outlineWidth),outlineOffset:parseFloat(frame.outlineOffset),outlineStyle:frame.outlineStyle};});
-  // A selected pin is intentionally compact on a narrow map. Keep its artwork
-  // recognizable, its target usable and its selection ring visible at either size.
-  const compactMarker=selectedLeafletBox!.width<=480;
+  // The open inspector changes the map's available width and height. Check
+  // the selected size for this map, including the inset and artwork zoom.
+  const diameter=selectedVehicleDiameter([selectedLeafletBox!.width,selectedLeafletBox!.height]);
+  const artworkSize=(diameter-28)*(await selectedMarker.evaluate((el:Element)=>el.classList.contains('trailer-configuration'))?1.38:1.2);
+  await expect.poll(()=>selectedMarker.locator('img').evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
   expect(selectedMarkerFit.markerWidth).toBeGreaterThanOrEqual(44);
   expect(selectedMarkerFit.markerHeight).toBeGreaterThanOrEqual(44);
-  expect(selectedMarkerFit.imageWidth).toBeGreaterThan(compactMarker?48:80);
-  expect(selectedMarkerFit.imageHeight).toBeGreaterThan(compactMarker?48:80);
+  expect(selectedMarkerFit.markerWidth).toBeCloseTo(diameter,1);
+  expect(selectedMarkerFit.markerHeight).toBeCloseTo(diameter,1);
+  expect(selectedMarkerFit.imageWidth).toBeCloseTo(artworkSize,1);
+  expect(selectedMarkerFit.imageHeight).toBeCloseTo(artworkSize,1);
   expect(selectedMarkerFit.outlineWidth).toBeGreaterThanOrEqual(2);
   expect(selectedMarkerFit.outlineOffset).toBeGreaterThan(0);
   expect(selectedMarkerFit.outlineStyle).toBe('solid');
   expect(selectedMarkerFit.imageWidth).toBeGreaterThanOrEqual(selectedMarkerFit.contentWidth-10);
   expect(selectedMarkerFit.imageHeight).toBeGreaterThanOrEqual(selectedMarkerFit.contentHeight-10);
-  writeFileSync(info.outputPath('selected-marker-responsive-fit.json'),JSON.stringify({mapWidth:selectedLeafletBox!.width,compactMarker,...selectedMarkerFit},null,2)+'\n');
+  writeFileSync(info.outputPath('selected-marker-responsive-fit.json'),JSON.stringify({mapWidth:selectedLeafletBox!.width,mapHeight:selectedLeafletBox!.height,diameter,artworkSize,...selectedMarkerFit},null,2)+'\n');
   await expect(page.locator('.selected-truck-label')).toHaveCount(0);
   await expect(page.locator('.capacity-map-cluster')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker:not(.selected)')).toHaveCount(0);
+  const summaryZoom=()=>page.locator('.leaflet-proxy').evaluate((element:HTMLElement)=>Number(element.style.transform.match(/scale\(([\d.]+)\)/)?.[1]));
+  const initialZoom=await summaryZoom();expect(initialZoom).toBeGreaterThan(0);
   await page.getByRole('button',{name:'Close map signal details'}).click();
   await expect((await dispatchVehicleDetails(page)).getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
   await closeCompactDispatchSheet(page);
@@ -512,8 +541,8 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   const sheetMetrics=await page.locator('.capacity-info-content').evaluate((element:any)=>({clientHeight:element.clientHeight,scrollHeight:element.scrollHeight,height:element.getBoundingClientRect().height,viewport:window.innerHeight,overflow:getComputedStyle(element).overflowY}));
   expect(sheetMetrics.overflow).toBe('auto');
   // The drawer scrolls independently; it must not forward wheel input to the map.
-  const summaryZoom=()=>page.locator('.leaflet-proxy').evaluate((element:HTMLElement)=>Number(element.style.transform.match(/scale\(([\d.]+)\)/)?.[1]));
-  const initialZoom=await summaryZoom();expect(initialZoom).toBeGreaterThan(0);
+  // Opening the same location reframes the map after the sheet is laid out.
+  await expect.poll(summaryZoom).toBe(initialZoom);
   const detailsBounds=await capacityDetails(page,'Current Location').boundingBox();
   if(!detailsBounds)throw Error('Current Location details did not render a visible frame');
   await page.mouse.move(detailsBounds.x+detailsBounds.width/2,detailsBounds.y+detailsBounds.height/2);
@@ -524,7 +553,8 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(capacityDetails(page,'Current Location')).toBeVisible();
   await expect(page.locator('.map-current-route')).toHaveCount(0);
   await page.getByRole('button',{name:'Close map signal details'}).click();
-  const partialAvailabilitySignal=page.locator('.map-current-route.capacity-partial');
+  const partialAvailabilitySignal=page.locator('.map-current-route');
+  await expect(partialAvailabilitySignal).toHaveClass(/\bcapacity-partial\b/);
   await expectPaintedCapacityRoute(partialAvailabilitySignal);
   await expect(partialAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.current);
   const interactiveSignal=partialAvailabilitySignal.and(page.locator('.map-interactive-signal'));
@@ -718,16 +748,21 @@ test('provider directory search reaches a transporter’s profile and reviewed p
 test('transporter map action keeps its trucks visible after visitor location refresh',async({page,context}:{page:any;context:any})=>{
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:14.0,longitude:40.0});
-  await page.goto('/?q=BlueLine%20Transport%20PLC&provider=blueline-transport#capacity-market');
-  await expect(page).toHaveURL(/provider=blueline-transport#capacity-market$/);
+  // Guest Dispatch only includes the managed example roster, even for a
+  // direct link to a directory profile outside that roster.
+  expect(await findCapacitySignal(page,{q:'BlueLine Transport PLC',provider:'blueline-transport'},()=>true)).toBeNull();
+  const provider='sheger-freight-network-01';
+  const query=new URLSearchParams({q:'Sheger Freight Network',provider});
+  await page.goto(`/?${query}#capacity-market`);
+  await expect(page).toHaveURL(/provider=sheger-freight-network-01#capacity-market$/);
   await closeCapacityFilters(page);await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location updated');
-  const response=await page.request.get('/api/public/capacity?q=BlueLine%20Transport%20PLC&provider=blueline-transport');
+  const response=await page.request.get(`/api/public/capacity?${query}`);
   expect(response.ok()).toBeTruthy();
   const trucks=(await response.json()).items;
-  expect(trucks.length).toBeGreaterThan(0);
-  expect(trucks.every((item:any)=>item.provider_handle==='blueline-transport')).toBe(true);
-  await expect(page.locator('.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible({timeout:30_000});
+  expect(trucks).toHaveLength(5);
+  expect(trucks.every((item:any)=>item.provider_handle===provider&&item.account_is_demo===true)).toBe(true);
+  await expect(page.locator('.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeInViewport({timeout:30_000});
 });
 
 test('provider edits business facts without designing the Loadgistic microsite',async({page}:{page:any},info:any)=>{
@@ -1056,6 +1091,7 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
 
 test('capacity summary keeps the map visible and Driver refresh persists location',async({page,context}:{page:any;context:any},info:any)=>{
   test.setTimeout(120_000);
+  page.setDefaultTimeout(30_000);
   const service=localAuditService(),actor=await auditProvider(service,'summary-location');let vehicleId='';
   const owned:any={actorId:actor.id,email:actor.email,providerProfileId:actor.provider_profile_id,createdAt:new Date().toISOString()};let primaryFailure:unknown;
   const journal=(state:string)=>{owned.state=state;writeFileSync(info.outputPath('summary-location-owned.private.json'),JSON.stringify(owned,null,2)+'\n',{mode:0o600});};
@@ -1073,18 +1109,27 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   owned.preferredRouteId=await addProviderRegularCapacity(actor,{...scope,geometry:'ROUTE',routePlaces,areaCenterPlaceRef:'',areaBoundaryPlaces:[]});journal('ROUTE_CREATED');
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:9.07,longitude:38.76});
-  const automaticLocationSave=page.waitForResponse((response:any)=>response.url().endsWith('/api/capacity/location')&&response.request().method()==='POST');
-  await login(page,actor.email);
-  expect((await automaticLocationSave).ok()).toBe(true);
+  const [automaticLocationSave]=await Promise.all([
+    page.waitForResponse((response:any)=>response.url().endsWith('/api/capacity/location')&&response.request().method()==='POST'),
+    login(page,actor.email),
+  ]);
+  expect(automaticLocationSave.ok()).toBe(true);
   await expect(page.getByTestId('capacity-location-state')).toHaveCount(0);
   const summary=page.getByTestId('capacity-summary');
   await expect(summary).toBeVisible();
   await expect(summary.locator('.leaflet-container')).toBeVisible();
-  await expect(summary.locator('.capacity-setting-truck-marker')).toBeVisible();
+  const marker=summary.locator('.capacity-setting-truck-marker');
+  await expect(marker).toBeVisible();
   await expect(summary.locator('.capacity-setting-truck-label')).toHaveCount(0);
-  await expect(summary.getByRole('button',{name:'Approximate vehicle location · Driver’s phone',exact:true})).toBeVisible();
-  await expect(summary.locator('.capacity-setting-truck-marker + [data-source="MOBILE"]')).toBeVisible();
-  await expect(summary.locator('.capacity-summary-map-header')).toBeVisible();
+  await expect(marker).toHaveRole('button');
+  await expect(marker).toHaveAccessibleName('Approximate vehicle location · Driver’s phone · Available space: 100% · Capacity updated: Today');
+  await expect(marker.locator('[data-source="MOBILE"]')).toBeVisible();
+  await expect(marker.locator('.vehicle-marker-content img')).toHaveAttribute('src','/vehicle-configurations/pickup-truck.jpg');
+  await expect(marker.locator('.vehicle-marker-space')).toHaveText('100%');
+  await expect(marker.locator('.vehicle-marker-space')).toBeVisible();
+  await expect(summary.locator('header.sr-only')).toContainText('Available space: 100%');
+  await expect(summary.locator('.capacity-summary-map-header')).toHaveCount(0);
+  await expect(summary.locator('.capacity-location-dock').getByText('Capacity updated: Today',{exact:true})).toBeVisible();
   await expect(summary.getByRole('navigation',{name:'Capacity signals'})).toBeVisible();
   const mapKey=summary.getByRole('button',{name:'Map key',exact:true});
   await expect(mapKey).toBeVisible();
@@ -1094,7 +1139,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   const zones=await summary.evaluate((root:HTMLElement)=>{
     const box=(selector:string)=>{const rect=(root.querySelector(selector) as HTMLElement|null)?.getBoundingClientRect();return rect?{left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom}:null;};
     const overlaps=(first:ReturnType<typeof box>,second:ReturnType<typeof box>)=>Boolean(first&&second&&first.left<second.right-1&&first.right>second.left+1&&first.top<second.bottom-1&&first.bottom>second.top+1);
-    const selectedTruck=box('.capacity-summary-map-header');
+    const selectedTruck=box('.capacity-setting-truck-marker');
     const editRail=box('[data-driver-tools]');
     const legend=box('[data-map-key]');
     const locationDock=box('.capacity-location-dock');
@@ -1104,7 +1149,9 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
       selectedTruck,editRail,legend,locationDock,
       selectedTruckOverlapsRail:overlaps(selectedTruck,editRail),
       railOverlapsZoom:overlaps(editRail,zoom),
-      railOverlapsVehicle:overlaps(editRail,box('.capacity-setting-truck-marker')),
+      railOverlapsSpace:overlaps(editRail,box('.vehicle-marker-space')),
+      selectedTruckOverlapsDock:overlaps(selectedTruck,locationDock),
+      selectedTruckOverlapsLegend:overlaps(selectedTruck,legend),
       selectedTruckOverlapsZoom:overlaps(selectedTruck,zoom),
       legendOverlapsDock:overlaps(legend,locationDock),
       legendOverlapsAttribution:overlaps(legend,attribution),
@@ -1115,27 +1162,26 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   expect(zones.editRail).not.toBeNull();
   expect(zones.legend).not.toBeNull();
   expect(zones.locationDock).not.toBeNull();
-  expect(zones.selectedTruck!.bottom).toBeLessThanOrEqual(zones.editRail!.top);
+  expect(zones.editRail!.bottom).toBeLessThanOrEqual(zones.selectedTruck!.top);
   expect(zones.legend!.bottom).toBeLessThanOrEqual(zones.locationDock!.top);
   expect(zones.selectedTruck!.top).toBeLessThan(zones.legend!.top);
   expect(zones.editRail!.top).toBeLessThan(zones.locationDock!.top);
   expect(zones.selectedTruckOverlapsRail).toBe(false);
   expect(zones.railOverlapsZoom).toBe(false);
-  expect(zones.railOverlapsVehicle).toBe(false);
+  expect(zones.railOverlapsSpace).toBe(false);
+  expect(zones.selectedTruckOverlapsDock).toBe(false);
+  expect(zones.selectedTruckOverlapsLegend).toBe(false);
   expect(zones.selectedTruckOverlapsZoom).toBe(false);
   expect(zones.legendOverlapsDock).toBe(false);
   expect(zones.legendOverlapsAttribution).toBe(false);
   expect(zones.dockOverlapsAttribution).toBe(false);
-  const availabilityControl=summary.locator('.capacity-summary-map-header');
-  const availabilityText=await availabilityControl.textContent();
-  const emptyAvailability=Boolean(availabilityText?.includes('Available space: 100%'));
-  const expectedCapacityColor=capacityStatusPresentation[emptyAvailability?'EMPTY':'PARTIAL'].color;
+  const expectedCapacityColor=capacityStatusPresentation.EMPTY.color.match(/\w\w/g)!.map(pair=>parseInt(pair,16));
   await expect(summary.locator('.capacity-setting-current-route')).toHaveAttribute('stroke',capacityMapColors.current);
-  await expect(summary.locator('.capacity-setting-truck-marker-halo')).toHaveAttribute('stroke',expectedCapacityColor);
+  await expect(marker.locator('.vehicle-marker-image')).toHaveCSS('background-color',`rgb(${expectedCapacityColor.join(', ')})`);
   await expect(summary.locator(".capacity-location-radius")).toHaveAttribute("fill",capacityMapColors.selectedLocation);
   await mapKey.click();
   await expect(keyDialog).toContainText('Preferred route');
-  await expect(keyDialog).toContainText(emptyAvailability?'Empty vehicle':'Partly loaded');
+  await expect(keyDialog).toContainText('Available space: 100%');
   await keyDialog.getByRole('button',{name:'Close',exact:true}).click();
   await expect(mapKey).toBeFocused();
   await summary.locator('.capacity-radius-action').click();

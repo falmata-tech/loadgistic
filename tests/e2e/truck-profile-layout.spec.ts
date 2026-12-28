@@ -26,11 +26,12 @@ test('compact preview fits the map and opens the public transporter profile with
  await expect.poll(()=>identity.locator('img').first().evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
  await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);
  const profile=(await dispatchVehicleDetails(page)).getByRole('link',{name:'Transporter profile',exact:true});
- await expect(profile).toHaveAttribute('href',`/@${truck.provider_handle}`);
+ await expect(profile).toHaveAttribute('href',`/@${truck.provider_handle}?from=dispatch`);
  const box=await profile.boundingBox();
  expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.width).toBeGreaterThanOrEqual(44);
  await page.screenshot({path:info.outputPath('truck-profile.png')});
  await profile.click();
+ await expect(page).toHaveURL(url=>url.pathname==='/@'+truck.provider_handle&&url.search==='?from=dispatch'&&!url.hash);
  await expect(page.getByRole('heading',{name:truck.provider_name,exact:true})).toBeVisible();
  await expect(page.locator('#fleet')).toBeVisible();
  for(const old of ['vehicle='+truck.platform_number,'truck='+truck.id]){

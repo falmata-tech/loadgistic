@@ -22,7 +22,7 @@ import {ApiError} from '../apps/mobile/src/api/response.ts';
 import {currentCapacityLocation} from '../apps/mobile/src/api/capacity.ts';
 import {providerHomeTab,providerHomeTabs,providerWorkspaceCapabilities} from '../src/lib/provider-workspace.js';
 import {paginateResults} from '../src/lib/pagination.js';
-import {fleetRosterFilters,fleetRosterParams,fleetVehicleMatches} from '../src/lib/fleet-roster.js';
+import {fleetPublicationLabel,fleetRosterFilters,fleetRosterParams,fleetVehicleMatches} from '../src/lib/fleet-roster.js';
 import {capacityLocationSource,selectedCapacityLocation,selectedCapacityFix} from '../src/lib/capacity-location-selection.js';
 import {locationSourceLabel,capacityPositionSourceLabel} from '../src/lib/location-source.js';
 import {availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime} from '../src/lib/capacity-space-estimate.js';
@@ -44,7 +44,7 @@ function runtime({trackEffects=false}={}){
  Object.assign(React,hooks);
  const hosts=Object.fromEntries(['Localized','Text','View','Pressable','AppIcon','Button','Copy','ErrorText','Link','KeyRound','FileText','ShieldCheck','BadgeCheck','Check','Truck','Page','Title','Card','Field','ActivityIndicator','Image','Modal','ScrollView','Switch','SafeAreaView','Redirect','SubmittedDocuments','WorkspaceSection','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TruckControls','Documents','CapacityManagement','VehicleLifecycle','DriverContact','TrailerSetup','FleetInvitation','PublicCapacityMap','FleetDevices','TruckLocationSource','CapacityLocationMap','LocateFixed','Power','PowerOff','CapacityForm','CargoSpacePhoto','ProviderCargoSpacePhoto'].map(name=>[name,name]));
  const common={NavigationLink:'Link',WorkspaceFilterForm:'WorkspaceFilterForm',PracticeLink:'PracticeLink',PracticeEntry:'PracticeEntry',useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}}),DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,locationOutOfDate,CapacityCoverageIndicators:'CoverageIndicators',ExampleVisibilitySetting:'ExampleVisibilitySetting',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime,capacityLoadPreference,workspaceCapabilities,workspaceRoleLabel,fleetDriverEditorKey,customerFleetRoster,customerFleetSelection,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
- Object.assign(common,{customerLinkGuide,DatePicker:"DatePicker",locationWarning,fleetRosterFilters,fleetRosterParams,fleetVehicleMatches,customerLinkUuid,locationAreaLabel,ApiError,Search:'Search'});
+ Object.assign(common,{customerLinkGuide,DatePicker:"DatePicker",locationWarning,fleetPublicationLabel,fleetRosterFilters,fleetRosterParams,fleetVehicleMatches,customerLinkUuid,locationAreaLabel,ApiError,Search:'Search'});
  common.useFileSelection=()=>{const [file,setFile]=hooks.useState(null);return {file,setFile};};
  function compile(path,ports={}){const file=readFileSync(path,'utf8'),parsed=ts.createSourceFile(path,file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={},args={...common,...ports};if(/\bconst styles\s*=/.test(source))delete args.styles;new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const key=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(key)||[];stores.set(key,slots);cursor=0;return resolve(tree.type(tree.props),`${key}/children`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
@@ -120,6 +120,10 @@ test('web labels publication separately from live tracking and explains when ext
  assert.ok(find(live,'Text',node=>node.props.message==='Published'));
  assert.ok(find(draft,'Text',node=>node.props.message==='Draft'));
  assert.ok(find(live,'Text',node=>node.props.message==='Vehicle visibility follows its verification and sharing settings.'));
+ const restricted=view.render(ui.TruckPublicationControl,{vehicleId:'truck',state:'LIVE',externallyShareable:false});
+ assert.ok(find(restricted,'Text',node=>node.props.message==='Private vehicle'));
+ assert.equal(find(restricted,'Text',node=>node.props.message==='Published'),undefined);
+ assert.equal(find(restricted,'input',node=>node.props.name==='state').props.value,'DRAFT');
  assert.equal(view.render(ui.VehicleSharingNotice,{hidden:false}),null);
  const notice=view.render(ui.VehicleSharingNotice,{hidden:true,documentsHref:'/app/fleet/truck?view=documents'});
  assert.ok(find(notice,'Text',node=>node.props.message==='This vehicle stays private until ownership or permission to use it is verified.'));
@@ -185,6 +189,7 @@ test('native publication keeps document access and withdrawal available on a liv
  tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',externallyShareable:true});
  assert.equal(find(tree,'Copy').props.message,'Vehicle visibility follows its verification and sharing settings.');
  tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',externallyShareable:false});
+ assert.ok(find(tree,'Text',node=>node.props.children.includes('Private vehicle')));
  assert.equal(find(tree,'Copy').props.message,'This vehicle stays private until ownership or permission to use it is verified.');
  assert.ok(find(tree,'Button',node=>node.props.message==='Move to draft'));
  find(tree,'Button',node=>node.props.message==='Vehicle documents').props.onPress();

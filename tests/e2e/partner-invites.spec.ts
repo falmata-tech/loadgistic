@@ -158,17 +158,19 @@ test('partner links survive sign-in and make only the confirmed workspace connec
    await recovery.click();
    await expect(network.getByRole('heading',{name:'Your workspaces',exact:true})).toBeVisible({timeout:15000});
    const target=network.getByRole('article').filter({hasText:'Second invite workspace'});
+   const open=target.getByRole('button',{name:'Open Second invite workspace',exact:true});
+   await expect(open).toBeEnabled();
    const switching=network.waitForResponse(response=>new URL(response.url()).pathname==='/api/business-workspaces'&&response.request().method()==='POST');
-   await target.getByRole('button',{name:'Open',exact:true}).click();
+   await open.click();
    expect((await switching).status()).toBe(200);
    await expect(network).toHaveURL(url=>url.pathname==='/app/network'&&url.searchParams.get('workspace')===second,{timeout:25000});
    await expect(network.getByText('This selection is no longer available in this workspace.',{exact:true})).toHaveCount(0);
    expect(checked(await service.rpc('business_workspace_context',{actor_user_id:user.id})).selectedWorkspaceId).toBe(second);
   }finally{await network.close();}
 
-  await receiver.goto('/app/network');
+  await receiver.goto('/app/network',{waitUntil:'domcontentloaded',timeout:30_000});
   const requestCard=receiver.getByRole('article').filter({hasText:'Second invite workspace'});
-  await expect(requestCard.getByRole('button',{name:'Accept',exact:true})).toBeVisible();
+  await expect(requestCard.getByRole('button',{name:'Accept',exact:true})).toBeVisible({timeout:20_000});
   const decline=receiver.waitForResponse(response=>new URL(response.url()).pathname==='/api/account-connections'&&response.request().method()==='PATCH');
   await requestCard.getByRole('button',{name:'Decline',exact:true}).click();
   expect((await decline).status()).toBe(200);

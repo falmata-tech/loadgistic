@@ -16,7 +16,7 @@ import {PageHeader} from '@/components/page-header';
 import {Flash} from '@/components/flash';
 import {CapacityForm} from '@/components/capacity-form';
 import {canManageProviderVehicles} from '@/lib/fleet.js';
-import {fleetRosterFilters,fleetRosterParams} from '@/lib/fleet-roster.js';
+import {fleetRosterFilters,fleetRosterParams,fleetPublicationLabel} from '@/lib/fleet-roster.js';
 import {VehicleLifecycleControl} from '@/components/lifecycle-controls';
 import {getVerificationCenter} from '@/lib/verification.js';
 import {SubjectDocuments} from '@/components/subject-documents';
@@ -70,18 +70,18 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
    <div className={styles.truckHeading}>
     <Image src={vehicleConfigurationImage(vehicle.cargo_configuration||vehicle.category)} alt="" width={104} height={78}/>
     <PageHeader title={vehicle.make+' '+vehicle.model} subtitle={<>{vehicle.plate||vehicle.platform_number} · <Text message={vehicle.cargo_configuration||vehicle.category}/></>}/>
-    <span className={'status '+(vehicle.publication_status==='LIVE'?'verified':'expired')}><Text message={vehicle.publication_status==='LIVE'?'Published':'Draft'}/></span>
+    <span className={vehicle.publication_status==='LIVE'?'status':'status expired'}><Text message={fleetPublicationLabel(vehicle.publication_status,vehicle.authority?.externallyShareable)}/></span>
    </div>
   </div>
-  <Flash error={query.error} success={query.success}/>
+  <Flash error={query.error} success={sharingRestricted&&query.success==='Vehicle is live.'?'Changes saved.':query.success}/>
   <Localized as="nav" copy={['aria-label']} className={`${styles.tabs} ${styles.detailTabs}`} aria-label="Vehicle">
    <Link href={vehicleHref('signals')} aria-current={view==='signals'?'page':undefined}><Gauge aria-hidden="true"/><Text message="Capacity signals"/></Link>
    <Link href={vehicleHref('details')} aria-current={view==='details'?'page':undefined}><Truck aria-hidden="true"/><Text message="Vehicle details"/></Link>
    <Link href={vehicleHref('documents')} aria-current={view==='documents'?'page':undefined}><FileCheck2 aria-hidden="true"/><Text message="Documents"/></Link>
    <Link href={vehicleHref('location')} aria-current={view==='location'?'page':undefined}><MapPin aria-hidden="true"/><Text message="Location source"/></Link>
   </Localized>
+  <VehicleSharingNotice hidden={sharingRestricted&&(view==='details'||view==='signals')} documentsHref={vehicleHref('documents')}/>
   {view==='signals'?<>
-   <VehicleSharingNotice hidden={sharingRestricted} documentsHref={vehicleHref('documents')}/>
    <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm ownsVehicle review={reviews.find(review=>review.vehicleId===id)} vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={vehicleHref('signals')} locationSourceHref={vehicleHref('location')} canManagePreferredCoverage canUploadPhoto={selfAssigned} canRemovePhoto renderedAt={Date.now()}/></section>
   </>:null}
   {view==='details'?<>
@@ -107,8 +107,7 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
     <TruckAuthorityBadges authority={vehicle.authority}/>
     {vehicle.trailer_interchangeable?<div className={styles.sectionHeading}><div><h3><Text message="Attached trailer"/></h3><p className="meta"><Text message={vehicle.cargo_configuration}/></p></div><WorkspaceTaskDialog title="Attached trailer" triggerLabel="Update trailer"><form className="stack" action={'/api/fleet/vehicles/'+id+'/trailer'} method="post"><input type="hidden" name="returnTo" value={vehicleHref('details')}/><label htmlFor="attached-trailer"><Text message="Currently attached trailer"/><select id="attached-trailer" name="cargoConfiguration" defaultValue={vehicle.cargo_configuration}>{(vehicle.supported_trailer_configurations||[]).map((configuration:string)=><option key={configuration} value={configuration}><Text message={configuration}/></option>)}</select></label><button className="button success"><RefreshCw aria-hidden="true"/><Text message="Update trailer"/></button></form></WorkspaceTaskDialog></div>:null}
    </section>
-   <VehicleSharingNotice hidden={sharingRestricted} documentsHref={vehicleHref('documents')}/>
-   <TruckPublicationControl vehicleId={id} state={vehicle.publication_status} returnTo={vehicleHref('details')}/>
+   <TruckPublicationControl vehicleId={id} state={vehicle.publication_status} externallyShareable={vehicle.authority?.externallyShareable} returnTo={vehicleHref('details')}/>
    <section className={styles.lifecycle}><div><h3><Text message="Retire vehicle"/></h3><p><Text message="Retirement removes this vehicle from discovery and ends its current Driver assignment. Resolve active Tracking first; history stays available."/></p></div><VehicleLifecycleControl id={id} returnTo={vehicleHref('details')}/></section>
   </>:null}
   {view==='documents'&&verification?<section className={styles.surface} id="truck-documents"><SubjectDocuments accountId={user.id} center={verification} kind="VEHICLE" id={id} returnTo={vehicleHref('documents')} readOnly/></section>:null}

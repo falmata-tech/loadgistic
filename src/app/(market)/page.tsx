@@ -167,9 +167,9 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     if(broker)unscoped.set('workspace',broker.id);
   }
   const partnerPath=partnerFilter?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path" data-partner-scope="">
-    <Link prefetch={false} href={broker?managePartnersHref('connections','',broker.id):'/?view=partners'}>
+    <NavigationLink prefetch={false} href={broker?managePartnersHref('connections','',broker.id):'/?view=partners'}>
       <Text message="Manage partners"/>
-    </Link>
+    </NavigationLink>
     <span aria-hidden="true">›</span><bdi aria-current="page">@{partnerFilter}</bdi>
     <Link prefetch={false} href={'/?'+unscoped}><X size={17} aria-hidden="true"/><span className="sr-only"><Text message="Show all transporters"/></span></Link>
   </Localized>:null;

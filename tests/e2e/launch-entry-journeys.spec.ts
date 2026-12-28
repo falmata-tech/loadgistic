@@ -69,6 +69,10 @@ async function cleanupBusiness(db:any,id:string,email:string,handle:string,onPha
  return {authActors:0,...counts};
 }
 
+// Give this fixture its own teardown budget even when the browser times out.
+const cleanupEntry=new WeakMap<object,()=>Promise<void>>();
+test.afterEach(async({},info)=>{await cleanupEntry.get(info)?.();});
+
 test('Discovery vehicle and provider entry reaches verified first business setup without losing its task',async({page},info)=>{
  // This complete OTP→consent→business→catalog→activation journey includes multiple
  // cold server routes; endpoint assertions retain their existing deadlines.
@@ -81,6 +85,13 @@ test('Discovery vehicle and provider entry reaches verified first business setup
  const actor=checked(await db.auth.admin.createUser({email,email_confirm:false,app_metadata:{fixture_source:'loadgistic',fixture_key:owned.fixtureKey,is_demo:true}})).user;
  owned.actorId=actor.id;owned.createdAt=actor.created_at;journal('AUTH_CREATED');
  const receipt:any={width,stages:[]};let primaryFailure:unknown;
+ cleanupEntry.set(info,async()=>{
+  journal('CLEANUP_STARTED');
+  await page.goto('about:blank',{timeout:5000}).catch(()=>{receipt.teardownPageUnavailable=true;});
+  try{receipt.cleanup=await cleanupBusiness(db,actor.id,email,handle,phase=>journal('CLEANUP_'+phase));receipt.cleaned=true;journal('CLEANUP_COMPLETE');}
+  catch(cleanupError){receipt.cleanupFailed=true;journal('CLEANUP_FAILED');if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'ENTRY_PRIMARY_AND_CLEANUP_FAILED');throw cleanupError;}
+  finally{writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));}
+ });
  const stage=(name:string)=>{receipt.stages.push(name);receipt.timings={...receipt.timings,[name]:Date.now()-startedAt};writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));};
  try{
   await page.setViewportSize({width,height:width===320?800:960});
@@ -122,20 +133,17 @@ test('Discovery vehicle and provider entry reaches verified first business setup
   await page.getByRole('button',{name:'Create workspace',exact:true}).click();expect((await created).status()).toBe(201);stage('business-create-acknowledged');
   await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='directory',{timeout:30000});
   const restoredSearch=discovery.getByRole('textbox',{name:'Search transporters',exact:true});
-  if(!await restoredSearch.isVisible())await directoryResultsButton(discovery).click();
-  await expect(restoredSearch).toBeVisible();stage('saved-workspace-resumes-provider-discovery');
+  // The roster opens by default on desktop. Before hydration neither
+  // control is visible, so instantaneous visibility cannot identify a phone.
+  if(width===320)await directoryResultsButton(discovery).click({timeout:30_000});
+  await expect(restoredSearch).toBeVisible({timeout:30_000});stage('saved-workspace-resumes-provider-discovery');
   const context=await page.request.get('/api/business-workspaces');expect(context.ok()).toBe(true);const state=await context.json();receipt.savedContext={actorMatches:state.actorId===actor.id,workspaceCount:state.workspaces?.length};writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));expect(state.actorId).toBe(actor.id);expect(state.workspaces).toHaveLength(1);const workspace=state.workspaces[0];
   expect(workspace).toMatchObject({handle,kind:'BROKER',membershipRole:'OWNER',cityPlaceRef:selectedCityRef});owned.workspaceId=workspace.id;journal('WORKSPACE_CREATED');
   await page.goto('/?view=private',{waitUntil:'load'});await expect(page.getByRole('heading',{name:'Activate your dispatch network',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Submit document',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Submit document',exact:true}).click();const docs=page.getByRole('dialog',{name:'Business documents',exact:true});await expect(docs.getByLabel('Document name',{exact:true})).toHaveValue('Business owner National ID');await expect(docs.getByLabel('Choose file',{exact:true})).toBeVisible();await expect(docs.getByText('Pilot entry '+suffix,{exact:true})).toBeVisible();await expect(docs.getByText('@'+handle,{exact:true})).toBeVisible();const close=docs.getByRole('button',{name:'Close',exact:true});await expect(close).toBeInViewport();const closeBox=await close.boundingBox();expect(closeBox!.width).toBeGreaterThanOrEqual(44);expect(closeBox!.height).toBeGreaterThanOrEqual(44);expect(await docs.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);await view(page,info,'first-licence-'+width);await docs.getByRole('button',{name:'Close',exact:true}).click();
   expect(checked(await db.from('verification_requests').select('id').eq('submitted_by',actor.id))).toHaveLength(0);stage('empty-network-activation-and-cancel-no-write');
- }catch(error){primaryFailure=error;receipt.failureType=error instanceof Error?error.name:'Unknown';writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));await page.screenshot({path:info.outputPath('failure-before-cleanup.png')}).catch(()=>{});throw error;}finally{
-  journal('CLEANUP_STARTED');
-  await page.goto('about:blank',{timeout:5000}).catch(()=>{receipt.teardownPageUnavailable=true;});
-  try{receipt.cleanup=await cleanupBusiness(db,actor.id,email,handle,phase=>journal('CLEANUP_'+phase));receipt.cleaned=true;journal('CLEANUP_COMPLETE');}
-  catch(cleanupError){receipt.cleanupFailed=true;journal('CLEANUP_FAILED');if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'ENTRY_PRIMARY_AND_CLEANUP_FAILED');throw cleanupError;}
-  finally{writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));}
- }
+ }catch(error){primaryFailure=error;receipt.failureType=error instanceof Error?error.name:'Unknown';writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));await page.screenshot({path:info.outputPath('failure-before-cleanup.png')}).catch(()=>{});throw error;}
+
 });
 
 test('beta request delivers to local inbox and translated signed-out recovery stays usable',async({page},info)=>{

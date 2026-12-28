@@ -1,3 +1,10 @@
+// LIVE permits reporting capacity. Only the authority decision determines
+// whether the vehicle may be shared beyond its owner's workspace.
+export function fleetPublicationLabel(state,externallyShareable){
+  if(state!=='LIVE')return 'Draft';
+  return externallyShareable===false?'Private vehicle':'Published';
+}
+
 export function fleetRosterFilters(values={}){
   const query=typeof values.query==='string'?values.query.trim().replace(/\s+/gu,' ').slice(0,80):'';
   const publication=['DRAFT','LIVE'].includes(values.publication)?values.publication:'';

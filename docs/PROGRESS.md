@@ -1,5 +1,24 @@
 # Current work and release status
 
+## December 28 — release verification
+
+[PR 66](https://github.com/falmata-tech/loadgistic/pull/66) remains open.
+The [browser run](https://github.com/falmata-tech/loadgistic/actions/runs/52235564331)
+exposed stale test steps and product issues. Corrections include making the
+driver map radius visible on first render, separating overlapping routes,
+keeping the filter sheet clear of map controls and distinguishing private
+vehicles in the owner's roster. The revised mobile code needs a new bundle.
+
+Local checks now follow the current fleet and dispatch controls. They verify
+return to a filtered map, email signup with a wrong-code retry, photo recovery,
+shipment completion and the owner's review. The signup check records its
+fixture before sign-in and verifies cleanup in a separate teardown step.
+The email return for a logistics team now opens business Tracking directly.
+Phone and desktop browsers verified the team-scoped session, publication of
+one review, rejection of a duplicate and the saved rating after reopening.
+The personal Tracking destination is unchanged.
+Production and both Play tracks remain unchanged pending the release gates.
+
 ## December 27 — navigation, shared links and release checks
 
 The owner requested production preparation and publication after the remaining checks. PR #66 is under review. The live web and Play releases have not changed. The [release scope](operations/RELEASE_SCOPE_REGISTER.md) tracks the remaining approval and installation checks.

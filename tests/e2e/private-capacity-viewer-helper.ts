@@ -39,6 +39,12 @@ export async function privateCapacityViewer(page:Page,vehicleId:string){
     delete from public.business_workspace_invitations where workspace_id=w;
     delete from public.business_workspace_members where workspace_id=w;
     delete from public.business_workspaces where id=w and handle='${handle}';
+    -- Check the scoped rows in this local transaction before committing.
+    -- The application has no permission to read these tables directly.
+    if exists(select 1 from public.business_workspaces where id=w)
+     or exists(select 1 from public.account_capacity_grants where id=g)
+     or exists(select 1 from public.account_connections where id=c)
+     then raise exception 'PRIVATE_PROFILE_FIXTURE_REMAINS';end if;
    end $cleanup$;commit;`;
    try{execFileSync('docker',['exec','supabase_db_loadgistic-local','psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-c',sql],{timeout:25000,stdio:'pipe'});}
    catch{throw Error('PRIVATE_PROFILE_FIXTURE_CLEANUP_FAILED');}

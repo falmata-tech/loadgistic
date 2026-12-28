@@ -1,3 +1,4 @@
+import {fleetPublicationLabel} from '../../../../src/lib/fleet-roster.js';
 import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {useRef,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
@@ -30,6 +31,6 @@ export function TruckPublicationControl({vehicleId,state,externallyShareable,ope
  const live=state==='LIVE';
  const privateLive=live&&externallyShareable===false;
  async function save(){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await account.request('/api/mobile/fleet/publication',{vehicleId,state:live?'DRAFT':'LIVE'});await onSaved();}catch(error){setError(error instanceof Error?error.message:'Could not confirm this change. Refresh before retrying.');}finally{lock.current=false;setBusy(false);}}
- return <View style={styles.publication}><Text style={styles.title}>{t(live?'Published':'Draft')}</Text><Copy message={privateLive?'This vehicle stays private until ownership or permission to use it is verified.':live?'Vehicle visibility follows its verification and sharing settings.':'This vehicle is saved privately. Take it live to report capacity.'}/>{privateLive&&<Button secondary message="Vehicle documents" disabled={busy} onPress={openDocuments}/>}<ErrorText message={error}/><Button secondary={live} message={live?'Move to draft':'Go live'} busy={busy} onPress={()=>{void save();}}/></View>;
+ return <View style={styles.publication}><Text style={styles.title}>{t(fleetPublicationLabel(state,externallyShareable))}</Text><Copy message={privateLive?'This vehicle stays private until ownership or permission to use it is verified.':live?'Vehicle visibility follows its verification and sharing settings.':'This vehicle is saved privately. Take it live to report capacity.'}/>{privateLive&&<Button secondary message="Vehicle documents" disabled={busy} onPress={openDocuments}/>}<ErrorText message={error}/><Button secondary={live} message={live?'Move to draft':'Go live'} busy={busy} onPress={()=>{void save();}}/></View>;
 }
 const styles=StyleSheet.create({badges:{flexDirection:'row',flexWrap:'wrap',gap:8},badge:{maxWidth:'100%',minHeight:42,borderWidth:1,borderRadius:9,paddingHorizontal:10,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:7},label:{fontSize:12,lineHeight:18,fontWeight:'600',flexShrink:1},details:{gap:5,paddingVertical:9,maxWidth:300},title:{fontSize:15,fontWeight:'700',color:palette.ink},publication:{gap:8,paddingTop:10,borderTopWidth:1,borderTopColor:palette.border}});

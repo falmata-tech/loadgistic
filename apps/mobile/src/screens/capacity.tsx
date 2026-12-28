@@ -354,7 +354,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
       </ResultsDrawer>}
     </View>}
     {exampleView&&session&&<View style={styles.previewActions}><AppLink href={session.user.role==='CUSTOMER'?'/?view=private':'/network'} message="Back to your workspace" style={styles.entryLink}/></View>}
-    {filtersOpen&&canLoad&&<DiscoveryFilters initial={peopleSearchFilters(filters)} configurations={profileResult?.configurations||[...VEHICLE_CONFIGURATIONS]} privateBusiness={Boolean(business)} privateRoutes={mode==='private'} providerScope={business} onClose={()=>setFiltersOpen(false)} onClearProfile={filters.provider||filters.truck||filters.vehicle||query?()=>{resetResults();setFilters(peopleSearchFilters(filters));setQuery('');}:undefined} onApply={next=>{setResult(null);setFilters({...next,provider:filters.provider,truck:filters.truck,vehicle:filters.vehicle});setFiltersOpen(false);setRevision(v=>v+1);}}/>}
+    {filtersOpen&&canLoad&&<DiscoveryFilters mapSurface={mapSurfaceRef} initial={peopleSearchFilters(filters)} configurations={profileResult?.configurations||[...VEHICLE_CONFIGURATIONS]} privateBusiness={Boolean(business)} privateRoutes={mode==='private'} providerScope={business} onClose={()=>setFiltersOpen(false)} onClearProfile={filters.provider||filters.truck||filters.vehicle||query?()=>{resetResults();setFilters(peopleSearchFilters(filters));setQuery('');}:undefined} onApply={next=>{setResult(null);setFilters({...next,provider:filters.provider,truck:filters.truck,vehicle:filters.vehicle});setFiltersOpen(false);setRevision(v=>v+1);}}/>}
   </View>;
 }
 const styles = StyleSheet.create({

@@ -201,7 +201,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
         allowDeviceLocation?{key:'LOCATION',label:'Location',open:()=>openSignal('LOCATION')}
           :{key:'LOCATION',label:'Manage location source',href:manageLocationHref},
         (canManagePreferredCoverage||coverage.length>0)&&{key:'RECURRING',label:coverage.length>1?groupLabel:preferredLabel,disabled:!expectedDriverId,open:()=>inspectSignal('RECURRING')},
-        Boolean(expectedDriverId)&&{key:'PHOTO',render:<ProviderCargoSpacePhoto key={selectedId} vehicleId={selectedId}
+        Boolean(expectedDriverId)&&{key:'PHOTO',render:disabled=><ProviderCargoSpacePhoto key={selectedId} disabled={disabled} vehicleId={selectedId}
           driverVehicleLabel={truckLabel} canUpload={canUploadPhoto} canRemove={canRemovePhoto}/>},
         onDuty&&{key:'SHARING',label:'Who can see it?',open:()=>openSignal('SHARING')},
       ]:[

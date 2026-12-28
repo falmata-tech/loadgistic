@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode,type RefObject} from 'react';
 import {Keyboard,KeyboardAvoidingView,Modal,Platform,Pressable,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLanguage} from '../localization/provider';
@@ -9,8 +9,8 @@ import {palette} from './ui';
 // Leave the context visible above a bottom sheet. A map needs room for its
 // heading, navigation, and a strip of the map itself. In landscape or during
 // entry the keyboard and safe area have priority over that space.
-export function useSheetViewport(onMap=false){
- const {width,height}=useWindowDimensions();
+export function useSheetViewport(onMap=false,mapSurface?:RefObject<View|null>){
+ const {width,height,fontScale}=useWindowDimensions();
  const animationType:'none'|'fade'=useReducedMotion()?'none':'fade';
  const [typing,setTyping]=useState(false);
  useEffect(()=>{
@@ -20,15 +20,28 @@ export function useSheetViewport(onMap=false){
  },[]);
  const compact=typing||height<500;
  const wide=!compact&&width>=700;
- const context=compact?10:onMap&&!wide?Math.min(202,height*.32):height*.16;
+ const [mapTop,setMapTop]=useState(0);
+ useEffect(()=>{
+  if(!mapSurface||compact||wide)return;
+  let active=true;
+  mapSurface.current?.measureInWindow((_left,top)=>{
+   if(active&&Number.isFinite(top))setMapTop(top);
+  });
+  return()=>{active=false;};
+ },[mapSurface,width,height,fontScale,compact,wide]);
+ // Translated headings, larger text and the safe area all move the map.
+ // Keep its toolbar in view while leaving at least half the phone for filters.
+ const mapContext=Math.max(Math.min(202,height*.32),mapSurface?Math.min(mapTop+64,height/2):0);
+ const context=compact?10:onMap&&!wide?mapContext:height*.16;
  return {animationType,compact,wide,maxHeight:Math.min(720,height-context)};
 }
 
-export function MapFilterSheet({title,closeLabel,onClose,onBack,testID,backdropTestID,onMap=true,icon='filters',children}:{
+export function MapFilterSheet({title,closeLabel,onClose,onBack,testID,backdropTestID,onMap=true,mapSurface,icon='filters',children}:{
+ mapSurface?:RefObject<View|null>;
  title:string;closeLabel:string;onClose:()=>void;onBack?:()=>void;testID:string;backdropTestID?:string;onMap?:boolean;icon?:'filters'|'route';children:ReactNode;
 }){
  const {t}=useLanguage();
- const {animationType,wide,maxHeight}=useSheetViewport(onMap);
+ const {animationType,wide,maxHeight}=useSheetViewport(onMap,mapSurface);
  const close=useRef<View>(null);
  return <Modal transparent animationType={animationType} onRequestClose={onBack??onClose} onShow={()=>close.current?.focus()}>
   <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={[styles.backdrop,wide&&styles.wideBackdrop]} testID={backdropTestID}>

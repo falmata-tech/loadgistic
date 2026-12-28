@@ -126,7 +126,8 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
   await page.screenshot({path:`${evidence}/expo-driver-phone-restored-phone.png`});
   await page.getByRole('button',{name:'Close',exact:true}).click();
   const change=page.getByRole('button',{name:/^(Current capacity|Duty status)$/}).first();
-  const canPublish=(await change.textContent())?.trim()==='Current capacity';
+  // The compact toolbar shows a short caption. Its accessible name identifies the action.
+  const canPublish=await change.getAttribute('aria-label')==='Current capacity';
   await change.click();
   await expect(page.getByRole('button',{name:'Save current capacity',exact:true})).toHaveCount(0);
   const edit=page.getByRole('button',{name:/^(Edit current capacity|Update duty status)$/,exact:true});

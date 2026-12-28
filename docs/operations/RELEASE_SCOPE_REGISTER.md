@@ -1,5 +1,23 @@
 # Release scope and decisions
 
+## December 28 — PR 66 browser corrections
+
+The December 27 menu order and spacing still apply. Keep the ordinary
+divider between resources and downloads at every desktop height. The
+browser release checks cover visitor, logistics, fleet, driver, support
+and admin access. They also cover keyboard focus and a narrow tablet menu.
+
+For the delivery email, a logistics team with Tracking permission opens
+business Tracking directly. Personal recipients retain personal Tracking.
+The email carries no bearer token and does not grant workspace access.
+Verify the recipient's session and team when checking the return path.
+
+The first Android 21 bundle predates fixes to mobile filter placement
+and private vehicle labels. Exclude it from signing and upload. Reconcile
+the corrected source before packaging again. Recheck the browser flows
+and required CI on the new head. These corrections do not expand the
+database, example refresh or distribution scope.
+
 ## December 27 — navigation, verification and release scope
 
 The owner clarified that downloads follow the resources group immediately.

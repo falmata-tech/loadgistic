@@ -19,6 +19,9 @@ const vehicle={id:'fleet-truck',label:'Hino 500',number:'LG-VEH-F0101',configura
  location:null,capacity:{id:'report-a',status:'PARTIAL',availablePercent:45,availablePercentReportedAt:'2026-12-06T07:00:00.000Z',updatedAt:'2026-12-06T09:00:00.000Z',currentRoute:{id:'trip-a',points,starts:null,ends:null},plannedRoutes:[],preferredCoverage:[],proofAvailable:false}};
 
 test('Fleet Map keeps authorized routes separate from an absent or invalid reported position',()=>{
+ assert.equal(fleetMapItem({...vehicle,externallyShareable:false}).privateVehicle,true);
+ assert.equal(fleetMapItem({...vehicle,externallyShareable:true}).privateVehicle,false);
+ assert.equal(fleetMapItem({...vehicle,publicationState:'DRAFT',externallyShareable:false}).privateVehicle,false);
  assert.equal(fleetMapItem(vehicle).location,null);
  assert.equal(fleetMapItem(vehicle).availablePercentReportedAt,'2026-12-06T07:00:00.000Z');
  assert.deepEqual(fleetMapItem(vehicle).routes[0].stops.map(stop=>stop.coordinate),points.map(point=>[point.lng,point.lat]));

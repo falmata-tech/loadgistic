@@ -77,7 +77,6 @@ function FleetRoster({onSelect}:{onSelect:(id:string)=>void}) {
       <VehicleSummary vehicle={item}/>
       <span className={styles.space} aria-label={t('Available space: {percent}%',{percent:item.space})}>{item.space}%</span>
     </button>)}
-    <Action label="Add vehicle"/>
   </div>;
 }
 
@@ -206,10 +205,16 @@ export function TransporterWorkspacePreview() {
           signalAction={(kind:string)=><Action
             label={kind==='location'?'Manage location':kind==='leg'?'Edit planned route':kind==='regular'?'Edit preferred coverage':'Manage vehicle capacity'} primary/>}
           dialogMapKey renderVehicleCard={vehicleCard}/>
-        {!selected&&<aside className={styles.side}><h2><Text message="Vehicles"/> · {vehicles.length}</h2>{roster}</aside>}
+        {!selected&&<aside className={styles.side}>
+          <div className={styles.rosterHeading}>
+            <h2><Text message="Vehicles"/> · {vehicles.length}</h2>
+            <Action label="Add vehicle"/>
+          </div>
+          {roster}
+        </aside>}
       </div>
       {panel&&panel!=='capacity'&&<TrackingDetailDialog key={panel} title={titles[panel]} closeLabel="Close" onClose={()=>setPanel(null)} className={styles.dialog}>
-        {panel==='roster'?roster:selected&&<div className={styles.details}>
+        {panel==='roster'?<>{roster}<Action label="Add vehicle"/></>:selected&&<div className={styles.details}>
           {panel==='driver'&&<button type="button" className={styles.back} onClick={()=>setPanel('vehicle')}><ArrowLeft aria-hidden="true"/><Text message="Manage vehicle"/></button>}
           {panel==='sharing'&&<button type="button" className={styles.back} onClick={()=>setPanel('capacity')}><ArrowLeft aria-hidden="true"/><Text message="Capacity signals"/></button>}
           {panel==='vehicle'&&<VehicleDetails vehicle={selected} onDriver={()=>setPanel('driver')}/>}

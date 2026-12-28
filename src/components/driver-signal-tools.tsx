@@ -24,7 +24,7 @@ type Action = {
 } & ({open: () => void; disabled?: boolean; href?: never} | {href: string});
 
 type Props = {
-  actions: (Action | false | {key:'PHOTO'; render:React.ReactNode})[];
+  actions: (Action | false | {key:'PHOTO'; render:(disabled:boolean)=>React.ReactNode})[];
   label?: string;
   disabled?: boolean;
   floating?: boolean;
@@ -56,9 +56,10 @@ export function DriverSignalTools({actions, label='Capacity signals', disabled, 
 
   return (
     <div ref={host} className={styles.host} data-floating={floating}>
-      <nav className={styles.bar} data-driver-tools="" data-captions={captions} aria-label={t(label)}>
+      <nav className={styles.bar} data-driver-tools="" data-captions={captions} aria-label={t(label)}
+        tabIndex={disabled ? 0 : undefined}>
         {visible.map(action => {
-          if ('render' in action) return action.render;
+          if ('render' in action) return action.render(Boolean(disabled));
           const [Icon, caption] = tools[action.key];
           const name = t(action.label);
           const help = action.attention ? t(action.attention) : undefined;

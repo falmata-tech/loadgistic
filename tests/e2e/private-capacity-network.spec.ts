@@ -305,6 +305,8 @@ test('Discover Transporters hides partners only for the selected business networ
     const scopeResponse=await connected;
     expect(scopeResponse.status()).toBe(200);
     expect((await scopeResponse.json()).handles).toContain(handle);
+    // The search and the membership read are independent. Wait for both.
+    await expect(directory.getByRole('region',{name:'Loading transporters…'})).toHaveCount(0,{timeout:30000});
     await expect(directory.getByText('No accounts match this search.')).toBeVisible();
     await expect(result).toHaveCount(0);
 
@@ -321,16 +323,22 @@ test('Discover Transporters hides partners only for the selected business networ
     await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
     await expect(page.getByRole('heading',{level:1,name:'Dispatch Vehicles',exact:true})).toBeVisible();
     await page.getByRole('link',{name:'Manage partners',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Manage partners',level:1})).toBeVisible({timeout:20_000});
     await expect(page).toHaveURL(/\/app\/network$/);
-    await expect(page.getByRole('heading',{name:'Manage partners',level:1})).toBeVisible();
     const partner=page.locator('main article').filter({hasText:`@${handle}`});
     const shared=partner.getByRole('link',{name:'Shared vehicles'});
     await expect(shared).toBeVisible();
     await shared.click();
     await expect(page).toHaveURL(url=>url.searchParams.get('provider')===handle);
     const returnPath=page.getByRole('navigation',{name:'Back',exact:true});
-    await expect(returnPath.getByText('Shared vehicles',{exact:true})).toBeVisible();
+    await expect(returnPath.locator('[aria-current="page"]')).toHaveText('@'+handle);
+    const reset=returnPath.getByRole('link',{name:'Show all transporters',exact:true});
+    const unscoped=new URL(await reset.getAttribute('href')||'',page.url());
+    expect(unscoped.searchParams.get('view')).toBe('private');
+    expect(unscoped.searchParams.has('provider')).toBe(false);
+    expect(unscoped.searchParams.has('vehicle')).toBe(false);
     await returnPath.getByRole('link',{name:'Manage partners',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Manage partners',level:1})).toBeVisible({timeout:20_000});
     await expect(page).toHaveURL(url=>url.pathname==='/app/network');
     await expect(partner.getByRole('link',{name:'Shared vehicles'})).toBeVisible();
   }finally{

@@ -67,8 +67,11 @@ test('signed-out Private Network entry is readable at narrow phone width in Amha
     const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
     await page.goto('/');
     await page.locator('.language-picker select:visible').selectOption(locale);
-    const entry=page.locator('.capacity-view-choice a[href="/?view=private"]');
-    await expect(entry).toHaveText(messages['Dispatch Vehicles']);
+    const views=page.getByRole('navigation',{name:messages['Capacity views'],exact:true});
+    const entry=views.getByRole('link',{name:messages['Dispatch Vehicles'],exact:true});
+    await expect(entry).toHaveAttribute('href','/?view=private');
+    const compactLabel=entry.getByText(messages.Dispatch,{exact:true});
+    await expect(compactLabel).toBeInViewport({ratio:1});
     await Promise.all([
       page.waitForURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private',{waitUntil:'domcontentloaded',timeout:30_000}),
       entry.click(),

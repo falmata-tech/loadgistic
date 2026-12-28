@@ -44,7 +44,7 @@ test('truck location remains in view after owner map container resizes',async({p
  const frame=()=>map.evaluate((element:HTMLElement)=>{
   const proxy=element.querySelector<HTMLElement>('.leaflet-proxy')!;
   const camera=new DOMMatrixReadOnly(proxy.style.transform);
-  const icon=element.querySelector<HTMLElement>('.leaflet-marker-icon.map-point-callout:has(.capacity-setting-truck-marker)')!;
+  const icon=element.querySelector<HTMLElement>('.leaflet-marker-icon.map-marker-callout.capacity-setting-truck-marker')!;
   const bounds=icon.getBoundingClientRect();
   const tip=icon.querySelector<SVGPolygonElement>('.map-pin-tip polygon')!;
   const paintedTip=tip.points.getItem(1).matrixTransform(tip.getScreenCTM()!);

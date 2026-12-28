@@ -166,13 +166,18 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
  await directory.getByRole('button',{name:'Filters',exact:true}).click();
  const directoryPanel=page.getByTestId('directory-filters');
  await expect(directoryPanel.getByRole('heading',{name:'Filters',exact:true})).toBeVisible();
- const mapBox=await directoryMap.boundingBox(),directoryBox=await directoryPanel.boundingBox();
+ // Native measureInWindow resolves after the sheet mounts. The original map
+ // must stay fixed while the sheet reserves its toolbar and map context.
+ await expect.poll(async()=>{
+  const box=await directoryPanel.boundingBox();
+  return box&&originalMapBox?box.y-originalMapBox.y:0;
+ }).toBeGreaterThanOrEqual(28);
+ const mapBox=await directoryMap.boundingBox();
+ await page.screenshot({path:info.outputPath('discover-filters-map-context-320.png'),scale:'css',animations:'disabled'});
  expect(mapBox).toEqual(originalMapBox);
- expect(directoryBox!.y-mapBox!.y).toBeGreaterThanOrEqual(28);
  expect(await originalDirectoryCanvas!.evaluate(canvas=>canvas.isConnected&&canvas.getBoundingClientRect().height>0)).toBe(true);
  await expect(page.getByTestId('directory-filter-backdrop')).toHaveCSS('background-color','rgba(11, 29, 58, 0.12)');
  await expect(directoryPanel.getByRole('button',{name:/^Show results/})).toBeInViewport();
- await page.screenshot({path:info.outputPath('discover-filters-map-context-320.png'),scale:'css',animations:'disabled'});
  await directoryPanel.getByRole('button',{name:'Close',exact:true}).click();
  await expect(directory.getByRole('button',{name:'Filters',exact:true})).toBeFocused();
  await directoryResultsButton(directory).click();

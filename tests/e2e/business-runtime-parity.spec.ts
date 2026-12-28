@@ -836,7 +836,9 @@ test('a private broker sees current space and the reserved estimate on the match
   expect(issuedNumber).toMatch(/^LG-VEH-[A-Z0-9-]+$/);
   await page.goto('/?view=private&vehicle='+encodeURIComponent(issuedNumber));
   const deepLinkMarker=page.locator('.capacity-truck-map-marker.selected');
-  await expect(deepLinkMarker).toHaveAccessibleName(new RegExp('Mini Box Truck.*Available space: 40%.*Audit fleet '+provider.suffix));
+  await expect(deepLinkMarker).toHaveAccessibleName(new RegExp(
+   'Mini Box Truck.*Isuzu Route tester.*'+issuedNumber+'.*Audit fleet '+provider.suffix+'.*Current route.*Available space: 40%.*Planned route'
+  ));
   await expect(page.locator('.capacity-truck-map-marker')).toHaveCount(1);
   const selectedVehicle=capacityIdentity(page);
   await expect(selectedVehicle).toBeVisible();
@@ -859,7 +861,7 @@ test('a private broker sees current space and the reserved estimate on the match
   await preferredFilters.getByRole('button',{name:'Show vehicles',exact:true}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('providers')===item.provider_handle&&url.searchParams.get('routeScope')==='PREFERRED'&&url.searchParams.get('geometry')==='ROUTE');
   const preferredMarker=page.locator('.capacity-truck-map-marker.preferred');
-  await expect(preferredMarker).toHaveAccessibleName(/Preferred coverage/);
+  await expect(preferredMarker).toHaveAccessibleName(/Preferred route · Addis Ababa ↔ Adama/);
   await expect(preferredMarker.locator('.vehicle-marker-space,.capacity-marker-source')).toHaveCount(0);
   await preferredMarker.click();
   const preferredDetails=await openDispatchSignals(page);
@@ -910,8 +912,10 @@ test('a private broker sees current space and the reserved estimate on the match
   const detailLink=(await dispatchVehicleDetails(page)).getByRole('link',{name:'Vehicle capacity profile',exact:true});
   const profileHref=(id:string)=>`/@${item.provider_handle}?${item.platform_number?'vehicle='+item.platform_number.replace(/^LG-TRK-/,'LG-VEH-'):'truck='+id}#vehicle`;
   await expect(detailLink).toHaveAttribute('href',profileHref(item.id));
-  await detailLink.click();
-  const backToNetwork=page.locator('.provider-site-back').getByRole('link',{name:'Dispatch Vehicles',exact:true});
+  // These are document navigations. Give them the same budget as restoring
+  // the selected map record while keeping the normal in-page action limit.
+  await detailLink.click({timeout:45_000});
+  const backToNetwork=page.getByRole('main').getByRole('link',{name:'Dispatch Vehicles',exact:true});
   await expect(backToNetwork).toBeVisible({timeout:45_000});
   // The selected report ID can change while the user inspects the profile.
   // A return must resolve the same authorized truck and keep its filtered map.
@@ -920,7 +924,7 @@ test('a private broker sees current space and the reserved estimate on the match
   expect(fresh.ok()).toBe(true);
   const newReport=(await fresh.json()).items.find((row:{vehicle_id:string})=>row.vehicle_id===vehicle.id);
   expect(newReport.id).not.toBe(item.id);
-  await backToNetwork.click();
+  await backToNetwork.click({timeout:45_000});
   await expect(page).toHaveURL((url:URL)=>url.pathname===savedMap.pathname&&url.searchParams.get('status')==='FULL'&&url.searchParams.get('routeScope')==='PLANNED');
   await expect(selectedVehicle).toBeVisible({timeout:45_000});
   await dispatchVehicleDetails(page);
@@ -990,6 +994,8 @@ test('a private broker sees current space and the reserved estimate on the match
    const preferredPin=page.getByRole('button',{name:/Isuzu Route tester.*Preferred coverage/});
    await expect(preferredPin).toBeVisible();
    await preferredPin.click();
+   const nativeSignals=page.getByTestId('capacity-vehicle-header').getByRole('button',{name:'Capacity signals',exact:true});
+   await nativeSignals.click();
    await expect(page.getByRole('button',{name:'Preferred routes',exact:true})).toBeVisible();
    await expect(page.getByRole('button',{name:'Current route',exact:true})).toHaveCount(0);
    await expect(page.getByRole('button',{name:'Current Location',exact:true})).toHaveCount(0);
@@ -1004,6 +1010,7 @@ test('a private broker sees current space and the reserved estimate on the match
    await page.goto(expo+'/?view=private&routeScope=PLANNED&status=FULL',{waitUntil:'domcontentloaded'});
    const nativeTruck=page.getByRole('button',{name:/Isuzu Route tester.*Available space: 40%/});
    await expect(nativeTruck).toBeVisible();await nativeTruck.click();
+   await nativeSignals.click();
    await page.getByRole('button',{name:'Planned route',exact:true}).click();
    await expect(page.getByTestId('planned-routes-list')).toHaveCount(0);
    await expect(page.getByTestId('business-cargo-space-photo')).toHaveCount(0);
@@ -1022,6 +1029,7 @@ test('a private broker sees current space and the reserved estimate on the match
    expect(nativeTarget.pathname).toBe('/business-tracking');
    expect(Object.fromEntries(nativeTarget.searchParams)).toEqual({workspace:owned.workspaceId,vehicle:issuedNumber,vehicleId:vehicle.id,route:item.planned_legs[0].route_id});
    await page.getByRole('button',{name:'Close map signal details',exact:true}).click();
+   await nativeSignals.click();
    await expect(page.getByRole('button',{name:'Planned route',exact:true})).toBeVisible();
   }
   const grant=checked(await service.from('account_capacity_grants').select('revision').eq('id',owned.grantId).single());

@@ -78,7 +78,13 @@ test('a visitor can compare transporter workflows without writing fleet or shari
   await expect(roster.getByRole('button',{name:/VEH-0/})).toHaveCount(3);
   const addVehicle=roster.getByRole('link',{name:'Add vehicle'});
   await expect(addVehicle).toHaveAttribute('href','/login');
-  if(!phone)await expect(addVehicle).toBeInViewport({ratio:1});
+  if(!phone){
+    const desktop=page.viewportSize()!;
+    await expect(addVehicle).toBeInViewport({ratio:1});
+    await page.setViewportSize({width:1040,height:620});
+    await expect(addVehicle).toBeInViewport({ratio:1});
+    await page.setViewportSize(desktop);
+  }
   await roster.getByRole('button',{name:/VEH-014.*Selam Bekele.*GPS device/}).click();
   await expect(workspace.getByText(/VEH-014 · Selam Bekele/)).toBeVisible();
   const exit=workspace.getByRole('button',{name:/^Back to (map|vehicles)$/});

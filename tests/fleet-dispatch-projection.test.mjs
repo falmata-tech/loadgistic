@@ -154,6 +154,17 @@ test('web fleet-map endpoint denies other roles before workspace reads and never
  assert.equal(reads,2);
 });
 
+test('the owner map preserves the sharing decision on refresh without sending verification records',()=>{
+ for(const externallyShareable of [false,true]){
+  const [item]=projectFleetMap({vehicles:[{...baseVehicle,authority:{externallyShareable,ownership:{note:'private evidence'}}}]});
+  const result=fleetMapRefreshResult(200,{actorId:owner.id,items:[item]},owner.id);
+  assert.equal(item.publicationState,'LIVE');
+  assert.equal(result.items[0].externallyShareable,externallyShareable);
+  assert.equal('authority' in item,false);
+  assert.ok(!JSON.stringify(item).includes('private evidence'));
+ }
+});
+
 test('fleet refresh validates nested geometry and ignores a different actor before reading the fleet',()=>{
  const item=current({planned_legs:[{route_id:'next',route_points:stops}],location_source:'TELEMATICS',location_lat:8.95,location_lng:38.72,
   location_precision_km:20,location_updated_at:first});

@@ -161,6 +161,7 @@
   :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock) {
     grid-template-columns: 16px minmax(0, 1fr) auto auto;
     margin-inline: 8px;
+    margin-block-end: 8px;
   }
 
   :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock--source) {
@@ -194,7 +195,7 @@
   .statusStrip strong { font-size: .85rem; }
 
   :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock) {
-    margin-block: 4px;
+    margin-block-start: 4px;
     padding-block: 4px;
   }
 }

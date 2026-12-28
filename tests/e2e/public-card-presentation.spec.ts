@@ -83,9 +83,17 @@ test('native Capacity facts remain readable while details close and selected exi
   await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);
   await expect(header).toBeVisible();
   await bounded(page,header);
+  const phone=info.project.name==='mobile-chromium';
+  const signals=header.getByRole('button',{name:'Capacity signals',exact:true});
+  if(phone){
+   await expect(signals).toBeInViewport({ratio:1});
+   await header.getByRole('button',{name:/^Vehicle details/}).click();
+   await expect(page.getByRole('heading',{name:'Vehicle details',exact:true})).toBeVisible();
+  }
+  const details=phone?page:header;
   const people=[...new Set([signal.assigned_driver_first_name,signal.provider_handle?'@'+signal.provider_handle:signal.provider_name].filter(Boolean))].join(' · ');
-  await expect(header.getByText(people,{exact:true})).toBeVisible();
-  const profile=header.getByRole('link',{name:'Transporter profile',exact:true});
+  await expect(details.getByText(people,{exact:true})).toBeVisible();
+  const profile=details.getByRole('link',{name:'Transporter profile',exact:true});
   const profileURL=new URL(await profile.getAttribute('href')||'',preview);
   expect(profileURL.pathname).toBe('/transporter');
   expect(profileURL.searchParams.get('handle')).toBe(signal.provider_handle);
@@ -93,10 +101,12 @@ test('native Capacity facts remain readable while details close and selected exi
   expect(profileURL.searchParams.get('origin')).toBe('capacity');
   await profile.click({trial:true});
   await page.screenshot({path:info.outputPath(`native-truck-details-${width}.png`),scale:'css'});
+  if(phone)await closeDetail.click();
   const confirmation=page.getByText('Confirm availability directly.',{exact:true});
   await expect(confirmation).toHaveCount(signal.availability_geometry!=='ROUTE'&&signal.capacity_confirmation_needed?1:0);
   if(signal.account_is_demo){await expect(page.getByText('Example vehicle',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Call driver',exact:true})).toHaveCount(0);expect(signal.assigned_driver_phone).toBeNull();}
   await page.screenshot({path:info.outputPath(`native-truck-updates-${width}.png`),scale:'css'});
+  if(phone)await signals.click();
   const location=page.getByRole('button',{name:'Current Location',exact:true});
   await expect(location).toHaveCount(hasLocation?1:0);
   if(hasLocation){
@@ -106,12 +116,24 @@ test('native Capacity facts remain readable while details close and selected exi
    await closeDetail.click();
    await expect(page.getByRole('heading',{name:'Current Location',exact:true})).toHaveCount(0);
    await expect(header).toBeVisible();
-  }
+  }else if(phone)await closeDetail.click();
   await expect(page.getByRole('button',{name:'Back to map',exact:true})).toBeVisible();
   if(signal.availability_geometry==='ROUTE'){
    await expect(page.getByRole('button',{name:'View photo',exact:true})).toHaveCount(0);
+   if(phone)await signals.click();
    await page.getByRole('button',{name:/^Current route/}).click();await expect(page.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
-   for(const point of signal.current_route_points)await expect(page.getByText(point.label,{exact:true}).last()).toBeVisible();
+   // The accessible route always retains the full place names. The compact
+   // stops omit the shared country only when every stop is domestic.
+   const labels:string[]=signal.current_route_points.map((point:{label:string})=>point.label.trim());
+   const route=page.getByLabel(labels.join(' → '),{exact:true});
+   await expect(route).toBeVisible();
+   const stops=route.locator(':scope > *');
+   await expect(stops).toHaveCount(labels.length);
+   const domestic=labels.length>1&&labels.every(name=>name.endsWith(', Ethiopia'));
+   for(const [index,label] of labels.entries()){
+    const city=domestic?label.replace(/, Ethiopia$/,''):label;
+    await expect(stops.nth(index).getByText(city,{exact:true})).toBeVisible();
+   }
    if(signal.capacity_confirmation_needed)await expect(confirmation).toBeVisible();
    if(signal.account_is_demo)await expect(page.getByRole('button',{name:'View photo',exact:true})).toBeVisible();
    await closeDetail.click();

@@ -73,13 +73,14 @@ type ProviderPhotoProps = {
  canRemove:boolean;
  expectedRouteId?:string;
  driverVehicleLabel?:string;
+ disabled?:boolean;
 };
 
 export function ProviderCargoSpacePhoto(props:ProviderPhotoProps){
  return <ProviderCurrentPhoto key={`${props.vehicleId}:${props.expectedRouteId||''}`} {...props}/>;
 }
 
-function ProviderCurrentPhoto({vehicleId,canUpload,canRemove,expectedRouteId,driverVehicleLabel}:ProviderPhotoProps){
+function ProviderCurrentPhoto({vehicleId,canUpload,canRemove,expectedRouteId,driverVehicleLabel,disabled}:ProviderPhotoProps){
  const {t}=useTranslation();
  const [open,setOpen]=React.useState(false);
  const [changing,setChanging]=React.useState(false);
@@ -98,7 +99,7 @@ function ProviderCurrentPhoto({vehicleId,canUpload,canRemove,expectedRouteId,dri
  if(driverVehicleLabel){
   const title=requested?'New photo requested':'Current trip photo';
   return <>
-   <button type="button" data-tool="PHOTO" data-attention={requested?'':undefined}
+   <button type="button" data-tool="PHOTO" disabled={disabled} data-attention={requested?'':undefined}
     aria-label={t('Current trip photo')} aria-description={requested?t(title):undefined}
     title={t(title)} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
     <Camera aria-hidden="true"/><span data-caption="" aria-hidden="true"><Text message="Photo"/></span>

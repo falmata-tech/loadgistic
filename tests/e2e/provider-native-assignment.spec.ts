@@ -72,9 +72,10 @@ test('Expo owner changes the current truck A to B and keeps the persisted editor
   const fleetMap=fleetRead('map');await page.getByRole('tab',{name:'Map',exact:true}).click();await requireFleetOk(await fleetMap);
   await expect(page.getByText('No reported vehicle locations.',{exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath('native-fleet-map.png')});
-  const listAgain=fleetRead('vehicles',{truckPage:'2'});await page.getByRole('tab',{name:'List',exact:true}).click();await requireFleetOk(await listAgain);
+  const listAgain=fleetRead('vehicles',{truckPage:'2'});await page.getByRole('button',{name:'List',exact:true}).click();await requireFleetOk(await listAgain);
   checkpoint('ASSIGN_B');
   const rosterSearch=page.getByRole('textbox',{name:'Search vehicles',exact:true});
+  await page.getByRole('button',{name:'Filters',exact:true}).click();
   await rosterSearch.fill('isuzu assignment b');await page.getByRole('radio',{name:'Draft',exact:true}).click();
   await expect(page.getByRole('button',{name:/^Manage vehicle: Isuzu Assignment B/})).toBeVisible();
   await expect(page.getByRole('button',{name:/^Manage vehicle: Isuzu Assignment A/})).toHaveCount(0);

@@ -32,7 +32,7 @@ test('journey time selection shows the Gregorian weekday while picking and submi
  expect(dateBox).not.toBeNull();expect(hourBox).not.toBeNull();
  if(phone)expect(hourBox!.y).toBeGreaterThanOrEqual(dateBox!.y+dateBox!.height);
  else expect(hourBox!.x).toBeGreaterThanOrEqual(dateBox!.x+dateBox!.width);
- expect(await filter.evaluate((el:Element)=>getComputedStyle(el,'::backdrop').backgroundColor)).toBe('rgba(11, 29, 58, 0.14)');
+ expect(await filter.evaluate((el:Element)=>getComputedStyle(el,'::backdrop').backgroundColor)).toBe('rgba(11, 29, 58, 0.24)');
  await journey.evaluate((el:Element)=>el.scrollIntoView({block:'center'}));
  await page.screenshot({path:info.outputPath('dispatch-journey-fields.png'),scale:'css'});
  await date.click();

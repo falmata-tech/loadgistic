@@ -1,7 +1,7 @@
 import type {TripLeg,TripPlace} from './trip-plan';
 export type FleetMapCoverage={id:string;geometry:'ROUTE'|'RADIUS';route_points:TripPlace[];area_boundary:TripPlace[]};
 export type FleetMapVehicle={
- id:string;label:string;number:string;plate?:string;configuration:string;publicationState:string;
+ id:string;label:string;number:string;plate?:string;configuration:string;publicationState:string;externallyShareable?:boolean;
  driver:{id:string;name:string;phone:string|null}|null;canStartTracking:boolean;reportedSpace?:boolean;
  locationSource?:'GPS'|'MOBILE'|null;
  location:{coordinate:[number,number];area:string;radiusKm:number;updatedAt:string;source:'GPS'|'MOBILE'|null;simulated:boolean}|null;

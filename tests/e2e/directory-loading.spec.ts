@@ -7,6 +7,24 @@ const directoryPath='/api/public/transporter-directory';
 const openPhoneResults=(directory:Locator)=>directory.getByRole('button',{name:'Results',exact:true}).click();
 const returnToPhoneMap=(directory:Locator)=>directory.getByRole('button',{name:'Back to map',exact:true}).click();
 
+// Count the actual pages delivered to this guest, including follow-up cursors.
+// The text box looks up rows in the list. Filters preview the entire map.
+function observeDirectory(page:Page){
+ const pages:import('playwright-core').Response[]=[];
+ page.on('response',response=>{
+  if(response.ok()&&new URL(response.url()).pathname===directoryPath&&response.headers()['content-type']?.includes('application/json'))pages.push(response);
+ });
+ return async()=>{
+  const providers=new Map<string,string>();
+  for(const response of pages){
+   const {items}=await response.json();
+   for(const item of items)providers.set(item.handle,item.operatingModel||(item.company?'FLEET_TRANSPORTER':''));
+  }
+  expect(providers.size).toBeGreaterThan(1);
+  return [...providers.values()];
+ };
+}
+
 test('signed-in Discover restores its map position and committed work after a Dispatch visit',async({page},info)=>{
  test.setTimeout(120_000);
  const service=localAuditService(),owner=await auditIdentity(service,'network-enterprise@loadgistic.local');
@@ -92,6 +110,7 @@ test('signed-in Expo Discover Back returns to the vehicle and its searched fleet
 });
 
 async function checkDirectoryReadRecovery(page:Page,info:TestInfo,runtime:'web'|'expo'){
+  const roster=observeDirectory(page);
   let releaseFailure=()=>{},releaseRetry=()=>{},attempts=0,retrying=false;
   const failure=new Promise<void>(resolve=>{releaseFailure=resolve;});
   const retry=new Promise<void>(resolve=>{releaseRetry=resolve;});
@@ -152,9 +171,11 @@ async function checkDirectoryReadRecovery(page:Page,info:TestInfo,runtime:'web'|
    const provider=items.find((item:{handle:string})=>item.handle==='blueline-transport')??items[0];
    await expect(directory.getByRole('button',{name:provider.name,exact:true}).first()).toBeVisible();
    await search.fill(provider.handle);
+   await expect(directory.getByRole('button',{name:provider.name,exact:true}).first()).toBeVisible();
+   if(runtime==='web')await expect(directory.locator('button[aria-description^="@"]')).toHaveCount(1);
    if((page.viewportSize()?.width??1440)<=760)await returnToPhoneMap(directory);
    await directory.getByRole('button',{name:'Filters',exact:true}).click();
-   await expect(page.getByTestId('directory-filters').getByRole('button',{name:'Show results (1)',exact:true})).toBeVisible();
+   await expect(page.getByTestId('directory-filters').getByRole('button',{name:`Show results (${(await roster()).length})`,exact:true})).toBeVisible();
    await page.screenshot({path:info.outputPath('directory-filter-recovered-query-count.png')});
    await page.getByTestId('directory-filters').getByRole('button',{name:'Close',exact:true}).click();
    await page.screenshot({path:info.outputPath('directory-recovered.png')});
@@ -173,12 +194,14 @@ test('Discover shows the map loading bar and recovers after a failed read on exp
 });
 
 async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'expo'){
+  const roster=observeDirectory(page);
   const narrow=info.project.name==='mobile-chromium';
   if(narrow)await page.setViewportSize({width:320,height:740});
   await page.goto(runtime==='web'?'/?view=directory&q=blueline':'http://localhost:8084/?view=directory&q=blueline',{waitUntil:'domcontentloaded'});
   const directory=page.getByTestId('transporter-directory');
   const provider=directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true});
   await expect(provider).toBeVisible({timeout:30000});
+  const models=await roster();
   const search=directory.getByRole('textbox',{name:'Search transporters'});
   if(narrow){
    await returnToPhoneMap(directory);
@@ -200,10 +223,17 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
    await expect(page.getByRole('dialog',{name:'Filters',exact:true})).toBeVisible();
    expect(await panel.evaluate(element=>element.matches(':modal'))).toBe(true);
    expect(await map.boundingBox()).toEqual(mapBefore);
+   await panel.evaluate(async element=>{await Promise.all(element.getAnimations().map(animation=>animation.finished));});
    const viewport=page.viewportSize()!,bounds=(await panel.boundingBox())!;
    expect(Math.abs(bounds.x+bounds.width/2-viewport.width/2)).toBeLessThanOrEqual(2);
-   expect(Math.abs(bounds.y+bounds.height/2-viewport.height/2)).toBeLessThanOrEqual(2);
-   expect(bounds.x).toBeGreaterThan(0);
+   if(narrow){
+    expect(Math.abs(bounds.y+bounds.height-viewport.height)).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds.width-viewport.width)).toBeLessThanOrEqual(2);
+    expect(bounds.height).toBeLessThanOrEqual(viewport.height*.73+1);
+   }else{
+    expect(Math.abs(bounds.y+bounds.height/2-viewport.height/2)).toBeLessThanOrEqual(2);
+    expect(bounds.x).toBeGreaterThan(0);
+   }
    expect(bounds.y).toBeGreaterThan(0);
    const from=panel.getByRole('combobox',{name:'From',exact:true}),to=panel.getByRole('combobox',{name:'To',exact:true});
    await expect(from).toBeVisible();await expect(to).toBeVisible();
@@ -212,7 +242,9 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
    expect(Math.abs(destination!.y-origin!.y)).toBeLessThanOrEqual(2);
    await page.screenshot({path:info.outputPath('directory-filter-dialog.png'),scale:'css'});
    await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
-   await expect(panel.getByRole('button',{name:'Show results (1)',exact:true})).toBeVisible();
+   const fleets=models.filter(type=>type==='FLEET_TRANSPORTER').length;
+   expect(fleets).toBeGreaterThan(1);
+   await expect(panel.getByRole('button',{name:`Show results (${fleets})`,exact:true})).toBeVisible();
    if(narrow){
     await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
     await page.mouse.wheel(0,480);
@@ -238,9 +270,11 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
    const field=panel.getByRole('combobox',{name:'Transporter type',exact:true});
    await expect(field).toHaveValue('');
    await field.selectOption('Self-Managed Driver');
-   await expect(panel.getByRole('button',{name:'Show results (0)',exact:true})).toBeVisible();
+   const drivers=models.filter(type=>type==='SELF_MANAGED_DRIVER').length;
+   expect(drivers).toBeGreaterThan(0);
+   await expect(panel.getByRole('button',{name:`Show results (${drivers})`,exact:true})).toBeVisible();
    const bounds=(await panel.boundingBox())!;
-   await page.mouse.click(bounds.x/2,bounds.y+bounds.height/2);
+   await page.mouse.click(bounds.x+bounds.width/2,bounds.y/2);
    await expect(panel).toHaveCount(0);
    await expect(trigger).toBeFocused();
    if(narrow)await openPhoneResults(directory);

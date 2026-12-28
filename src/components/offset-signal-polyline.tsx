@@ -140,11 +140,14 @@ export function OffsetSignalPolyline({positions,offset,closed=false,avoid,eventH
   React.useEffect(()=>{setRevision((value:number)=>value+1);},[map]);
   const shifted:[number,number][]=React.useMemo(()=>signalPositions(map,{positions,offset,closed},avoid),[map,offset,positions,closed,avoid,revision]);
   const target=useSignalTarget(map,eventHandlers,()=>({closed,points:shifted.map(position=>map.latLngToContainerPoint(position))}));
-  if(closed)return <Polygon {...target} positions={shifted} pathOptions={pathOptions}>{children}</Polygon>;
-  // At broad phone zooms keep the strokes narrow enough to read separate lanes.
-  const compact=compactStroke&&map.getSize().x<=530&&map.getZoom()<8;
+  // Leaflet reads className when creating the SVG. React Leaflet applies
+  // pathOptions via setStyle after mount, too late for the first hit target.
+  if(closed)return <Polygon {...target} positions={shifted} className={pathOptions.className} pathOptions={pathOptions}>{children}</Polygon>;
+  // At zoom 8 a fitted phone route pair is only ~6px apart before Leaflet
+  // rounds its diagonal endpoints. Keep a gap without moving the lanes.
+  const compact=compactStroke&&map.getSize().x<=530&&map.getZoom()<=8;
   const paint=compact?{...pathOptions,weight:Math.max(2,(pathOptions.weight??3)/2)}:pathOptions;
-  return <Polyline {...target} positions={shifted} pathOptions={paint}>{children}</Polyline>;
+  return <Polyline {...target} positions={shifted} className={pathOptions.className} pathOptions={paint}>{children}</Polyline>;
 }
 
 // While the inspector is open, a route that was off screen or underneath
@@ -184,7 +187,13 @@ export function SignalInspectionCamera({paths,location}:{paths:SignalPath[];loca
     });
     return()=>{
       cancelAnimationFrame(frame);
-      if(previous&&map.getContainer().isConnected)map.setView(previous.center,previous.zoom,{animate:false});
+      if(previous&&map.getContainer().isConnected){
+        // At the same zoom Leaflet otherwise pans by truncated whole pixels.
+        // Rebuild the view from the saved center so opening several signals
+        // on an odd-height phone map does not accumulate rounding errors.
+        const restore={animate:false,reset:true};
+        map.setView(previous.center,previous.zoom,restore);
+      }
     };
     // Data refreshes replace object references. Only a change in the
     // coordinates being inspected should disturb the user's camera.

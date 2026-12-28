@@ -109,7 +109,7 @@ function DriverVehicleMarker({position,art,status,label,onClick}:{
 function VehicleLocationRadius({center,radiusKm,onSelect}:{center:Point;radiusKm:number;onSelect?:()=>void}){
  const {t}=useTranslation();
  const target=useSelectableCircle(onSelect?mapInspection(t('Approximate vehicle location'),onSelect):undefined);
- return <Circle {...target} center={[center.lat,center.lng]} radius={radiusKm*1000} pathOptions={{className:'capacity-location-radius',...capacityLocationRadiusPaint}}>
+ return <Circle {...target} center={[center.lat,center.lng]} radius={radiusKm*1000} className="capacity-location-radius" pathOptions={capacityLocationRadiusPaint}>
   <Tooltip className="capacity-route-tooltip location"><Text message="Approximate vehicle location"/><br/><Text message="Within {distance} km · not an exact position" values={{distance:radiusKm}}/></Tooltip>
  </Circle>;
 }

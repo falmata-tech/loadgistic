@@ -145,16 +145,25 @@ test('Discover Transporters restores the provider search after visiting another 
  let signOut:(()=>Promise<unknown>)|undefined;
  try{
   signOut=await localSupportLogin(page,actor.id);
+  const results=page.getByTestId('transporter-directory').getByRole('region',{name:'Find transporters',exact:true});
+  const search=results.getByRole('textbox',{name:'Search transporters',exact:true});
+  // The same transporter can be visible on the map and in the list.
+  const listing=results.getByRole('button',{name:'BlueLine Transport PLC',exact:true});
   await page.goto('/app/home/market?q=BlueLine');
-  await expect(page.getByTestId('transporter-directory').getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
+  await expect(search).toHaveValue('BlueLine',{timeout:30_000});
+  await expect(listing).toBeVisible({timeout:30_000});
   await expect(page.getByRole('combobox',{name:'Language',exact:true})).toBeEnabled();
   await Promise.all([page.waitForURL(/\/app\/home\/vehicles/,{timeout:30000}),page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Manage vehicles',exact:true}).click()]);
+  // The app changes the URL before the previous view has unmounted.
+  // Exercise Back only after the vehicle workspace has actually arrived.
+  await expect(page.getByRole('navigation',{name:'Manage vehicles',exact:true})).toBeVisible({timeout:30_000});
+  await expect(results).toBeHidden();
   await page.goBack();
-  await expect(page.getByTestId('transporter-directory').getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
+  await expect(search).toHaveValue('BlueLine',{timeout:30_000});
   const url=new URL(page.url());
   expect(url.pathname).toBe('/app/home/market');
   expect(url.searchParams.get('q')).toBe('BlueLine');
-  await expect(page.getByTestId('transporter-directory').getByRole('button',{name:/BlueLine/i})).toBeVisible();
+  await expect(listing).toBeVisible({timeout:30_000});
  }finally{
   await signOut?.();
   checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));

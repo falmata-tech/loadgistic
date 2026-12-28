@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {ArrowLeft,ChevronRight,ClipboardCheck,Clock3,Gauge,List,Phone,RefreshCw,Satellite,Settings2,ShieldCheck,Smartphone,Truck,X} from 'lucide-react';
 import mapCard from './dispatch-vehicle-card.module.css';
 import {fleetMapRefreshResult,type FleetMapVehicle} from '@/lib/fleet-map.js';
-import {fleetVehicleMatches,fleetRosterParams} from '@/lib/fleet-roster.js';
+import {fleetVehicleMatches,fleetRosterParams,fleetPublicationLabel} from '@/lib/fleet-roster.js';
 import {fleetReturnPath,vehicleSharingHref} from '@/lib/fleet-navigation.js';
 import {directoryContactLinks} from '@/lib/directory-contact.js';
 import {directoryVehicleHasCoverage} from '@/lib/transporter-directory';
@@ -150,8 +150,8 @@ export function FleetDispatchMap({initial,filters,actorId,basePath,initialSelect
     <button type="button" className={mapCard.exit} aria-label={t('Back to map')} onClick={dismiss}><X aria-hidden="true"/></button>
    </div>}
   </div>
-  <div className={styles.facts}><span><Text message={selected.publicationState==='LIVE'?'Published':'Draft'}/></span><span><Text message={selected.capacity?.status==='EMPTY'?'Empty':selected.capacity?.status==='PARTIAL'?'Partial':selected.capacity?.status==='FULL'?'Full':selected.capacity?.status==='OFF_DUTY'?'Off Duty':'No capacity published yet'}/></span></div>
-  {!hasCoverage(selected)?<p className={styles.notice}><Text message="Add preferred coverage to show this vehicle on the Discovery map."/></p>:null}
+  <div className={styles.facts}><span><Text message={fleetPublicationLabel(selected.publicationState,selected.externallyShareable)}/></span><span><Text message={selected.capacity?.status==='EMPTY'?'Empty':selected.capacity?.status==='PARTIAL'?'Partial':selected.capacity?.status==='FULL'?'Full':selected.capacity?.status==='OFF_DUTY'?'Off Duty':'No capacity published yet'}/></span></div>
+  {selected.publicationState==='LIVE'&&selected.externallyShareable===false?<p className={styles.notice}><Text message="This vehicle stays private until ownership or permission to use it is verified."/></p>:!hasCoverage(selected)?<p className={styles.notice}><Text message="Add preferred coverage to show this vehicle on the Discovery map."/></p>:null}
   <div className={styles.actions}>
    {!compact&&phone?<a className="button secondary small" href={phone}><Phone aria-hidden="true"/><Text message="Call driver"/></a>:null}
    <Link className="button secondary small" href={manageHref(selected)}><Settings2 aria-hidden="true"/><Text message="Manage vehicle"/></Link>

@@ -57,7 +57,9 @@ test('an incomplete verified business entrant resumes the private task after cho
 
 test('fixed Tracking intent never chooses an arbitrary return URL or changes provider/platform role destinations',()=>{
  for(const role of['SHIPPER','RECEIVER'])assert.equal(authFlow.managedAccountLoginDestination(role,null,'tracking'),'/app/tracking');
- assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',{permissions:{tracking:true}},'tracking'),'/app/tracking');
+ assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',{permissions:{tracking:true,capacity:true}},'tracking'),'/app/business/tracking');
+ assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',{permissions:{tracking:false,capacity:true}},'tracking'),'/app/business/capacity');
+ assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',{permissions:{tracking:false,capacity:false}},'tracking'),'/app/business/account');
  for(const role of['TRANSPORTER','DRIVER','ADMIN','SUPPORT','UNKNOWN'])assert.equal(authFlow.managedAccountLoginDestination(role,null,'tracking'),authFlow.managedWorkspaceDestination(role));
  for(const entry of['https://outside.example','//outside.example','/admin','tracking?next=/admin',''])assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',null,entry),'/app/business/capacity');
 });

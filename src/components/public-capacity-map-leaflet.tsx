@@ -61,13 +61,21 @@ function plannedRoute(selected:Signal|null){
 function SelectedLocationRadius({center,radiusKm,events}:{center:[number,number];radiusKm:number;events:L.LeafletEventHandlerFnMap}){
   const target=useSelectableCircle(events);
   const outline=React.useRef(null as L.Circle|null);
-  // Leaflet appends routes when they return after inspection or a refresh.
-  // Keep the true radius above their strokes without moving its hit target.
-  React.useEffect(()=>{outline.current?.bringToFront();});
+  const map=useMap();
+  // A restored route can attach after this component's effects have run.
+  // Raise only the noninteractive outline, leaving its hit target below routes.
+  React.useEffect(()=>{
+    const keepAboveRoutes=(event:L.LayerEvent)=>{
+      if(event.layer instanceof L.Polyline)outline.current?.bringToFront();
+    };
+    outline.current?.bringToFront();
+    map.on('layeradd',keepAboveRoutes);
+    return ()=>{map.off('layeradd',keepAboveRoutes);};
+  },[map]);
   const color=capacityMapColors.selectedLocation;
   return <>
-    <Circle {...target} center={center} radius={radiusKm*1000} pathOptions={{className:'map-location-privacy-circle map-interactive-signal',color,weight:12,opacity:0,fill:false}}/>
-    <Circle ref={outline} center={center} radius={radiusKm*1000} interactive={false} pathOptions={{className:'map-location-radius',...capacityLocationRadiusPaint}}/>
+    <Circle {...target} center={center} radius={radiusKm*1000} className="map-location-privacy-circle map-interactive-signal" pathOptions={{color,weight:12,opacity:0,fill:false}}/>
+    <Circle ref={outline} center={center} radius={radiusKm*1000} interactive={false} className="map-location-radius" pathOptions={capacityLocationRadiusPaint}/>
   </>;
 }
 

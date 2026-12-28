@@ -27,7 +27,11 @@ import {networkTrackingHref} from '../src/lib/tracking-sessions/network-origin.j
 
 function renderer({hydrate=false}={}){
  const stores=new Map();let slots=[],cursor=0;
- const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
+ const React={
+  createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),
+  cloneElement:(element,props)=>({...element,props:{...element.props,...props}}),
+  Fragment:'Fragment'
+ };
  const hooks={useId:()=>':test-heading:',useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useCallback:value=>value,useEffect(effect,dependencies){if(hydrate==='once'){const state=slots,index=cursor++;if(!(index in state)){state[index]=true;effect();}}else if(hydrate&&dependencies?.length===0)effect();},useLayoutEffect(){},useTransition:()=>[false,callback=>callback()]};Object.assign(React,hooks);
  function compile(path,values,expose=[]){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...(source.includes("DriverSignalTools")&&!path.endsWith("/driver-signal-tools.tsx")?{DriverSignalTools:compile("../src/components/driver-signal-tools.tsx",{...values,Camera:'Camera',CalendarDays:'CalendarDays',Power:'Power',PowerOff:'PowerOff'}).DriverSignalTools}:{}),...(source.includes("RouteStops")&&!path.endsWith("/route-stops.tsx")?{RouteStops:compile("../src/components/route-stops.tsx",{capacityRouteStyle}).RouteStops}:{}),...values};new Function(...Object.keys(args),'exports',code+'\n'+expose.map(name=>'exports.'+name+'='+name+';').join('\n'))(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const id=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(id)||[];stores.set(id,slots);cursor=0;return resolve(tree.type(tree.props),`${id}/content`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
@@ -344,9 +348,10 @@ test('public map isolates current, planned and preferred coverage and respects l
   assert.equal(find(previous,'button',node=>node.props['aria-label']==='Current Location'),undefined);
   const local={...previousPosition,location_is_last_reported:false,location_precision_km:10};
   const browsing=view.render(component,{...props,items:[local]});
-  const visibleRadius=tree=>find(tree,'Circle',node=>node.props.pathOptions.className==='map-location-radius');
+  const visibleRadius=tree=>find(tree,'Circle',node=>node.props.className==='map-location-radius');
   const overviewCircles=nodes(browsing).filter(node=>node.type==='Circle');
   assert.equal(overviewCircles.length,2,'the outline and its target stay mounted at a fitted route zoom');
+  assert.ok(overviewCircles.some(circle=>circle.props.className==='map-location-privacy-circle map-interactive-signal'));
   for(const circle of overviewCircles){
    assert.equal(circle.props.radius,10000);
    assert.deepEqual(circle.props.center,[local.location_lat,local.location_lng]);

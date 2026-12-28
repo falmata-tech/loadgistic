@@ -5,10 +5,13 @@ export const trackingCameraLaunchOptions={args:['--use-fake-device-for-media-str
 
 export async function stageTrackingCameraPhoto(page:Page){
   await page.context().grantPermissions(['camera']);
-  const started=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/shipment-proof/capture'
-    &&response.request().method()==='POST');
-  await page.getByRole('button',{name:'Open camera',exact:true}).click();
-  const capture=await started;
+  const open=page.getByRole('button',{name:'Open camera',exact:true});
+  await expect(open).toBeEnabled();
+  const [capture]=await Promise.all([
+    page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/shipment-proof/capture'
+      &&response.request().method()==='POST'),
+    open.click()
+  ]);
   const result=await capture.json();
   expect(capture.status(),result.error?.code||'Camera session should start').toBe(201);
   const camera=page.getByRole('dialog',{name:'Take a shipment photo'});

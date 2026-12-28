@@ -13,6 +13,7 @@
   display: flex;
   width: fit-content;
   max-width: 100%;
+  overflow-x: auto;
   margin-inline: auto;
   padding: 4px;
   align-items: center;
@@ -62,6 +63,7 @@
 .bar > [data-tool="CAPACITY"] { background: var(--blue); color: var(--surface); }
 .bar > [data-tool="CAPACITY"] svg { color: inherit; }
 .bar > [data-tool="CAPACITY"]:hover { background: var(--capacity-empty-text); }
+.bar:focus-visible,
 .bar > :focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .bar > button:disabled { opacity: .6; cursor: default; }
 

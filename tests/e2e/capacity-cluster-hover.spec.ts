@@ -41,6 +41,9 @@ test('an Empty vehicle cluster has one readable label and zooms when activated',
     for(const [width,height] of [[1280,800],[360,740]]){
       await page.setViewportSize({width,height});
       await cluster.hover();
+      // Leaflet keeps the previous, empty tooltip mounted while it fades out.
+      await expect(tooltip).toHaveCount(1);
+      await expect(tooltip).toBeVisible();
       await expect(tooltip).toHaveText('2 empty vehicles');
       await expect.poll(()=>tooltip.evaluate(el=>{
         const text=document.createRange();

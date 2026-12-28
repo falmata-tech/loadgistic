@@ -274,7 +274,8 @@ test('mobile vehicle sharing holds unknown decisions and rereads the exact saved
     await page.getByRole('button', { name: 'Remove access', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible();
     await expect(remove).toBeDisabled();
-    const back = page.getByRole('button', { name: 'Back to vehicles', exact: true });
+    // The deep link returns to the previous view, not the roster's first page.
+    const back = page.getByRole('button', { name: 'Back', exact: true });
     await expect(back).toBeDisabled();
     await expect(page.getByTestId('action-confirmation')).toBeHidden();
     await page.screenshot({ path: info.outputPath('native-sharing-unknown-320.png') });
