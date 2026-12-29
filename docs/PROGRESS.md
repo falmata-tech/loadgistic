@@ -23,6 +23,14 @@ the filtered document URLs for repeated reviews and keep the separate
 teardown step. The new scope supersedes the earlier review
 for b75d0e7d and requires fresh CI and Android release evidence.
 
+The partner walkthrough reproduced a delay between accepting a connection
+and receiving its vehicle-sharing choices. Both entry points now wait for
+the server refresh. Nine focused tests passed. The phone web and Expo
+walkthrough then completed with a new connection, an explicit vehicle grant,
+a saved route, a shipment and separate owner and staff sessions. The staff
+member could open the shared shipment. The API withheld its location and
+denied team management. The fixture confirmed cleanup.
+
 ## December 28 — Android Dispatch toolbar
 
 An API 35 development client showed two narrow strips instead of Search

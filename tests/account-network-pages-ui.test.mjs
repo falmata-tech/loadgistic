@@ -14,7 +14,7 @@ const button=(tree,label)=>find(tree,'button',node=>nodes(node).some(child=>chil
 const settled=()=>new Promise(resolve=>setTimeout(resolve,12));
 function harness(props={canShareVehicles:false,canViewPrivateCapacity:true,initialView:'CONNECTIONS'},initialUrl='http://127.0.0.1:3100/app/network'){
  let cursor=0,queue=[],url=new URL(initialUrl);const slots=[],calls=[],history=[],refreshes=[],port={read:async path=>({ok:true,status:200,json:async()=>pageData(Number(new URL(path,url).searchParams.get('page')||1))})};
- const react={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),useState:value=>{const i=cursor++;if(!(i in slots))slots[i]=value;return[slots[i],next=>slots[i]=typeof next==='function'?next(slots[i]):next];},useRef:value=>{const i=cursor++;return slots[i]||(slots[i]={current:value});},useEffect:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((value,j)=>!Object.is(value,old.deps[j]))){slots[i]={deps};queue.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};
+ const react={useTransition:()=>[!!port.refreshing,work=>{port.refreshing=true;work();}],createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),useState:value=>{const i=cursor++;if(!(i in slots))slots[i]=value;return[slots[i],next=>slots[i]=typeof next==='function'?next(slots[i]):next];},useRef:value=>{const i=cursor++;return slots[i]||(slots[i]={current:value});},useEffect:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((value,j)=>!Object.is(value,old.deps[j]))){slots[i]={deps};queue.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};
  const sourceFile='src/components/account-network.tsx',parsed=ts.createSourceFile(sourceFile,readFileSync(sourceFile,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};
  const window={get location(){return {href:url.href}},history:{state:{__NA:true},replaceState:(data,_title,href)=>{history.push(data);url=new URL(href);}},addEventListener(){},removeEventListener(){}};
  const ports={SharingPartnerContext:{Provider:'SharingPartner'},ProfileOriginLink:'ProfileOriginLink',ArrowUpRight:'ArrowUpRight',transporterKindLabel,SurfaceSkeleton:"SurfaceSkeleton",React:react,useRouter:()=>({refresh(){refreshes.push(true);}}),useSearchParams:()=>new URLSearchParams(url.search),useTranslation:()=>({t:value=>value}),BusinessDirectory:'BusinessDirectory',Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',DisclosureSummary:'DisclosureSummary',TrackingDetailDialog:'TrackingDetailDialog',Link:'Link',Building2:'Building2',Check:'Check',MapPinned:'MapPinned',Search:'Search',Truck:'Truck',UserRound:'UserRound',X:'X',partnerApiPath,accountConnectionPageSchema,networkTrackingHref:()=>'/app/business/tracking',styles:{},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){},querySelector(selector){assert.equal(selector,'form[data-signing-out]');return port.signingOut?{}:null;}},window,fetch:async(path,options)=>{calls.push({path,options});return port.read(path,options);}};
@@ -84,7 +84,11 @@ test('uncertain provider acceptance refreshes server-owned sharing choices witho
  };
  let tree=await ready(h);button(tree,'Accept').props.onClick();await settled();h.render();await settled();tree=h.render();
  assert.equal(h.calls.filter(call=>call.options?.method==='PATCH').length,1);assert.equal(h.refreshes.length,1);
- assert.equal(button(tree,'Accept'),undefined);assert.ok(button(tree,'Share vehicles'));assert.ok(find(tree,'div',node=>node.props.role==='alert'));h.unmount();
+ assert.equal(button(tree,'Accept'),undefined);assert.ok(find(tree,'div',node=>node.props.role==='alert'));
+ for(const label of ['Vehicle sharing','Share vehicles'])assert.equal(button(tree,label).props.disabled,true);
+ h.port.refreshing=false;tree=h.render();
+ for(const label of ['Vehicle sharing','Share vehicles'])assert.equal(button(tree,label).props.disabled,false);
+ h.unmount();
 });
 
 test('a logistics team opens a partner profile from its own connection row',async()=>{

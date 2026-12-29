@@ -8,7 +8,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
 import type {BrowserContext,Page} from 'playwright-core';
 import {test,expect as baseExpect} from './browser-test';
-import {auditDeleteVehicles,auditFleetProvider,auditIdentity,auditTrackingOwnerLogin,auditOpenShipmentTask,checked,localAuditService} from './audit-helpers';
+import {auditDeleteVehicles,auditFleetProvider,auditIdentity,auditOpenTrackingOwnerShipment,auditOpenShipmentTask,checked,localAuditService} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {localSupportLogin} from './provider-support-helper';
 import {capacityDetails,capacityIdentity,chooseCapacityOptions,chooseTruckConfiguration,openDispatchSignals,dispatchVehicleDetails,closeCompactDispatchSheet} from './capacity-drawer-helper';
@@ -131,10 +131,14 @@ async function webLogin(page:Page,email:string,kind:'provider'|'customer'){
   :url.pathname==='/app/home',{timeout:90_000});
  await page.waitForLoadState('load');
 }
-async function ensureWebConsent(page:Page){
+async function ensureWebConsent(page:Page,expectedActor?:string){
+ // The capacity redirect can discard the shell's in-flight response body.
+ // Read the cookie-bound result from the settled destination.
  const policy=await page.request.get('/api/account/policy');
  expect(policy.status()).toBe(200);
- if(!(await policy.json() as {accepted:boolean}).accepted){
+ const consentState=await policy.json();
+ if(expectedActor)expect(consentState).toMatchObject({actorId:expectedActor,accepted:true});
+ if(!consentState.accepted){
   const consent=page.locator('dialog').filter({hasText:'Before you share'});
   await expect(consent).toBeVisible();
   await consent.getByRole('checkbox',{name:'I agree to the Terms and content rules.'}).check();
@@ -311,10 +315,10 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   proof.stage='NETWORK_SHARE';record();
   const providerWeb=await phone(web);await webLogin(providerWeb,provider.email,'provider');
   await providerWeb.goto('/app/network');
-  await ensureWebConsent(providerWeb);
+  await ensureWebConsent(providerWeb,owned.providerId);
   const ownerWeb=await phone(web);await webLogin(ownerWeb,ownerEmail,'customer');
   await ownerWeb.goto('/app/network');
-  await ensureWebConsent(ownerWeb);
+  await ensureWebConsent(ownerWeb,owned.ownerId);
   await expect(ownerWeb.getByRole('heading',{name:'Manage partners',level:1})).toBeVisible();
   await expect(ownerWeb.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:'Manage partners',exact:true})).toHaveAttribute('aria-current','page');
   await ownerWeb.goto('/app/network?'+new URLSearchParams({partners:'find',partnerQuery:`Audit fleet ${provider.suffix}`}));
@@ -328,11 +332,16 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await providerWeb.getByRole('button',{name:'Accept',exact:true}).click();
   await expect.poll(async()=>checked(await service.from('account_connections').select('status').eq('id',owned.connectionId).single()).status).toBe('ACCEPTED');
   await providerWeb.getByRole('tab',{name:'Vehicle sharing',exact:true}).click();
-  await providerWeb.getByRole('button',{name:/Isuzu Journey/}).click();
+  await expect(providerWeb.getByRole('heading',{name:'Who can see this vehicle',exact:true})).toBeVisible();
+  await expect(providerWeb.locator('button[data-vehicle-sharing]')).toHaveCount(0);
   await expect(providerWeb.getByRole('heading',{name:'Isuzu Journey',exact:true})).toBeVisible();
   await providerWeb.getByRole('button',{name:'Share with connection',exact:true}).click();
   const shareVehicle=providerWeb.getByRole('dialog',{name:'Share vehicle'});
-  await shareVehicle.getByRole('combobox',{name:'Share with connection'}).selectOption(owned.connectionId);
+  await expect(shareVehicle).toBeVisible();
+  await providerWeb.screenshot({path:info.outputPath('vehicle-share-recipient.png')});
+  const recipient=shareVehicle.getByRole('combobox',{name:'Share with connection'});
+  await expect(recipient.getByRole('option',{name:new RegExp('Journey broker '+nonce)})).toHaveAttribute('value',owned.connectionId);
+  await recipient.selectOption(owned.connectionId);
   const shareResponse=providerWeb.waitForResponse(response=>new URL(response.url()).pathname==='/api/account-vehicle-shares'&&response.request().method()==='POST');
   await shareVehicle.getByRole('button',{name:'Share vehicle',exact:true}).click();
   const response=await shareResponse;
@@ -353,8 +362,8 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
    cargoSummary:`Journey cargo ${nonce}`,customerEmail:ownerEmail,trackingMode:'LOCATION_AND_STATUS'});
   owned.shipmentId=shipment.id;manifest();
   const partialWarning='Loadgistic has no verified Tracking records for the other loads on this vehicle.';
-  const otherLoadSummary='Other tracked load owners verified';
-  const verifiedOtherLoads='Other tracked loads on this vehicle have verified shipment owners.';
+  const otherLoadSummary='Other loads · business licenses verified';
+  const verifiedOtherLoads='The logistics teams responsible for other tracked loads on this vehicle have verified business licenses.';
   await providerWeb.goto(`/app/provider-shipments/${owned.shipmentId}`);
   await expect(providerWeb.getByRole('region',{name:'Shipment progress',exact:true})).toBeVisible();
   await auditOpenShipmentTask(providerWeb,'Shipment progress');const providerProgress=providerWeb.getByRole('dialog',{name:'Shipment progress',exact:true});await expect(providerProgress).toBeVisible();
@@ -366,7 +375,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   checked(await service.rpc('update_provider_tracking_status',{actor_user_id:owned.providerId,target_shipment_id:owned.shipmentId,
    command:{next_status:'LOADING',proof:{path:`supabase://shipment-proof/${owned.shipmentId}/loading.jpg`,original_name:'loading.jpg',mime_type:'image/jpeg'}}}));
   proof.stage='TRACKING_ATTACH';record();
-  await auditTrackingOwnerLogin(ownerWeb,ownerEmail,owned.shipmentId);
+  await auditOpenTrackingOwnerShipment(ownerWeb,owned.shipmentId);
   await ownerWeb.getByRole('button',{name:'Customer links',exact:true}).click();
   await expect(ownerWeb.getByRole('button',{name:'Team access',exact:true})).toHaveCount(0);
   await expect(ownerWeb.getByRole('button',{name:'Create customer link',exact:true})).toBeVisible();
@@ -504,13 +513,15 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(ownerExpo.getByRole('button',{name:/Isuzu Journey/})).toBeVisible();
   await ownerExpo.getByRole('button',{name:/Isuzu Journey/}).click();
   const expoVehicle=ownerExpo.getByTestId('capacity-vehicle-header');
-  await expect(expoVehicle.getByRole('heading',{name:'Isuzu Journey',exact:true})).toBeVisible();
+  await expect(expoVehicle.getByRole('button',{name:/^Vehicle details.*Isuzu Journey/})).toBeVisible();
   const nativeVehicleHref=new URL((await expoVehicle.getByRole('link',{name:'Assign shipment',exact:true}).getAttribute('href'))!,expo);
   expect(nativeVehicleHref.pathname).toBe('/business-tracking');
   expect(nativeVehicleHref.searchParams.get('workspace')).toBe(owned.workspaceId);
   expect(nativeVehicleHref.searchParams.get('route')).toBeNull();
   await expect(ownerExpo.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);
-  await ownerExpo.getByRole('button',{name:'Current Location',exact:true}).click();
+  const expoSignals=ownerExpo.getByTestId('capacity-phone-signals');
+  await expoVehicle.getByRole('button',{name:'Capacity signals',exact:true}).click();
+  await expoSignals.getByRole('button',{name:'Current Location',exact:true}).click();
   await expect(ownerExpo.getByRole('heading',{name:'Current Location',exact:true})).toBeVisible();
   await expect(ownerExpo.getByText(/^(Last reported area|Approximate, not live)$/)).toBeVisible();
   await ownerExpo.getByRole('button',{name:'Close map signal details'}).last().click();
@@ -518,7 +529,8 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(ownerExpo.getByTestId('business-cargo-space-photo')).toHaveCount(0);
   await expect(ownerExpo.getByText(otherLoadSummary,{exact:true})).toHaveCount(0);
   await expect(ownerExpo.getByText(verifiedOtherLoads,{exact:false})).toHaveCount(0);
-  await ownerExpo.getByRole('button',{name:/^Current route/}).click();
+  await expoVehicle.getByRole('button',{name:'Capacity signals',exact:true}).click();
+  await expoSignals.getByRole('button',{name:/^Current route/}).click();
   const expoTrust=ownerExpo.getByRole('button',{name:otherLoadSummary,exact:true});
   await expect(ownerExpo.getByText(verifiedOtherLoads,{exact:false})).toHaveCount(0);
   await expoTrust.click();
@@ -541,7 +553,15 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(ownerExpo).toHaveURL(url=>url.pathname==='/network'&&!url.search);
   await expect(ownerExpo.getByRole('heading',{name:'Manage partners',exact:true})).toBeVisible();
 
-  await ownerExpo.getByRole('tab',{name:'Connections',exact:true}).click();
+  // This managed workspace cannot send external invitations. Its only
+  // collection is already open and has no redundant tab switcher.
+  const checkExpoPartners=async()=>{
+   await expect(ownerExpo.getByRole('heading',{name:'Manage partners',exact:true})).toBeVisible();
+   await expect(ownerExpo.getByText('Connections',{exact:true})).toBeVisible();
+   await expect(ownerExpo.getByRole('tab',{name:'Invitations',exact:true})).toHaveCount(0);
+   await expect(ownerExpo.getByRole('link',{name:'Shared vehicles',exact:true})).toHaveAttribute('href',new RegExp(providerHandle));
+  };
+  await checkExpoPartners();
   await expect(ownerExpo.getByText(`Audit fleet ${provider.suffix}`).filter({visible:true}).first()).toBeVisible();
   const partnerTracking=ownerExpo.getByRole('link',{name:'Open Tracking',exact:true});
   await expect(partnerTracking).toHaveAttribute('href',new RegExp(owned.connectionId));
@@ -551,16 +571,25 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(ownerExpo).toHaveURL(url=>url.pathname==='/business-tracking'&&url.searchParams.get('connection')===owned.connectionId);
   await expect(ownerExpo.getByRole('heading',{name:'Manage partners',exact:true})).toBeHidden();
   await ownerExpo.getByRole('button',{name:'Back · Manage partners',exact:true}).click();
-  await expect(ownerExpo.getByRole('tab',{name:'Connections',exact:true})).toHaveAttribute('aria-selected','true');
+  await checkExpoPartners();
   await ownerExpo.getByRole('link',{name:'Shared vehicles',exact:true}).click();
   await expect(ownerExpo).toHaveURL(url=>url.searchParams.get('view')==='private'&&url.searchParams.get('provider')===`broker-parity-${provider.suffix}`);
   await expect(ownerExpo.getByRole('button',{name:/Isuzu Journey/})).toBeVisible();
   await expect(ownerExpo.getByRole('heading',{name:'Manage partners',exact:true})).toBeHidden();
   await ownerExpo.getByRole('button',{name:'Back · Manage partners',exact:true}).click();
-  await expect(ownerExpo.getByRole('tab',{name:'Connections',exact:true})).toHaveAttribute('aria-selected','true');
-  await ownerExpo.goto('/business-tracking');await ownerExpo.getByRole('tab',{name:'Shared with your workspace',exact:true}).click();await expect(ownerExpo.getByText(`Journey cargo ${nonce}`)).toBeVisible();
-  await ownerExpo.getByRole('button',{name:/Addis Ababa.*Dire Dawa/i}).click();
-  await expect(ownerExpo.getByTestId('tracking-owner-workspace').getByText(`Journey cargo ${nonce}`,{exact:true})).toBeVisible();
+  await checkExpoPartners();
+  await ownerExpo.goto('/business-tracking');
+  // Tracking sessions can contain the same cargo in a retained, hidden pane.
+  // Select the exact shared shipment and verify its ID in both roles.
+  const openSharedShipment=async(page:Page)=>{
+   await page.getByRole('tab',{name:'Shared shipments',exact:true}).click();
+   const row=page.getByTestId('shared-tracking-list').getByRole('button',{name:/Addis Ababa.*Dire Dawa/i});
+   await expect(row.getByText(`Journey cargo ${nonce}`,{exact:true})).toBeVisible();
+   await row.click();
+   await expect(page).toHaveURL(url=>url.pathname==='/business-shipment'&&url.searchParams.get('id')===owned.shipmentId&&url.searchParams.get('workspace')===owned.workspaceId);
+   await expect(page.getByTestId('tracking-owner-workspace').getByText(`Journey cargo ${nonce}`,{exact:true})).toBeVisible();
+  };
+  await openSharedShipment(ownerExpo);
   const ownerDetail=await ownerExpo.request.get(`${expo}/api/business-workspaces/${owned.workspaceId}/tracking/${owned.shipmentId}`,{headers:{Authorization:`Bearer ${ownerToken}`}});
   expect(ownerDetail.status()).toBe(200);
   expect(await ownerDetail.json()).toMatchObject({canViewLocation:true,partialLoadOwners:'UNCONFIRMED'});
@@ -585,7 +614,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   proof.stage='STAFF_PERMISSION';record();
   const staffWeb=await phone(web);await webLogin(staffWeb,staffEmail,'customer');
   await staffWeb.goto('/app/business/tracking');
-  await ensureWebConsent(staffWeb);
+  await ensureWebConsent(staffWeb,owned.staffId);
   await staffWeb.getByRole('button',{name:'Shared shipments',exact:true}).click();
   await expect(staffWeb.getByText(shipment.code,{exact:true})).toBeVisible();
   await staffWeb.goto(`/app/business/tracking/${owned.shipmentId}`);
@@ -599,10 +628,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await staffExpo.goto('/?view=private');
   await expect(staffExpo.getByRole('button',{name:/Isuzu Journey/})).toBeVisible();
   await staffExpo.goto('/business-tracking');
-  await staffExpo.getByRole('tab',{name:'Shared with your workspace',exact:true}).click();
-  await expect(staffExpo.getByText(`Journey cargo ${nonce}`)).toBeVisible();
-  await staffExpo.getByRole('button',{name:/Addis Ababa.*Dire Dawa/i}).click();
-  await expect(staffExpo.getByTestId('tracking-owner-workspace').getByText(`Journey cargo ${nonce}`,{exact:true})).toBeVisible();
+  await openSharedShipment(staffExpo);
   const staffDetail=await staffExpo.request.get(`${expo}/api/business-workspaces/${owned.workspaceId}/tracking/${owned.shipmentId}`,{headers:{Authorization:`Bearer ${staffToken}`}});
   expect(staffDetail.status()).toBe(200);
   const detail=await staffDetail.json();expect(detail.canViewLocation).toBe(false);expect(detail.location).toBeNull();
@@ -619,7 +645,8 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await Promise.allSettled(contexts.map(context=>context.close()));
   test.setTimeout(info.timeout+45_000);
   try{
-   proof.stage='CLEANUP';record();
+   if(!initialFailure)proof.stage='CLEANUP';
+   record();
    if(owned.shipmentId){
     checked(await service.from('tracking_sharing_audit').delete().eq('shipment_id',owned.shipmentId));
     checked(await service.from('access_email_deliveries').delete().eq('entity_id',owned.shipmentId));
@@ -643,7 +670,9 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
    if(owned.shipmentId)expect(checked(await service.from('provider_shipments').select('id').eq('id',owned.shipmentId))).toHaveLength(0);
    for(const id of [owned.ownerId,owned.staffId,owned.providerId].filter(Boolean))
     expect(checked(await service.from('profiles').select('id').eq('id',id))).toHaveLength(0);
-   proof.cleaned=true;proof.stage='COMPLETE';record();
+   proof.cleaned=true;
+   if(!initialFailure)proof.stage='COMPLETE';
+   record();
   }catch(error){cleanupFailure=error;record();}
  }
  if(initialFailure||cleanupFailure)throw new AggregateError([initialFailure,cleanupFailure].filter(Boolean),'BUSINESS_RUNTIME_PARITY_FAILED');

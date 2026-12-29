@@ -55,12 +55,15 @@ export function AccountNetwork({children,discoveryLink,canShareVehicles,canViewP
   [busy,setBusy]=React.useState(false),[saving,setSaving]=React.useState(false),[error,setError]=React.useState(''),[notice,setNotice]=React.useState(''),[version,setVersion]=React.useState(0),[confirmId,setConfirmId]=React.useState('');
  const [verified,setVerified]=React.useState(false),[writeError,setWriteError]=React.useState('');
  const lock=React.useRef(false);
- const paused=!verified||busy||saving;
+ // A connection write updates the list before the server-rendered vehicle
+ // sharing choices arrive. Keep both entry points in sync with that refresh.
+ const [refreshing,startRefresh]=React.useTransition();
+ const paused=!verified||busy||saving||refreshing;
  function reload(){setVerified(false);setVersion((value:number)=>value+1);}
  function clearRecords(){setResults(null);setConnections(null);setConnectionPage(null);setConfirmId('');}
  function refreshWorkspace(){
   // Let the already submitted sign-out form finish its navigation.
-  if(!document.querySelector('form[data-signing-out]'))router.refresh();
+  if(!document.querySelector('form[data-signing-out]'))startRefresh(()=>router.refresh());
  }
  React.useEffect(()=>{
   if(view==='VEHICLES'||saving||view==='FIND'&&canBrowseBusinesses)return;
@@ -135,7 +138,7 @@ export function AccountNetwork({children,discoveryLink,canShareVehicles,canViewP
       ['CONNECTIONS','Connections',Check],
       ...(canShareVehicles?[['VEHICLES','Vehicle sharing',Truck] as const]:[]),
       ...(accountLookup||canBrowseBusinesses&&(!discoveryLink||view==='FIND')?[['FIND',canBrowseBusinesses?'Find a known account':'Find transporters',Search] as const]:[])
-     ] as const).map(([key,label,Icon])=><button key={key} type="button" role="tab" aria-selected={view===key} disabled={saving} onClick={()=>show(key)}>
+     ] as const).map(([key,label,Icon])=><button key={key} type="button" role="tab" aria-selected={view===key} disabled={saving||refreshing} onClick={()=>show(key)}>
        <Icon aria-hidden="true"/><Text message={label}/>
      </button>)}
    </Localized>

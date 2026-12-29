@@ -114,7 +114,12 @@ export async function auditProof(service:any,shipmentId:string){
 export async function auditTrackingOwnerLogin(page:any,email:string,shipmentId?:string){
  // Registered account ownership is independent of a guest link/code. Use the
  // ordinary local account helper, then bind the returned session to one load.
- await auditLogin(page,email,'/app/tracking');
+ // The unqualified route redirects team members to their business list,
+ // which can interrupt navigation to the specific shipment below.
+ await auditLogin(page,email,'/app/tracking?view=personal');
+ return auditOpenTrackingOwnerShipment(page,shipmentId);
+}
+export async function auditOpenTrackingOwnerShipment(page:any,shipmentId?:string){
  const owned=shipmentId?checked(await localAuditService().from('tracking_sharing_controls').select('business_workspace_id').eq('shipment_id',shipmentId).maybeSingle()):null;
  const path='/api/tracking/sessions?page=1'+(owned?.business_workspace_id?'&workspaceId='+owned.business_workspace_id:'');
  const response=await page.request.get(path);expect(response.status()).toBe(200);
