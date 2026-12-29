@@ -15,7 +15,8 @@ export function trackingSessionApiPathAllowed(value,method){
  if(path==='/api/tracking/sessions')return [...params].every(([key,v])=>key==='workspaceId'?uuid.test(v):key==='page'&&/^[1-9]\d{0,3}$/.test(v))&&allowed(params.size?['GET']:['GET','POST']);
  if(['/api/tracking/sessions/from-shipment','/api/tracking/sessions/partner','/api/tracking/sessions/search'].includes(path))return !params.size&&allowed(['POST']);
  const match=path.match(/^\/api\/tracking\/sessions\/([^/]+)(?:\/(links|connect|approve|review|sharing|continuity|proof\/[^/]+))?$/);if(!match||!uuid.test(match[1]))return false;
- if(!match[2])return [...params].every(([key,v])=>key==='workspaceId'?uuid.test(v):key==='terms'?v==='1':key==='proofCapture'||key==='activity'||key==='directLinks'?v==='1'&&params.get('view')==='manager':key==='view'&&v==='manager')&&allowed(['GET']);
+ if(!match[2])return [...params].every(([key,v])=>key==='workspaceId'?uuid.test(v):key==='terms'?v==='1':
+  ['proofCapture','activity','directLinks','teamLinks'].includes(key)?v==='1'&&params.get('view')==='manager':key==='view'&&v==='manager')&&allowed(['GET']);
  if(match[2]==='continuity')return !params.size&&allowed(['GET']);
  if(match[2]==='sharing')return !params.size&&allowed(['GET','POST']);
  if(match[2].startsWith('proof/'))return uuid.test(match[2].slice(6))&&[...params].every(([key,v])=>key==='format'&&v==='base64')&&allowed(['GET']);

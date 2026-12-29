@@ -316,7 +316,7 @@ begin
    'make','Isuzu','model','Additional vehicle','plate','EXTRA-'||model,'cargo_configuration','Mini Box Truck',
    'use_basis','PERMISSION'))->>'id')::uuid;
   perform public.set_provider_vehicle_publication(personal_user,extra_vehicle,'LIVE');
-  if public.provider_vehicle_discovery_allows(extra_vehicle) or public.provider_vehicle_discovery_allows(main_vehicle)
+  if public.provider_vehicle_discovery_allows(extra_vehicle) or not public.provider_vehicle_discovery_allows(main_vehicle)
   then raise exception 'OWNER_EXTRA_VEHICLE_INHERITED_AUTHORITY';end if;
   begin
    update public.provider_profiles set transporter_account_type='SELF_MANAGED_DRIVER' where id=provider;
@@ -336,7 +336,7 @@ begin
    'context_revision',public.managed_provider_authority_review_context(admin_id,array[source_id])->0->>'contextRevision'));
   if not public.public_provider_vehicle_visible(extra_vehicle)
    or public.transporter_operating_model(null,provider) is distinct from model
-   or public.provider_vehicle_discovery_allows(main_vehicle) is distinct from (model='SELF_MANAGED_DRIVER')
+   or not public.provider_vehicle_discovery_allows(main_vehicle)
   then raise exception 'PERSONAL_EXACT_PERMISSION_OR_STABLE_MODEL_LOST: %',model;end if;
   perform public.revoke_provider_vehicle_authority(admin_id,permit_id,'Synthetic withdrawal of vehicle permission.');
   if public.public_provider_vehicle_visible(extra_vehicle)

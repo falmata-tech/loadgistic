@@ -90,6 +90,6 @@ test('example truck artwork cannot override a real private load-owner assessment
  assert.equal(partialLoadOwnerMessage(null,false),'');
  assert.equal(partialLoadOwnerSummary(null,true),'Other loads not verified in Tracking');
  assert.equal(partialLoadOwnerSummary(null,false),'');
- assert.equal(partialLoadOwnerSummary('VERIFIED'),'Other tracked load owners verified');
+ assert.equal(partialLoadOwnerSummary('VERIFIED'),'Other loads · business licenses verified');
  assert.equal(partialLoadOwnerSummary('UNVERIFIED'),'Other loads include unverified owners');
 });

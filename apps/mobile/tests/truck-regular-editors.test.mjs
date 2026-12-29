@@ -11,6 +11,7 @@ import {capacityMatchMessages} from '../../../src/lib/capacity-offer-decision.js
 import {capacityJourneyInput,capacityJourneyTime,capacityJourneyWindow} from '../../../src/lib/capacity-journey.js';
 import {capacityCoverageLabel,preferredCoverageGroupLabel} from '../../../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate,localizedUpdateLabel} from '../../../src/lib/i18n/update-label.js';
+import {vehicleAuthorityUnverified} from '../../../src/lib/public-truck-authority.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -784,7 +785,7 @@ for(const locale of ['am','om'])for(const entry of freshnessCases){
  });
  test(`native vehicle freshness labels localize ${locale} ${entry.name} without translating records`,()=>{
   const view=renderer(),catalog=JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),translated=[],t=(message,values)=>{translated.push(message);return translateMessage(catalog,message,values);};
-  const screen=view.compile('../src/components/capacity-truck-details.tsx',{...common,localizedUpdateLabel,useLanguage:()=>({t,locale}),TruckAuthorityBadges:'TruckAuthorityBadges',PublicCardImage:'PublicCardImage',apiOrigin:'https://local.invalid',vehicleConfigurationImage:()=>'/truck.png'}).CapacityTruckDetails;
+  const screen=view.compile('../src/components/capacity-truck-details.tsx',{...common,vehicleAuthorityUnverified,localizedUpdateLabel,useLanguage:()=>({t,locale}),TruckAuthorityBadges:'TruckAuthorityBadges',PublicCardImage:'PublicCardImage',apiOrigin:'https://local.invalid',vehicleConfigurationImage:()=>'/truck.png'}).CapacityTruckDetails;
   const truck={provider:'Capacity updated today',driver:'Location updated today',truck:'Record vehicle',configuration:'Pickup truck',status:'PARTIAL',driverKind:'Company driver',driverPhone:'',providerPhone:'',handle:'',portrait:'',sharingMode:'',ownerDocumentsLabel:'Owner documents',ownerBadges:[],driverBadges:[],truckBadges:[],currentVisible:true,capacityAge:entry.capacity,locationAge:entry.location};
   const tree=view.render(screen,{truck,showAvailability:true}),text=renderedStrings(tree);
   const capacity=t('Capacity updated: {age}',{age:t(entry.ageKey,{days:2})});

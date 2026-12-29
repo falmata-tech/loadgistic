@@ -1,3 +1,4 @@
+import {vehicleAuthorityUnverified} from '../../../src/lib/public-truck-authority.js';
 import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
 import {capacityCoverageLabel} from '../../../src/lib/capacity-coverage-label.js';
 import test from 'node:test';
@@ -29,7 +30,7 @@ function fixture(extra={}){return parseCapacityPage({items:[{id:'public-signal',
 function components({expanded=null,locale='en'}={}){
  const messages=locale==='en'?{}:{...JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),...nativeMessages[locale],...gpsMessages[locale]},calls=[],changes=[],translated=[];
  const t=(message,values={})=>{translated.push(message);return translateMessage(messages,message,values);};
- const dependencies={React,formatWeekdayDate,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t,locale}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean))},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
+ const dependencies={vehicleAuthorityUnverified,React,formatWeekdayDate,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t,locale}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean))},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
  function compile(path){
   const source=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
   const stripped=ts.factory.updateSourceFile(source,source.statements.filter(node=>!ts.isImportDeclaration(node)));
@@ -41,6 +42,14 @@ function components({expanded=null,locale='en'}={}){
  const exports=compile('../src/components/capacity-truck-details.tsx');
  return {...exports,calls,changes,translated,t};
 }
+test('Dispatch shows missing authority beside the selected vehicle on both layouts',()=>{
+ const c=components();
+ for(const compact of [false,true]){
+  const render=authority=>text(c.CapacityTruckDetails({compact,truck:fixture({authority})}));
+  assert.match(render({externallyShareable:true}),/Unverified vehicle/);
+  assert.doesNotMatch(render({permission:{verified:true}}),/Unverified vehicle/);
+ }
+});
 test('vehicle actions retain the profile and use only published callback phones',async()=>{
  const c=components();let dismissed=false;const tree=c.CapacityTruckContact({truck:fixture({contact_phone:'+251911111111'}),onOpenProfile:()=>{dismissed=true;}});
  const calls=nodes(tree).filter(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');assert.equal(calls.length,1);

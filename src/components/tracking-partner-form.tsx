@@ -23,7 +23,7 @@ export function TrackingPartnerForm({shipmentId}:{shipmentId:string}){
  }
  return <section className="card"><h3><Text message="Shipment partner"/></h3>{saved?<p role="status"><Text message="Partner added"/></p>:
   <form className="stack" onSubmit={submit} aria-busy={busy}>
-   <p><Text message="The logistics team can share tracking and approve unloading. Adding them ends any direct customer links."/></p>
+   <p><Text message="Adding a logistics team ends your customer links. The team can approve unloading, but needs verification to create new links."/></p>
    <label><Text message="Logistics team email"/><input name="email" type="email" required maxLength={254} disabled={busy}/></label>
    {error?<p role="alert"><Text message={error}/></p>:null}
    <button className="button" disabled={busy}><Text message={busy?'Saving…':'Add partner'}/></button>

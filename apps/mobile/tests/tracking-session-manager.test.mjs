@@ -39,7 +39,7 @@ function screen(){
  const compile=(path)=>{const input=readFileSync(new URL(path,import.meta.url),'utf8'),parsed=ts.createSourceFile(path,input,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);return exports;};
  Object.assign(ports,compile('../src/hooks/account-query.ts'));Object.assign(ports,compile('../src/hooks/foreground-refresh.ts'));const component=compile('../src/components/tracking-session-manager.tsx');
  let control;
- return {calls,port,timers,
+ return {calls,port,timers,account,
   renderDraft(input){
    cursor=0;
    const tree=component.CreateTrackingSession(input);
@@ -50,6 +50,7 @@ function screen(){
 }
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...(['WorkspaceTaskPane','TrackingDetailTask'].includes(tree.type)&&!tree.props.active?[]:nodes(tree.props?.children))];
 const find=(tree,type,message)=>nodes(tree).find(node=>node.type===type&&(!message||node.props.message===message));
+const hasTranslatedCopy=(tree,text)=>nodes(tree).some(node=>node.type==='Copy'&&node.props.children.includes(text));
 const secret=tree=>nodes(tree).some(node=>node.type==='Text'&&node.props.children.includes(issue.link.code));
 async function ready(h){h.render();await settle();return h.render();}
 function openPane(h,tree,pane){
@@ -59,6 +60,42 @@ function openPane(h,tree,pane){
  const direct=find(tree,'Button','Review your transporter');if(direct){direct.props.onPress();return h.render();}
  find(tree,'Button','Shipment details').props.onPress();tree=h.render();find(tree,'WorkspaceAction','Review').props.onPress();return h.render();
 }
+test('a team approval gate preserves existing links and only sends the selected owner to documents',async()=>{
+ for(const team of [id,null]){
+  const h=screen(),data=view();data.workspaceId=team;
+  h.account.session.user.selectedBusinessWorkspace={id,permissions:{owner:true}};
+  data.capabilities.canIssueLink=false;data.capabilities.teamLinkVerificationRequired=true;
+  data.links=[savedLink];h.port.request=async()=>reply(data);
+  const overview=await ready(h);
+  const message=team?customerLinks.customerLinkGuide.team:customerLinks.customerLinkGuide.partner;
+  assert.equal(hasTranslatedCopy(overview,message),false);
+  const links=openPane(h,overview,'sharing');
+  assert.ok(hasTranslatedCopy(links,message));
+  assert.equal(find(links,'Button','Create customer link'),undefined);
+  assert.ok(find(links,'Button','Revoke link'));
+  assert.equal(Boolean(find(links,'Button','Business documents')),Boolean(team));
+  h.account.session.user.selectedBusinessWorkspace.permissions.owner=false;
+  assert.equal(find(h.render(),'Button','Business documents'),undefined);
+  assert.match(h.calls[0].path,/teamLinks=1/);
+  h.unmount();
+ }
+});
+test('newly lapsed approval reloads the shipment without issuing twice',async()=>{
+ const h=screen(),data=view();data.workspaceId=id;
+ h.port.request=async()=>reply(data);
+ const tree=openPane(h,await ready(h),'sharing');
+ data.capabilities.canIssueLink=false;data.capabilities.teamLinkVerificationRequired=true;
+ h.port.request=async(_,body)=>{
+  if(body)throw new ApiError(403,'TRACKING_TEAM_VERIFICATION_REQUIRED','Approval required');
+  return reply(data);
+ };
+ find(tree,'Button','Create customer link').props.onPress();await settle();
+ const updated=h.render();
+ assert.ok(hasTranslatedCopy(updated,customerLinks.customerLinkGuide.team));
+ assert.equal(find(updated,'Button','Create customer link'),undefined);
+ assert.equal(h.calls.filter(call=>call.body).length,1);
+ h.unmount();
+});
 test('uncertain Dispatch creation offers saved Tracking without cancelling back to the map',async()=>{
  const h=screen(),actions=[];
  const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false,

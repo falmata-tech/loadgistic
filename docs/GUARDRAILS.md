@@ -1,5 +1,13 @@
 # Current reading order — housekeeping November12
 
+## December 29 · Verification on sharing
+
+Apply FEAT-TRK-001 and FEAT-FLT-001 ahead of older guidance. Creating a
+customer link as a logistics team requires full current team verification.
+Receiving an assigned shipment remains available. The sole Solo exception
+is an unreviewed primary vehicle the owner personally drives. Keep its
+unverified status visible. Never infer proof or access from a Live label.
+
 ## Current business verification decision — December 6
 
 The owner now requires all three current approved records for BROKER and

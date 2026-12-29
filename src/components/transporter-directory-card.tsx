@@ -83,6 +83,7 @@ function DirectoryVehicle({provider,truck,compact,handle,backTrail,choose,return
  const dispatchHref=handle&&handle===provider.handle&&(signedIn||provider.example)?partnerDispatchHref:undefined;
  const publicProfile=provider.hasPublicProfile!==false;
  const facts=directoryFacts(truck);
+ const unverified=!facts.length&&<span className={card.unverified}><Text message="Unverified vehicle"/></span>;
  const image=<img className={card.thumbnail} src={vehicleConfigurationImage(truck.configuration)} alt=""/>;
  const badge=provider.example?<ExampleBadge kind="vehicle"/>:null;
  const notice='Capacity, routes and reported locations are shared privately with selected partners.';
@@ -105,6 +106,7 @@ function DirectoryVehicle({provider,truck,compact,handle,backTrail,choose,return
     <h3>{truck.name} {badge}</h3>
     <small><span>{truck.number}</span>{truck.configuration&&truck.configuration!==truck.name&&' · '+t(truck.configuration)}</small>
     {compact&&<span>{provider.name}</span>}
+    {unverified}
    </div>
  </div>;
  const details=<>
@@ -145,7 +147,7 @@ function DirectoryVehicle({provider,truck,compact,handle,backTrail,choose,return
       <button className={card.exit} type="button" title={provider.name} aria-label={provider.name} onClick={()=>choose('')}><ArrowLeft aria-hidden="true"/></button>
      </nav>}
      {compact?<MapVehicleSummary model={truck.name} configuration={truck.configuration} example={Boolean(provider.example)}
-       summary={<><span>{truck.number}</span>{!handle&&' · '+provider.name}</>} onOpen={()=>setOpen(true)}/>:identity}
+       summary={<><span>{truck.number}</span>{!handle&&' · '+provider.name}</>} onOpen={()=>setOpen(true)}>{unverified}</MapVehicleSummary>:identity}
     </div>
     <div className={card.actions}>
      {signedIn&&publicProfile&&!provider.example&&<DirectoryContactActions key={provider.handle} handle={provider.handle} vehicle compact={compact}/>}
@@ -207,7 +209,10 @@ export function DirectoryCard(props:DirectoryCardProps){
    </div>;
  const fleetSection=(publicProfile&&Boolean(fleet||provider.trucks.length))&&<section className={s.fleet} data-testid="directory-fleet-list"><div className={s.fleetHeading}><h3><Text message={fleet?'Fleet vehicles':'Vehicle'}/></h3>{fleet&&<span>{provider.trucks.length.toLocaleString(locale)}</span>}</div>
     {directoryVehicleRows(provider.trucks).map(v=><button className={s.vehicleRow} type="button" key={v.id} onClick={()=>returnTo(()=>choose(v.id))}>
-      <DirectoryRowArt marker={directoryEntryArt(provider,v)}/><span className={s.vehicleText}><strong>{v.name}</strong>{provider.example&&<ExampleBadge kind="vehicle"/>}<small>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</small>{!directoryVehicleHasCoverage(v)&&<small><Text message="No preferred route or area published."/></small>}</span>
+      <DirectoryRowArt marker={directoryEntryArt(provider,v)}/><span className={s.vehicleText}>
+       <strong>{v.name}</strong>{provider.example&&<ExampleBadge kind="vehicle"/>}<small>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</small>
+       {!directoryFacts(v).length&&<small><Text message="Unverified vehicle"/></small>}
+       {!directoryVehicleHasCoverage(v)&&<small><Text message="No preferred route or area published."/></small>}</span>
       {directoryFacts(v).length>0&&<ShieldCheck className={s.reviewedIcon} size={16} aria-label={t('Reviewed documents')}/>}<ChevronRight size={16}/>
     </button>)}
     {!provider.trucks.length&&<p className={s.muted}><Text message="No listed vehicles yet."/></p>}

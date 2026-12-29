@@ -16,7 +16,7 @@ export function TrackingPartnerForm({shipmentId,reload,onBusyChange}:{shipmentId
   finally{try{await reload();}finally{lock.current=false;setBusy(false);onBusyChange?.(false);}}
  }
  return <Card><Title message="Shipment partner"/>{saved?<Copy message="Partner added"/>:<>
-  <Copy message="The logistics team can share tracking and approve unloading. Adding them ends any direct customer links."/>
+  <Copy message="Adding a logistics team ends your customer links. The team can approve unloading, but needs verification to create new links."/>
   <Field message="Logistics team email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254} editable={!busy}/>
   <ErrorText message={error}/><Button message="Add partner" busy={busy} disabled={!email.trim()} onPress={()=>void save()}/>
  </>}</Card>;

@@ -347,7 +347,13 @@ begin
 
  update business_workspace_members set active=false where workspace_id=workspace and user_id=staff;
  perform pg_temp.session_denied(format('select tracking_session_detail(%L,%L)',staff,session_id),'NOT_FOUND');
- foreach sig in array array['public.manage_tracking_request(uuid,uuid,jsonb)','public.accept_tracking_request(uuid,uuid,bigint,jsonb)','public.incoming_tracking_requests(uuid)','public.create_tracking_session(uuid,jsonb)','public.connect_tracking_session(uuid,uuid,text,text,jsonb)','public.read_tracking_session_link(text,text)','public.tracking_session_proof_file(uuid,uuid,uuid)','public.approve_tracking_session_handover(uuid,uuid)','public.review_tracking_session_provider(uuid,uuid,jsonb)']loop
+ foreach sig in array array[
+  'public.issue_tracking_session_link(uuid,uuid,text,text,jsonb)','public.tracking_session_detail(uuid,uuid)',
+  'public.manage_tracking_request(uuid,uuid,jsonb)','public.accept_tracking_request(uuid,uuid,bigint,jsonb)',
+  'public.incoming_tracking_requests(uuid)','public.create_tracking_session(uuid,jsonb)',
+  'public.connect_tracking_session(uuid,uuid,text,text,jsonb)','public.read_tracking_session_link(text,text)',
+  'public.tracking_session_proof_file(uuid,uuid,uuid)','public.approve_tracking_session_handover(uuid,uuid)',
+  'public.review_tracking_session_provider(uuid,uuid,jsonb)']loop
   perform pg_temp.session_assert(not has_function_privilege('anon',sig,'execute')and not has_function_privilege('authenticated',sig,'execute')and has_function_privilege('service_role',sig,'execute'),'SESSION229_RPC_BROWSER_EXPOSURE');
  end loop;
  perform pg_temp.session_assert(not has_function_privilege('service_role','public.create_tracking_session_shipment(uuid,jsonb)','execute')

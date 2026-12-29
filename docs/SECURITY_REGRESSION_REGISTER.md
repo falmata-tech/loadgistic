@@ -1,5 +1,20 @@
 # Security failures we must not repeat
 
+## NR-100 — Customer links issued without current team review
+
+The earlier policy allowed an unverified logistics team to issue links for
+pending requests or a shipment received from a transporter. The December 29
+decision requires current team review before new issuance. This was
+reproduced with synthetic records on local schema 397. No hosted records
+were tested.
+
+The Tracking maintainer owns migration 398. Run
+[pending and delegated issuance](../tests/sql/tracking-access-activity.sql)
+and [shipment handoff](../tests/sql/tracking-single-partner.sql) before release.
+Verify the authenticated route, selected team, refusal without a new link,
+existing credential activity and revocation on desktop and phone. Preserve
+NR-99 and check the direct fleet path independently.
+
 ## NR-99 — A Tracking session could appear under the wrong team
 
 On December 26 the local manager API returned a session despite a different

@@ -10,9 +10,11 @@ export const customerLinkChecklist = {
 export const customerLinkGuide = {
   location: 'Include the vehicle’s approximate location.',
   individual: 'Only Multi Fleet Operators can send customer links directly.',
-  partner: 'Add a logistics team as the shipment owner. They can share tracking with your customer.',
+  partner: 'Add a verified logistics team as the shipment owner to share tracking with your customer.',
+  team: 'New customer links require approval of the owner’s national ID, business license and business address.',
   requirements: 'Direct links require a verified national ID, business license and business address, plus at least 3 verified active vehicles, including this one.',
   fleetDocuments: 'To send customer links, verify your national ID, business license, business address and at least 3 active vehicles.',
+  soloVehicle: 'You can share your first vehicle while you drive it. Other vehicles need verified ownership or permission.',
   vehicle: 'Verify ownership or permission to use this vehicle before sharing it with partners.',
   missing: 'Still needed for customer links',
   unavailable: 'Customer links are unavailable for this shipment. Refresh the shipment to check who manages tracking.',

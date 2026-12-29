@@ -33,7 +33,7 @@ export default function Documents({embedded=false,scope}:{embedded?:boolean;scop
   {subjects.map(subject => <Card key={`${actorId}:${subject.kind}:${subject.id}`}>{!focused&&<><Title>{scope?.kind==='ACCOUNT'&&scope.includeDriver&&subject.kind==='PROVIDER_PROFILE'&&account.session!.user.role==='DRIVER'?account.session!.user.name:subject.name}</Title><Copy>{t(scope?.kind==='ACCOUNT'&&scope.includeDriver&&subject.kind==='PROVIDER_PROFILE'&&account.session!.user.role==='DRIVER'?'Driver':subject.kind === 'ORGANIZATION' ? 'Workspace' : subject.kind === 'VEHICLE' ? 'Vehicle' : subject.kind === 'DRIVER' ? 'Driver' : 'Transporter')}</Copy></>}
    {subject.kind==='ORGANIZATION'?<Copy>{t(customerLinkGuide.fleetDocuments)}</Copy>:
     subject.kind==='PROVIDER_PROFILE'?<Copy message="Profile verification is optional. Reviewed documents help partners assess your profile."/>:
-    subject.kind==='VEHICLE'?account.session?.user.operatingModel!=='SELF_MANAGED_DRIVER'&&<Copy>{t(customerLinkGuide.vehicle)}</Copy>:
+    subject.kind==='VEHICLE'?account.session?.user.operatingModel!=='SELF_MANAGED_DRIVER'&&<Copy>{t(account.session?.user.operatingModel==='OWNER_OPERATOR'?customerLinkGuide.soloVehicle:customerLinkGuide.vehicle)}</Copy>:
     <Copy message="Profile verification is optional. Reviewed documents help partners assess your profile."/>}
    {subject.badges.map((badge, index) => <Copy key={badge.type + index}>{t(labels[badge.type] || badge.type)}{badge.vehicleLabel ? ` · ${badge.vehicleLabel}` : ''}: {t(badge.verified ? 'Loadgistic reviewed' : badge.expired ? 'Expired' : 'Not reviewed')}{badge.expiresOn ? ' · '+t('Expires {date}.',{date:formatWeekdayDate(badge.expiresOn,locale)}) : ''}</Copy>)}
    <Submit subject={subject} reload={query.reloadConfirmed} />

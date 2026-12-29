@@ -49,15 +49,16 @@ test('recurring plan binds all 143 standard and two different privately isolated
  assert.ok(captureHostedGeneration(planOf(rows)).startsWith('begin read only;'));
  for(const options of [{},{commit:true},{restore:true},{commit:true,restore:true}]){
   const sql=hostedGenerationSql(planOf(rows),beforeOf(rows),options);
-  assert.match(sql,/max\(version::integer\) from supabase_migrations\.schema_migrations\) is distinct from 397/);
-  assert.match(sql,/select generate_series\(365,397\)::text\s+except select version from supabase_migrations\.schema_migrations\s*\) then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED'/);
+  assert.match(sql,/max\(version::integer\) from supabase_migrations\.schema_migrations\) is distinct from 399/);
+  assert.match(sql,/select generate_series\(365,399\)::text\s+except select version from supabase_migrations\.schema_migrations\s*\) then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED'/);
   if(!options.restore)assert.match(sql,/w\.audience='STANDARD' and loadgistic_identity\.example_fleet_preview_allows\(w\.vehicle_id\)/);
  }
 });
 test('the current example release covers every migration since the previous web release',()=>{
  const versions=readdirSync(new URL('../supabase/migrations/',import.meta.url))
    .filter(name=>name.endsWith('.sql')).map(name=>Number(name.split('_')[0])).sort((a,b)=>a-b);
- assert.deepEqual(versions.filter(version=>version>364),Array.from({length:33},(_,i)=>365+i),
+ const previousSchema=364,releaseSchema=399;
+ assert.deepEqual(versions.filter(version=>version>previousSchema),Array.from({length:releaseSchema-previousSchema},(_,i)=>previousSchema+1+i),
    'Review the release compiler, its recovery guard and the hosted scope when migrations change');
 });
 test('role, reporter, provenance, audience and complete inventory are required to propose any writes',()=>{

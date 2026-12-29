@@ -11,6 +11,7 @@ import {capacityJourneyInput} from '../src/lib/capacity-journey.js';
 import {capacityCoverageLabel,preferredCoverageGroupLabel} from '../src/lib/capacity-coverage-label.js';
 import {locationOutOfDate} from '../src/lib/domain.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
+import {vehicleAuthorityUnverified} from '../src/lib/public-truck-authority.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -477,7 +478,7 @@ test('ordinary current-capacity validation retains editable values while definit
 });
 
 test('the assigned driver is identified on the vehicle while the profile URL belongs to the transporter',()=>{
- const view=renderer(),component=view.compile('../src/components/map-truck-details.tsx',{...common,card:{},directoryContactLinks,profileVehicleNumber,TruckAuthorityBadges:'TruckAuthorityBadges',TruckDocumentSummary:'TruckDocumentSummary'}).MapTruckIdentity;
+ const view=renderer(),component=view.compile('../src/components/map-truck-details.tsx',{...common,vehicleAuthorityUnverified,card:{},directoryContactLinks,profileVehicleNumber,TruckAuthorityBadges:'TruckAuthorityBadges',TruckDocumentSummary:'TruckDocumentSummary'}).MapTruckIdentity;
  const actions={compact:false,dismiss:()=>{},signals:null,inspecting:false};
  const truck={id:'signal',platform_number:'LG-VEH-0001',provider_name:'Fleet A',provider_handle:'fleet-a',assigned_driver_first_name:'Hana',status:'PARTIAL'};
  const tree=view.render(component,{actions,truck});

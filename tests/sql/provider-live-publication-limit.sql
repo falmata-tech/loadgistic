@@ -37,13 +37,39 @@ begin
  perform pg_temp.live_slot_assert((eligibility->>'canPublish')::boolean and(eligibility->>'qualifyingTruckCount')::integer=0 and(eligibility->>'liveTruckCount')::integer=0,'internal_live_has_no_review_prerequisite');
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck_a,'can_manage_capacity',true,'can_manage_tracking',true));
  perform public.set_provider_vehicle_publication(owner_id,truck_a,'LIVE');
- perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_a)and not public.provider_vehicle_discovery_allows(truck_b),'owner_operator_first_live_truck_requires_own_proof');
+ perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_a)
+  and not public.provider_vehicle_discovery_allows(truck_b),'solo_owner_driven_first_vehicle_only');
+ perform pg_temp.live_slot_assert(public.provider_vehicle_authority_state(truck_a) @>
+  '{"externallyShareable":true,"ownership":{"verified":false},"permission":{"verified":false},"operatingLicence":{"verified":false}}',
+  'unreviewed_primary_keeps_truthful_badges');
+ perform pg_temp.live_slot_assert(not exists(
+  select 1 from unnest(array['anon','authenticated','service_role']) actor
+  where has_table_privilege(actor,'loadgistic_identity.personal_vehicle_order','SELECT,INSERT,UPDATE,DELETE')
+    or has_function_privilege(actor,'loadgistic_identity.keep_personal_vehicle_order()','EXECUTE')
+    or has_function_privilege(actor,'public.provider_vehicle_discovery_allows(uuid)','EXECUTE')
+ ),'activation_order_and_policy_are_server_only');
+ -- A historical import may lack timestamps. A tie cannot be broken by
+ -- which vehicle the owner selects. Undo only this synthetic import.
+ begin
+  update loadgistic_identity.personal_vehicle_order set position=1 where vehicle_id=truck_b;
+  perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_a),'ambiguous_primary_requires_proof');
+  raise sqlstate 'Z0399';
+ exception when sqlstate 'Z0399' then null;
+ end;
  perform pg_temp.live_slot_assert(not(public.provider_vehicle_authority_state(truck_a)->>'qualifiesProvider')::boolean,'free_slot_does_not_award_evidence');
  select count(*)into before_audits from public.audit_logs where actor_user_id=owner_id and action='PROVIDER_TRUCK_PUBLICATION_CHANGED';
  perform public.set_provider_vehicle_publication(owner_id,truck_a,'LIVE');
  perform pg_temp.live_slot_assert((select count(*)=before_audits from public.audit_logs where actor_user_id=owner_id and action='PROVIDER_TRUCK_PUBLICATION_CHANGED'),'same_live_is_idempotent');
  perform public.set_provider_vehicle_publication(owner_id,truck_b,'LIVE');
  perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_b),'second_vehicle_is_only_live_internally');
+ -- An owner cannot move the exemption by changing driver or toggling Draft.
+ perform public.set_provider_vehicle_publication(owner_id,truck_a,'DRAFT');
+ perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck_b,'can_manage_capacity',true,'can_manage_tracking',true));
+ perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_b),'draft_primary_still_occupies_slot');
+ perform public.set_provider_vehicle_publication(owner_id,truck_a,'LIVE');
+ perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_a)
+  and not public.provider_vehicle_discovery_allows(truck_b),'solo_slot_never_follows_driver_to_another_vehicle');
+ perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck_a,'can_manage_capacity',true,'can_manage_tracking',true));
  eligibility:=public.managed_provider_publication_eligibility(owner_id);
  perform pg_temp.live_slot_assert(not(eligibility->>'canPublish')::boolean and(eligibility->>'liveTruckCount')::integer=2,'second_live_vehicle_does_not_create_external_authority');
 
@@ -51,6 +77,7 @@ begin
   'verification_type','VEHICLE_AUTHORIZATION','document_name','Synthetic drive/manage permission',
   'storage_path','supabase://verification/verification/live-slot-permission.pdf','original_name','permission.pdf','mime_type','application/pdf','expires_on',current_date+30);
  permission_source:=public.submit_managed_verification(owner_id,command);
+ perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_a),'optional_pending_evidence_does_not_suspend_primary');
  perform public.review_managed_verification(admin_id,permission_source,'APPROVED','Synthetic permission document reviewed.');
  permission_review:=public.confirm_provider_vehicle_authority(admin_id,permission_source,jsonb_build_object('fact_kind','PERMISSION',
   'review_note','Synthetic exact provider drive/manage permission.','expires_on',current_date+30,
@@ -85,8 +112,8 @@ begin
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck_b,'can_manage_capacity',true,'can_manage_tracking',true));
  perform public.set_vehicle_lifecycle(owner_id,truck_a,true,'Synthetic restoration must return as Draft.');
  perform pg_temp.live_slot_assert((select active and publication_status='DRAFT'from public.vehicles where id=truck_a),'restoration_never_reclaims_live_slot');
- perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_b)and not public.provider_vehicle_discovery_allows(truck_a),
-  'restoration_does_not_transfer_primary_exemption');
+ perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_b)and not public.provider_vehicle_discovery_allows(truck_a),
+  'restoration_does_not_reclaim_replacement_slot');
  perform public.set_provider_vehicle_publication(owner_id,truck_a,'LIVE');
  perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_a),'restored_vehicle_with_current_exact_permission');
 
@@ -107,10 +134,11 @@ begin
  perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(qualifier_truck)and public.provider_vehicle_discovery_allows(truck_a),
   'financed_licence_revocation_only_withholds_exact_vehicle');
  perform public.set_provider_vehicle_publication(owner_id,truck_a,'DRAFT');
- perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_b),'unreviewed_additional_vehicle_remains_private');
+ perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_b),'replacement_keeps_slot_after_old_vehicle_returns');
 
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',null,'can_manage_capacity',true,'can_manage_tracking',true));
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',employee,'vehicle_id',truck_b,'can_manage_capacity',true,'can_manage_tracking',true));
+ perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_b),'employee_cannot_inherit_unreviewed_primary');
  perform pg_temp.live_slot_denied(format('select public.set_provider_vehicle_publication(%L,%L,%L)',foreign_owner,truck_b,'DRAFT'),'NOT_FOUND');
  perform pg_temp.live_slot_denied(format('select public.set_provider_vehicle_publication(%L,%L,%L)',employee,truck_b,'DRAFT'),'FORBIDDEN');
  perform pg_temp.live_slot_assert(public.capacity_active_driver_id(truck_b)=employee,'publication_denials_preserve_current_assignment');
@@ -129,6 +157,23 @@ begin
   and not public.provider_vehicle_discovery_allows(truck_b),'auth_deleted_owner_cannot_get_free_slot');
  update auth.users set deleted_at=null where id=owner_id;
  perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_b),'restored_account_does_not_share_employee_driven_vehicle_without_proof');
+ perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',employee,'vehicle_id',null,'can_manage_capacity',true,'can_manage_tracking',true));
+ perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck_b,'can_manage_capacity',true,'can_manage_tracking',true));
+ perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_b),'owner_drives_replacement_again');
+ title_source:=public.submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',truck_b,
+  'verification_type','VEHICLE_OWNERSHIP','document_name','Rejected synthetic title',
+  'storage_path','supabase://verification/verification/rejected-title.pdf','original_name','title.pdf','mime_type','application/pdf'));
+ perform public.review_managed_verification(admin_id,title_source,'REJECTED','Synthetic mismatched title.');
+ perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_b),'denied_title_does_not_fall_back_to_solo_exemption');
+ -- Retiring the other two vehicles leaves the reviewed one as the sole
+ -- active vehicle. Revocation must not drop it back into the exception.
+ perform public.set_vehicle_lifecycle(owner_id,truck_b,false,'Retire denied synthetic vehicle.');
+ perform public.set_vehicle_lifecycle(owner_id,qualifier_truck,false,'Retire revoked synthetic vehicle.');
+ perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck_a,'can_manage_capacity',true,'can_manage_tracking',true));
+ perform public.set_provider_vehicle_publication(owner_id,truck_a,'LIVE');
+ perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_a),'verified_solo_before_revocation');
+ perform public.revoke_provider_vehicle_authority(admin_id,permission_review,'Synthetic withdrawn sole vehicle permission.');
+ perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_a),'revoked_permission_cannot_fall_back_to_solo_exemption');
  delete from public.provider_profiles where id=foreign_provider and user_id=foreign_owner;
  perform pg_temp.live_slot_assert(not public.provider_scope_can_publish(null,foreign_provider),'deleted_provider_scope_cannot_get_free_slot');
  perform pg_temp.live_slot_denied(format('select public.managed_provider_publication_eligibility(%L)',foreign_owner),'FORBIDDEN');

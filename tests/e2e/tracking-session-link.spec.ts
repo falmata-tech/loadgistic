@@ -9,6 +9,7 @@ import {chooseDate} from './date-picker-helper';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {getProviderTrackingWorkspace} from '../../src/lib/provider-tracking.js';
 import {TRACKING_SESSION_REFRESH_INTERVAL_MS} from '../../src/lib/tracking-refresh-policy.js';
+import {customerLinkGuide} from '../../src/lib/tracking-sessions/customer-links';
 
 test.use({actionTimeout:15_000,trace:'off',screenshot:'off'});
 
@@ -45,8 +46,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   mark('OWNER_SETUP');
   const owner=await registeredTrackingOwner(service,`tracking-link-${nonce}@example.test`);ownerId=owner.id;
   workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:`Tracking link ${nonce}`,handle,kind:'BROKER'}})).id;
-  // Only this new-dispatch journey needs activation; the link-only cases below
-  // intentionally retain an unverified business for Tracking continuity.
+  // The business must be verified for Dispatch and customer links.
   checked(await service.from('profiles').update({first_name:'Tracking test owner'}).eq('id',ownerId));
   await approveLocalBusinessDocuments(service,ownerId,workspaceId);
   mark('PROVIDER_SETUP');provider=await auditProvider(service,'tracking-link',{managedExample:true});
@@ -294,11 +294,12 @@ test('broker creates a pending load and shares link/code before a provider conne
  }catch(error){console.log('CI_TRACKING_LINK_FAILURE '+JSON.stringify({stage:lastStage,elapsedMs:Date.now()-began}));throw error;}
 });
 
-test('revoking a Tracking link from another tab clears the original share controls',async({page})=>{
- test.setTimeout(90000);
+test('revoking a Tracking link from another tab clears the original share controls',async({page},info)=>{
+ test.setTimeout(120000);
  const service=localAuditService(),suffix=randomUUID().slice(0,8),handle=`tracking-link-${suffix}`;
  localDatabase();
  const owner=await registeredTrackingOwner(service,`tracking-revoke-${suffix}@example.test`);
+ if(!owner.created)throw Error('NEW_TRACKING_OWNER_REQUIRED');
  let workspaceId='',sessionId='';
  try{
   workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:`Tracking link ${suffix}`,handle,kind:'BROKER'}})).id;
@@ -312,6 +313,22 @@ test('revoking a Tracking link from another tab clears the original share contro
   await page.getByRole('button',{name:new RegExp(session.reference)}).click();
   await page.getByRole('button',{name:'Customer links',exact:true}).click();
   const links=page.getByRole('dialog',{name:'Customer links',exact:true});
+  await expect(links.getByText(customerLinkGuide.team,{exact:true})).toBeVisible();
+  await expect(links.getByRole('link',{name:'Business documents'})).toHaveAttribute('href','/app/business/account#business-documents');
+  await expect(links.getByRole('button',{name:'Create customer link'})).toHaveCount(0);
+  await expect(links.getByText('No links created yet.')).toHaveCount(0);
+  await links.screenshot({path:info.outputPath('customer-link-verification.png')});
+  const denied=await page.request.post(`/api/tracking/sessions/${sessionId}/links`,{data:{workspaceId,allowLocation:false}});
+  expect(denied.status()).toBe(403);
+  expect((await denied.json()).error.code).toBe('TRACKING_TEAM_VERIFICATION_REQUIRED');
+  await page.keyboard.press('Escape');
+  await expect(links).toHaveCount(0);
+  checked(await service.from('profiles').update({first_name:'Tracking test owner'}).eq('id',owner.id));
+  await approveLocalBusinessDocuments(service,owner.id,workspaceId);
+  const record=page.getByTestId('tracking-session-record');
+  await record.getByRole('button',{name:'Refresh Tracking',exact:true}).click();
+  await record.getByRole('button',{name:'Customer links',exact:true}).click();
+  await expect(links.getByText('No links created yet.')).toBeVisible();
   const issued=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}/links`&&response.request().method()==='POST');
   await links.getByRole('button',{name:'Create customer link',exact:true}).click();
   const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);
@@ -360,6 +377,7 @@ test('a previous recipient tab cannot read or close a newer Tracking link for th
  const service=localAuditService(),suffix=randomUUID().slice(0,8),handle=`tracking-link-${suffix}`;
  localDatabase();
  const owner=await registeredTrackingOwner(service,`tracking-recipient-tabs-${suffix}@example.test`);
+ if(!owner.created)throw Error('NEW_TRACKING_OWNER_REQUIRED');
  const guests=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize(),isMobile:info.project.use.isMobile,hasTouch:info.project.use.hasTouch,extraHTTPHeaders:{'x-forwarded-for':trackingFixtureLoopback(suffix)}});
  let workspaceId='',sessionId='';
  try{
@@ -370,6 +388,8 @@ test('a previous recipient tab cannot read or close a newer Tracking link for th
    deliveryDate:new Date(Date.now()+86400000*2).toISOString().slice(0,10),
   }}));
   sessionId=session.id;
+  checked(await service.from('profiles').update({first_name:'Tracking test owner'}).eq('id',owner.id));
+  await approveLocalBusinessDocuments(service,owner.id,workspaceId);
   await auditLogin(page,owner.email,'/app/business/tracking');
   const original=await issueTrackingFixtureLink(page,sessionId),replacement=await issueTrackingFixtureLink(page,sessionId,true);
   const viewer=await guests.newPage(),originalCopy=await guests.newPage(),replacementTab=await guests.newPage();

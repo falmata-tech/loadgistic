@@ -57,6 +57,21 @@
 .facts small { color: var(--muted); font-size: .82rem; }
 .facts h3 { margin: 0; font-size: 1.07rem; }
 .facts > span { display: flex; align-items: center; gap: 5px; }
+.facts .unverified, .summary .unverified {
+  display: inline-block;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: .75rem;
+  line-height: 1.22;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .actions { align-items: stretch; gap: 6px; }
 .actions:empty { display: none; }
 .actions > * {

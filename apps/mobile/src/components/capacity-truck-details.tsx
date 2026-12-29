@@ -1,3 +1,4 @@
+import {vehicleAuthorityUnverified} from '../../../../src/lib/public-truck-authority.js';
 import {ExampleBadge} from './example-badge';
 import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {useState,type ReactNode} from 'react';
@@ -105,11 +106,12 @@ export function CapacityTruckDetails({truck,showAvailability=false,compact=false
  const vehicleFacts=[truck.platformNumber,t(truck.configuration)].filter(Boolean).join(' · ');
  const provider=truck.handle?'@'+truck.handle:truck.provider!==truck.driver?truck.provider:'';
  const people=[truck.driver,provider].filter(Boolean).join(' · ');
- const badges=<>{connected&&<Text style={styles.connected}>{t('Connected')}</Text>}{truck.accountIsDemo&&<ExampleBadge kind="vehicle"/>}</>;
+ const unverified=vehicleAuthorityUnverified(truck.authority);
+ const badges=<>{unverified&&<Text style={styles.unverified}>{t('Unverified vehicle')}</Text>}{connected&&<Text style={styles.connected}>{t('Connected')}</Text>}{truck.accountIsDemo&&<ExampleBadge kind="vehicle"/>}</>;
  if(compact)return <View style={styles.identity}>
   <View style={styles.compactTitle}><Text numberOfLines={1} style={[styles.name,{flexShrink:1}]}>{truck.truck}</Text></View>
   <Text numberOfLines={1} style={styles.meta}>{[truck.platformNumber,truck.driver,truck.provider!==truck.driver?truck.provider:''].filter(Boolean).join(' · ')}</Text>
-  {(connected||truck.accountIsDemo)&&<View style={styles.compactTitle}>{badges}</View>}
+  {(unverified||connected||truck.accountIsDemo)&&<View style={styles.compactTitle}>{badges}</View>}
  </View>;
  return <View style={styles.vehicleFacts}>
   <View style={styles.hero}>
@@ -118,7 +120,7 @@ export function CapacityTruckDetails({truck,showAvailability=false,compact=false
     <Text accessibilityRole="header" style={styles.name}>{truck.truck}</Text>
     <Text style={styles.meta}>{vehicleFacts}</Text>
     {!!people&&<View style={styles.people}>{!!truck.portrait&&!!truck.driver&&<PublicCardImage path={truck.portrait} label={truck.driver} portrait compact identity="person"/>}<Text style={[styles.meta,styles.identity]}>{people}</Text></View>}
-    {(connected||truck.accountIsDemo)&&<View style={styles.compactTitle}>{badges}</View>}
+    {(unverified||connected||truck.accountIsDemo)&&<View style={styles.compactTitle}>{badges}</View>}
    </View>
   </View>
   {showAvailability&&truck.currentVisible&&<View style={styles.availability}>
@@ -131,6 +133,7 @@ export function CapacityTruckDetails({truck,showAvailability=false,compact=false
 }
 
 const styles=StyleSheet.create({
+ unverified:{fontSize:12,lineHeight:16,fontWeight:'600',color:palette.muted},
  connected:{fontWeight:'700',fontSize:12,lineHeight:16,color:palette.bluePressed},
  compactTitle:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:4},
  compactCall:{flex:0,width:44},

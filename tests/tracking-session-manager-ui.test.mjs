@@ -264,6 +264,41 @@ test('expired links are history without an available revoke or cutoff action',as
  h.unmount();
 });
 
+test('team verification appears only inside Customer links and keeps revocation available',async()=>{
+ for(const team of [id,null]){
+  const h=harness(),data=view();
+  data.workspaceId=team;data.tracking.status='IN_TRANSIT';
+  data.capabilities.canIssueLink=false;data.capabilities.teamLinkVerificationRequired=true;
+  data.links=[{...savedLink,expiresAt:new Date(Date.now()+60000).toISOString()}];
+  h.port.request=async()=>reply(data);
+  h.render({sessionId:id,workspaceId:team});await settle();
+  const message=team?customerLinks.customerLinkGuide.team:customerLinks.customerLinkGuide.partner;
+  const overview=h.render();
+  assert.equal(labelled(overview,'p',message),undefined);
+  const tree=openTask(h,overview,'Customer links');
+  assert.ok(labelled(tree,'p',message));
+  assert.equal(labelled(tree,'form','Create customer link'),undefined);
+  assert.ok(labelled(tree,'button','Revoke link'));
+  assert.equal(labelled(tree,'a','Business documents')?.props.href,team?'/app/business/account#business-documents':undefined);
+  assert.match(h.calls[0].path,/teamLinks=1/);
+  h.unmount();
+ }
+});
+test('an approval change refreshes link capabilities without retrying issue',async()=>{
+ const h=harness(),data=view();
+ data.workspaceId=id;data.tracking.status='IN_TRANSIT';
+ h.port.request=async()=>reply(data);
+ const tree=openTask(h,await ready(h),'Customer links');
+ data.capabilities.canIssueLink=false;data.capabilities.teamLinkVerificationRequired=true;
+ h.port.request=async(_,options)=>options?.method==='POST'
+  ?{response:{ok:false,status:403},data:{ok:false,error:{code:'TRACKING_TEAM_VERIFICATION_REQUIRED'}}}:reply(data);
+ labelled(tree,'form','Create customer link').props.onSubmit({preventDefault(){}});await settle();
+ const refreshed=h.render();
+ assert.ok(labelled(refreshed,'p',customerLinks.customerLinkGuide.team));
+ assert.equal(labelled(refreshed,'form','Create customer link'),undefined);
+ assert.equal(h.calls.filter(call=>call.options.method==='POST').length,1);
+ h.unmount();
+});
 test('direct customer links need a fresh fleet capability, including when the previous server reported link rights',async()=>{
  for(const needs of [undefined,['FLEET_MINIMUM','VEHICLE_AUTHORITY'],[]]){
   const h=harness(),data=view();data.capabilities.directLinkRequirements=needs;

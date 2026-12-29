@@ -1,5 +1,19 @@
 # Architecture Decisions
 
+## December 29 · Evidence and access
+
+Keep receipt of an assigned shipment separate from authority to share it
+with a customer. Check the saved team's existing activation policy when
+issuing any new link. A carrier handoff, a staff role or an old client
+cannot substitute for approved documents. Keep prior credentials subject
+to their original cutoff rules.
+
+Use an internal server-maintained order of active personal vehicles to
+identify the Solo Owner Operator's first vehicle. Assignment and publication
+changes cannot move this exception to a newer vehicle. Unknown legacy order
+with a tie cannot confer the exception. Keep evidence summaries derived
+from actual reviews. See FEAT-VER-001, FEAT-FLT-001 and FEAT-TRK-001.
+
 ## December 6 — focused record tasks
 
 Keep record identity, operational state and the next required action on the

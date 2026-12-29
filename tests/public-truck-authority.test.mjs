@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {publicTruckAuthority,publicProviderAuthoritySummary} from '../src/lib/public-truck-authority.js';
+import {publicTruckAuthority,publicProviderAuthoritySummary,vehicleAuthorityUnverified} from '../src/lib/public-truck-authority.js';
 import {nativePublicProvider} from '../src/lib/mobile/public-contract.js';
+test('permission to appear is independent from verification of this vehicle',()=>{
+  const authority=publicTruckAuthority({externallyShareable:true,qualifiesProvider:true});
+  assert.equal(vehicleAuthorityUnverified(authority),true);
+  assert.equal(vehicleAuthorityUnverified({operatingLicence:{verified:true}}),true);
+  assert.equal(vehicleAuthorityUnverified({permission:{verified:true}}),false);
+  assert.equal(vehicleAuthorityUnverified({ownership:{verified:true}}),false);
+  assert.equal(vehicleAuthorityUnverified({operatingLicence:{verified:true,holderBasis:'FINANCED'}}),false);
+  assert.equal(vehicleAuthorityUnverified({ownership:{verified:'true'}}),true);
+});
 test('rental permission never implies ownership, licence holder or qualification',()=>{
   const result=publicTruckAuthority({permission:{verified:true,reviewedAt:'2026-10-14',privateHolderName:'Private name'},qualifiesProvider:true,documentNumber:'hidden'});
   assert.equal(result.permission.verified,true);assert.equal(result.ownership.verified,false);

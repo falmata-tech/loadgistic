@@ -1,3 +1,4 @@
+import * as publicTruckAuthority from '../src/lib/public-truck-authority.js';
 import * as vehicleNumbers from '../src/lib/vehicle-number.js';
 import {directoryContactLinks} from '../src/lib/directory-contact.js';
 import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
@@ -21,6 +22,7 @@ const badgeCode=ts.transpileModule(readFileSync('src/components/example-badge.ts
 const badgeImports={'react/jsx-runtime':jsxRuntime,'./localization':{Text:({message})=>message},'./example-badge.module.css':{badge:'badge'}};
 new Function('require','exports',badgeCode)(key=>badgeImports[key],badge);
 const dependencies={
+ '@/lib/public-truck-authority.js':publicTruckAuthority,
  react:{__esModule:true,default:React},
  './dispatch-vehicle-card.module.css':{__esModule:true,default:{}},
  './tracking-detail-dialog':{TrackingDetailDialog:()=>null},
@@ -55,6 +57,13 @@ const exported={};
 new Function('require','exports',compiled)(name=>{
  assert.ok(Object.hasOwn(dependencies,name),'Unexpected component dependency '+name);return dependencies[name];
 },exported);
+test('Dispatch discloses unreviewed authority even when the vehicle can be shared',()=>{
+ for(const compact of [true,false]){
+  const render=authority=>renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{actions:{...actions,compact},truck:{...base,authority}}));
+  assert.match(render({externallyShareable:true}),/Unverified vehicle/);
+  assert.doesNotMatch(render({permission:{verified:true}}),/Unverified vehicle/);
+ }
+});
 const actions={compact:false,dismiss:()=>{},signals:null,inspecting:false};
 const base={provider_name:'Public provider',provider_handle:'public-provider',status:'EMPTY',assigned_driver_first_name:'Assigned',capacity_updated_label:'Updated today',location_updated_label:'Location updated today'};
 

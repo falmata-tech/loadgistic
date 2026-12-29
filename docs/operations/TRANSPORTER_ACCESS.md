@@ -1,6 +1,6 @@
 # Who can share a vehicle or shipment
 
-Use this guide with the local candidate through migration 394. The app checks
+Use this guide with the local candidate through migration 399. The app checks
 the signed-in role, the selected vehicle and the shipment owner separately.
 
 ## Finding a vehicle
@@ -18,21 +18,38 @@ Select a pin to open its details. Open the list to compare members, including
 when space is too tight to separate all the pins. Display offsets do not
 change saved coordinates.
 
+Signed-in transporters can find an eligible active logistics team by its
+business name and @username before review. A name in search does not mean
+the team is verified. If the owner opts in, a verified team can also show
+its business profile and a business phone number. When a required approval
+expires, the directory goes back to showing the basic identity.
+
 ## People and permissions
 
 - **Logistics Teams** use **Account → Team** to manage staff and grant Capacity
   and Tracking independently. Owners control administrator access. Network
   activation needs the business owner's national ID, business license and
-  proof of business address.
+  proof of business address. All three reviews must be current for private
+  network access, dispatch and new customer links. A staff permission alone
+  cannot activate the team.
 - **Multi Fleet Operators** manage assigned drivers under **Manage vehicles →
   Drivers**. Open a driver and edit the vehicle assignment to change Tracking
   or capacity permissions. On mobile, look under **Vehicles and drivers**.
   There is no separate transporter office-staff account.
-- **Solo Owner Operators** and **Self-Managed Drivers** manage their own
-  vehicle. Transporter profile checks are normally optional. Fleet and solo
-  owner vehicles need verified ownership or permission for visibility to
-  partners. The self-managed single-vehicle exception does not grant direct
-  customer links.
+- **Solo Owner Operators** can share their first active vehicle while they
+  drive it themselves. It carries an **Unverified vehicle** label until
+  ownership or permission is verified. Every additional vehicle, a vehicle
+  assigned to another driver and every Multi Fleet Operator vehicle needs
+  current authority before it can appear externally. Changing drivers or
+  toggling Live and Draft does not move the exception to another vehicle.
+- **Self-Managed Drivers** may have one active vehicle, including a Draft.
+  They can share that vehicle without a review. Neither single-vehicle
+  account can issue customer links directly.
+
+Profile documents are normally optional for transporters. A profile badge
+does not establish ownership of a vehicle. If review history prevents the
+solo exception, resolve the review or renew the proof. All sharing still
+depends on the vehicle's status and the transporter's sharing choices.
 
 ## Sending tracking to a logistics team
 
@@ -42,8 +59,11 @@ partner**. Use the registered email of a contact with Tracking access.
 The address must identify a single eligible team. Loadgistic assigns the
 shipment to that team and its owner, even when the contact is a colleague.
 
-The logistics team can then share a customer link under its own permissions.
-Adding the team ends any direct fleet links for this shipment. The team can
+Adding the team ends any direct fleet links for this shipment. Check that
+the team is verified before handing over a shipment if a customer needs
+uninterrupted access. An unverified team can receive and follow a shipment
+but must finish verification before issuing a customer link. If a team
+document later expires, the team can still revoke an existing link. The team can
 approve unloading. Enabling Tracking for a driver does not let that driver
 issue customer links or approve their own delivery.
 

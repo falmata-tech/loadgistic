@@ -197,12 +197,30 @@ And an otherwise Live private truck is never made public by publication alone.
 
 ### Scenario: reviewed authority controls each vehicle's external visibility
 
-Given a Multi Fleet Operator or Single Owner Operator takes a vehicle Live
-When Discovery, a public profile, Featured or a partner asks to see it
+Given a Multi Fleet Operator or Solo Owner Operator takes a vehicle Live
+When Discovery, a member profile or a partner asks to see it
 Then current reviewed ownership or permission to use that exact vehicle is required
 And the owner and assigned team can manage the vehicle and report capacity internally
 And a reviewed, vehicle-specific licence establishing owned or financed authority can qualify
 And a declaration, unrelated licence or another vehicle's review cannot qualify it.
+
+### Scenario: one personally driven Solo vehicle (December 29 exception)
+
+Given a Solo Owner Operator manages an active vehicle and personally drives it
+When the earliest active vehicle is Live and assigned to that same owner
+Then it may qualify without proof, clearly marked as unverified
+And it gains no verified fact, partner grant, customer link or fleet privilege.
+Keep all existing scope, active assignment, visibility and consent checks.
+Another driver, a second vehicle or a different operator cannot inherit this
+exception. Reassignment must not rotate it to a later vehicle. A retired
+primary can be replaced subject to the existing unfinished shipment guard.
+Never undo a denial, expiry or withdrawal by treating it as missing evidence.
+Keep the existing one-active-vehicle Self-Managed Driver rule unchanged.
+
+Deploy migration 399 ahead of clients. Check the owner roster and Discovery,
+partner sharing and pending versus agreed Tracking separately. Log no private
+evidence. On unexpected visibility, restore the earlier restrictive predicate
+under review and preserve assignment, review and shipment history.
 
 Given a Self-Managed Driver has an active vehicle, including one in Draft
 When they try to register or restore a different vehicle

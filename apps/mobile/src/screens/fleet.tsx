@@ -243,7 +243,7 @@ function OwnerFleet({embeddedHome,active,selection,rosterTarget,initialTask}:{in
       {showFilters&&<>
       <Text style={fleetStyles.filterLabel}>{t('Publication status')}</Text>
       <View style={fleetStyles.filterChoices} accessibilityRole="radiogroup" accessibilityLabel={t('Publication status')}>
-       {[{value:'',label:t('Any')},{value:'LIVE',label:t('Published')},{value:'DRAFT',label:t('Draft')}].map(option=><Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{checked:publication===option.value}} onPress={()=>{setPublication(option.value);setVehiclePage(1);}} style={[fleetStyles.filterChoice,publication===option.value&&fleetStyles.filterSelected]}><Text style={fleetStyles.filterLabel}>{option.label}</Text></Pressable>)}
+       {[{value:'',label:t('Any')},{value:'LIVE',label:t('Ready to report')},{value:'DRAFT',label:t('Draft')}].map(option=><Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{checked:publication===option.value}} onPress={()=>{setPublication(option.value);setVehiclePage(1);}} style={[fleetStyles.filterChoice,publication===option.value&&fleetStyles.filterSelected]}><Text style={fleetStyles.filterLabel}>{option.label}</Text></Pressable>)}
       </View>
       <View style={fleetStyles.rosterSpace}><Text style={fleetStyles.filterLabel}>{t('Reported space only')}</Text><Switch accessibilityLabel={t('Reported space only')} value={reportedSpace} onValueChange={value=>{setReportedSpace(value);setVehiclePage(1);}}/></View>
       {filteredByRoster?<Button compact secondary message="Clear filters" onPress={clearFilters}/>:null}

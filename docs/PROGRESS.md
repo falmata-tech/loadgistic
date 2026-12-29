@@ -1,5 +1,28 @@
 # Current work and release status
 
+## December 29 — Verification and vehicle visibility
+
+A logistics team can receive a shipment before review. New customer links
+now use the same current owner ID, business license and address checks as
+private network access and dispatch. Existing agreed work, link revocation
+and support remain available. A handoff ends prior direct customer links.
+Web and mobile explain the consequence and direct users to the documents.
+
+The first active Solo Owner Operator vehicle can be shared without proof
+only while the owner drives it. Keep its unverified label. No partner grant
+or verified fact is created. Vehicle authority still applies to additional
+vehicles, other drivers and every fleet vehicle. See the
+[access guide](operations/TRANSPORTER_ACCESS.md) for exceptions and the
+[release register](operations/RELEASE_SCOPE_REGISTER.md) before publishing.
+
+Local Supabase matches migrations through 399. All 15 focused database
+scenarios, 2,436 web tests, 942 mobile tests and six desktop and phone
+browser checks of link issuance and revocation passed. The owner, driver
+and Trust workflow passed on desktop and phone, including Expo web. Use
+the filtered document URLs for repeated reviews and keep the separate
+teardown step. The new scope supersedes the earlier review
+for b75d0e7d and requires fresh CI and Android release evidence.
+
 ## December 28 — Android Dispatch toolbar
 
 An API 35 development client showed two narrow strips instead of Search

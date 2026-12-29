@@ -284,6 +284,9 @@ test('Discovery and profile drilldown connect to the transporter without accessi
   assert.ok(renderedText(tree).includes(missingCoverage));
  }
  const vehicleWithArea={...truck,areas:[[{label:'West',point:[39,9]},{label:'East',point:[40,9]},{label:'North',point:[39.5,10]}]]};
+ assert.match(renderedText(card(false,truck)),/Unverified vehicle/);
+ assert.match(renderedText(card(false,undefined)),/Unverified vehicle/);
+ assert.doesNotMatch(renderedText(card(false,{...truck,permission:true})),/Unverified vehicle/);
  const covered=renderedText(card(true,vehicleWithArea));
  assert.ok(covered.includes('Preferred area'));
  assert.ok(!covered.includes(missingCoverage));

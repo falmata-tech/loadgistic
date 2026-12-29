@@ -1,9 +1,46 @@
 begin;
 set local search_path=public,extensions,pg_temp;
+-- Use the normal document and Trust decisions inside this rollback-only fixture.
+create function pg_temp.verify_link_team(holder uuid,team_id uuid) returns void language plpgsql as $$
+declare reviewer uuid; kind text; request_id uuid;
+begin
+ select id into strict reviewer from profiles where active and role='ADMIN' order by id limit 1;
+ update profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=holder;
+ foreach kind in array array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'] loop
+  request_id:=submit_managed_verification(holder,jsonb_build_object(
+   'subject_type','BUSINESS_WORKSPACE','subject_id',team_id,'verification_type',kind,
+   'document_name','Synthetic '||kind,'original_name','synthetic.pdf','mime_type','application/pdf',
+   'storage_path','supabase://verification/verification/link-'||team_id||'-'||kind||'.pdf','expires_on',current_date+10));
+  perform review_managed_verification(reviewer,request_id,'APPROVED','Synthetic current owner and business evidence.');
+ end loop;
+ if not business_network_active(team_id) then raise exception 'INELIGIBLE_LINK_FIXTURE';end if;
+end $$;
+
+-- Both the installed client's unscoped request and a current scoped request
+-- must check the actual session. No link or revision is written on refusal.
+create function pg_temp.require_verified_team(holder uuid,target uuid) returns void language plpgsql as $$
+declare before_detail jsonb; request jsonb;
+begin
+ before_detail:=tracking_session_detail(holder,target);
+ if not (before_detail @> '{"teamLinkVerificationRequired":true,"capabilities":{"canIssueLink":false,"canRevokeLink":true}}')
+ then raise exception 'TEAM_LINK_GATE_MISSING';end if;
+ request:='{"allowLocation":false}';
+ loop
+  begin
+   perform issue_tracking_session_link(holder,target,repeat('a',64),repeat('f',64),request);
+   raise exception 'UNVERIFIED_TEAM_LINK_CREATED';
+  exception when raise_exception then if sqlerrm<>'TRACKING_TEAM_VERIFICATION_REQUIRED' then raise;end if;end;
+  exit when request?'workspaceId' or before_detail->>'workspaceId' is null;
+  request:=request||jsonb_build_object('workspaceId',before_detail->'workspaceId');
+ end loop;
+ if tracking_session_detail(holder,target) is distinct from before_detail then raise exception 'TEAM_DENIAL_MUTATED_SHIPMENT';end if;
+end $$;
+
 do $test$
 declare provider uuid:=gen_random_uuid(); partner uuid:=gen_random_uuid(); other_account uuid:=gen_random_uuid();
  shipment uuid:=gen_random_uuid(); provider_profile uuid:=gen_random_uuid(); uid uuid; truck uuid; cities text[]; sid uuid; cmd jsonb;
  partner_address text:='partner-'||partner||'@example.invalid'; authority jsonb; link jsonb; guest jsonb;
+ team_id uuid; original uuid; renewal uuid; reviewer uuid;
 begin
  foreach uid in array array[provider,partner,other_account] loop
   insert into auth.users(id,email,email_confirmed_at,last_sign_in_at,raw_user_meta_data)
@@ -11,7 +48,7 @@ begin
  end loop;
  update profiles set role='DRIVER',active=true,drives_truck=true where id=provider;
  update profiles set role='SHIPPER',active=true where id in(partner,other_account);
- perform public.business_workspace_create(partner,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(partner::text,12)));
+ team_id:=(business_workspace_create(partner,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(partner::text,12)))->>'id')::uuid;
  insert into provider_profiles(id,user_id,business_name,handle) values(provider_profile,provider,'Single partner fixture','partner-'||provider);
  perform accept_content_policy(provider,'2026-10-09');perform accept_content_policy(partner,'2026-10-09');
  truck:=(create_provider_vehicle(provider,'{"make":"Synthetic","model":"Partner","plate":"SQL-230","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
@@ -41,18 +78,54 @@ begin
  (tracking_session_workspace(partner,null)->>'total')::int<>1 then raise exception 'PARTNER_BINDING';end if;
  begin perform attach_tracking_partner(provider,shipment,'partner-'||other_account||'@example.invalid',repeat('b',64));raise exception 'SECOND_PARTNER_ALLOWED';
  exception when raise_exception then if sqlerrm<>'TRACKING_SESSION_CHANGED' then raise;end if;end;
+ -- Handoff permits tracking before the business can send customer links.
+ perform pg_temp.require_verified_team(partner,sid);
+ perform pg_temp.verify_link_team(partner,team_id);
  authority:=tracking_session_detail(partner,sid)->'capabilities';
  if authority->'canIssueLink' is distinct from 'true'::jsonb then raise exception 'PARTNER_LINK_AUTHORITY';end if;
  link:=issue_tracking_session_link(partner,sid,repeat('b',64),repeat('c',64),'{"allowLocation":false}');
  guest:=read_tracking_session_link(repeat('b',64),repeat('c',64));
- if guest->>'sessionId' is distinct from sid::text or guest?'capabilities' or guest?'owner_user_id' or guest::text like '%'||partner_address||'%' then raise exception 'GUEST_SCOPE';end if;
+ if guest->>'sessionId' is distinct from sid::text or guest?'capabilities' or guest?'owner_user_id' or guest?'teamLinkVerificationRequired'
+  or guest::text like '%'||partner_address||'%' then raise exception 'GUEST_SCOPE';end if;
+
+ -- Existing links, the shipment and revocation remain usable after an old
+ -- approval expires during renewal. Only the approval enables new issuance.
+ original:=loadgistic_identity.approved_business_request(team_id,'BUSINESS_LICENSE');
+ renewal:=submit_managed_verification(partner,jsonb_build_object('subject_type','BUSINESS_WORKSPACE',
+  'subject_id',team_id,'verification_type','BUSINESS_LICENSE','document_name','Synthetic renewal',
+  'storage_path','supabase://verification/verification/renew-'||team_id||'.pdf',
+  'original_name','renewal.pdf','mime_type','application/pdf','expires_on',current_date+365,'renewing_expires_on',current_date+10));
+ if tracking_session_detail(partner,sid)#>>'{capabilities,canIssueLink}' is distinct from 'true'
+ then raise exception 'EARLY_RENEWAL_BLOCKED_LINKS';end if;
+ update verification_requests set expires_on=current_date-1 where id=original;
+ perform pg_temp.require_verified_team(partner,sid);
+ if read_tracking_session_link(repeat('b',64),repeat('c',64)) is null
+  or tracking_session_detail(partner,sid)->>'shipmentId' is distinct from shipment::text
+ then raise exception 'EXPIRY_INTERRUPTED_TRACKING';end if;
+ perform revoke_tracking_session_link(partner,sid,(link->>'id')::uuid);
+ if read_tracking_session_link(repeat('b',64),repeat('c',64)) is not null then raise exception 'EXPIRY_REVOKE_FAILED';end if;
+ select id into strict reviewer from profiles where active and role='ADMIN' order by id limit 1;
+ perform review_managed_verification(reviewer,renewal,'APPROVED','Synthetic licence renewal approved.');
+ link:=issue_tracking_session_link(partner,sid,repeat('6a',32),repeat('c',64),'{"allowLocation":false}');
+ if tracking_session_detail(partner,sid)?'teamLinkVerificationRequired' or read_tracking_session_link(repeat('6a',32),repeat('c',64)) is null
+  or read_tracking_session_link(repeat('b',64),repeat('c',64)) is not null then raise exception 'RENEWAL_LINK_STATE';end if;
+
+ -- Model a historical personal owner without an attached workspace. New links
+ -- require a team, even if the same person owns a verified team elsewhere.
+ update tracking_sessions set registered_workspace_id=null,workspace_id=null where id=sid;
+ perform pg_temp.require_verified_team(partner,sid);
+ if read_tracking_session_link(repeat('6a',32),repeat('c',64)) is null then raise exception 'PERSONAL_LINK_LOST';end if;
+ perform revoke_tracking_session_link(partner,sid,(link->>'id')::uuid);
+ if read_tracking_session_link(repeat('6a',32),repeat('c',64)) is not null then raise exception 'PERSONAL_LINK_NOT_REVOKED';end if;
+ update tracking_sessions set registered_workspace_id=team_id,workspace_id=team_id where id=sid;
+ perform issue_tracking_session_link(partner,sid,repeat('7',64),repeat('c',64),'{"allowLocation":false}');
  update provider_shipments set operational_status='CANCELLED' where id=shipment;
- if read_tracking_session_link(repeat('b',64),repeat('c',64)) is not null
+ if read_tracking_session_link(repeat('7',64),repeat('c',64)) is not null
   or tracking_customer_access(partner,sid,null,false) is distinct from '{"ended":true,"canEnd":false}'::jsonb
  then raise exception 'CANCELLED_CUSTOMER_LINK_READABLE';end if;
  -- Correcting a status must never restore a previously distributed credential.
  update provider_shipments set operational_status='CREATED' where id=shipment;
- if read_tracking_session_link(repeat('b',64),repeat('c',64)) is not null
+ if read_tracking_session_link(repeat('7',64),repeat('c',64)) is not null
  then raise exception 'REOPENED_SHIPMENT_RESTORED_OLD_LINK';end if;
  if has_function_privilege('service_role','loadgistic_tracking.attach_tracking_partner(uuid,uuid,text,text)','EXECUTE') or
  has_function_privilege('service_role','loadgistic_tracking.create_provider_tracking_with_recipients(uuid,jsonb)','EXECUTE') or
@@ -94,7 +167,7 @@ begin
     where id=actor;
    perform accept_content_policy(actor,'2026-10-09');
   end loop;
-  perform public.business_workspace_create(customer,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(customer::text,12)));
+  team:=(business_workspace_create(customer,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(customer::text,12)))->>'id')::uuid;
   if fleet then
    insert into organizations(id,name,handle,type) values(account,'Direct fleet','direct-'||manager,'TRANSPORT_COMPANY');
    insert into organization_members(user_id,organization_id,membership_role) values(manager,account,'OWNER'),(employee,account,'DRIVER');
@@ -153,6 +226,8 @@ begin
     or tracking_session_detail(manager,sid)#>>'{capabilities,canIssueLink}' is distinct from 'false'
     then raise exception 'DIRECT_SOLO_CONTROL';end if;
    perform attach_tracking_partner(manager,job,'direct-'||customer||'@example.invalid',repeat('d',64));
+   perform pg_temp.require_verified_team(customer,sid);
+   perform pg_temp.verify_link_team(customer,team);
    if tracking_session_detail(customer,sid)#>>'{capabilities,canIssueLink}' is distinct from 'true'
     then raise exception 'SOLO_CANNOT_SEND_TO_TEAM';end if;
    continue;
@@ -216,6 +291,10 @@ begin
    then raise exception 'STAFF_SCOPE';end if;
    perform pg_temp.direct_link_denied(member_id,sid);
    second_team:=(business_workspace_create(customer,jsonb_build_object('name','Other company','kind','BROKER','handle','other-'||left(team::text,12)))->>'id')::uuid;
+   perform pg_temp.verify_link_team(customer,second_team);
+   perform pg_temp.require_verified_team(customer,sid);
+   perform pg_temp.require_verified_team(customer,(select id from tracking_sessions where shipment_id=other_job));
+   perform pg_temp.verify_link_team(customer,team);
    begin perform resolve_tracking_logistics_partner(employee,destination);raise exception 'AMBIGUOUS_PARTNER';
    exception when raise_exception then if sqlerrm<>'TRACKING_REGISTERED_OWNER_REQUIRED' then raise;end if;end;
    begin perform tracking_owner_sharing_command(job,repeat('0',64),clock_timestamp(),

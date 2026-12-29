@@ -39,7 +39,12 @@ begin
  first_vehicle:=(public.create_provider_vehicle(owner_id,'{"make":"Isuzu","model":"Search fixture","plate":"ACCOUNT-FIRST","cargo_configuration":"Cargo van","use_basis":"OWNED"}')->>'id')::uuid;
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',first_vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
  perform public.set_provider_vehicle_publication(owner_id,first_vehicle,'LIVE');
- perform pg_temp.review_fixture(owner_id,first_vehicle,admin_id);
+ -- The Solo owner's personally driven primary can participate without a
+ -- reviewed document. The partner still needs a connection and a grant.
+ perform pg_temp.assert_account_first(
+   public.provider_vehicle_discovery_allows(first_vehicle) and
+   not (public.provider_vehicle_authority_state(first_vehicle)->>'qualifiesProvider')::boolean,
+   'UNREVIEWED_SOLO_PRIMARY_REMAINS_UNVERIFIED');
  select id into strict origin_ref from public.place_catalog where normalized_name='addis ababa' limit 1;
  select id into strict destination_ref from public.place_catalog where normalized_name='adama' limit 1;
  perform public.publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',first_vehicle,'status','EMPTY','visibility','PRIVATE','sharing_mode','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
@@ -72,7 +77,7 @@ begin
  select md5(owner_id::text||':vehicle:'||series)::uuid,provider_id,'Fixture '||series,'Cargo van','Isuzu','Search','Cargo van',
   'ACCOUNT-FIRST-'||series,true,'LIVE','OWNED'
  from generate_series(1,110) series;
- -- All matching rows need their own reviewed authority to participate in the search.
+ -- Each additional vehicle needs its own reviewed authority.
  perform pg_temp.review_fixture(owner_id,v.id,admin_id)
  from public.vehicles v where v.provider_profile_id=provider_id and v.id<>first_vehicle;
  insert into driver_vehicle_assignments(driver_user_id,vehicle_id,assigned_by)
@@ -153,6 +158,11 @@ begin
   'LATER_PROVIDER_NOT_IN_BUSINESS_RESULTS');
  perform pg_temp.assert_account_first((select count(*) from public.account_directory_page(buyer_id,'Employee',0,30))=0,'EMPLOYEE_NOT_FIND_RESULT');
  perform pg_temp.assert_account_first(public.account_capacity_grant_valid(first_grant),'ORIGINAL_GRANT_REMAINS_VALID');
+ perform public.update_fleet_driver_access(owner_id,jsonb_build_object(
+  'driver_user_id',owner_id,'vehicle_id',null,'can_manage_capacity',true,'can_manage_tracking',true));
+ perform pg_temp.assert_account_first(not public.account_capacity_grant_valid(first_grant)
+  and (select count(*) from public.account_capacity_filtered_page(buyer_id,digest,null,null,100,'{}'::jsonb))=111,
+  'OWNER_LEAVING_DRIVER_SEAT_STOPS_UNVERIFIED_ACCESS');
  raise notice 'PASS: 111 vehicles on one provider plus a later second provider; account/business coverage and foreign/employee denial';
 end $test$;
 rollback;

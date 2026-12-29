@@ -1,5 +1,25 @@
 # Release scope and decisions
 
+## December 29 — Verification for customer links and Solo vehicles
+
+This change supersedes the December 14 first-vehicle proof rule for Solo
+Owner Operators. Only the first active vehicle personally driven by its
+owner may qualify without proof. Display Unverified vehicle. Require current
+vehicle authority for any additional vehicle and for Multi Fleet Operators.
+Self-Managed Drivers retain one active vehicle including drafts. Vehicle
+sharing still needs its normal visibility, grant and assignment checks.
+
+Require current verification of all three logistics team documents for
+new customer links, including a shipment handed off by a transporter or
+a request awaiting a vehicle. Preserve receipt, existing jobs, valid links,
+revocation, driver permissions and the separate three-vehicle fleet rule.
+
+Qualify migrations 398 and 399 with the earlier release changes. Check the
+exact newly eligible vehicles and existing grants before cutover. Recheck
+the scoped refresh on schema 399. The earlier web approval packet and
+unsigned Android 21 bundle do not cover this revision. Prepare a new
+artifact and repeat affected Play-installed and listing checks before release.
+
 ## December 28 — Dispatch controls on Android
 
 The local Android check after 84eaf124 exposed a sizing regression in guest

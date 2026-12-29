@@ -88,7 +88,9 @@ export function DirectoryCard({provider,truck,handle,canConnect,partnerAction,ba
    </View>;
  const fleetList=!truck&&publicProfile&&Boolean(fleet||provider.trucks.length)&&<View style={s.section} testID="directory-fleet-list"><View style={s.fleetHeader}><Text accessibilityRole="header" style={s.sectionTitle}>{t(fleet?'Fleet vehicles':'Vehicle')}</Text>{fleet&&<Text style={s.meta}>{number(provider.trucks.length)}</Text>}</View>
   {directoryVehicleRows(provider.trucks).map(v=><Pressable accessibilityRole="button" key={v.id} onPress={()=>{if(!paneWidth)setExpanded(false);choose(v.id);}} style={s.vehicleRow}>
-   <DirectoryMarkerArt group={[directoryEntryArt(provider,v)]} compact/><View style={s.vehicleText}><Text style={s.rowName}>{v.name}</Text><Text style={s.meta}>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</Text>{!directoryVehicleHasCoverage(v)&&<Text style={s.meta}>{t('No preferred route or area published.')}</Text>}</View>
+   <DirectoryMarkerArt group={[directoryEntryArt(provider,v)]} compact/><View style={s.vehicleText}><Text style={s.rowName}>{v.name}</Text><Text style={s.meta}>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</Text>
+    {!directoryFacts(v).length&&<Text style={s.meta}>{t('Unverified vehicle')}</Text>}
+    {!directoryVehicleHasCoverage(v)&&<Text style={s.meta}>{t('No preferred route or area published.')}</Text>}</View>
    {directoryFacts(v).length>0&&<View accessible accessibilityLabel={t('Reviewed documents')}>{icon('shield',16,palette.bluePressed)}</View>}{icon('next',16)}
   </Pressable>)}
   {!provider.trucks.length&&<Text style={s.meta}>{t('No public vehicles yet.')}</Text>}
@@ -134,7 +136,14 @@ export function DirectoryCard({provider,truck,handle,canConnect,partnerAction,ba
    <Pressable accessibilityRole="button" style={[s.back,truck&&backTrail.search&&s.providerBack]} onPress={()=>returnTo(truck?()=>choose(''):close)}>{!backTrail.search&&icon('back',17,palette.bluePressed)}<Text numberOfLines={preview?1:undefined} style={s.backText}>{truck?provider.name:t(backTrail.destination)}</Text></Pressable>
   </View>}
   <View style={[s.head,truck&&s.vehicleHeader]}><View style={s.providerArt}><DirectoryMarkerArt group={[directoryEntryArt(provider,truck)]} compact/></View>
-   <View style={s.identity}>{(!truck||!backTrail)&&<Text style={s.kind}>{truck?provider.name:t(directoryProviderKind(provider))}</Text>}<Text accessibilityRole="header" numberOfLines={preview?2:undefined} style={s.name}>{truck?.name||provider.name}</Text>{(truck||provider.name!=='@'+provider.handle)&&<Text numberOfLines={preview?2:undefined} style={s.meta}>{truck?[truck.number,truck.configuration&&t(truck.configuration)].filter(Boolean).join(' · '):'@'+provider.handle}</Text>}{partner?.label==='Manage partners'&&<Text style={s.kind}>{t('Connection pending')}</Text>}{provider.example&&<ExampleBadge kind={truck?'vehicle':'profile'}/>}</View>
+   <View style={s.identity}>
+    {(!truck||!backTrail)&&<Text style={s.kind}>{truck?provider.name:t(directoryProviderKind(provider))}</Text>}
+    <Text accessibilityRole="header" numberOfLines={preview?2:undefined} style={s.name}>{truck?.name||provider.name}</Text>
+    {(truck||provider.name!=='@'+provider.handle)&&<Text numberOfLines={preview?2:undefined} style={s.meta}>{truck?[truck.number,truck.configuration&&t(truck.configuration)].filter(Boolean).join(' · '):'@'+provider.handle}</Text>}
+    {truck&&!directoryFacts(truck).length&&<Text style={s.meta}>{t('Unverified vehicle')}</Text>}
+    {partner?.label==='Manage partners'&&<Text style={s.kind}>{t('Connection pending')}</Text>}
+    {provider.example&&<ExampleBadge kind={truck?'vehicle':'profile'}/>}
+   </View>
    {(!paneWidth||expanded)&&<Pressable accessibilityRole="button" accessibilityLabel={t(expanded?'Collapse details':'Expand details')} accessibilityState={{expanded}} onPress={()=>setExpanded(!expanded)} style={[s.dismiss,!paneWidth&&!expanded&&s.compactDetailsAction]}>{icon(expanded?'chevronDown':'chevronUp',20)}{!paneWidth&&!expanded&&<Text style={s.compactDetailsLabel}>{t('Details')}</Text>}</Pressable>}
   </View>
   <ScrollView ref={body} scrollEventThrottle={100} onScroll={e=>onScroll({scroll:e.nativeEvent.contentOffset.y})} style={[s.body,!paneWidth&&!expanded&&s.collapsedBody]} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>

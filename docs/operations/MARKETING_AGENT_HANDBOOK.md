@@ -220,7 +220,7 @@ work or finding the right vehicle in their fleet.
 | Logistics team | Arrange freight for clients as a broker, forwarder or third-party logistics team. | Find a partner’s vehicle with reported space, agree on the work, and share shipment progress with a client. |
 | Multi Fleet Operator | Manage vehicles, assign drivers, and set who can see what. | Assign one driver to a vehicle, confirm readiness, share that vehicle with a partner, and review shipment progress. |
 | Self-Managed Driver | Run a vehicle they have permission to use and manage their own work. | Show the preferred area or route, then share space for a current trip with a selected partner. |
-| Solo Owner Operator | Run a vehicle they own or are financing. | Show their vehicle and service area, share trip updates and follow delivery with the shipment owner. |
+| Solo Owner Operator | Drive a vehicle they own or are financing. | Show their first personally driven vehicle and its service area. Keep the Unverified vehicle label visible if proof is missing. |
 | Employed fleet driver | Drive the vehicle the fleet assigned and update the work they are allowed to handle. | Open the assigned vehicle, share the selected location source, and record loading or unloading for the assigned shipment. |
 | Recipient or customer | Follow one shipment the owner shared. | Verify access and see permitted progress without seeing the dispatch network. |
 
@@ -476,8 +476,12 @@ an old waiting screen to illustrate a completed shipment.
 
 ### 6. Tracking from agreement to handover
 
-In the local candidate the shipment owner creates customer links. On a
-shipment without a logistics team, a fully verified Multi Fleet Operator
+In the local candidate a logistics team needs current approval of the
+owner's national ID, business license and address proof to open its private
+network, dispatch or create a customer link. Receiving a shipment alone
+does not unlock customer links. Use a verified team for a sharing scene.
+
+On a shipment without a logistics team, a fully verified Multi Fleet Operator
 owner with at least three active verified vehicles including the assigned
 vehicle can share directly. Show **Customer links** and its eligibility
 checklist. Keep live links and codes out of recordings. A driver with Tracking

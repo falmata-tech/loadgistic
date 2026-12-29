@@ -18,11 +18,20 @@ const icons=Object.fromEntries(['ArrowUpRight','ArrowLeft','Truck','ChevronLeft'
 const ports={React,managePartnersHref:(_v,_q,id)=>'/app/network?workspace='+id,card:{identity:'summary'},vehicleConfigurationImage:()=>'/truck',TrackingDetailDialog:'dialog',ExampleBadge:'ExampleBadge',...directory,...network,...icons,Text:'Text',ProfileOriginLink:'Link',RouteStops:'RouteStops',DirectoryRowArt:'DirectoryRowArt',directoryContactLinks:()=>({}),directoryEntryArt:()=>({}),useTranslation:()=>({locale:'en',t:key=>key}),s:{cardBody:'body',fleet:'fleet',routeSection:'coverage'}};
 const {MapVehicleSummary}=compile('map-vehicle-summary',ports);
 const {DirectoryCard}=compile('transporter-directory-card',{...ports,MapVehicleSummary});
-function render(handle,selected=false,overrides={}){
+function render(handle,selected=false,overrides={},vehicleOverrides={}){
  const route=[{label:'A',point:[38,9]},{label:'B',point:[39,10]}],truck={id:'vehicle',name:'Box truck',number:'LG-VEH-TEST',configuration:'Medium Box Truck',ownership:true,licence:false,permission:false,routes:[route],areas:[]};
+ Object.assign(truck,vehicleOverrides);
  const provider={example:true,handle:'fleet-one',name:'Known fleet',company:true,city:'Adama',base:[39,9],history:{brokers:3,deliveries:5},providerDocuments:['National ID'],serviceRoutes:[route],trucks:[truck]};
  return nodes(DirectoryCard({provider,truck:selected?truck:undefined,handle,viewerHandle:null,business:false,signedIn:false,canRequestConnection:false,canStartTracking:false,backTrail:null,close(){},returnToSearch(){},choose(){},onProfile(){},initialScroll:0,onScroll(){},...overrides}));
 }
+test('a reviewed transporter ID never substitutes for proof in a vehicle row or selected card',()=>{
+ for(const handle of ['','fleet-one'])for(const selected of [false,true]){
+  const warning=vehicle=>render(handle,selected,{},vehicle).some(node=>node.props.message==='Unverified vehicle');
+  assert.equal(warning({ownership:false}),true);
+  assert.equal(warning({ownership:false,permission:true}),false);
+  assert.equal(warning({ownership:true}),false);
+ }
+});
 test('a provider profile puts its vehicle list before coverage and avoids repeating its account facts inside the map',()=>{
  const tree=render('fleet-one'),fleet=tree.findIndex(node=>node.props['data-testid']==='directory-fleet-list'),coverage=tree.findIndex(node=>node.props.className==='coverage');assert.ok(fleet>=0&&coverage>fleet);assert.equal(tree.some(node=>node.props['data-testid']==='directory-provider-facts'),false);
 });

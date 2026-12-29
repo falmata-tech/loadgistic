@@ -19,9 +19,12 @@ simulator as part of routine example refresh, CI repair or a later release.
 The older cadence and scheduler design below is historical and applies only if
 the owner explicitly authorizes those simulators again.
 
-Owner decision December 14: require current, vehicle-specific proof of ownership
-or permission to show a Multi Fleet Operator or Solo Owner Operator vehicle
-in Discovery or to a partner. A Self-Managed Driver can have one active vehicle,
+Owner decision December 29 supersedes the December 14 Solo rule. Multi Fleet
+Operators need current vehicle authority for every externally visible vehicle.
+A Solo Owner Operator may share the first active vehicle they personally drive
+without proof. Keep an unverified label and require authority for every other
+vehicle. Follow FEAT-FLT-001 for reassignment, review history and replacement.
+A Self-Managed Driver can have one active vehicle,
 including a Draft. They retire it before adding or restoring another. Keep the
 retired records and protect unfinished Tracking during retirement.
 
@@ -29,17 +32,21 @@ Owner decision December 6: transporter national ID, business licence and locatio
 verification are encouraged and optional. BROKER and enterprise
 SHIPPER workspaces require current approved business-owner national ID, business
 licence and proof of business location to activate their network/dispatch access.
+December 29 extends this requirement to every new team-issued customer link,
+including pending requests and handoffs. Keep receipt, agreed work and existing
+link management available. Keep the separate direct-fleet rules.
 The ID belongs to the current actual workspace OWNER, not a teammate/admin.
 Pending, rejected, expired or stale evidence does not satisfy activation. Keep
 signup, public browsing, existing agreed Tracking/Support and authorized security
 revocations available. Earlier optional-business and licence-only guidance is
 superseded; do not change ordinary personal shipment-recipient requirements.
 
-Verified Logistics provider owners may opt in to a separate public profile for
-transporter discovery. Use only the explicit business profile, city, published
-service coverage and optional business phone. Private workspace details,
-shipment data, saved lanes, member contact details and connection history stay
-outside the public directory. Public browsing never creates a connection.
+Signed-out Discovery shows only examples. Eligible active logistics teams
+appear to signed-in transporters by business name and @username before review.
+See FEAT-ENT-001. Only verified teams can opt in to publishing their richer
+profile, service coverage, city and optional business phone. Private workspace
+details, shipments, saved lanes, member contacts and connection history stay
+outside the directory. Browsing never creates a connection.
 
 Use **transporter** for the general carrier account in UI, metadata and
 transactional copy. Use **Multi Fleet Operator**, **Solo Owner Operator** or
@@ -361,8 +368,8 @@ Before major authentication, authorization, workflow, public-data, file, schema,
 7. Preserve mobile-first simplicity. Owner decision October14 supersedes the
    one-truck provider-owner limit: all Transport Provider owners may add multiple
    Draft trucks; employed drivers retain one assigned truck only. Driving owners
-   keep map Home. One active truck may go Live unreviewed; more than one requires
-   exact qualifying ownership/financed-licence review. Retired trucks restore to
+   keep map Home. Live status alone permits internal operations. Apply the
+   current role-specific visibility rules above. Retired trucks restore to
    Draft before explicit Go Live. Publication, exact reviewed ownership/financed licence and
    drive/manage permission are distinct. Follow FEAT-FLT/VER/IAM-001 / ADR-079 /
    NR-18 for authenticated owner scope, atomic assignments/lifecycle, preserved

@@ -592,6 +592,16 @@ before inspecting the distinct Driver and truck badge groups. The Driver name
 is read from that modal's current identity row; private file links remain absent.
 `tests/e2e/driver-document-clarity.spec.ts` preserves the original assertions.
 
+## December 29 · Verification at the action that needs it
+
+Keep signup, browsing and receiving an assigned shipment available before
+document review. Given a logistics team with missing or outdated approvals,
+when a member tries to add a partner, dispatch or issue a new customer link,
+then require the current owner's national ID, business licence and location
+proof. Existing shipment access and security removals remain available.
+Apply FEAT-TRK-001 to new links and FEAT-FLT-001 to the one personally driven
+Solo vehicle exception. Permission to share is never evidence of verification.
+
 ## Business network activation — December 6 policy
 
 Brokerage and enterprise shipper workspaces require current approved business

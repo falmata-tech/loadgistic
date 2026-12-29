@@ -17,6 +17,7 @@ import {useAccount} from '../session/provider';
 import {useAccountQuery} from '../hooks/account-query';
 import {useLanguage} from '../localization/provider';
 import {statusLabel} from '../api/tracking';
+import {ApiError} from '../api/response';
 import {trackingNextStatuses} from '../../../../src/lib/tracking-progress.js';
 import {trackingData,trackingSessionViewSchema,trackingSessionIssueSchema,trackingSessionListSchema,type TrackingSessionView} from '../api/tracking-sessions';
 import {trackingSessionCreate,type TrackingSessionIssue} from '../../../../src/lib/tracking-sessions/contracts';
@@ -45,7 +46,7 @@ export function TrackingSessionManager(props:ManagerProps){
  const account=useAccount();return <TrackingSessionManagerView key={`${account.session?.user.id||''}:${props.sessionId}:${props.workspaceId||''}`} {...props}/>;
 }
 function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initialVehicleSearch='',initialVehicleId,onSessionRead,showSupport=true,sharingOnly=false,agreementOnly=false,directCustomer=false,onBusyChange,onBack}:ManagerProps){
- const account=useAccount(),{t,locale}=useLanguage(),path=`/api/tracking/sessions/${sessionId}`,query=useAccountQuery<unknown>(`${path}?view=manager&terms=1&proofCapture=1&activity=1${directCustomer?'&directLinks=1':''}${workspaceId?`&workspaceId=${workspaceId}`:''}`);
+ const account=useAccount(),{t,locale}=useLanguage(),path=`/api/tracking/sessions/${sessionId}`,query=useAccountQuery<unknown>(`${path}?view=manager&terms=1&proofCapture=1&activity=1${directCustomer?'&directLinks=1':'&teamLinks=1'}${workspaceId?`&workspaceId=${workspaceId}`:''}`);
  const [issued,setIssued]=useState<TrackingSessionIssue|null>(null),[days,setDays]=useState('7'),[allowLocation,setAllowLocation]=useState(false),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState(''),lock=useRef(false);
  const [rating,setRating]=useState(''),[reviewNote,setReviewNote]=useState(''),[reviewTerms,setReviewTerms]=useState(false);
  const [pane,setPane]=useState('overview'),[relatedBusy,setRelatedBusy]=useState(false),relatedLock=useRef(false);
@@ -90,7 +91,15 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
    const session=trackingData(raw,trackingSessionViewSchema);if(session.id!==sessionId)throw Error();onSessionRead?.(session);
   }else trackingData(raw,{parse:value=>value});
   if(!await query.reloadConfirmed())setUncertain(true);
- }catch{if(mounted.current){setUncertain(true);setError('The result could not be confirmed. Refresh to check saved links before making another change.');}}finally{if(mounted.current){lock.current=false;setBusy(false);onBusyChange?.(false);}}}
+ }catch(reason){
+  if(!mounted.current)return;
+  if(action==='ISSUE'&&reason instanceof ApiError&&reason.status===403&&reason.code==='TRACKING_TEAM_VERIFICATION_REQUIRED'){
+   setIssued(null);
+   if(!await query.reloadConfirmed()&&mounted.current)setUncertain(true);
+   return;
+  }
+  setUncertain(true);setError('The result could not be confirmed. Refresh to check saved links before making another change.');
+ }finally{if(mounted.current){lock.current=false;setBusy(false);onBusyChange?.(false);}}}
  async function shareIssued(){
   if(!issued||!canIssueCustomerLink)return;
   try{
@@ -133,7 +142,9 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  const now=Date.now();
  const liveCustomerLinks=customerLinks.filter(link=>!link.revokedAt&&Date.parse(link.expiresAt)>now);
  const canManageTeam=!agreementOnly&&data.workspaceId===null&&Boolean(data.shipmentId)&&data.capabilities.canManageTeam===true&&businesses.length>0;
- const canSeeCustomerLinks=canIssueCustomerLink||customerLinks.length>0||accessEnded;
+ const needsTeamReview=!agreementOnly&&!directCustomer&&!accessEnded&&data.capabilities.teamLinkVerificationRequired;
+ const selectedTeam=account.session?.user.selectedBusinessWorkspace;
+ const canSeeCustomerLinks=needsTeamReview||canIssueCustomerLink||customerLinks.length>0||accessEnded;
  const canReview=Boolean(data.tracking?.review||data.capabilities.canReview);
  const allowed=['overview','details',...(data.tracking?['progress']:[]),...(canRequest?['request']:[]),...(canSeeCustomerLinks?['links']:[]),...(hasAgreement?['agreement']:[]),...(canReview?['review']:[])];
  const active=allowed.includes(pane)?pane:'overview';
@@ -144,6 +155,11 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  const progress=<View style={{gap:12}}>{data.tracking?.events.map(event=><View key={event.id} style={{gap:5,paddingVertical:10,borderBottomWidth:1,borderColor:palette.borderSoft}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text><Copy>{formatDeviceDate(event.createdAt,locale)}</Copy>{!!event.note&&<Copy>{event.note}</Copy>}{data.capabilities.canReadProof&&event.hasProof&&<>{event.proofCaptureVerification==='CAMERA_ONLY'&&<Copy message="Taken in app"/>}<PrivateFile label={t('Open proof')} load={async()=>trackingData(await account.request(`${path}/proof/${event.id}?format=base64`),{parse:value=>value})}/></>}</View>)}</View>;
  const needed=directCustomer?data.capabilities.directLinkRequirements:undefined;
  const links=directCustomer&&!needed?<Copy>{t(customerLinkGuide.unavailable)}</Copy>:accessEnded?<Copy message="Customer access ended"/>:<View style={{gap:14}}>
+  {needsTeamReview&&<Card>
+   <Copy>{data.workspaceId?t(customerLinkGuide.team):t(customerLinkGuide.partner)}</Copy>
+   {selectedTeam?.permissions.owner&&selectedTeam.id===data.workspaceId&&
+    <Button compact secondary message="Business documents" onPress={()=>router.push({pathname:'/business-account',params:{workspace:selectedTeam.id,view:'documents'}})}/>}
+  </Card>}
   {!!needed?.length&&<Card>
    <Title>{t(customerLinkGuide.missing)}</Title>
    {needed.map(key=><Copy key={key}>{'• '+t(customerLinkChecklist[key])}</Copy>)}
@@ -154,7 +170,7 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
   {(sharingOnly||active==='links')&&liveCustomerLinks.length>0&&<TrackingCustomerAccess
    key={liveCustomerLinks.map(link=>link.id).join(',')}
    target={{sessionId}} disabled={busy||uncertain} onBusyChange={customerChange} onSettled={accessSettled}/>}
-  {canSeeCustomerLinks&&<><Title message="Shared links"/>
+  {canSeeCustomerLinks&&(!needsTeamReview||customerLinks.length>0)&&<><Title message="Shared links"/>
    {!customerLinks.length?<Copy message="No links created yet."/>:customerLinks.map(link=>{
     const live=!link.revokedAt&&Date.parse(link.expiresAt)>now;
     return <View key={link.id} style={{gap:8}}>

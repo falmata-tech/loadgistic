@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {customerLinkGuide} from './customer-links';
 import {randomUUID} from 'node:crypto';
 import {businessActorIdentity,businessBody,businessLimit,BusinessHttpError} from '../business-workspaces/http';
 import {mutationOriginAllowed} from '../origin.js';
@@ -143,8 +144,10 @@ export async function trackingSessionHttp(request:Request,operation:Operation,pa
    const workspace=selectedWorkspace(url.searchParams);
    // Existing app versions parse the event object strictly.
    const includeProofCapture=url.searchParams.get('view')==='manager'&&url.searchParams.get('proofCapture')==='1';
-   const includeDirectLinks=url.searchParams.get('view')==='manager'&&url.searchParams.get('directLinks')==='1';
-   const session=await service.detail(actor.id,sessionId!,includeTerms,includeProofCapture,url.searchParams.get('activity')==='1',includeDirectLinks);
+   const linkView=url.searchParams.get('view')!=='manager'?'legacy':
+    url.searchParams.get('directLinks')==='1'?'direct':
+    url.searchParams.get('teamLinks')==='1'?'team':'legacy';
+   const session=await service.detail(actor.id,sessionId!,includeTerms,includeProofCapture,url.searchParams.get('activity')==='1',linkView);
    // An actor can belong to multiple teams. Never show a stale selection in another team's workspace.
    if(workspace!==null&&session.workspaceId!==workspace)throw new TrackingSessionError('TRACKING_SESSION_NOT_FOUND');
    return trackingSessionJson(session);
@@ -180,6 +183,7 @@ export async function trackingSessionHttp(request:Request,operation:Operation,pa
  }catch(error){
   if(error instanceof BusinessHttpError)return failure(error.status,error.code,error.status===401?'Sign in to continue.':error.status===429?'Please wait before trying again.':'This action is not available for this account.');
   if(error instanceof TrackingSessionError){
+   if(error.code==='TRACKING_TEAM_VERIFICATION_REQUIRED')return failure(403,error.code,customerLinkGuide.team);
    if(error.code==='TRACKING_TERMS_ACCEPTANCE_REQUIRED')return failure(409,error.code,'Review the current GPS reporting terms and accept that version to continue.');
    if(error.code==='TRACKING_TERMS_UNAVAILABLE')return failure(409,error.code,'New GPS reporting agreements are paused. You can continue existing shipments or decline a pending proposal.');
    if(error.code==='VEHICLE_TRACKING_REVIEW_HOLD')return failure(409,error.code,'This vehicle is under review. You can continue active shipments. Contact Loadgistic Support before starting new work.');

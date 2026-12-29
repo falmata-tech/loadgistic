@@ -13,6 +13,7 @@ import {mutationOriginAllowed} from '../src/lib/origin.js';
 import {dateOnly} from '../src/lib/date-calendar.js';
 import {privateFilePayload} from '../src/lib/mobile/file-contract.js';
 import {trackingSessionApiPathAllowed} from '../src/lib/mobile/tracking-session-path.js';
+import {customerLinkGuide} from '../src/lib/tracking-sessions/customer-links.ts';
 import {privateDocumentHeaders} from '../src/lib/private-storage.js';
 
 const id='00000000-0000-4000-8000-000000000001',workspace='00000000-0000-4000-8000-000000000002',actor='00000000-0000-4000-8000-000000000003',other='00000000-0000-4000-8000-000000000004';
@@ -100,6 +101,7 @@ test('Tracking issue port sends only keyed digests, authenticated actor and boun
 test('guest port strips manager/proof capability fields and revalidates exact session, expiry and location authority',async()=>{
  let raw={...rawGuest(),state:'CONNECTED',shipmentId:other,shipment:shipment()},calls=0;
  raw.directLinkRequirements=['VEHICLE_AUTHORITY'];
+ raw.teamLinkVerificationRequired=true;
  raw.shipment.events[0].proof_capture_verification='CAMERA_ONLY';
  const service=trackingSessionService({rpc:async()=>{calls++;return{data:raw,error:null};}});
  const shared=await service.guest(credentials,id);
@@ -149,6 +151,49 @@ test('only the negotiated transporter manager view receives direct link requirem
  for(const suffix of ['?directLinks=1','?view=manager&directLinks=2',query+'&directLinks=1'])
   assert.equal(trackingSessionApiPathAllowed(path+suffix,'GET'),false);
  assert.equal(trackingSessionApiPathAllowed(path+query,'POST'),false);
+});
+
+test('only a current team-aware manager sees missing approval and existing links remain revocable',async()=>{
+ const raw={...rawManager(),teamLinkVerificationRequired:true,
+  links:[{id:actor,createdAt:'2026-12-23',expiresAt:'2026-12-30',revokedAt:null,allowLocation:false}]};
+ raw.capabilities.canIssueLink=false;
+ const h=httpRuntime(),service=trackingSessionService({rpc:async()=>({data:raw,error:null})});
+ h.state.actor=actor;h.service.detail=service.detail;
+ const path='/api/tracking/sessions/'+id;
+ const read=async suffix=>{
+  const response=await h.run(new Request('https://loadgistic.example'+path+suffix),'DETAIL',{sessionId:id});
+  assert.equal(response.status,200);
+  return (await response.json()).data;
+ };
+ for(const suffix of ['?view=manager','?teamLinks=1','?view=manager&directLinks=1']){
+  const prior=await read(suffix);
+  assert.equal(Object.hasOwn(prior.capabilities,'teamLinkVerificationRequired'),false);
+  assert.equal(prior.capabilities.canIssueLink,false);
+  assert.equal(prior.capabilities.canRevokeLink,true);
+ }
+ const query='?view=manager&teamLinks=1';
+ assert.equal(trackingSessionApiPathAllowed(path+query,'GET'),true);
+ for(const suffix of ['?teamLinks=1','?view=manager&teamLinks=2',query+'&teamLinks=1'])
+  assert.equal(trackingSessionApiPathAllowed(path+suffix,'GET'),false);
+ const current=await read(query);
+ assert.equal(current.capabilities.teamLinkVerificationRequired,true);
+ assert.equal(current.capabilities.canIssueLink,false);
+ assert.equal(current.capabilities.canRevokeLink,true);
+ assert.deepEqual(current.links,raw.links);
+ raw.capabilities.canIssueLink=true;
+ await assert.rejects(service.detail(actor,id),/TRACKING_UNAVAILABLE/);
+});
+
+test('a newly lapsed team receives an actionable denial without a delivered link or code',async()=>{
+ const h=httpRuntime();h.state.actor=actor;
+ h.service.issue=trackingSessionService({rpc:async()=>({data:null,error:{message:'TRACKING_TEAM_VERIFICATION_REQUIRED'}})}).issue;
+ const response=await h.run(new Request('https://loadgistic.example/api/tracking/sessions/'+id+'/links',{
+  method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({allowLocation:false,workspaceId:workspace})
+ }),'ISSUE',{sessionId:id});
+ assert.equal(response.status,403);
+ const result=await response.json();
+ assert.equal(result.data,undefined);
+ assert.deepEqual(result.error,{code:'TRACKING_TEAM_VERIFICATION_REQUIRED',message:customerLinkGuide.team});
 });
 
 test('only opted-in Tracking managers with proof access see camera provenance for saved proofs',async()=>{
@@ -337,7 +382,7 @@ function httpRuntime(){
  const proofBytes=Buffer.from('Synthetic proof transport bytes');
  service.proof=async(...args)=>{calls.push(['proof',...args]);if(!state.proofAllowed)throw new TrackingSessionError('FORBIDDEN');return{storage_path:'supabase://shipment-proof/synthetic-proof.png',mime_type:'image/png',original_name:'synthetic-proof.png'};};
  const {trackingSessionHttp}=compile('src/lib/tracking-sessions/http.ts',{
-  z,...contracts,randomUUID,TrackingSessionError,mutationOriginAllowed,checkOriginBeforeScopedLimit,requestKey:()=> 'origin',
+  z,...contracts,customerLinkGuide,randomUUID,TrackingSessionError,mutationOriginAllowed,checkOriginBeforeScopedLimit,requestKey:()=> 'origin',
   businessBody:body.businessBody,BusinessHttpError:body.BusinessHttpError,businessActorIdentity:async()=>{calls.push(['actor']);if(!state.actor)throw new body.BusinessHttpError(401,'SIGN_IN_REQUIRED');return{id:state.actor};},businessLimit:async(...args)=>calls.push(['actorLimit',...args]),
   createTrackingSessionCredentials:()=>createTrackingSessionCredentials(environment),trackingSessionCredentialDigests:digest,
   ...requestSchemas,issueTrackingLinkGrant,parseTrackingLinkGrant,trackingBrowserGrantHeader,trackingBrowserGrantId,TRACKING_LINK_GRANT_COOKIE,trackingSessionService:()=>service,
@@ -666,7 +711,7 @@ test('HTTP negotiates private terms only after account authentication; stale acc
  assert.equal((await h.run(post(body),'REQUEST')).status,200);
  assert.deepEqual(h.calls.at(-1),['request',actor,body,true]);
  assert.equal((await h.run(new Request('https://loadgistic.example/api/tracking/sessions/'+id+'?terms=1'),'DETAIL',{sessionId:id})).status,200);
- assert.deepEqual(h.calls.at(-1),['detail',actor,id,true,false,false,false]);
+ assert.deepEqual(h.calls.at(-1),['detail',actor,id,true,false,false,'legacy']);
  for(const code of ['TRACKING_TERMS_ACCEPTANCE_REQUIRED','TRACKING_GPS_REQUIRED','VEHICLE_TRACKING_REVIEW_HOLD']){
   h.service.request=async()=>{throw new TrackingSessionError(code);};
   const res=await h.run(post(body),'REQUEST');assert.equal(res.status,409);const denial=(await res.json()).error;assert.equal(denial.code,code);

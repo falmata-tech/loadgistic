@@ -11,6 +11,25 @@ rollout: Qualify migrations 366 through 368 before deploying new clients. Verify
 
 # Guest tracking
 
+## December 29 · Creating a new customer link
+
+Given a registered logistics team receives a shipment or creates a request
+When a member opens customer sharing or tries to issue a new link
+Then check the actual session, the selected team, existing role permissions
+and all three current approvals for that team (FEAT-VER-001, FEAT-ENT-001).
+Apply the same rule to pending requests, transporter handoffs and older
+clients. A personal record without a qualifying team cannot issue new links.
+Show a review prompt only to an otherwise eligible manager. A refusal must
+leave the session and link count unchanged. Keep reading authorized shipments,
+ending access, revoking links and existing link expiry independent of this
+creation check. No operational detail or document status belongs in a guest
+response. Direct fleet links retain their separate owner, vehicle and
+three-vehicle requirements, including revalidation on every read.
+
+Apply migration 398 before enabling these clients. Monitor issue refusals
+without logging credentials. Reverting a client must preserve the database
+restriction. Test manager, staff, multi-team and unverified recipient paths.
+
 ## Active shipments on Driver Home
 
 A driver, including an owner who drives, can inspect their current vehicle's

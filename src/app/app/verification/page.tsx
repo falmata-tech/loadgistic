@@ -73,7 +73,7 @@ export default async function VerificationPage({searchParams}:{searchParams:Prom
     </Localized>
     <Flash error={query.error} success={query.success}/>
     {activeView!=='history'&&user.provider_operating_model==='FLEET_TRANSPORTER'&&<p className="meta"><Text message={customerLinkGuide.fleetDocuments}/></p>}
-    {activeView!=='history'&&user.provider_operating_model==='OWNER_OPERATOR'&&<p className="meta"><Text message={customerLinkGuide.vehicle}/></p>}
+    {activeView!=='history'&&user.provider_operating_model==='OWNER_OPERATOR'&&<p className="meta"><Text message={customerLinkGuide.soloVehicle}/></p>}
     {unavailableTruck?<p className="alert error" role="alert"><Text message="Vehicle unavailable"/></p>:null}
     {subjectResult?<section className="card">
       <div className="section-heading-icon"><BadgeCheck aria-hidden="true"/><div><h2><Text message="Badge status"/></h2><p className="meta"><Text message="Open any badge for its scope, review date, and expiry details."/></p></div></div>

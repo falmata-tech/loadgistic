@@ -31,7 +31,7 @@ import {TrackingActivity} from './tracking-activity';
 import styles from './tracking-record.module.css';
 type Business={id:string;name:string;handle:string};
 
-type Reply={ok?:boolean;data?:unknown};
+type Reply={ok?:boolean;data?:unknown;error?:{code?:string}};
 export function TrackingSessionManager({sessionId,workspaceId,businesses=[],initialVehicleSearch='',initialVehicleId,onSessionRead,sharingOnly=false,providerOnly=false,directCustomer=false,active=true,onTaskBusyChange}:{initialVehicleSearch?:string;initialVehicleId?:string;sessionId:string;workspaceId?:string;businesses?:Business[];onSessionRead?:(session:TrackingSessionView)=>void;sharingOnly?:boolean;providerOnly?:boolean;directCustomer?:boolean;active?:boolean;onTaskBusyChange?:(busy:boolean)=>void}){
  const [task,setTask]=React.useState(null as 'progress'|'links'|'review'|null);
  const expirySelectId=React.useId(),ratingSelectId=React.useId();
@@ -46,7 +46,7 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
   const version=++loadSequence.current;if(!quiet)setRefreshing(true);
   const current=()=>!signal?.aborted&&version===loadSequence.current&&scopeRef.current===scopeKey;
   try{
-   const {response,data:body}=await browserRequest<Reply>(path+`?view=manager&terms=1&proofCapture=1&activity=1${directCustomer?'&directLinks=1':''}${workspaceId?`&workspaceId=${encodeURIComponent(workspaceId)}`:''}`,{headers:{accept:'application/json'},cache:'no-store',signal});
+   const {response,data:body}=await browserRequest<Reply>(path+`?view=manager&terms=1&proofCapture=1&activity=1${directCustomer?'&directLinks=1':'&teamLinks=1'}${workspaceId?`&workspaceId=${encodeURIComponent(workspaceId)}`:''}`,{headers:{accept:'application/json'},cache:'no-store',signal});
    if(!response.ok||body.ok!==true){
     if(current()&&[401,403,404,410].includes(response.status)){
      setIssued(null);setSaved(null);setLoadedScope('');setUncertain(true);
@@ -88,6 +88,13 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
    const suffix=action==='APPROVE'?'/approve':action==='REVIEW'?'/review':`/links${action==='REVOKE'?`?linkId=${encodeURIComponent(linkId||'')}`:''}`;
    const bodyInput=action==='REVIEW'?{rating,note:reviewNote.trim(),termsAccepted:true}:{...workspaceId?{workspaceId}:{},...action==='ISSUE'?{expiresInDays:days,allowLocation:offerLocation&&allowLocation}:{}};
    const {response,data:body}=await browserRequest<Reply>(path+suffix,{method:action==='REVOKE'?'DELETE':'POST',headers:{'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify(bodyInput)});
+   if(action==='ISSUE'&&response.status===403&&body?.error?.code==='TRACKING_TEAM_VERIFICATION_REQUIRED'){
+    if(scopeRef.current===operationScope){
+     setIssued(null);setCopied('');
+     await load();
+    }
+    return;
+   }
    if(!response.ok||body.ok!==true){if(scopeRef.current===operationScope&&[401,403,404,410].includes(response.status)){setSaved(null);setIssued(null);setLoadedScope('');}throw Error();}
    if(scopeRef.current!==operationScope)return;
    if(action==='ISSUE'){const value=trackingSessionIssueSchema.parse(body.data);if(!trackingLinkToken(value.link.url,process.env.NODE_ENV==='development'||process.env.NODE_ENV==='test'))throw Error();setIssued(value);}
@@ -128,13 +135,19 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
   setIssued(null);setCopied('');setAccessEnded(scopeKey);setTask(null);
   void load();
  }
- const canManageLinks=Boolean(!providerOnly&&data&&(data.capabilities.canIssueLink||data.capabilities.canRevokeLink||issued
+ const needsTeamReview=!directCustomer&&accessEnded!==scopeKey&&data?.capabilities.teamLinkVerificationRequired;
+ const canManageLinks=Boolean(!providerOnly&&data&&(needsTeamReview||data.capabilities.canIssueLink||data.capabilities.canRevokeLink||issued
   ||data.workspaceId===null&&data.shipmentId&&data.capabilities.canManageTeam&&businesses.length));
  const reviewTitle=data?.tracking?.review?'Your review':'Review transporter';
  const unloadingProof=data?.tracking?.events.slice().reverse().find(event=>event.status==='UNLOADING'&&event.hasProof);
  const refresh=<button type="button" className="button secondary small" disabled={busy||refreshing} onClick={()=>void load()}><Text message="Refresh Tracking"/></button>;
  const needed=directCustomer?data?.capabilities.directLinkRequirements:undefined;
  const linkDetails=data?directCustomer&&!needed?<p role="status"><Text message={customerLinkGuide.unavailable}/></p>:<div className="stack">
+   {needsTeamReview?<section className={styles.linkPanel}>
+    <p role="status"><Text message={data.workspaceId?customerLinkGuide.team:customerLinkGuide.partner}/></p>
+    {workspaceId&&data.workspaceId===workspaceId?
+     <a className="button secondary small" href="/app/business/account#business-documents"><Text message="Business documents"/></a>:null}
+   </section>:null}
    {needed?.length?<section className={styles.linkPanel}>
     <h3><Text message={customerLinkGuide.missing}/></h3>
     <ul>{needed.map(key=><li key={key}><Text message={customerLinkChecklist[key]}/></li>)}</ul>
@@ -142,7 +155,7 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
    </section>:null}
    {issued&&data.capabilities.canIssueLink?<section className={styles.linkPanel}><h4><Text message="Save this link and code"/></h4><p><Text message="They are shown once. Share both privately with the intended person."/></p><label><Text message="Tracking link"/><input readOnly value={issued.link.url}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.url)}><Text message="Copy link"/></button><label><Text message="Tracking code"/><input readOnly value={issued.link.code}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.code,false)}><Text message="Copy code"/></button><p><Text message="Expires"/>: <DisplayDate value={issued.link.expiresAt} time/></p>{copied?<p role="status">{t(copied)}</p>:null}</section>:null}
    {data.capabilities.canIssueLink&&accessEnded!==scopeKey?<form method="post" action={`${path}/links`} className="stack" onSubmit={event=>{event.preventDefault();void change('ISSUE');}}><label htmlFor={expirySelectId}><Text message="Link expiry"/></label><select id={expirySelectId} value={days} disabled={busy||uncertain} onChange={event=>setDays(Number(event.target.value))}>{[1,7,14,30].map(day=><option key={day} value={day}>{day} {t(day===1?'day':'days')}</option>)}</select>{offerLocation&&<label className="checkbox-control"><input type="checkbox" checked={allowLocation} disabled={busy||uncertain} onChange={event=>setAllowLocation(event.target.checked)}/><span><Text message={locationLabel}/></span></label>}<button className="button" disabled={busy||uncertain}><Text message="Create customer link"/></button></form>:null}
-   {!needed?.length||data.links.length?<section className="stack">
+   {(!needed?.length&&!needsTeamReview)||data.links.length?<section className="stack">
     <h3><Text message="Shared links"/></h3>
     {!data.links.length?<p className="meta"><Text message="No links created yet."/></p>:data.links.map(link=>{
      const expired=Date.parse(link.expiresAt)<=Date.now();

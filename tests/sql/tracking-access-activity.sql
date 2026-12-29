@@ -1,6 +1,22 @@
 -- FEAT-TRK-001. Exercise actual issuance, credential revalidation and access receipts.
 begin;
 set local search_path=public,extensions,pg_temp;
+-- Use the normal document and Trust decisions inside this rollback-only fixture.
+create function pg_temp.verify_link_team(holder uuid,team_id uuid) returns void language plpgsql as $$
+declare reviewer uuid; kind text; request_id uuid;
+begin
+ select id into strict reviewer from profiles where active and role='ADMIN' order by id limit 1;
+ update profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=holder;
+ foreach kind in array array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'] loop
+  request_id:=submit_managed_verification(holder,jsonb_build_object(
+   'subject_type','BUSINESS_WORKSPACE','subject_id',team_id,'verification_type',kind,
+   'document_name','Synthetic '||kind,'original_name','synthetic.pdf','mime_type','application/pdf',
+   'storage_path','supabase://verification/verification/link-'||team_id||'-'||kind||'.pdf','expires_on',current_date+10));
+  perform review_managed_verification(reviewer,request_id,'APPROVED','Synthetic current owner and business evidence.');
+ end loop;
+ if not business_network_active(team_id) then raise exception 'INELIGIBLE_LINK_FIXTURE';end if;
+end $$;
+
 create function pg_temp.activity_assert(ok boolean,label text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception '%',label;end if;end $$;
 create function pg_temp.activity_denied(statement text,expected text) returns void language plpgsql as $$
@@ -54,7 +70,20 @@ begin
  pending_id:=(create_tracking_session(owner_id,jsonb_build_object('workspaceId',workspace_id,'route',jsonb_build_array(
   jsonb_build_object('placeRef',places[1]),jsonb_build_object('placeRef',places[2])),
   'cargoDescription','Tracking activity fixture cargo','deliveryDate',current_date+2))->>'id')::uuid;
+ -- Pending requests stay readable. Only otherwise-authorized managers should
+ -- see why they cannot send a customer link. Do not tell read-only staff.
  result:=tracking_session_detail(admin_id,pending_id);
+ perform pg_temp.activity_assert(result @> '{"teamLinkVerificationRequired":true,"capabilities":{"canIssueLink":false,"canRevokeLink":true}}'
+  and not (tracking_session_detail(staff_id,pending_id)?'teamLinkVerificationRequired'),'ACTIVITY_PENDING_VERIFICATION');
+ perform pg_temp.activity_denied(format('select issue_tracking_session_link(%L,%L,%L,%L,%L::jsonb)',staff_id,pending_id,
+  admin_token,admin_code,'{"allowLocation":false}'),'FORBIDDEN');
+ perform pg_temp.activity_denied(format('select issue_tracking_session_link(%L,%L,%L,%L,%L::jsonb)',admin_id,pending_id,
+  admin_token,admin_code,jsonb_build_object('workspaceId',workspace_id,'allowLocation',false)),'TRACKING_TEAM_VERIFICATION_REQUIRED');
+ perform pg_temp.activity_assert(not exists(select 1 from tracking_session_links l where l.session_id=pending_id)
+  and tracking_session_detail(admin_id,pending_id)->'revision'=result->'revision','ACTIVITY_UNVERIFIED_MUTATION');
+ perform pg_temp.verify_link_team(owner_id,workspace_id);
+ result:=tracking_session_detail(admin_id,pending_id);
+ perform pg_temp.activity_assert(not (result?'teamLinkVerificationRequired'),'ACTIVITY_VERIFIED_STILL_BLOCKED');
  perform pg_temp.activity_assert(result->'capabilities'->>'canManageRequest'='true' and result->'capabilities'->>'canIssueLink'='true','ACTIVITY_WORKSPACE_ADMIN_AUTHORITY');
  admin_link:=(issue_tracking_session_link(admin_id,pending_id,admin_token,admin_code,'{"allowLocation":false}')->>'id')::uuid;
  perform pg_temp.activity_denied(format('select issue_tracking_session_link(%L,%L,%L,%L,%L::jsonb)',staff_id,pending_id,link_digest,code_digest,
@@ -77,15 +106,7 @@ begin
   where b.id=enterprise_workspace and b.handle='activity-shipper-'||left(owner_id::text,12)
    and business_workspace_permission(owner_id,b.id,'OWNER');
  if not found then raise exception 'HISTORICAL_BUSINESS_FIXTURE_NOT_RESTORED';end if;
- -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
- update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=owner_id;
- perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
-  public.submit_managed_verification(owner_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',enterprise_workspace,
-   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||enterprise_workspace||'-'||doc.kind||'.pdf',
-   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
-  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
- from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
- where not exists(select 1 from jsonb_array_elements(public.business_document_badges(enterprise_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+ perform pg_temp.verify_link_team(owner_id,enterprise_workspace);
 
  pending_id:=(create_tracking_session(owner_id,jsonb_build_object('workspaceId',enterprise_workspace,'route',jsonb_build_array(
   jsonb_build_object('placeRef',places[1]),jsonb_build_object('placeRef',places[2])),
@@ -253,7 +274,8 @@ begin
    active=true where id=actor;
   perform accept_content_policy(actor,'2026-10-09');
  end loop;
- perform public.business_workspace_create(customer,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(customer::text,12)));
+ perform pg_temp.verify_link_team(customer,(business_workspace_create(customer,jsonb_build_object(
+  'name','Tracking partner','kind','BROKER','handle','partner-'||left(customer::text,12)))->>'id')::uuid);
  insert into organizations(id,name,handle,type) values(org,'Tracking activity fleet','activity-fleet-'||manager,'TRANSPORT_COMPANY');
  insert into organization_members(user_id,organization_id,membership_role) values(manager,org,'OWNER'),(employee,org,'DRIVER');
  insert into drivers(user_id,organization_id,name,active) values(employee,org,'Activity company driver',true);

@@ -5,6 +5,7 @@ import {TrackingDetailDialog} from './tracking-detail-dialog';
 import type {VehicleCardActions} from './public-capacity-map-leaflet';
 import card from './dispatch-vehicle-card.module.css';
 import {ExampleBadge} from '@/components/example-badge';
+import {vehicleAuthorityUnverified} from '@/lib/public-truck-authority.js';
 import {profileVehicleNumber} from '@/lib/vehicle-number.js';
 import {directoryContactLinks} from '@/lib/directory-contact.js';
 import {MapVehicleSummary} from './map-vehicle-summary';
@@ -71,6 +72,7 @@ export function MapTruckIdentity({truck,actions,onProfile=false,privateProfile=f
   const portrait=driver&&truck.assigned_driver_portrait_url?<PublicIdentityImage path={truck.assigned_driver_portrait_url} kind="person" label={driver} size="small" className={styles.identityPortrait}/>:null;
   const image=<img className={card.thumbnail} src={vehicleConfigurationImage(truck.cargo_configuration)} alt=""/>;
   const badge=example?<ExampleBadge kind="vehicle"/>:null;
+  const unverified=vehicleAuthorityUnverified(truck.authority)&&<span className={card.unverified}><Text message="Unverified vehicle"/></span>;
   const sharing=exclusive?<span className={styles.exclusiveBadge}><LockKeyhole size={13} aria-hidden="true"/><Text message="Exclusive to your workspace"/></span>:null;
   const fullIdentity=<div className={card.full}>
     {image}
@@ -84,7 +86,7 @@ export function MapTruckIdentity({truck,actions,onProfile=false,privateProfile=f
         </ProfileOriginLink>
         :<>{truck.provider_name} · @{truck.provider_handle}</>}</span>
       {driver&&!driverIsProvider&&<span>{portrait}<Text message={truck.driver_kind_label||'Driver'}/> · {driver}</span>}
-      {sharing}
+      {unverified}{sharing}
     </div>
   </div>;
   const links=(!onProfile||openDocuments)&&<div className={card.references}>
@@ -101,7 +103,7 @@ export function MapTruckIdentity({truck,actions,onProfile=false,privateProfile=f
         {compact?<MapVehicleSummary model={model} configuration={truck.cargo_configuration} example={example}
           testId="dispatch-vehicle-details" onOpen={()=>setSheet('vehicle')}
           summary={[number,driver,!driverIsProvider&&truck.provider_name].filter(Boolean).join(' · ')}>
-          {sharing}
+          {unverified}{sharing}
         </MapVehicleSummary>:fullIdentity}
         {!onProfile&&<button type="button" className={'dispatch-card-exit '+card.exit} aria-label={t(returnToResults?'Back to results':'Back to map')} onClick={dismiss}>
           {returnToResults?<ArrowLeft aria-hidden="true"/>:<X aria-hidden="true"/>}

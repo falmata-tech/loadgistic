@@ -99,7 +99,7 @@ const customer=checked(await service.auth.admin.createUser({
   email:fixtureKey+'@example.test',email_confirm:true,
   app_metadata:{fixture_source:'loadgistic',fixture_key:fixtureKey,is_demo:true},
 })).user;
-checked(await service.from('profiles').update({role:'SHIPPER',active:true,full_name:'Synthetic logistics owner'}).eq('id',customer.id));
+checked(await service.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic',full_name:'Synthetic logistics owner'}).eq('id',customer.id));
 await rpc('accept_content_policy',{actor_user_id:customer.id,policy_version:'2026-10-09'});
 const shipmentInput={
   vehicleId:driverWorkspace.vehicles[0].id,originPlaceRef:origin.id,destinationPlaceRef:destination.id,passingPlaceRef:passing.id,
@@ -130,6 +130,28 @@ async function issueLink(allowLocation,workspaceId=team.id){
   return {id:link.id,pair};
 }
 await expectCode(issueLink(false,randomUUID()),/^TRACKING_SESSION_CHANGED$/);
+// This team received the shipment by email before it had any approvals.
+// Check the RPC directly so a disabled button cannot hide an issuance bug.
+const initial=await rpc('tracking_session_detail',owned);
+assert.equal(initial.teamLinkVerificationRequired,true);
+assert.equal(initial.capabilities.canIssueLink,false);
+await expectCode(issueLink(false),/^TRACKING_TEAM_VERIFICATION_REQUIRED$/);
+const expiresOn=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+for(const kind of ['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']){
+  const requestId=await rpc('submit_managed_verification',{actor_user_id:customer.id,command:{
+    subject_type:'BUSINESS_WORKSPACE',subject_id:team.id,verification_type:kind,
+    document_name:'Synthetic '+kind,original_name:'synthetic.pdf',mime_type:'application/pdf',
+    storage_path:`supabase://verification/verification/${fixtureKey}-${kind}.pdf`,expires_on:expiresOn
+  }});
+  await expectCode(issueLink(false),/^TRACKING_TEAM_VERIFICATION_REQUIRED$/);
+  await rpc('review_managed_verification',{actor_user_id:admin.id,request_id:requestId,
+    review_status:'APPROVED',review_note:'Synthetic fixture review of owner identity, freight services and address.'});
+}
+const ready=await rpc('tracking_session_detail',owned);
+assert.equal(ready.revision,initial.revision);
+assert.equal(ready.links.length,0);
+assert.equal(ready.capabilities.canIssueLink,true);
+assert.equal(ready.teamLinkVerificationRequired,undefined);
 const shared=await issueLink(true);
 const statusOnly=await issueLink(false);
 const guest=async link=>rpc('read_tracking_session_link',link.pair);
