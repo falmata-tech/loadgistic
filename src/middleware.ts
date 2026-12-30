@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server.js';
 import { mutationOriginAllowed } from '@/lib/origin.js';
 import { retiredDemandResponse } from '@/lib/retired-demand';
 import { LOCALE_COOKIE } from '@/lib/i18n/core.js';
-import { MARKETING_LOCALE_HEADER,marketingLocalePage } from '@/lib/i18n/marketing-routing.js';
+import { MARKETING_LOCALE_HEADER,marketingLocalePage,shouldPersistMarketingLocale } from '@/lib/i18n/marketing-routing.js';
 
 export async function middleware(request: NextRequest) {
   if (['POST','PUT','PATCH','DELETE'].includes(request.method) && /^\/api\/(shipments|network)(\/|$)/.test(request.nextUrl.pathname)) {
@@ -30,7 +30,9 @@ export async function middleware(request: NextRequest) {
   }
   const { refreshSupabaseSession } = await import('@/lib/supabase/session-middleware');
   const response=await refreshSupabaseSession(request);
-  if(marketing)response.cookies.set(LOCALE_COOKIE,marketing.locale,{path:'/',maxAge:31536000,sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
+  if(marketing&&shouldPersistMarketingLocale(request)){
+    response.cookies.set(LOCALE_COOKIE,marketing.locale,{path:'/',maxAge:31536000,sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
+  }
   return response;
 }
 

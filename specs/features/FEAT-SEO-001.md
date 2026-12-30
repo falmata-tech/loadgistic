@@ -9,6 +9,14 @@ observability: [public_metadata_status, sitemap_route_count, private_noindex_hea
 rollout: Implement and test locally; review actual desktop and phone Chrome navigation and response metadata before full release gates. Deploy configuration and application together only through the existing approved release process. Roll back presentation and search metadata independently of authentication; never weaken record authorization to make crawling work.
 ---
 
+## December 30 — rapid navigation
+
+Render the initial metadata inside the document head. A visitor may open a
+profile as soon as the directory is usable. After navigation, only the
+destination title and indexing instructions may remain. Check for leftover
+metadata in both the head and body. Keep metadata generation independent of
+remote profile reads so it does not delay first paint.
+
 ## December 27 — separate workspace URLs from public previews
 
 The unfiltered public directories use one branded page title and localized

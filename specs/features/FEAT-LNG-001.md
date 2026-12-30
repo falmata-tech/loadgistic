@@ -3,23 +3,31 @@ id: FEAT-LNG-001
 title: Plain-language interface localization
 related_ids: [BASE-FE-001, BASE-DEP-001, FEAT-UIX-001, FEAT-IAM-001]
 problem: People need to use public capacity and role workspaces in familiar languages without changing the content others published.
-behavior: Visitors and signed-in users choose English, Amharic or Afaan Oromo for application-owned interface text while user-generated content remains unchanged.
+behavior: Visitors and signed-in users choose English, Amharic, Afaan Oromo or Somali for application-owned interface text while user-generated content remains unchanged.
 contracts: [InterfaceLocale, MessageCatalog, LanguagePreference, OwnedInterfaceText]
 observability: [catalog_coverage, untranslated_interface_inventory, localized_browser_checks]
-rollout: Implement locally, verify all three languages and unchanged user content on desktop and phone, obtain owner visual and language review, then run full release gates before separately authorized publication.
+rollout: Implement locally, verify all four languages and unchanged user content on desktop and phone, obtain owner visual and language review, then run full release gates before separately authorized publication.
 ---
 
 # Interface localization
 
+### Scenario: switching languages during prefetch
+
+A visitor opens the translated About page and switches from Afaan Oromo to
+English while other links are loading in the background. The translated
+URLs still return their own language. Only a document visit or the visitor's
+language selection may save a preference. The next reload must stay in
+English even if a prefetch finishes after the switch.
+
 ### Scenario: choosing and retaining a language
 
 Given a visitor or signed-in user opens any public or dashboard page\
-When they choose English, አማርኛ or Afaan Oromo\
+When they choose English, አማርኛ, Afaan Oromo or Soomaali\
 Then application-owned navigation, controls, guidance and status copy use that language\
 And the choice persists in a first-party preference cookie across navigation and reloads\
 And the document language matches the selected supported locale\
 And the current route, filters and form data are preserved\
-And a previously saved Somali or Tigrinya preference also selects English without redirecting the visitor.
+And a previously saved unsupported preference falls back to English without redirecting the visitor.
 
 ### Scenario: user content and machine values are preserved
 
@@ -42,7 +50,7 @@ And missing translations remain recorded as incomplete coverage, not counted as 
 
 ### Scenario: accessible and responsive presentation
 
-Given any of the three supported languages is active\
+Given any of the four supported languages is active\
 When the interface renders on desktop or phone\
 Then labels, hints, empty states and accessible names agree\
 And Ethiopic text renders with a readable system font fallback\
@@ -81,7 +89,7 @@ And an unresolved dynamic boundary cannot be counted as complete localization.
 ### Scenario: unexpected service feedback stays understandable
 
 Given an API or external device returns feedback that has no reviewed message key\
-When a person uses the Amharic or Afaan Oromo interface\
+When a person uses the Amharic, Afaan Oromo or Somali interface\
 Then the feedback surface shows a localized, action-oriented fallback for that operation\
 And it never translates provider names, descriptions, locations or other user content\
 And English retains the detailed original feedback for diagnosis. A generic fallback
@@ -110,17 +118,17 @@ checked state on React Native Web; supply the web state explicitly while retaini
 native accessibility state. Verify actual option semantics in the three-language
 transport-chat preview, not only source appearance.
 
-### Supported-language focus — October 19 release
+### Supported languages — December 30, superseding the October 19 list
 
 Given a new web or native session, or a legacy saved preference\
 When the interface language is chosen or restored\
-Then only English, Amharic and Afaan Oromo are offered\
+Then English, Amharic, Afaan Oromo and Somali are offered\
 And any retired-language preference safely falls back to English\
 And user content, stored machine values, access and records remain unchanged.
 
 Given application-owned copy is added to a supported-language screen\
 When a coverage audit runs\
-Then Amharic and Afaan Oromo are checked against the same message keys\
+Then Amharic, Afaan Oromo and Somali are checked against the same message keys\
 And unmarked or dynamic application copy is reported separately rather than
 claimed translated merely because the page has a language picker.
 
@@ -129,7 +137,7 @@ claimed translated merely because the page has a language picker.
 Given an application-owned label, title, accessible name or status changes with
 the current workflow state\
 When the localization audit reads that conditional UI\
-Then each visible text branch is checked against both supported catalogs\
+Then each visible text branch is checked against all three translation catalogs\
 And a missing branch is reported as untranslated interface copy\
 And user-provided values, machine states, identifiers and option values are
 preserved rather than treated as text to translate\

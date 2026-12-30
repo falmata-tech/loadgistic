@@ -1,5 +1,21 @@
 # Current work and release status
 
+## December 30 — Web navigation follow-up
+
+PR 66 went live at `c09bab34` with schema 400. The subsequent checks
+found two timing problems on the public site. A fast visit to a profile
+could leave the previous page's canonical and robots tags in the document.
+While changing languages, a late background request could overwrite the
+visitor's choice. This branch keeps the initial metadata in the document
+head and limits language persistence to a page visit. The browser tests
+cover a rapid transition, returning to results, and switching from Afaan
+Oromo to English and reloading. See FEAT-SEO-001 and FEAT-LNG-001.
+
+Android 1.4.5 (21) was signed with the existing upload key. Both test
+tracks were still on code 20 at the December 30 web release check.
+Recheck the tracks before uploading. Keep the installed tests and listing
+review separate from the web verification.
+
 ## December 30 — Pilot database fixture
 
 PR 66 validation exposed a missed reference in the isolated pilot ID

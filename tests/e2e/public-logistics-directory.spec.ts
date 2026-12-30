@@ -18,7 +18,7 @@ test('transporters can explore a demo logistics profile without carrying a demo 
   expect(profile).toBeTruthy();
   expect(Object.keys(profile).sort()).toEqual(['bio','city','coverage','example','handle','name','phone'].sort());
 
-  await page.goto('/for-transporters');
+  await page.goto('/for-transporters',{waitUntil:'domcontentloaded'});
   const tabs=page.locator('[data-public-workspace] nav');
   const placement=()=>tabs.evaluate(nav=>{
     const {x,y,width}=nav.getBoundingClientRect();
@@ -28,16 +28,26 @@ test('transporters can explore a demo logistics profile without carrying a demo 
   await page.getByRole('link',{name:'Discover logistics providers',exact:true}).click();
   const search=page.getByRole('searchbox',{name:'Name, username, city, route or service'});
   await expect(search).toBeVisible();
-  expect(await placement()).toEqual(initialPlacement);
+  await expect.poll(placement).toEqual(initialPlacement);
   await search.fill('@'+profile.handle);
   await page.getByRole('button',{name:'Search',exact:true}).click();
   const card=page.getByRole('link',{name:new RegExp(profile.handle)});
   await expect(card).toHaveCount(1);
   await card.click();
   await expect(page.getByRole('heading',{name:profile.name,exact:true,level:1})).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(1);
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content',/\bnoindex\b/);
+  await expect(page.locator('title:not(svg title)')).toHaveCount(1);
+  await expect(page.locator('link[rel="canonical"],meta[property^="og:"],meta[name^="twitter:"]')).toHaveCount(0);
   await expect(page.getByText(profile.bio,{exact:true})).toBeVisible();
   await expect(page.getByText(profile.coverage,{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  // Check server placement too, even when this run hydrated before the first tap.
+  const initialHtml=await request.get('/for-transporters');
+  expect(initialHtml.ok()).toBe(true);
+  const [head,body]=(await initialHtml.text()).split('</head>');
+  expect(body).toBeDefined();
+  expect(head).toMatch(/<link [^>]*rel="canonical"/);
   const connect=page.getByRole('link',{name:'Add to Network',exact:true});
   const loginPath=new URL((await connect.getAttribute('href'))!,'https://loadgistic.com');
   expect(loginPath.pathname).toBe('/login');

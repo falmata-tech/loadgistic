@@ -1,5 +1,19 @@
 # Release scope and decisions
 
+## December 30 — After the web cutover
+
+The approved web tree from `b5c8f715` is live at `c09bab34`. The database
+reached migration 400. The stable inventory check covered 136 examples,
+including one inactive vehicle left unchanged. Two managed driver examples
+now use the Solo category. Their vehicles remain unverified. The twelve
+additional local logistics profiles remain outside the hosted scope.
+
+The next web candidate changes metadata delivery and language persistence
+only. Check quick navigation to a profile, a language switch during
+prefetch and a reload on desktop and phone. Keep the existing role, data,
+link and indexing rules. No new database work or Android package is needed
+for this fix. Submit this change for review separately from Android 21.
+
 ## December 30 — PR 66 follow-up for web and Android 1.4.5 (21)
 
 The December 29 decisions still apply. Reconcile against the previous

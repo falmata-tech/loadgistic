@@ -11,6 +11,15 @@ export function marketingLocalePage(pathname){
  return locale&&TRANSLATED_MARKETING_PATHS.includes(path)?{locale,path}:null;
 }
 
+// Background requests can finish after a visitor chooses a different language.
+// Render in the URL's language without changing that preference.
+export function shouldPersistMarketingLocale({method,headers}){
+ if(method!=='GET'||headers.has('rsc')||headers.has('next-router-prefetch')||headers.has('next-router-segment-prefetch'))return false;
+ const destination=headers.get('sec-fetch-dest');
+ if(destination!==null&&destination!=='document')return false;
+ return !['purpose','sec-purpose'].some(key=>/\bprefetch\b/i.test(headers.get(key)||''));
+}
+
 export function marketingLanguagePath(path,locale){
  if(!TRANSLATED_MARKETING_PATHS.includes(path)||!translatedLocales.some(code=>code===locale))return path;
  return `/browse/${locale}${path==='/'?'':path}`;

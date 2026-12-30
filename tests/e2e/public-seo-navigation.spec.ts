@@ -64,6 +64,11 @@ test('public marketing languages render reciprocal metadata and translated conte
  expect(base).toMatch(/rel="alternate" hreflang="om" href="https:\/\/loadgistic\.com\/browse\/om\/about"/i);
  const translated=await request.get('/browse/om/about',{headers:{...browserAgent,'cookie':'loadgistic_language=en'}});
  expect(translated.status()).toBe(200);
+ expect(translated.headers()['set-cookie']).toContain('loadgistic_language=om');
+ const prefetched=await request.get('/browse/om/about',{headers:{purpose:'prefetch',cookie:'loadgistic_language=en'}});
+ expect(prefetched.status()).toBe(200);
+ expect(await prefetched.text()).toMatch(/<html lang="om"/);
+ expect(prefetched.headers()['set-cookie']??'').not.toContain('loadgistic_language=');
  const html=await translated.text();expect(html).toMatch(/<html lang="om"/);
  expect(html).toContain(`>${translations[platformAbout.title].replaceAll("'",'&#x27;')}<`);
  expect(html).toMatch(/rel="canonical" href="https:\/\/loadgistic\.com\/browse\/om\/about"/);
@@ -76,4 +81,6 @@ test('public marketing languages render reciprocal metadata and translated conte
  await page.locator('.language-picker select').selectOption('en');
  await expect(page).toHaveURL(/\/about$/);await expect(page.locator('html')).toHaveAttribute('lang','en');
  await expect(page).toHaveTitle(platformAbout.title);
+ await page.reload();
+ await expect(page.locator('html')).toHaveAttribute('lang','en');
 });
