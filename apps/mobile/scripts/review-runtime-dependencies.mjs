@@ -81,7 +81,9 @@ export function reviewNativeDependencies({audit,lock,map}){
  }
  if(map.sources.some(name=>/\/node_modules\/(?:braces|node-forge|uuid|css-what|css-select|domutils)\//.test(('/'+name.replaceAll('\\','/').replace(/^\/+/, '')))))throw Error('VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME');
  if(lock.packages['node_modules/decode-uri-component']?.version!=='0.5.1'
-  ||lock.packages['node_modules/node-forge']?.version!=='1.4.4')throw Error('PATCHED_RUNTIME_AND_TOOLING_REQUIRED');
+  ||lock.packages['node_modules/node-forge']?.version!=='1.5.0'
+  ||lock.packages['node_modules/minimatch']?.version!=='11.0.25'
+  ||lock.packages['node_modules/ua-parser-js']?.version!=='1.0.42')throw Error('PATCHED_RUNTIME_AND_TOOLING_REQUIRED');
  const consumer=map.sources.findIndex(name=>name.replaceAll('\\','/').endsWith('/node_modules/query-string/index.js'));
  if(consumer<0||!map.sourcesContent[consumer]?.includes("require('decode-uri-component').default"))throw Error('PATCHED_CONSUMER_NOT_IN_BUNDLE');
  return {eligibleForInternalBuild:true,rawAuditCounts:audit.metadata.vulnerabilities,
