@@ -11,6 +11,15 @@ rollout: Apply migration 369 before switching profile readers. Preserve legacy l
 
 # Transporter directory profiles
 
+## December 30 — Directory access on older deployments
+
+Migration 400 retires direct service calls to the two unscoped transporter
+lists, the handle resolver, the driver portrait lookup and the real-profile
+sitemap. Their internal implementations remain available to the scoped
+database functions. Resolve contact handles for the authenticated viewer
+and require the same canonical, non-example transporter in that viewer's
+directory. Only explicitly published contact channels can be returned.
+
 The December 20 access rules below supersede earlier references to public
 profiles, public capacity and anonymous contact details.
 

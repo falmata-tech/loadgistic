@@ -1,5 +1,16 @@
 # Security failures we must not repeat
 
+## NR-101 — Previous deployments retain unscoped directory access
+
+The legacy server resolves profiles without a viewer. Moving the new UI to
+scoped reads alone leaves that server able to serve real accounts on old
+deployment URLs. The directory maintainer owns migration 400. Check
+[directory permissions](../tests/sql/directory-candidate-prefilter.sql),
+[profile access](../tests/sql/public-provider-sitemap.sql) and
+[contact publication](../tests/directory-contact-reader.test.mjs). Confirm
+the service role cannot invoke the five old entry points and can read the
+scoped replacements. Preserve those restrictions across a web rollback.
+
 ## NR-100 — Customer links issued without current team review
 
 The earlier policy allowed an unverified logistics team to issue links for

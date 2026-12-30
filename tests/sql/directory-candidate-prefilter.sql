@@ -141,7 +141,8 @@ begin
  if seen is distinct from expected then raise exception 'DISCOVERY_PAGE_DROPPED_ELIGIBLE_PROVIDER';end if;
  if has_function_privilege('anon','public.transporter_directory_page(text,text,integer)','execute')
   or has_function_privilege('authenticated','public.transporter_directory_page(text,text,integer)','execute')
-  or not has_function_privilege('service_role','public.transporter_directory_page(text,text,integer)','execute')
+  or has_function_privilege('service_role','public.transporter_directory_page(text,text,integer)','execute')
+  or not has_function_privilege('service_role','public.transporter_directory_page(text,text,integer,uuid)','execute')
  then raise exception 'DISCOVERY_PAGE_WRONG_ROLE';end if;
 end $bounded$;
 
@@ -164,8 +165,8 @@ begin
    or has_function_privilege(role_name,'loadgistic_identity.discovery_provider_identity(uuid,uuid)','execute')
    then raise exception 'DIRECTORY347_DIRECT_RPC_EXPOSED';end if;
  end loop;
- if not has_function_privilege('service_role','public.transporter_directory_page(text,text)','execute')
-  then raise exception 'DIRECTORY347_SERVICE_RPC_ACCESS_CHANGED';end if;
+ if has_function_privilege('service_role','public.transporter_directory_page(text,text)','execute')
+  then raise exception 'DIRECTORY_UNSCOPED_SERVICE_ACCESS';end if;
  raise notice 'DIRECTORY347_EXACT_HANDLE_AND_PRIVILEGES_PASS';
 end $targeted$;
 rollback;

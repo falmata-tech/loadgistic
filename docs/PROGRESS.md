@@ -1,5 +1,11 @@
 # Current work and release status
 
+## December 30 — Directory access during deployment
+
+Scope contact resolution to the authenticated viewer. Retire the old
+server's direct access to transporter listings, profile handles, portraits
+and the profile sitemap in migration 400. Hosted changes are pending.
+
 ## December 30 — Tracking requests and account verification
 
 The team tracking summary now reports a vehicle request only when the

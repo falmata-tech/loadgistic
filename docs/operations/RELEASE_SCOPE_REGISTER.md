@@ -4,11 +4,19 @@
 
 The December 29 decisions still apply. Reconcile against the previous
 PR head `b75d0e7d` and main `d67c0dfe`. Older worktrees and Android
-packages are historical. Keep migrations 365–399 together. Keep private
+packages are historical. Keep migrations 365–400 together. Keep private
 reviewers, live reporters and customer records out of the example refresh.
 Check newly eligible Solo vehicles and their partner grants on a current
 restore before cutover. Keep the separate directory import outside the
 refresh until there is an exact roster and recovery plan.
+
+Do not leave a previous deployment able to serve the old public directory.
+Stage the replacement web build before applying 400. Keep the server change
+and the five permission withdrawals together at cutover. Check anonymous,
+signed-in and opted-out access, including the previous deployment URL. A
+rollback must retain these restrictions. Android 20 makes anonymous requests
+for some signed-in screens. Direct testers to the updated app or web for
+member discovery while Play distributes the update.
 
 The tracking overview now distinguishes a pending shipment from a request
 sent to a transporter. Terminal shipments have no next step. Self-managed
