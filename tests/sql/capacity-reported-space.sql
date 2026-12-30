@@ -63,7 +63,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
  values(owner_id,'space-owner-'||owner_id||'@example.invalid',now(),'{}'),
        (broker_id,'space-broker-'||broker_id||'@example.invalid',now(),'{}');
- update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=owner_id;
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(owner_id,broker_id);
  update public.profiles set role='DRIVER',active=true,drives_truck=true where id=owner_id;
  update public.profiles set role='SHIPPER',active=true where id=broker_id;
  insert into public.provider_profiles(id,user_id,business_name,handle)
@@ -384,6 +384,7 @@ begin
   'en',second_driver,driver_session,true);
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',second_driver,
   'vehicle_id',vehicle_id,'can_manage_capacity',false,'can_manage_tracking',true));
+ perform public.business_workspace_create(customer_id,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(customer_id::text,12)));
  shipment:=pg_temp.record_loading(owner_id,second_driver,vehicle_id,customer_id||'@example.invalid');
  perform pg_temp.space_assert(public.capacity_review_snapshot(second_driver)='[]'::jsonb and
   public.capacity_review_snapshot(owner_id)->0->>'shipmentId'=shipment::text,'tracking_only_driver_routes_to_fleet_owner');

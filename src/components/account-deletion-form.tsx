@@ -48,7 +48,7 @@ export function AccountDeletionForm({initialEmail='',showHeading=true}:{initialE
  {error?<p role="alert" className="alert error"><FeedbackText message={error} fallback={verificationFailure}/></p>:null}
  <details>
   <DisclosureSummary><Text message="What happens after I request deletion?"/></DisclosureSummary>
-  <p><Text message="Request deletion of your Loadgistic account, public profile, contacts, uploaded documents and account-linked messages. Deletion is permanent."/></p>
+  <p><Text message="Request deletion of your Loadgistic account, profile, contacts, uploaded documents and account-linked messages. Deletion is permanent."/></p>
   <p className="meta"><Text message="We review requests within 30 days. Unfinished shipments or a company transfer may need to be resolved first; we explain any delay. Essential shipment and security event records may remain without your account contact details."/></p>
  </details>
  </section>;

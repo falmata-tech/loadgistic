@@ -1,3 +1,4 @@
+import * as identityImage from '../src/api/identity-image.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -9,7 +10,7 @@ import {ApiError,readApiResponse} from '../src/api/response.ts';
 import {trackingSessionApiPathAllowed} from '../../../src/lib/mobile/tracking-session-path.js';
 import {cargoPhotoApiPathAllowed,cargoPhotoCapturePath} from '../src/api/cargo-space-photo-path.ts';
 import {businessApiPathAllowed,businessApiArrayResponse} from '../../../src/lib/mobile/business-api-path.js';
-import {trackingActivityCommandSchema} from '../../../src/lib/tracking-sessions/contracts.ts';
+import {trackingActivityCommandSchema,trackingActivityScopeSchema} from '../../../src/lib/tracking-sessions/contracts.ts';
 
 const require=createRequire(import.meta.url),proxy=require('../scripts/local-preview-proxy.cjs');
 const workspace='16000000-0000-4000-8000-000000000001',shipment='16000000-0000-4000-8000-000000000002',event='16000000-0000-4000-8000-000000000003';
@@ -40,10 +41,10 @@ test('business Tracking owner paths reach the shared native and Expo allowlist w
 
 function nativeHttp(fetch){
  const source=ts.transpileModule(readFileSync(new URL('../src/api/http.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const ports={'./response':{ApiError,readApiResponse},'react-native':{Platform:{OS:'web'}},
+ const ports={'./identity-image':identityImage,'./response':{ApiError,readApiResponse},'react-native':{Platform:{OS:'web'}},
   './public-capacity':{capacityUrl:base=>new URL('/api/public/capacity',base).href},
   './cargo-space-photo-path':{cargoPhotoApiPathAllowed},
-  '../../../../src/lib/tracking-sessions/contracts':{trackingActivityCommandSchema},
+  '../../../../src/lib/tracking-sessions/contracts':{trackingActivityCommandSchema,trackingActivityScopeSchema},
   '../../../../src/lib/mobile/tracking-session-path.js':{trackingSessionApiPathAllowed},
   '../../../../src/lib/mobile/business-api-path.js':{businessApiPathAllowed,businessApiArrayResponse}};
  const exports={};new Function('require','exports','__DEV__','window','fetch',source)(name=>{assert.ok(name in ports,'Unexpected dependency '+name);return ports[name];},exports,true,{location:{origin:'http://local.test'}},fetch);
@@ -89,6 +90,21 @@ test('native Tracking session transport isolates guest headers and limits DELETE
  for(const [path,options]of [[`/api/tracking/sessions/${shipment}/approve`,{trackingGrant:'synthetic.grant',body:{}}],[`/api/tracking/sessions/${shipment}/proof/${event}`,{trackingGrant:'synthetic.grant'}],[`/api/tracking/sessions/${shipment}`,{trackingGrant:'synthetic.grant',token:'synthetic-owner-token'}],['/api/mobile/shipments',{method:'DELETE'}],['/api/tracking/otp',{body:{email:'local@example.test'}}]])await assert.rejects(apiRequest(path,options),/Invalid API path/);
  assert.equal(calls.length,count);
 });
+test('ending customer tracking needs account credentials and exactly one shipment or session identifier',async()=>{
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true,data:{canEnd:false,ended:true}});});
+ const path='/api/tracking/customer-access',token='synthetic-account',trackingGrant='synthetic.grant';
+ for(const body of [{shipmentId:shipment},{sessionId:shipment}]){
+  const read=path+'?'+new URLSearchParams(body);
+  assert.equal(proxy.allowedPath(read,'GET'),true);
+  assert.equal(proxy.allowedPath(path,'POST'),true);
+  await apiRequest(read,{token});await apiRequest(path,{token,body});
+  assert.equal(calls.at(-1).options.body,JSON.stringify(body));
+  for(const [url,options] of [[read,{}],[read,{trackingGrant}],[path,{trackingGrant,body}],[path,{body}],[path,{token,body:{...body,openId:event}}],[read,{token,body}]])await assert.rejects(apiRequest(url,options),/Invalid API path/);
+ }
+ await assert.rejects(apiRequest(path,{token,body:{sessionId:shipment,shipmentId:shipment}}),/Invalid API path/);
+ assert.equal(calls.length,4);
+});
+
 test('native activity forwards exact guest opens without allowing a guest grant on any activity read or account command',async()=>{
  const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true,data:{recorded:true}});});
  const path='/api/tracking/activity',trackingGrant='synthetic.grant',body={action:'GUEST_OPEN',sessionId:shipment,openId:event};
@@ -125,4 +141,29 @@ test('native and Expo accept shipment proof capture only as an exact signed-in P
  await assert.rejects(apiRequest(path,{trackingGrant:'synthetic.grant',body}),/Invalid API path/);
  await assert.rejects(apiRequest(path,{token:'synthetic-driver-token'}),/Invalid API path/);
  assert.equal(calls.length,1);
+});
+
+test('portrait authorization travels only to the two app-owned identity reads',async()=>{
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return new Response('not an image');});
+ const avatar='/api/public/providers/road-team/image?v=2026-12-20T01%3A00%3A00.000Z';
+ const portrait='/api/public/driver-portraits/e13fa206-0bd8-485b-8ddd-f5c404b8f8db';
+ for(const path of [avatar,portrait]){
+  await assert.rejects(apiRequest(path),/Invalid API path/);
+  await assert.rejects(apiRequest(path,{token:'local-test',body:{}}),/Invalid API path/);
+  await assert.rejects(apiRequest(path,{token:'local-test'}));
+  const {url,options}=calls.at(-1);
+  assert.equal(url,'http://local.test'+path);
+  assert.equal(options.redirect,'error');
+  assert.equal(options.credentials,'omit');
+  assert.equal(options.headers.Authorization,'Bearer local-test');
+ }
+ for(const path of ['//example.test'+portrait,avatar+'&token=inject',portrait+'?extra',portrait+'/anything',avatar+'#tail']){
+  await assert.rejects(apiRequest(path,{token:'local-test'}),/Invalid API path/);
+ }
+ assert.equal(calls.length,2);
+});
+
+test('portrait session denials remain authorization errors for the account controller',async()=>{
+ const {apiRequest}=nativeHttp(async()=>Response.json({error:{code:'SIGN_IN_REQUIRED',message:'Please sign in again.'}},{status:401}));
+ await assert.rejects(apiRequest('/api/public/providers/road-team/image',{token:'old'}),{status:401,code:'SIGN_IN_REQUIRED'});
 });

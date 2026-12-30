@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
 import {createLanguageController,localeCode,languages} from '../src/localization/controller.ts';
 import {translateMessage} from '../../../src/lib/i18n/core.js';
+import {customerLinkChecklist,customerLinkGuide} from '../../../src/lib/tracking-sessions/customer-links.ts';
 import {nativeMessages} from '../src/localization/messages.ts';
 test('language choice supersedes late restore and failed storage keeps the usable language',async()=>{
  let resolve;let fail=false;const pending=new Promise(r=>resolve=r),saved=[];
@@ -28,6 +29,19 @@ test('native navigation keeps existing key parity and each catalog has nonempty 
  }
  assert.ok(Object.keys(nativeMessages.so).length>100);
  assert.ok(Object.values(nativeMessages.so).every(value=>value.trim()));
+});
+test('guest actions, account recovery and customer-link requirements are translated',()=>{
+ const keys=[
+  'Sign in','Sign up','Account type','Enter a valid email address.','Enter the six-digit email code.',
+  'Sign-in email','Change sign-in email','New sign-in email','Enter the code sent to your current sign-in email.',
+  'Your sign-in email has changed.','Your sign-in email and phone remain private. Choose which business contact details customers can see.',
+  ...Object.values(customerLinkGuide),...Object.values(customerLinkChecklist),
+ ];
+ for(const locale of ['am','om','so']){
+  const shared=JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8'));
+  const messages={...shared,...nativeMessages[locale]};
+  for(const key of keys)assert.notEqual(translateMessage(messages,key),key,`${locale}: ${key}`);
+ }
 });
 test('map cluster status uses compact shared translations while details retain their full meaning',()=>{
  for(const locale of ['am','om','so']){
@@ -152,5 +166,11 @@ test('workspace actions preserve record labels and translate only explicit UI me
  const action=exports.WorkspaceAction({...props,message:'Transporter'});
  assert.equal(record.props.accessibilityLabel,'Transporter');
  assert.equal(action.props.accessibilityLabel,'አጓጓዥ');
- assert.equal(record.props.children[1].props.children[1].props.children,'Transporter');
+ for(const row of [record,action]){
+  const body=row.props.children;
+  assert.equal(body.type,exports.WorkspaceActionContent);
+  const copy=body.type(body.props).props.children[1].props.children;
+  assert.equal(copy[0].props.children,row.props.accessibilityLabel);
+  assert.equal(copy[1].props.children,'Transporter');
+ }
 });

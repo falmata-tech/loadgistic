@@ -55,7 +55,7 @@ test('remaining cohort reuses six unchanged passing cases and selects only four 
 
 test('Expo shard8 selects only the two failed phone cases and leaves the old cohort unchanged',()=>{
  const rows=selectedCases('expo-shard8-phone');assert.equal(rows.length,2);
- assert.deepEqual(rows.map(row=>[row.file,row.project]),[['mobile-personal-identity.spec.ts','mobile-chromium'],['provider-featured-driving-owner.spec.ts','mobile-chromium']]);
+ assert.deepEqual(rows.map(row=>[row.file,row.project]),[['mobile-personal-identity.spec.ts','mobile-chromium'],['provider-driving-owner.spec.ts','mobile-chromium']]);
  assert.equal(selectedCases('all-current').length,10);
  const config=generatedConfig('/candidate','expo-shard8-phone');
  assert.match(config,/workers:1,retries:0,repeatEach:1/);assert.doesNotMatch(config,/desktop-chromium|smoke\.spec/);
@@ -63,12 +63,12 @@ test('Expo shard8 selects only the two failed phone cases and leaves the old coh
  assert.equal(inspectReport(value,'expo-shard8-phone'),null);
  value.suites[0].specs[0].tests[0].projectName='desktop-chromium';assert.equal(inspectReport(value,'expo-shard8-phone'),'CASE_SET_DRIFT');
 });
-test('locale and capacity diagnosis retains its original four cases plus Featured and settled map zoom',()=>{
+test('locale and capacity diagnosis retains its original four cases plus transporter profiles and settled map zoom',()=>{
  const rows=selectedCases('locale-and-capacity');
  assert.deepEqual(rows,[
   ['tracking-location-controls.spec.ts','Driver selects Tracking privacy radius with truthful cooldown and foreground-only updates'],
   ['public-card-presentation.spec.ts','native Capacity facts remain readable while details close and selected exit preserves applied filters'],
-  ['public-card-presentation.spec.ts','native Featured account and transporter cards retain real facts and destinations in readable bounded groups'],
+  ['public-card-presentation.spec.ts','native transporter cards retain real facts and destinations in readable bounded groups'],
   ['map-clarity.spec.ts','capacity detail scroll leaves camera still and map zoom resumes after dismissal']
  ].flatMap(([file,title])=>['desktop-chromium','mobile-chromium'].map(project=>({file,title,project}))));
  const config=generatedConfig('/candidate','locale-and-capacity');assert.match(config,/workers:1,retries:0,repeatEach:1/);

@@ -36,9 +36,6 @@ begin
  perform pg_temp.assert_status(public.public_provider_vehicle_visible(fixture_vehicle_id)
   and (public.public_provider_fleet_page(null,provider_id,1)->'items'->0->>'id')=fixture_vehicle_id::text,
   'PUBLISHED_ORDINARY_TRUCK_MISSING');
- perform pg_temp.assert_status(exists(select 1 from public.public_featured_provider_candidates(array['OROMIA']) entry
-  where entry->>'provider_profile_id'=provider_id::text and entry->>'fleet_size'='1' and entry->>'active_capacity_count'='0'),
-  'ORDINARY_FEATURED_IDENTITY_OR_PRIVATE_SPACE');
  perform pg_temp.assert_status(not exists(select 1 from public.public_capacity_page(
   jsonb_build_object('vehicle_ids',jsonb_build_array(fixture_vehicle_id)),null,null,12)), 'ORDINARY_CAPACITY_PUBLIC');
  update public.provider_profiles set content_hidden=true where id=provider_id;

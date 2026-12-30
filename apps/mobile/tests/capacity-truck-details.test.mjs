@@ -1,3 +1,4 @@
+import {vehicleAuthorityUnverified} from '../../../src/lib/public-truck-authority.js';
 import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
 import {capacityCoverageLabel} from '../../../src/lib/capacity-coverage-label.js';
 import test from 'node:test';
@@ -29,10 +30,26 @@ function fixture(extra={}){return parseCapacityPage({items:[{id:'public-signal',
 function components({expanded=null,locale='en'}={}){
  const messages=locale==='en'?{}:{...JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),...nativeMessages[locale],...gpsMessages[locale]},calls=[],changes=[],translated=[];
  const t=(message,values={})=>{translated.push(message);return translateMessage(messages,message,values);};
- const dependencies={React,formatWeekdayDate,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t,locale}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean))},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
- const path='../src/components/capacity-truck-details.tsx',source=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(source,source.statements.filter(node=>!ts.isImportDeclaration(node))),compiled=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};
- new Function(...Object.keys(dependencies),'exports',compiled)(...Object.values(dependencies),exports);return {...exports,calls,changes,translated,t};
+ const dependencies={vehicleAuthorityUnverified,React,formatWeekdayDate,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t,locale}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean))},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
+ function compile(path){
+  const source=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+  const stripped=ts.factory.updateSourceFile(source,source.statements.filter(node=>!ts.isImportDeclaration(node)));
+  const compiled=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};
+  new Function(...Object.keys(dependencies),'exports',compiled)(...Object.values(dependencies),exports);
+  return exports;
+ }
+ dependencies.ExampleBadge=compile('../src/components/example-badge.tsx').ExampleBadge;
+ const exports=compile('../src/components/capacity-truck-details.tsx');
+ return {...exports,calls,changes,translated,t};
 }
+test('Dispatch shows missing authority beside the selected vehicle on both layouts',()=>{
+ const c=components();
+ for(const compact of [false,true]){
+  const render=authority=>text(c.CapacityTruckDetails({compact,truck:fixture({authority})}));
+  assert.match(render({externallyShareable:true}),/Unverified vehicle/);
+  assert.doesNotMatch(render({permission:{verified:true}}),/Unverified vehicle/);
+ }
+});
 test('vehicle actions retain the profile and use only published callback phones',async()=>{
  const c=components();let dismissed=false;const tree=c.CapacityTruckContact({truck:fixture({contact_phone:'+251911111111'}),onOpenProfile:()=>{dismissed=true;}});
  const calls=nodes(tree).filter(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');assert.equal(calls.length,1);
@@ -51,7 +68,7 @@ test('vehicle actions retain the profile and use only published callback phones'
   assert.equal(action.props.accessibilityLabel,'Call transporter');await action.props.onPress();assert.equal(c.calls.at(-1),'tel:+251911111111');
  }
 });
-test('Start Tracking and the single authorized callback lead the private vehicle actions',()=>{
+test('Assign shipment and the single authorized callback lead the private vehicle actions',()=>{
  const c=components(),trackingHref='/business-tracking?workspace=authorized-workspace';
  const actions=nodes(c.CapacityTruckContact({truck:fixture({contact_phone:'+251911111111'}),profile:true,inline:true,trackingHref}));
  const call=actions.filter(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');
@@ -60,7 +77,7 @@ test('Start Tracking and the single authorized callback lead the private vehicle
  const links=actions.filter(node=>node.type==='Link');
  assert.equal(links[0].props.href,trackingHref);
  assert.equal(Array.isArray(links[0].children[0].props.style),false);
- assert.match(text(links[0]),/Start Tracking/);
+ assert.match(text(links[0]),/Assign shipment/);
  assert.match(text(links[1]),/Vehicle capacity profile/);
 });
 test('the capacity header keeps concise public identity and portrait without location or contact prose',()=>{
@@ -80,7 +97,7 @@ test('vehicle details identify a trusted example and offer its profile instead o
  assert.equal(example.driverPhone,'');
  assert.equal(example.providerPhone,'');
  assert.match(text(c.CapacityTruckDetails({truck:example})),/Example vehicle/);
- assert.doesNotMatch(text(c.CapacityTruckDetails({truck:example,examplesDisclosed:true})),/Example vehicle/);
+ assert.equal(nodes(c.CapacityTruckDetails({truck:example})).filter(node=>node.text==='Example vehicle').length,1);
  const contact=c.CapacityTruckContact({truck:{...example,driverPhone:'+12025550101'}});
  assert.equal(text(contact).trim(),'Transporter profile');
  assert.equal(nodes(contact).filter(node=>node.props?.accessibilityRole==='button').length,0);
@@ -150,8 +167,8 @@ test('truck-only modal sizing keeps its map center and leaves sixteen-pixel view
 
 test('sample vehicle identity uses its published number and configuration with only the public profile action',()=>{
  const truck=fixture({account_is_demo:true,vehicle_make:'Isuzu',vehicle_model:'NPR',platform_number:'LG-TRK-007',provider_handle:'north-freight'});
- const c=components(),details=c.CapacityTruckDetails({truck,examplesDisclosed:true}),body=text(details);
- assert.ok(body.includes('LG-VEH-007 · '+c.t(truck.configuration)));assert.match(body,/@north-freight/);assert.doesNotMatch(body,/Example vehicle|Example network/);
+ const c=components(),details=c.CapacityTruckDetails({truck}),body=text(details);
+ assert.ok(body.includes('LG-VEH-007 · '+c.t(truck.configuration)));assert.match(body,/@north-freight/);assert.match(body,/Example vehicle/);assert.doesNotMatch(body,/Example network/);
  const contact=c.CapacityTruckContact({truck,profile:false,onOpenProfile:()=>{}});
  const links=nodes(contact).filter(n=>n.type==='Link');
  assert.equal(links.length,1);
@@ -168,4 +185,17 @@ test('a vehicle map below the fold or partly scrolled away still opens a readabl
   const frame=capacityDetailFrame({left:12,top,width:296,height:430},viewport);
   assert.ok(frame.height>=440);assert.ok(frame.width>=296);assert.ok(frame.top>=0&&frame.top+frame.height<=viewport.height);
  }
+});
+
+test('guest Dispatch gates both operational actions at sign in with no partner search or sample contact',()=>{
+ const c=components(),truck=fixture({account_is_demo:true,contact_phone:'+251911111111'});
+ const tree=c.CapacityTruckContact({truck,previewDispatch:true,compact:true,hideProfile:true});
+ const links=nodes(tree).filter(node=>node.type==='Link');
+ assert.deepEqual(links.map(link=>link.props.href),['/account?from=capacity','/account?from=capacity']);
+ assert.equal(links[0].children[0].props.accessibilityLabel,'Call driver');
+ assert.match(text(links[1]),/Assign shipment/);
+ assert.doesNotMatch(text(tree),/Connect with Transporter|Add to Network/);
+ assert.deepEqual(c.calls,[]);
+ const readOnly=c.CapacityTruckContact({truck,profile:true,hideProfile:true,compact:true});
+ assert.equal(readOnly,null);
 });

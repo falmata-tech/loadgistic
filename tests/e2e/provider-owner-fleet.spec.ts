@@ -9,7 +9,16 @@ import {localMailpitNumericCode} from './mailpit-helper';
 const expect=baseExpect.configure({timeout:30_000});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-test('Single Owner Operator can operate private vehicles and unlocks sharing through separate Trust reviews',async({page,browser},info)=>{
+// Playwright can stop awaiting a timed-out test before an inline finally
+// finishes. Give fixture verification and removal their own teardown budget.
+let cleanupOwned:(()=>Promise<void>)|undefined;
+test.afterEach(async()=>{
+ const cleanup=cleanupOwned;
+ cleanupOwned=undefined;
+ await cleanup?.();
+});
+
+test('Solo Owner Operator can share a first personally driven vehicle and needs Trust review for another',async({page,browser},info)=>{
  test.setTimeout(420_000);
  page.setDefaultTimeout(20_000);page.setDefaultNavigationTimeout(30_000);
  function boundActions(context:import('playwright-core').BrowserContext){context.setDefaultTimeout(20_000);context.setDefaultNavigationTimeout(30_000);}
@@ -73,12 +82,39 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
   if(key==='employee'){const permissions=checked(await service.from('driver_permissions').select('can_manage_capacity,can_manage_tracking').eq('user_id',driverId).single());assignments[key].canManageCapacity=permissions.can_manage_capacity;assignments[key].canManageTracking=permissions.can_manage_tracking;}
   evidence();await expect(page.locator('.alert.success')).toBeVisible();expect(assignments[key].pairMatches).toBe(true);
  }
+ let reviewSearch:URL|undefined;
  async function openReview(name=`Ownership ${nonce}`){
-  await staff.goto('/admin/reviews?tab=documents',{waitUntil:'domcontentloaded'});await staff.getByLabel('Search documents',{exact:true}).fill(name);await staff.getByRole('combobox',{name:'Status',exact:true}).selectOption('ALL');await staff.getByRole('button',{name:'Apply',exact:true}).click();
+  // Exercise the filter once. Return via the actual filtered URL for later
+  // checks so each read is fresh without first fetching an unfiltered queue.
+  if(reviewSearch){
+   reviewSearch.searchParams.set('q',name);
+   await staff.goto(reviewSearch.href,{waitUntil:'domcontentloaded'});
+  }else{
+   await staff.goto('/admin/reviews?tab=documents',{waitUntil:'domcontentloaded'});
+   await staff.getByLabel('Search documents',{exact:true}).fill(name);
+   await staff.getByRole('combobox',{name:'Status',exact:true}).selectOption('ALL');
+   await staff.getByRole('button',{name:'Apply',exact:true}).click();
+   await expect(staff).toHaveURL(url=>url.searchParams.get('q')===name&&url.searchParams.get('status')==='ALL');
+   reviewSearch=new URL(staff.url());
+  }
   const row=staff.locator('.admin-review-row').filter({has:staff.getByText(name,{exact:true})});await expect(row).toHaveCount(1);return row;
  }
+ const documentPages=new Map<string,string>();
  async function openDocuments(truckId:string,edit=true){
-  await openOwnTruck(truckId);await page.getByRole('link',{name:'Documents',exact:true}).click();if(!edit)return page.locator('#truck-documents');await page.getByRole('button',{name:'Submit document',exact:true}).click();return page.getByRole('dialog',{name:'Submit document',exact:true});
+  const saved=documentPages.get(truckId);
+  if(saved){
+   await page.goto(saved,{waitUntil:'domcontentloaded'});
+  }else{
+   await openOwnTruck(truckId);
+   await page.getByRole('link',{name:'Documents',exact:true}).click();
+   await expect(page).toHaveURL(url=>url.pathname===`/app/fleet/${truckId}`&&url.searchParams.get('view')==='documents');
+   documentPages.set(truckId,page.url());
+  }
+  const documents=page.locator('#truck-documents');
+  await expect(documents).toBeVisible();
+  if(!edit)return documents;
+  await page.getByRole('button',{name:'Submit document',exact:true}).click();
+  return page.getByRole('dialog',{name:'Submit document',exact:true});
  }
  async function submitProof(truckId:string,name:string){
   const documents=await openDocuments(truckId);await documents.getByRole('radio',{name:'Vehicle ownership',exact:true}).check();await documents.getByLabel('Document name',{exact:true}).fill(name);
@@ -106,6 +142,7 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
   const row=await openReview(name);await row.getByRole('button',{name:'Vehicle relationship',exact:true}).click();await row.getByLabel('What this document confirms',{exact:true}).selectOption('OWNERSHIP');await row.getByLabel('What you checked',{exact:true}).fill('Synthetic ownership proof matched to named provider and exact truck');await row.getByLabel('I checked that this document matches the transporter and vehicle.',{exact:true}).check();await row.getByRole('button',{name:'Confirm relationship',exact:true}).click();await expect(staff.locator('.alert.success')).toBeVisible();
  }
  try{
+  cleanupOwned=removeTestRecords;
   await checkpoint('SIGNUP');await page.goto('/login',{waitUntil:'domcontentloaded'});const since=Date.now();await page.getByTestId('email-code-request-form').getByLabel('Email',{exact:true}).fill(email);await page.getByRole('button',{name:'Email me a code',exact:true}).click();await expect(page.getByTestId('email-code-form')).toBeVisible();
   await checkpoint('SIGNUP_CODE');
   const code=await localMailpitNumericCode(email,since,['Your Loadgistic signup code','Your Loadgistic sign-in code']);await page.getByLabel('Six-digit code',{exact:true}).fill(code);await page.getByRole('button',{name:'Continue',exact:true}).click();
@@ -118,13 +155,20 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
   await checkpoint('SIGNUP_DETAILS');
   const setup=page.getByTestId('provider-details-form');await expect(setup).toBeVisible();owned.ownerId=checked(await service.from('profiles').select('id').eq('email',email).single()).id;manifest();await expect(setup.getByRole('radio')).toHaveCount(3);await setup.getByLabel('Account name',{exact:true}).fill('Provider fleet test');await setup.getByLabel('Transporter profile username',{exact:true}).fill(`provider-owner-${nonce}`);await setup.getByLabel('First name',{exact:true}).fill('Provider');await setup.getByLabel('Last / father name',{exact:true}).fill('Private family');await setup.getByLabel('Account phone',{exact:true}).fill('+251900000011');
   await checkpoint('SIGNUP_DRIVING');
-  await setup.getByRole('radio',{name:/^Single Owner Operator/}).check();
+  await setup.getByRole('radio',{name:/^Solo Owner Operator/}).check();
   await checkpoint('SIGNUP_SUBMIT');await setup.getByRole('button',{name:'Create transporter workspace',exact:true}).click();await expect(page).toHaveURL(/\/app\/home$/);await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','capacity');
   await expect(page.getByRole('navigation',{name:'Home views'})).toHaveCount(0);
   await checkpoint('SIGNUP_HOME');
   owned.providerId=checked(await service.from('provider_profiles').select('id').eq('user_id',owned.ownerId).single()).id;manifest();
-  await expect(page.locator('.driver-map-summary')).toBeVisible();await expect(page.getByText('Choose the vehicle you drive under Manage vehicles.',{exact:true})).toBeVisible();
+  await expect(page.locator('.driver-map-summary')).toBeVisible();await expect(page.getByText('Add your vehicle to start reporting available space.',{exact:true})).toBeVisible();
+  await expect(page.locator('.driver-empty-fleet').getByRole('link',{name:'Add vehicle',exact:true})).toHaveAttribute('href','/app/fleet/new');
   await checkpoint('TWO_DRAFTS');const first=await addTruck('OWNED','Provider first'),second=await addTruck('FINANCED','Provider second');
+  await page.goto('/app/home',{waitUntil:'domcontentloaded'});
+  const setupCard=page.locator('.driver-empty-fleet');
+  await expect(setupCard.getByRole('link',{name:'Add vehicle',exact:true})).toHaveCount(0);
+  await setupCard.getByRole('link',{name:'Choose a vehicle',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Edit assignment',exact:true})).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('driver')).toBe(owned.ownerId);
   const noImplicitAssignment=checked(await service.from('driver_vehicle_assignments').select('id').in('vehicle_id',owned.truckIds).eq('active',true));expect(noImplicitAssignment).toHaveLength(0);
   await page.goto('/app/fleet',{waitUntil:'domcontentloaded'});
   const fleet=page.getByRole('region',{name:'Vehicles',exact:true});
@@ -133,7 +177,7 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
   await expect(fleet).toContainText('Provider first');await expect(fleet).toContainText('Provider second');
   // Count the publication badges, not the filter's separate Draft option.
   await expect(rows.locator('span.status').filter({hasText:/^Draft$/})).toHaveCount(2);
-  for(const locale of ['en','am','om']){
+  for(const locale of ['en','am','om','so']){
    await page.locator('.language-picker select:visible').selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);
    const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
    const localizedFleet=page.getByRole('region',{name:messages['Vehicles']||'Vehicles',exact:true});
@@ -143,13 +187,14 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
    await expectFleetPhoneRows(page,localizedRows);
   }
   await page.locator('.language-picker select:visible').selectOption('en');await page.screenshot({path:info.outputPath('provider-two-drafts.png'),fullPage:true});
+  await fleet.getByRole('button',{name:'Filter',exact:true}).click();
   const roster=fleet.getByRole('form',{name:'Filter fleet vehicles'});
   await roster.getByRole('searchbox',{name:'Search vehicles'}).fill('Isuzu provider second');
   await roster.getByRole('combobox',{name:'Publication status'}).selectOption('DRAFT');
   await roster.getByRole('button',{name:'Filter',exact:true}).click();
   await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(1);
   await expect(fleet).toContainText('Isuzu Provider second');await expect(fleet).not.toContainText('Isuzu Provider first');
-  await roster.getByRole('link',{name:'Clear filters',exact:true}).click();await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(2);
+  await fleet.getByRole('link',{name:'Clear filters',exact:true}).click();await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(2);
   await checkpoint('SELF_ASSIGNMENT');await assign(owned.ownerId,first);await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(page.getByTestId('capacity-summary')).toBeVisible();await expect(page.getByText('Provider first',{exact:true})).toHaveCount(0);await expect(page.getByText('Provider second',{exact:true})).toHaveCount(0);
   await checkpoint('EMPLOYEE');await page.goto('/app/fleet/drivers/new',{waitUntil:'domcontentloaded'});await page.getByLabel('Driver name',{exact:true}).fill(`Employee ${nonce}`);await page.getByLabel('Email',{exact:true}).fill(employeeEmail);await page.getByLabel('Contact phone',{exact:true}).fill('+251900000022');await page.getByRole('button',{name:'Add driver',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   owned.employeeId=checked(await service.from('profiles').select('id').eq('email',employeeEmail).single()).id;manifest();
@@ -162,10 +207,14 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
   await choosePersonalUsername(employee,'employee-'+nonce,'/app/home');
   await checkpoint('EMPLOYEE_TERMS');await expect(employee.getByRole('heading',{name:'Before you share',exact:true})).toBeVisible();await employee.getByLabel('I agree to the Terms and content rules.',{exact:true}).check();await employee.getByRole('button',{name:'Accept and continue',exact:true}).click();await expect(employee.getByRole('heading',{name:'Before you share',exact:true})).toHaveCount(0);
   await checkpoint('EMPLOYEE_HOME');await employee.goto('/app/fleet/new',{waitUntil:'domcontentloaded'});await expect(employee).toHaveURL(/\/app\/home$/);await expect(employee.getByRole('link',{name:'Add vehicle',exact:true})).toHaveCount(0);await expect(employee.getByRole('link',{name:'Add driver',exact:true})).toHaveCount(0);
+  // The remaining employee checks use this context's authenticated API.
+  // Leave Home so it does not keep polling the map during staff review.
+  await employee.goto('about:blank');
   await checkpoint('FIRST_UNREVIEWED_LIVE');await openOwnTruck(first);await page.getByRole('button',{name:'Go live',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   expect(checked(await service.from('vehicles').select('publication_status').eq('id',first).single()).publication_status).toBe('LIVE');await expect(page.getByLabel('Vehicle verification',{exact:true}).getByText('Vehicle authority not verified',{exact:true})).toBeVisible();
   const sharingState=async (id:string)=>checked(await service.rpc('provider_vehicle_authority_states',{requested_vehicle_ids:[id]}))[0].authority.externallyShareable;
-  expect(await sharingState(first)).toBe(false);
+  expect(await sharingState(first)).toBe(true);
+  await page.getByLabel('Vehicle verification',{exact:true}).filter({hasText:'Vehicle authority not verified'}).screenshot({path:info.outputPath('solo-vehicle-unverified.png')});
   await openOwnTruck(second);await page.getByRole('button',{name:'Go live',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   await expect(page.getByText('Private vehicle',{exact:true}).first()).toBeVisible();
   expect(await sharingState(second)).toBe(false);
@@ -176,7 +225,7 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
   expect(checked(await service.from('verification_requests').select('status,reviewed_by').eq('id',request.id).single())).toMatchObject({status:'PENDING',reviewed_by:null});
   await checkpoint('CREATE_TRUST_IDENTITY');owned.trustId=checked(await createAuditUser(service,{email:`provider-trust-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;manifest();
   await checkpoint('TRUST_PERMISSION_UPDATE');checked(await service.from('profiles').update({role:'SUPPORT',active:true,full_name:'Synthetic Trust reviewer'}).eq('id',owned.trustId));
-  checked(await service.from('support_agent_profiles').insert({user_id:owned.trustId,active:true,available:false,can_manage_support:false,can_manage_brokerage:false,can_manage_customers:false,can_manage_operations:false,can_manage_trust:true,can_manage_featured:false,can_manage_billing:false}));
+  checked(await service.from('support_agent_profiles').insert({user_id:owned.trustId,active:true,available:false,can_manage_support:false,can_manage_brokerage:false,can_manage_customers:false,can_manage_operations:false,can_manage_trust:true,can_manage_billing:false}));
   await checkpoint('TRUST_LOGIN');await localSupportLogin(staff,owned.trustId);
   await checkpoint('REJECT_AND_RESUBMIT');const rejectedName=`Second ownership ${nonce}`,rejectNote='Synthetic proof names another truck. Upload the proof for this truck.';
   const rejected=await submitProof(second,rejectedName);await seePending(second,rejectedName);let row=await openReview(rejectedName);await row.getByRole('button',{name:'Review document',exact:true}).click();await row.getByLabel('Review note',{exact:true}).fill(rejectNote);await row.getByRole('button',{name:'Reject',exact:true}).click();await expect(staff.locator('.alert.success')).toBeVisible();
@@ -196,6 +245,7 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
   await openOwnTruck(second);await expect(page.getByLabel('Vehicle verification',{exact:true}).getByText('Ownership verified',{exact:true})).toBeVisible();
   await openOwnTruck(first);await expect(page.getByText('Ownership verified',{exact:true}).first()).toBeVisible();await page.screenshot({path:info.outputPath('provider-reviewed-live.png'),fullPage:true});
   await checkpoint('REVOKE_AND_REPLACE_SOURCE');row=await openReview();await row.getByRole('button',{name:'Vehicle relationship',exact:true}).click();const revocation=staff.getByRole('dialog',{name:'Vehicle relationship',exact:true});await revocation.getByLabel('Reason for revocation',{exact:true}).fill('Synthetic ownership review withdrawn for a new source check');await revocation.getByRole('button',{name:'Revoke relationship review',exact:true}).click();await expect(staff.locator('.alert.success')).toBeVisible();
+  expect(await sharingState(first)).toBe(false);
   expect(checked(await service.from('provider_vehicle_authority_reviews').select('revoked_at').eq('id',firstAuthorityId).single()).revoked_at).not.toBeNull();expect(checked(await service.from('verification_requests').select('status').eq('id',request.id).single()).status).toBe('APPROVED');
   const replacementName=`Ownership replacement ${nonce}`,replacement=await submitProof(first,replacementName);expect(replacement.id).not.toBe(request.id);expect(replacement.storage_path).not.toBe(request.storage_path);await seePending(first,replacementName);
   // A complete duplicate upload must also fail at the command boundary, even
@@ -206,6 +256,8 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
   const retained=await page.request.get(`/api/files/verification/${request.id}`);expect(retained.status()).toBe(200);expect(await retained.body()).toEqual(readFileSync('public/icon-192.png'));await page.screenshot({path:info.outputPath('provider-document-replacement-approved.png'),fullPage:true});
   await checkpoint('HOME_AND_WORKSPACE');await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(page.getByTestId('capacity-summary')).toBeVisible();await page.goto('/app/home/market');await expect(page.getByTestId('transporter-directory')).toBeVisible();await page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'My capacity',exact:true}).click();await expect(page).toHaveURL(/\/app\/home$/);await expect(page.getByTestId('capacity-summary')).toBeVisible();await page.screenshot({path:info.outputPath('provider-driving-home.png'),fullPage:true});
   if(info.project.name==='mobile-chromium'){
+   await staff.close();
+   await page.goto('about:blank');
    await checkpoint('EXPO_OWNER_LOGIN');nativeContext=await browser.newContext({baseURL:'http://localhost:8084',viewport:{width:390,height:844},isMobile:true,hasTouch:true,permissions:['geolocation'],geolocation:{latitude:9.03,longitude:38.76},extraHTTPHeaders:{'x-forwarded-for':'127.0.0.245'}});boundActions(nativeContext);const native=await nativeContext.newPage();
    const nativePageErrors:Array<{abort:boolean}>=[];
    native.on('pageerror',error=>nativePageErrors.push({abort:error.name==='AbortError'||/signal is aborted|abortTile|raster.*abort/i.test(error.message)}));
@@ -234,7 +286,7 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
    await expect(native.getByRole('button',{name:/Manage vehicle: Isuzu Provider second/})).toBeVisible();
    const nativeVehicleRows=native.getByRole('button',{name:/^Manage vehicle: Isuzu Provider (first|second) ·/});
    await expect(nativeVehicleRows).toHaveCount(2);
-   await expect(nativeVehicleRows.getByText('Live',{exact:true})).toHaveCount(2);
+   await expect(nativeVehicleRows.getByText('Published',{exact:true})).toHaveCount(2);
    await native.getByRole('button',{name:/Manage vehicle: Isuzu Provider first/}).click();
    await native.getByRole('tab',{name:'Details',exact:true}).click();
    await expect(native.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
@@ -254,7 +306,9 @@ test('Single Owner Operator can operate private vehicles and unlocks sharing thr
    await checkpoint('EXPO_SWITCH_AREAS');await native.goto('/account?tab=market');await expect(native).toHaveURL('http://localhost:8084/account?tab=market');await expect(native.getByTestId('transporter-directory')).toBeVisible();await native.getByRole('tab',{name:'Home',exact:true}).click();await expectNativeHome();const drivingHomeUrl=native.url();await native.getByRole('tab',{name:'Home',exact:true}).click();await expect(native).toHaveURL(drivingHomeUrl);await expectNativeHome();await captureNative('RETURN_WORKSPACE');await native.screenshot({path:info.outputPath('provider-expo-driving-home.png')});
   }
   complete=true;await checkpoint('COMPLETE');
- }catch(error){primaryFailure=error;primaryStage=stage;throw error;}finally{
+ }catch(error){primaryFailure=error;primaryStage=stage;throw error;}
+
+ async function removeTestRecords(){
   try{
   // Exact per-run ownership only; retained production histories never use this cleanup.
   cleanupStage='VERIFY_SYNTHETIC_IDENTITIES';

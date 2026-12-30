@@ -36,7 +36,7 @@ export function AccountDeletion({email:initialEmail}:{email:string}){
   else setError(caught instanceof ApiError?caught.message:'The request could not be confirmed. Try again.');
  }finally{lock.current=false;setBusy(false);}};
  return <Card><Title message="Delete account and data"/>
-  <Copy message="Request permanent deletion of your account, public profile, contacts, uploaded documents and account messages."/>
+  <Copy message="Request permanent deletion of your account, profile, contacts, uploaded documents and account messages."/>
   <Copy message="We review requests within 30 days. We’ll explain delays for unfinished shipments or transfers. Essential shipment and security records may be kept without your contact details."/>
   <ErrorText message={error}/>
   {status?<><Title>{t(status.status==='COMPLETED'?'Deletion completed':status.status==='ERASING'?'Deletion in progress':status.status==='HELD'?'Action needed before deletion':'Deletion request received')}</Title><Copy>{t(status.retentionReason||'Your request is recorded. You do not need to submit it again.')}</Copy><Button secondary message="Check request status" busy={busy} onPress={()=>void send('STATUS')}/><Button secondary message="Verify another account" disabled={busy} onPress={()=>{void clearReceipt();}}/></>:<>

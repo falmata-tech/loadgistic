@@ -2,7 +2,7 @@ export type BusinessKind='BROKER'|'SHIPPER'|'RECEIVER';
 export type BusinessMemberRole='OWNER'|'ADMIN'|'STAFF';
 export type BusinessPermissions={capacity:boolean;tracking:boolean;team:boolean;owner:boolean};
 export interface BusinessWorkspaceSummary {
- id:string;name:string;handle:string;kind:BusinessKind;city:string|null;cityPlaceRef?:string|null;version:number;
+ id:string;name:string;handle:string;kind:BusinessKind;example?:boolean;city:string|null;cityPlaceRef?:string|null;version:number;
  actorId:string;actorRole:'CUSTOMER';membershipRole:BusinessMemberRole;membershipRevision:number;permissions:BusinessPermissions;
 }
 export interface BusinessInvitation {
@@ -18,7 +18,7 @@ export interface BusinessPendingInvitation {
  id:string;email:string;role:'ADMIN'|'STAFF';capacity:boolean;tracking:boolean;status:'PENDING'|'EXPIRED';expiresAt:string;emailSentAt:string|null;
 }
 export interface BusinessWorkspaceDirectory {workspace:BusinessWorkspaceSummary;members:BusinessMember[];invitations:BusinessPendingInvitation[]}
-export interface BusinessPublicIdentity {id:string;name:string;handle:string;kind:BusinessKind;city:string|null}
+export interface BusinessPublicIdentity {id:string;name:string;handle:string;kind:BusinessKind;example?:boolean;city:string|null}
 type BusinessOfficeCity={cityPlaceRef?:string|null;city?:string|null};
 export type BusinessCreateInput={name:string;handle:string;kind:'LOGISTICS_PROVIDER'|'BROKER'}&BusinessOfficeCity;
 export type BusinessCommand =

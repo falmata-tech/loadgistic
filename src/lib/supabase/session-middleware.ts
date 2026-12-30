@@ -4,8 +4,13 @@ import { getSupabasePublicConfig } from './config';
 import {networkLoginHref,networkPartnersIntent} from '../network-return-intent.js';
 
 export async function refreshSupabaseSession(request: NextRequest) {
-  const { url, publishableKey } = getSupabasePublicConfig();
   let response = NextResponse.next({ request });
+  // Most guest map reads and native bearer requests have no browser session
+  // to renew. Route handlers still authenticate every protected operation.
+  // The legacy Network entry must also redirect guests with their task intact.
+  const networkEntry=request.nextUrl.pathname==='/app/network'&&['GET','HEAD'].includes(request.method);
+  if(!networkEntry&&!request.cookies.getAll().some(cookie=>cookie.name.startsWith('sb-')))return response;
+  const { url, publishableKey } = getSupabasePublicConfig();
   const supabase = createServerClient(url, publishableKey, {
     auth: {
       flowType: 'pkce'
@@ -27,7 +32,7 @@ export async function refreshSupabaseSession(request: NextRequest) {
   // Do not trust getSession() as authorization evidence. getUser() validates
   // the token with Supabase Auth and refreshes cookie state when needed.
   const {data}=await supabase.auth.getUser();
-  if(!data?.user&&['GET','HEAD'].includes(request.method)&&request.nextUrl.pathname==='/app/network'){
+  if(!data?.user&&networkEntry){
     const params=request.nextUrl.searchParams;
     const query=params.get('partnerQuery')??params.get('q');
     const action=params.get('partners')??(query||params.get('start')==='broker'?'find':'connections');

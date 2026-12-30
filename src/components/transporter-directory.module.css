@@ -117,7 +117,6 @@
 .rowArt { display: inline-block; width: 38px; height: 38px; flex: none; }
 .rowArt .artMain { border-width: 2px; }
 .rowMarker { position: relative; display: flex; flex: none; }
-.pinIndex { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: grid; place-items: center; min-width: 18px; height: 18px; border: 2px solid white; border-radius: 50%; background: var(--blue-ink); color: white; font: 700 10px/1 system-ui; pointer-events: none; }
 
 .panel {
   display: flex;
@@ -141,7 +140,7 @@
 .filterBody, .results, .cardBody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .selectControl select, .searchInput { width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 .searchField { position: relative; flex: none; margin: 12px 16px 8px; color: var(--muted); }
-.searchField svg { position: absolute; inset-inline-start: 11px; inset-block-start: 50%; transform: translateY(-50%); pointer-events: none; }
+.searchField > svg { position: absolute; inset-inline-start: 11px; inset-block-start: 50%; transform: translateY(-50%); pointer-events: none; }
 .searchInput { padding-inline-start: 35px; }
 .searchInput::placeholder { color: var(--muted); }
 .results { padding: 0 8px 10px; }
@@ -179,10 +178,39 @@
 .routeTitle { margin: 0 0 7px; color: var(--text); font-size: 14px; }
 .corridor { position: relative; margin: 6px 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); color: var(--text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .routeTitle:not(:first-child) { margin-block-start: 10px; }
-.previewActions { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 6px; padding: 0; list-style: none; }
-.previewActions li { display: flex; align-items: center; gap: 4px; padding: 6px; color: var(--text); font-size: 12px; font-weight: 700; }
-.previewActions svg, .connectNotice svg { flex: none; color: var(--blue-ink); }
-.connectNotice { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--accent-soft); color: var(--text); font-size: 12px; }
+.vehicleHeader { flex: none; padding: 12px var(--directory-gutter, 16px); border-block-end: 1px solid var(--line); }
+.vehiclePane > .cardBody { padding-block-start: 2px; }
+.vehicleDetails { min-width: 0; }
+.providerSummary { flex: 1; min-width: 0; margin: 0; font: inherit; }
+.providerSummary > button { width: 100%; }
+.providerSummary .providerMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-weight: 500; font-size: .76rem; }
+.providerMeta [data-example] { flex: none; margin: 0; font-size: .65rem; }
+.vehiclePane .providerSummary .providerMeta { overflow: visible; }
+.vehiclePane .vehicleHeader:has(.providerSummary) { padding-block-end: 5px; }
+.vehiclePane .cardActions { padding-block-start: 0; border: none; }
+
+.vehiclePane .proofs, .vehiclePane .routeSection { margin-block-start: 10px; }
+.signalGroup {
+ margin-top: 10px;
+ border: 1px solid var(--line);
+ border-radius: 12px;
+ overflow: clip;
+}
+.signalGroup > section + section { border-top: 1px solid var(--line); }
+.signalGroup > section > h3 { margin: 0; font-size: .875rem; }
+.signalGroup h3 button {
+ display: flex; width: 100%; gap: 8px; min-height: 44px; align-items: center;
+ border: 0; padding: 7px 11px; color: var(--ink); background: transparent;
+ text-align: start; font: inherit; cursor: pointer;
+}
+.signalGroup h3 button span { flex: 1; overflow-wrap: anywhere; }
+.signalGroup h3 button svg { flex: none; color: var(--muted); }
+.signalGroup h3 button:focus-visible { outline-offset: -3px; }
+.signalGroup h3 button[aria-expanded=true], .signalGroup h3 button:hover { color: var(--blue-ink); background: var(--accent-soft); }
+.signalGroup h3 button[aria-expanded=true] svg { color: inherit; }
+.signalGroup h3 button[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.signalBody { display: grid; gap: 8px; padding: 10px 12px; font-size: .83rem; line-height: 1.4; color: var(--text); }
+.signalBody > p, .signalGroup .signalBody > .routeSection { margin: 0; }
 .muted { margin: 5px 0; }
 .metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); }
 .metrics > div { display: flex; align-items: center; gap: 6px; padding: 8px; }
@@ -206,8 +234,6 @@
 .profileAction { background: var(--surface); border: 1px solid var(--line); color: var(--text); }
 .cardActions .profileAction { flex: .8; }
 .profileAction:hover { background: var(--surface-soft); }
-.profileShortcut { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--blue-ink); font-size: 13px; font-weight: 700; }
-.profileShortcut svg { flex: none; }
 .networkAction { background: var(--blue); border: 1px solid var(--blue); color: #fff; }
 .cardActions .networkAction { flex: 1.35; }
 .networkAction:hover { background: var(--blue-ink); }
@@ -269,14 +295,10 @@
 .multiOption:has(input:checked) { border-color: var(--blue); background: var(--accent-soft); }
 .multiOption:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-.exampleVisibility { flex: none; padding-inline: 12px; border-block-start: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); font-size: 12px; line-height: 1.4; }
-.exampleVisibility label { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
-.exampleVisibility input { flex: none; width: 20px; height: 20px; accent-color: var(--primary, #155eef); }
-.exampleVisibility [role="alert"] { display: block; padding-block-end: 7px; }
 
 .detailDialog { width: min(480px, calc(100% - 16px)); max-height: calc(100dvh - 16px); margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
 .detailDialog::backdrop { background: #2336588c; }
-.detailDialog .expanded { width: 100%; height: min(610px, calc(100dvh - 16px)); border: 0; }
+.detailDialog .expanded { width: 100%; height: min(610px, var(--task-height, 98dvh) - env(safe-area-inset-bottom, 0px) - 2px); border: 0; }
 .detailDialog .expand { display: grid; }
 
 @container (width > 670px) {
@@ -326,7 +348,7 @@
 @container (max-width: 670px) {
  .stage { position: relative; }
  .inspecting .canvas, .groupOpen .canvas { flex: 1; }
- .resultsMode > .canvas { visibility: hidden; }
+ .resultsMode > .canvas > .tools { visibility:hidden; }
  .resultsMode > .panel { position: absolute; inset: 0; z-index: 6; max-height: none; border: 0; }
  .previewingGroup > .panel { display: none; }
  .clusterPeek { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 6px 8px; border-block-start: 1px solid var(--line); background: var(--surface); }
@@ -338,9 +360,30 @@
  .wideOnly { display: none; }
  .head .dismiss { display: flex; align-items: center; justify-content: center; width: auto; padding-inline: 10px; gap: 5px; font-size: 12px; }
  .head .wideOnly { display: none; }
- .panel:not(.expanded):has(.cardHead) { flex: 0 0 auto; }
+ .panel:not(.expanded):has(.cardHead), .panel.vehiclePane { flex: 0 0 auto; }
+ .vehicleHeader { padding: 7px 10px; border-block-end: 0; }
  .panel:not(.expanded) > .cardBody { display: none; }
  .panel:not(.expanded) .expand { display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 68px; padding-inline: 8px; }
  .panel:not(.expanded) .expand span { font-size: 12px; line-height: 16px; }
  .expanded .phoneOnly { display: none; }
+}
+
+
+/* When the roster is already visible it owns search. Closing it widens the map. */
+@container (min-width: 671px) {
+ .stage:has(> .resultsPanel) .openResults { display:none; }
+}
+.searchField:has(.clearLookup) .searchInput { padding-inline-end:44px; }
+.clearLookup {
+ position:absolute; inset-inline-end:0; inset-block:0; display:grid; place-items:center;
+ inline-size:44px; min-height:44px; cursor:pointer; border:0; border-radius:8px;
+ background:transparent; color:var(--muted);
+}
+.clearLookup:hover { color:var(--blue); }
+
+.scrim { position:absolute; inset:0; z-index:5; background:rgb(11 29 58 / 10%); }
+@media(min-height:650px) {
+ @container (max-width:670px) {
+  .workspace:not(.embedded) .resultsMode > .panel { inset-block-start:min(27%,170px); border-radius:14px 14px 0 0; }
+ }
 }

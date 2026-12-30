@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCapacityPage, capacityUrl, loadCapacity, loadSharedCapacity } from '../src/api/public-capacity.ts';
+import { parseCapacityPage, capacityUrl, hasPreviewDispatchVehicle, loadCapacity, loadSharedCapacity } from '../src/api/public-capacity.ts';
 const row = (id, extra = {}) => ({ id, status: 'EMPTY', assigned_driver_first_name: 'Driver', location_source:'GPS', location_lat: 9, location_lng: 38, ...extra });
 test('only available assigned trucks enter the projection; private contacts stay out', () => {
  const page = parseCapacityPage({ items: [row('a', { contact_email: 'private@example.test' }), row('b', { status: 'FULL' }), row('c', { assigned_driver_first_name: '' })], hasMore: false });
@@ -119,4 +119,21 @@ test('only a visible operator-authored example position can carry a simulated GP
  assert.equal(get({}).exampleLocationSource,'GPS');assert.equal(get({example_location_source:'MOBILE'}).exampleLocationSource,'MOBILE');
  for(const fixture of [{example_location_source:'OTHER'},{example_location_source:null},{location_source:'GPS'},{account_is_demo:false},{location_lng:null},{current_signal_geometry_visible:false}])assert.equal(get(fixture).exampleLocationSource,null);
  const hidden=get({current_signal_geometry_visible:false});assert.deepEqual([hidden.latitude,hidden.longitude,hidden.locationSource],[null,null,null]);
+});
+
+test('guest partner profile checks one exact public vehicle page with credentials omitted',async()=>{
+ const base='https://loadgistic.com',signal=new AbortController().signal;
+ const fields={provider_handle:'sample-fleet',account_is_demo:true,vehicle_id:'f30f09e2-0677-460d-b16a-99a618e2bb6e'};
+ for(const [change,expected] of [[{},true],[{account_is_demo:false},false],[{account_is_demo:'true'},false],[{provider_handle:'other'},false],[{current_signal_geometry_visible:false},false],[{vehicle_id:''},false]]){
+  let calls=0;
+  const result=await hasPreviewDispatchVehicle(base,'sample-fleet',signal,async(url,options)=>{
+   calls++;
+   assert.equal(options.credentials,'omit');
+   assert.equal(options.redirect,'error');
+   assert.equal(new URL(url).searchParams.get('provider'),'sample-fleet');
+   assert.equal(new URL(url).searchParams.get('exampleLocations'),'1');
+   return {ok:true,json:async()=>({items:[row('a',{...fields,...change})],hasMore:true,nextCursor:'later'})};
+  });
+  assert.equal(result,expected);assert.equal(calls,1);
+ }
 });

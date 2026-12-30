@@ -51,7 +51,7 @@ export function TrackingLocationMap({shipment,children,showProgress=true,compact
       {location?<p className="tracking-reported-area" data-location-radius-km={location.radiusKm}>
         <LocateFixed aria-hidden="true"/>
         <span><strong>{locationLabel}</strong><small>{radiusLabel}
-          {location.demo===true?<> · <Text message="Demo location"/></>:null}
+          {location.demo===true?<> · <Text message="Example location"/></>:null}
           {locationSource?<> · <Text message={locationSource}/></>:null}
           {location.updatedAt?<> · <Text message="Updated"/> <DisplayDate value={location.updatedAt} time/></>:null}
         </small></span>

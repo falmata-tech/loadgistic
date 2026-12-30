@@ -26,8 +26,8 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
  const logout=await localSupportLogin(page,identity.data.user.id);
  async function capture(name:string,fullPage=true){
   // A visible heading does not prove that lazy Next images have finished loading.
-  // Keep the normal image pipeline and capture only decoded configuration art.
-  const images=page.locator('.app-main .page img[src*="vehicle-configurations"]');
+  // Phone layouts omit the decorative fleet heading. Chrome defers that hidden image until desktop.
+  const images=page.locator('.app-main .page img[src*="vehicle-configurations"]:visible');
   await expect.poll(()=>images.evaluateAll(nodes=>nodes.every(node=>{const image=node as HTMLImageElement;return image.complete&&image.naturalWidth>0;})),{timeout:20000}).toBe(true);
   await images.evaluateAll(nodes=>Promise.all(nodes.map(node=>(node as HTMLImageElement).decode())));
   const file=path.join(directory,name);await page.screenshot({path:file,fullPage});chmodSync(file,0o600);proof.captures.push(name);proof.viewportFits.push(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));checkpoint(proof.stage);
@@ -49,7 +49,9 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
   checkpoint('DRIVER_LIST');await fleetNav().getByRole('link',{name:/^Drivers/}).click();await expect(page.getByRole('link',{name:'Add driver',exact:true})).toHaveCount(1);await expect(page.getByRole('link',{name:'Add vehicle',exact:true})).toHaveCount(0);await expect(page.locator('.app-main .page select,.app-main .page textarea')).toHaveCount(0);proof.driversReadFirst=true;await capture('fleet-drivers-phone.png');
   await page.getByRole('link',{name:'Manage',exact:true}).first().click();await expect(page.getByRole('button',{name:'Edit assignment',exact:true})).toBeVisible();await expect(page.locator('.app-main .page select,.app-main .page textarea')).toHaveCount(0);
   await page.getByRole('button',{name:'Edit assignment',exact:true}).click();const assignment=page.getByRole('dialog',{name:'Assigned vehicle',exact:true});await expect(assignment.getByLabel('Vehicle',{exact:true})).toBeVisible();await capture('fleet-assignment-editor-phone.png');await assignment.getByRole('button',{name:'Cancel',exact:true}).click();await expect(assignment).toHaveCount(0);proof.assignmentDismissed=true;await capture('fleet-driver-detail-phone.png');
-  checkpoint('DEVICE_LIST');await fleetNav().getByRole('link',{name:'GPS devices',exact:true}).click();await expect(page).toHaveURL(/\/app\/home\/vehicles\?view=devices/);await expect(page.getByRole('region',{name:'GPS devices'})).toBeVisible();
+  checkpoint('DEVICE_LIST');await fleetNav().getByRole('link',{name:'GPS devices',exact:true}).click();
+  await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&url.searchParams.get('view')==='devices');
+  await expect(page.getByRole('region',{name:'GPS devices'})).toBeVisible();
   const targetDeviceRow=page.getByRole('region',{name:'GPS devices'}).locator('article').filter({hasText:targetDevice.label});
   try{await expect(targetDeviceRow.getByRole('button',{name:'View device',exact:true})).toBeVisible({timeout:30000});}
   catch(error){await page.screenshot({path:path.join(directory,'fleet-devices-failed.png'),fullPage:true});throw error;}
@@ -69,7 +71,7 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
   expect(await readSelection()).toEqual(savedSelection);proof.sourceDismissed=true;
   await page.getByRole('button',{name:'Device commands',exact:true}).click();await expect(page.getByRole('button',{name:'Request location',exact:true})).toBeVisible();await capture('fleet-device-commands-phone.png');
   checkpoint('TRUCK_TASKS');await page.goto('/app/fleet/'+target.vehicleId,{waitUntil:'domcontentloaded'});const summary=page.getByTestId('capacity-summary');await expect(summary).toBeVisible();
-  const rail=page.getByRole('navigation',{name:'Edit capacity signals',exact:true});await expect(rail.locator('button,a')).toHaveCount(4);await expect(rail.getByRole('button',{name:/^Edit current coverage:/})).toHaveCount(0);await expect(rail.getByRole('button',{name:/^Edit shipment preferences:/})).toHaveCount(0);
+  const rail=page.getByRole('navigation',{name:'Edit capacity signals',exact:true});await expect(rail.getByRole('button',{name:/^Edit current capacity:/})).toBeVisible();await expect(rail.getByRole('button',{name:/^Edit current coverage:/})).toHaveCount(0);await expect(rail.getByRole('button',{name:/^Edit shipment preferences:/})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'Manage driver',exact:true})).toHaveCount(0);
   const locationDock=summary.locator('.capacity-location-dock');
   async function expectWheelReachesMapControls(){
@@ -108,8 +110,24 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
   const expectMapControlsSeparate=async()=>{const actionBounds=await rail.boundingBox(),locationBounds=await locationDock.boundingBox();expect(actionBounds).not.toBeNull();expect(locationBounds).not.toBeNull();const overlapsX=actionBounds!.x<locationBounds!.x+locationBounds!.width&&actionBounds!.x+actionBounds!.width>locationBounds!.x;const overlapsY=actionBounds!.y<locationBounds!.y+locationBounds!.height&&actionBounds!.y+actionBounds!.height>locationBounds!.y;expect(overlapsX&&overlapsY).toBe(false);};
   const expectCapacityControlsReachable=async()=>{
    await expectMapControlsSeparate();
-   const controls=rail.locator('button,a');
-   await expect(controls).toHaveCount(4);
+   const controls=rail.locator('button:visible,a:visible');
+   const narrow=page.viewportSize()!.width<=760;
+   if(narrow){
+    const surface=await summary.locator('.leaflet-container').boundingBox();
+    const tasks=await rail.boundingBox();
+    expect(surface).not.toBeNull();
+    expect(tasks).not.toBeNull();
+    expect(tasks!.y).toBeGreaterThanOrEqual(surface!.y);
+    expect(tasks!.height).toBeLessThanOrEqual(68);
+    expect(tasks!.y+tasks!.height).toBeLessThan(surface!.y+surface!.height);
+    await expect(rail.getByRole('button',{name:'Planned route',exact:true})).toBeVisible();
+   }
+   await expect(controls).toHaveCount(narrow?5:4);
+   if(await rail.locator('a').count()){
+    const tab=page.getByRole('navigation',{name:'Vehicle',exact:true}).getByRole('link',{name:'Location source',exact:true});
+    await expect(tab).toBeVisible();
+    await expect(tab).toHaveAttribute('href',String(await rail.locator('a').getAttribute('href')));
+   }
    for(const control of await controls.all()){
     await control.click({trial:true});
     expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -157,7 +175,7 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
     });
     expect(textFits).toBe(true);
    }
-   const legend=await summary.locator('.capacity-map-key').boundingBox();
+   const legend=await summary.locator('[data-map-key]').boundingBox();
    const photo=await summary.locator('.cargo-photo-panel').boundingBox();
    expect(legend).not.toBeNull();expect(photo).not.toBeNull();
    expect(legend!.y+legend!.height).toBeLessThanOrEqual(photo!.y);
@@ -167,7 +185,13 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('link',{name:'Vehicle details',exact:true}).click();await expect(page.getByRole('button',{name:'Edit vehicle details',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();await expect(page.locator('.app-main .page input:not([type=hidden]),.app-main .page select,.app-main .page textarea')).toHaveCount(0);proof.truckDetailsReadFirst=true;await capture('fleet-truck-details-phone.png');
   await page.getByRole('button',{name:'Edit vehicle details',exact:true}).click();const details=page.getByRole('dialog',{name:'Edit vehicle details',exact:true});await expect(details.getByLabel('Make',{exact:true})).toBeVisible();await details.getByRole('button',{name:'Cancel',exact:true}).click();await expect(details).toHaveCount(0);
-  await page.getByRole('link',{name:'Documents',exact:true}).click();await expect(page.getByRole('heading',{name:'Reviewed documents',exact:true})).toBeVisible();await expect(page.locator('.app-main .page input[type=file]')).toHaveCount(0);proof.documentsReadFirst=true;await capture('fleet-truck-documents-phone.png');
+  await page.getByRole('link',{name:'Documents',exact:true}).click();
+  const documents=page.locator('#truck-documents [data-subject-kind="VEHICLE"]');
+  await expect(documents.getByText('Vehicle ownership',{exact:true})).toBeVisible();
+  await expect(documents.getByText('Permission to use vehicle',{exact:true})).toBeVisible();
+  await expect(documents.getByRole('button',{name:'Submit document',exact:true})).toBeVisible();
+  await expect(page.locator('.app-main .page input[type=file]')).toHaveCount(0);
+  proof.documentsReadFirst=true;await capture('fleet-truck-documents-phone.png');
   expect(proof.domainPosts).toEqual([]);expect(proof.pageErrors).toBe(0);expect(proof.viewportFits.every(Boolean)).toBe(true);proof.complete=true;checkpoint('COMPLETE');
  }catch(error){const message=error instanceof Error?error.message:'';proof.failure={kind:message.match(/ERR_[A-Z_]+|strict mode violation|toBeVisible|toHaveCount|toEqual|toBe/)?.[0]||'BOUNDED_FAILURE',path:new URL(page.url()).pathname,line:Number((error instanceof Error?error.stack||'':'').match(/fleet-task-workspace\.spec\.ts:(\d+)/)?.[1]||0),headings:await page.getByRole('heading').count()};await capture('failure.png').catch(()=>{});checkpoint(proof.stage);throw Error('FLEET_TASK_REVIEW_FAILED_'+proof.stage+'_'+proof.failure.kind);}
  finally{await logout();await context.close();checkpoint(proof.stage);}

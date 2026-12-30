@@ -1,5 +1,5 @@
 import {expectGeographicCallout} from './map-marker-placement-helper';
-import {openCapacityFilters,openCapacityFilterDialog,closeCapacityFilters} from './capacity-drawer-helper';
+import {openCapacityFilterDialog,closeCapacityFilters,openDispatchSignals} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
@@ -111,11 +111,11 @@ test('capacity detail scroll leaves camera still and map zoom resumes after dism
   if(entry.type()==='error'&&/hydrat|does not match|cannot (be a|contain)/i.test(entry.text()))browserErrors.push(entry.text().slice(0,1200));
  });
  const data=await(await page.request.get('/api/public/capacity?exampleLocations=1&routeScope=CURRENT')).json();
- const truck=data.items.find((t:any)=>t.current_signal_geometry_visible!==false&&t.location_lat!=null);expect(truck).toBeTruthy();
+ const truck=data.items.find((t:any)=>t.current_signal_geometry_visible!==false&&!t.location_is_last_reported&&t.location_lat!=null&&t.location_lng!=null);expect(truck).toBeTruthy();
  await page.goto(`/?truck=${encodeURIComponent(truck.id)}`);
  const circle=page.locator('.map-location-privacy-circle'),radius=page.locator('.map-location-radius'),panel=page.locator('.capacity-info-card');
  const location=page.getByRole('button',{name:'Current Location',exact:true});
- await expect(location).toBeVisible();
+ await expect(location.or(page.getByTestId('dispatch-signal-chooser'))).toBeVisible();
  const map=page.locator('.leaflet-proxy'),zoom=()=>map.evaluate((el:HTMLElement)=>el.style.transform);
  const changeZoom=async(direction:'in'|'out',phase:'RADIUS_CLOSE_IN'|'AFTER_DISMISSAL_IN'|'RADIUS_WIDE_OUT',attempt=0)=>test.step(`map zoom: ${phase} attempt=${attempt}`,async()=>{
   const control=page.locator(`.leaflet-control-zoom-${direction}`);
@@ -132,34 +132,46 @@ test('capacity detail scroll leaves camera still and map zoom resumes after dism
  // Keep the tested point in view as a person would, before zooming at map centre.
  const pin=page.locator('.capacity-truck-map-marker.selected');
  await expect(pin).toBeVisible();
+ await expect(radius).toBeInViewport();
+ await expect(circle).toBeInViewport();
+ const diameter=()=>radius.evaluate((path:SVGPathElement)=>path.getBoundingClientRect().width);
  const pan=await pin.evaluate((element:HTMLElement)=>{
   const map=element.closest('.leaflet-container')!.getBoundingClientRect(),pin=element.getBoundingClientRect(),style=getComputedStyle(element);
   return {x:map.left+map.width*.5,y:map.top+map.height*.5,dx:map.left+map.width/2-pin.left+parseFloat(style.marginLeft),dy:map.top+map.height/2-pin.top+parseFloat(style.marginTop)};
  });
  await page.mouse.move(pan.x,pan.y);await page.mouse.down();await page.mouse.move(pan.x+pan.dx,pan.y+pan.dy,{steps:12});await page.waitForTimeout(180);await page.mouse.up();
- for(let attempt=0;attempt<8&&!await radius.count();attempt++)await changeZoom('in','RADIUS_CLOSE_IN',attempt);
+ for(let attempt=0;attempt<8&&await diameter()<18;attempt++)await changeZoom('in','RADIUS_CLOSE_IN',attempt);
+ expect(await diameter()).toBeGreaterThanOrEqual(18);
  await expect(radius).toHaveAttribute('stroke-width','2');
  await expect(radius).toHaveAttribute('fill-opacity','0.09');
  await expect(radius).not.toHaveClass(/leaflet-interactive/);
  await expectGeographicCallout(page.locator('.capacity-truck-map-marker.selected'),radius);
  await page.screenshot({path:info.outputPath('radius-close.png'),scale:'css'});
- await location.focus();
+ await openDispatchSignals(page);await location.focus();
  await page.keyboard.press('Enter');await expect(panel).toHaveAccessibleName('Current Location');
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
  const before=await zoom();const box=await panel.boundingBox();await page.mouse.move(box.x+30,box.y+55);await page.mouse.wheel(0,180);await page.waitForTimeout(400);expect(await zoom()).toBe(before);
- await panel.getByRole('button',{name:'Close map signal details'}).click();await expect(panel).toHaveCount(0);await expect(location).toBeFocused();
+ await panel.getByRole('button',{name:'Close map signal details'}).click();await expect(panel).toHaveCount(0);await expect(location.or(page.getByTestId('dispatch-signal-chooser'))).toBeFocused();
  // The proxy changes at zoom animation start; await completion before another action.
  await changeZoom('in','AFTER_DISMISSAL_IN');await expect.poll(zoom).not.toBe(before);
- await location.click();await expect(panel).toHaveClass(/location/);
+ await openDispatchSignals(page);await location.click();await expect(panel).toHaveClass(/location/);
  await page.screenshot({path:path.join(captures,`${info.project.name}-signal-detail.png`),scale:'css'});
  await panel.getByRole('button',{name:'Close map signal details'}).click();
- for(let attempt=0;attempt<12&&await radius.count();attempt++)await changeZoom('out','RADIUS_WIDE_OUT',attempt);
- await expect(radius).toHaveCount(0);
- await expect(circle).toHaveCount(0);
- await expect(location).toBeVisible();
+ for(let attempt=0;attempt<12&&await diameter()>=18;attempt++)await changeZoom('out','RADIUS_WIDE_OUT',attempt);
+ // A long route can leave the reported area smaller than the old 18px cutoff.
+ await expect(radius).toBeInViewport();
+ await expect(circle).toBeInViewport();
+ expect(await diameter()).toBeLessThan(18);
+ await expectGeographicCallout(pin,radius);
+ await expect(location.or(page.getByTestId('dispatch-signal-chooser'))).toBeVisible();
  await page.screenshot({path:info.outputPath('radius-wide.png'),scale:'css'});
- await location.click();
+ await openDispatchSignals(page);await location.click();
  await expect(panel).toContainText(`Within ${Number(truck.location_precision_km)||20} km`);
  await expect(panel).toContainText('Approximate, not live');
+ await expect.poll(diameter).toBeGreaterThanOrEqual(18);
+ await panel.getByRole('button',{name:'Close map signal details'}).click();
+ await expect.poll(diameter).toBeLessThan(18);
+ await expect(radius).toBeInViewport();
+ await expect(page.locator('.map-location-radius ~ .map-interactive-signal'),'restored routes must not paint over the small radius').toHaveCount(0);
  expect(browserErrors).toEqual([]);
 });

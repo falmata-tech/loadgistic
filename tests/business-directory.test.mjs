@@ -29,7 +29,7 @@ test('directory domain bounds query and page, preserves Unicode names and refuse
 test('strict directory RPC uses verified actor, bounded offset and one first-page recovery only',async()=>{
  const h=port((_name,_args,n)=>({data:n===1?[]:[{payload:business(),total_count:'13'}],error:null}));
  const result=await h.port.search(actor,'  Highland ',3);assert.equal(result.page,1);assert.equal(result.pageCount,2);assert.equal(result.total,13);
- assert.deepEqual(h.calls,[{name:'provider_business_directory',args:{actor_user_id:actor,search_text:'Highland',requested_offset:24,requested_limit:12}},{name:'provider_business_directory',args:{actor_user_id:actor,search_text:'Highland',requested_offset:0,requested_limit:12}}]);
+ assert.deepEqual(h.calls,[{name:'provider_business_directory_v2',args:{actor_user_id:actor,search_text:'Highland',requested_offset:24,requested_limit:12}},{name:'provider_business_directory_v2',args:{actor_user_id:actor,search_text:'Highland',requested_offset:0,requested_limit:12}}]);
  const empty=port([]);assert.deepEqual(await empty.port.search(actor,'',1),{items:[],total:0,page:1,pageSize:12,pageCount:1});assert.equal(empty.calls.length,1);
  const stillEmpty=port([]);assert.equal((await stillEmpty.port.search(actor,'',999)).page,1);assert.equal(stillEmpty.calls.length,2);
 });
@@ -60,7 +60,7 @@ test('document RPC allows replacing a pending licence after its expiry date and 
  }
 });
 function httpHarness(){
- let verified=true,canManage=true,limit=true,uploadError='',command={verificationType:'IDENTITY',documentName:'National ID'},subjects=['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'];const calls=[];
+ let proofView={},verified=true,canManage=true,limit=true,uploadError='',command={verificationType:'IDENTITY',documentName:'National ID'},subjects=['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'];const calls=[];
  const http=load('src/lib/business-workspaces/http.ts',{
   '../identity/chosen-username':{hasChosenPersonalUsername:async()=>{throw Error('UNEXPECTED_USERNAME_LOOKUP');}},
   '@supabase/supabase-js':{createClient:()=>client},'../supabase/server':{createSupabaseServerClient:async()=>client},'../supabase/config':{getSupabasePublicConfig:()=>({url:'http://localhost',publishableKey:'synthetic-public-key'})},
@@ -68,13 +68,13 @@ function httpHarness(){
  });
  const client={auth:{getUser:async()=>{calls.push('identity');return{data:{user:verified?{id:actor,email:'synthetic@example.test',email_confirmed_at:'2026-10-18',app_metadata:{}}:null},error:null};}}};
  const directoryHttp=load('src/lib/business-directory/http.ts',{'./domain.js':domain,'../business-workspaces/http':http});
- const ports={zod:{z},'@/lib/business-workspaces/http':http,'@/lib/business-directory/domain.js':domain,'@/lib/business-directory/http':directoryHttp,
-  '@/lib/business-directory/supabase':{supabaseBusinessDirectoryPort:()=>({search:async(id,q,page)=>{calls.push(['search',id,q,page]);return{items:[],total:0,page,pageSize:12,pageCount:1};},documents:async(id,workspaceId,summary)=>{calls.push(['preflight',id,workspaceId,summary]);return{canManage,subjects:[{allowedTypes:subjects}]};},documentHistory:async(id,workspaceId,page)=>{calls.push(['history',id,workspaceId,page]);return{workspaceId,page,hasNext:false,requests:[]};}})},
+ const ports={zod:{z},'@/lib/business-directory/client-contract.js':documentContract,'@/lib/business-workspaces/http':http,'@/lib/business-directory/domain.js':domain,'@/lib/business-directory/http':directoryHttp,
+  '@/lib/business-directory/supabase':{supabaseBusinessDirectoryPort:()=>({search:async(id,q,page)=>{calls.push(['search',id,q,page]);return{items:[{...business(),example:true}],total:1,page,pageSize:12,pageCount:1};},documents:async(id,workspaceId,summary)=>{calls.push(['preflight',id,workspaceId,summary]);return{canManage,subjects:[{allowedTypes:subjects}],...proofView};},documentHistory:async(id,workspaceId,page)=>{calls.push(['history',id,workspaceId,page]);return{workspaceId,page,hasNext:false,requests:[]};}})},
   '@/lib/mobile/file-contract.js':{readMobileMultipart:async()=>{calls.push('multipart');if(uploadError)throw Error(uploadError);return{command,file:{name:'proof.pdf',type:'application/pdf',size:10}};}},
   '@/lib/verification/supabase.js':{submitSupabaseVerification:async(user,input,file)=>{calls.push(['submit',user,input,file]);return requestId;}}
  };
  const directory=load('src/app/api/business-directory/route.ts',ports),documents=load('src/app/api/business-workspaces/[workspaceId]/documents/route.ts',ports);
- return{directory,documents,calls,config(input){if('verified'in input)verified=input.verified;if('canManage'in input)canManage=input.canManage;if('limit'in input)limit=input.limit;if('command'in input)command=input.command;if('uploadError'in input)uploadError=input.uploadError;if('subjects'in input)subjects=input.subjects;}};
+ return{directory,documents,calls,config(input){if(input.proofView)proofView=input.proofView;if('verified'in input)verified=input.verified;if('canManage'in input)canManage=input.canManage;if('limit'in input)limit=input.limit;if('command'in input)command=input.command;if('uploadError'in input)uploadError=input.uploadError;if('subjects'in input)subjects=input.subjects;}};
 }
 const request=(path,method='GET',headers={})=>new Request(`http://localhost${path}`,{method,headers});
 const context=(workspaceId=workspace)=>({params:Promise.resolve({workspaceId})});
@@ -94,9 +94,12 @@ test('business document API keeps the legacy shape and validates bounded read in
  assert.deepEqual(h.calls.at(-1),['history',actor,workspace,2]);
 });
 test('directory GET refuses unknown/duplicate params and never accepts a client actor',async()=>{
- const h=httpHarness();for(const query of ['?actorId='+foreign,'?q=a&q=b','?page=1&page=2','?role=ADMIN','?page=0'])assert.equal((await h.directory.GET(request('/api/business-directory'+query))).status,400);
+ const h=httpHarness();for(const query of ['?actorId='+foreign,'?q=a&q=b','?page=1&page=2','?role=ADMIN','?page=0','?includeExample=true','?includeExample=1&includeExample=1'])assert.equal((await h.directory.GET(request('/api/business-directory'+query))).status,400);
  assert.equal(h.calls.some(call=>Array.isArray(call)&&call[0]==='search'),false);
  const good=await h.directory.GET(request('/api/business-directory?q=Meron&page=2'));assert.equal(good.status,200);assert.deepEqual(h.calls.at(-1),['search',actor,'Meron',2]);assert.equal(good.headers.get('cache-control'),'private, no-store');assert.match(good.headers.get('x-robots-tag'),/noindex/);
+ assert.deepEqual((await good.json()).items,[business()]);
+ const marked=await h.directory.GET(request('/api/business-directory?includeExample=1'));
+ assert.deepEqual((await marked.json()).items,[{...business(),example:true}]);
  h.config({verified:false});assert.equal((await h.directory.GET(request('/api/business-directory'))).status,401);
 });
 test('document commands authorize owner before multipart/storage and derive exact actor/subject from verified context',async()=>{
@@ -127,4 +130,58 @@ test('real bounded multipart parser rejects duplicate command/files, spoof field
  const create=(entries)=>{const body=new FormData();for(const [key,value] of entries)body.append(key,value);return new Request('http://localhost/documents',{method:'POST',body});},file=()=>new File(['proof'],'proof.pdf',{type:'application/pdf'}),command=JSON.stringify({verificationType:'IDENTITY',documentName:'ID'});
  const valid=await readMobileMultipart(create([['command',command],['file',file()]]));assert.equal(valid.command.verificationType,'IDENTITY');
  for(const entries of [[['command',command],['command',command],['file',file()]],[['command',command],['file',file()],['file',file()]],[['command',command],['file',file()],['actorId',foreign]],[['command','not json'],['file',file()]]])await assert.rejects(readMobileMultipart(create(entries)),/INVALID_UPLOAD/);
+});
+
+test('member directory serves identity-only cards only to compatible clients',async()=>{
+ const basic={id:workspace,kind:'BROKER',name:'Highland Freight Desk',handle:'highland-desk',example:false};
+ const rows=[{payload:basic,total_count:1}];
+ const current=port(rows);
+ const result=await current.port.search(actor,'Highland',1,true);
+ assert.equal(current.calls[0].name,'provider_business_directory_v3');
+ assert.deepEqual(result.items,[basic]);
+ assert.deepEqual(documentContract.parseBusinessDirectoryPage(result),result);
+ await assert.rejects(port(rows).port.search(actor,'Highland',1),/BUSINESS_DIRECTORY_UNAVAILABLE/);
+ for(const extra of [{managerName:'Owner'},{city:'Adama'},{documents:badge()},{phone:'+12025550147'},{kind:'RECEIVER'}]){
+  const payload={...basic,...extra};
+  await assert.rejects(port([{payload,total_count:1}]).port.search(actor,'',1,true),/BUSINESS_DIRECTORY_UNAVAILABLE/);
+  assert.throws(()=>documentContract.parseBusinessDirectoryPage({...result,items:[payload]}));
+ }
+ for(const query of ['?includeBasic=1','?includeExample=1&includeBasic=yes','?includeExample=1&includeBasic=1&includeBasic=1']){
+  assert.equal((await httpHarness().directory.GET(request('/api/business-directory'+query))).status,400);
+ }
+});
+
+test('renewals require owner intent, the current proof and a later date before storing a file',async()=>{
+ const h=httpHarness(),path='/api/business-workspaces/'+workspace+'/documents';
+ const proofView={canManage:true,documents:badge(),requests:[]};
+ const current=proofView.documents[0];Object.assign(current,{verified:true,expiresOn:'2096-02-28'});
+ const valid={verificationType:'IDENTITY',documentName:'New ID',renewingExpiresOn:'2096-02-28',expiresOn:'2096-02-29'};
+ const post=command=>{h.config({command,subjects:[],proofView});return h.documents.POST(request(path,'POST'),context());};
+ const writes=()=>h.calls.filter(item=>Array.isArray(item)&&item[0]==='submit');
+ for(const invalid of [{expiresOn:''},{expiresOn:current.expiresOn},{renewingExpiresOn:'2096-02-01'},{renewingExpiresOn:'bad'},{verificationType:'BUSINESS_LICENSE'}]){
+  assert.equal((await post({...valid,...invalid})).status,400);
+ }
+ proofView.requests=[{type:'IDENTITY',status:'PENDING',expiresOn:valid.expiresOn,stale:false}];
+ assert.equal((await post(valid)).status,409);
+ assert.equal(writes().length,0);
+ proofView.requests=[];assert.equal((await post(valid)).status,200);
+ assert.deepEqual(writes()[0][2],{subjectType:'BUSINESS_WORKSPACE',subjectId:workspace,...valid});
+});
+test('renewal status stays separate from activation and ends with the effective approval',()=>{
+ const view={canManage:true,documents:badge().map(row=>({...row,verified:true,expiresOn:'2028-02-28'})),requests:[]};
+ const status=(day='2028-02-28')=>documentContract.businessDocumentRenewal(view,'IDENTITY',day);
+ assert.equal(status().min,'2028-02-29');
+ assert.equal(status('2028-02-29'),null);
+ view.canManage=false;assert.equal(status(),null);view.canManage=true;
+ const renewal={type:'IDENTITY',expiresOn:'2029-02-28',status:'PENDING',stale:false};
+ view.requests=[renewal];
+ assert.equal(status().pending,true);
+ for(const state of ['PENDING','MORE_INFO','REJECTED']){
+  renewal.status=state;
+  assert.equal(status().request,renewal);
+  assert.equal(documentContract.businessVerificationReview(view,'2028-02-28').approved,true);
+  assert.equal(documentContract.businessVerificationReview(view,'2028-02-29').approved,false);
+ }
+ renewal.stale=true;assert.equal(status().request,null);
+ view.documents[0].expiresOn=null;assert.equal(status(),null);
 });

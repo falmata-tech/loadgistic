@@ -5,12 +5,12 @@ import {apiOrigin} from '../api/http';
 import {Button} from './ui';
 import {useLanguage} from '../localization/provider';
 
-export function ExampleCargoPhoto({onOpenSignup}:{onOpenSignup:()=>void}){
+export function ExampleCargoPhoto({onOpenSignIn}:{onOpenSignIn?:()=>void}){
  const {t}=useLanguage(),[open,setOpen]=useState(false);
  return <View role="group" accessibilityLabel={t('Current trip photo')} style={styles.section}>
   <View style={styles.actions}>
    <Button secondary compact message={open?'Close photo':'View photo'} onPress={()=>setOpen(!open)}/>
-   <Button secondary compact message="Request a new photo" onPress={()=>{onOpenSignup();router.push('/signup?from=capacity&setup=business');}}/>
+   {onOpenSignIn&&<Button secondary compact message="Request a new photo" onPress={()=>{onOpenSignIn();router.push('/account?from=capacity');}}/>}
   </View>
   {open&&<Image accessibilityLabel={t('Cargo space')} source={{uri:apiOrigin+'/marketing/example-cargo-space.jpg'}} resizeMode="contain" style={styles.photo}/>}
  </View>;

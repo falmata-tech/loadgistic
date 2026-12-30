@@ -1,26 +1,45 @@
 ---
 id: FEAT-SPN-001
-title: Managed Featured sponsors
+title: Sponsor placements retirement
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-ADM-001, FEAT-FTR-001, FEAT-MKT-001, FEAT-PRV-001, FEAT-VER-001]
-problem: Transporters and relevant outside advertisers need a transparent sponsorship opportunity beside Daily Featured Trucks without allowing sponsorship to imply endorsement, verification, or preferred marketplace ranking.
-behavior: Administrators and authorized Featured staff create and manage one sponsor catalogue containing either a linked Loadgistic transporter or a bounded external advertisement, then schedule active Sponsored placements for a date range. The same active sponsors appear in the public sponsor panel and are assigned in order to programme interludes. Sponsorship is independent of the ordinary Market, featured roster, verification state, and provider eligibility.
+problem: The programme is retired. Old links and cached permissions must not continue to expose advertising or schedule actions.
+behavior: Remove public and staff interfaces, automation, data endpoints and permissions. Retain historical records for controlled recovery. Preserve independent account access and financial controls.
 contracts: [SponsorRecord, SponsorKind, ProviderSponsorReference, ExternalSponsorAdvertisement, SponsoredPlacement, SponsoredProviderEligibility, SponsorAdminCommand, PublicSponsorProjection, FeaturedSponsorBreakAssignment]
-observability: [SPONSORSHIP_SAVED audit, SPONSORSHIP_DISABLED audit, administrator sponsorship-gap state]
-rollout: Add sponsorship storage and admin commands additively. Rollback disables public sponsorship reads and writes while retaining schedules and audit history.
+observability: [retired_route_status, application_role_denial, staff_permission_preservation, absence_of_scheduled_work]
+rollout: Remove app callers and jobs before applying migration 375. Rehearse restoration with a compatible server in isolation before rollback.
 ---
 
-# Sponsored transporters
+# Sponsor placements retirement — December 21
+
+This decision supersedes all programme requirements below.
+
+Given an anonymous visitor, member, administrator or staff member, when
+they open the product, then no programme link, marketing placement, settings
+or staff permission appears. Old addresses must reveal no record data.
+Given a legacy client, when it requests a retired operation, then it cannot
+load, create, edit or publish a lineup, broadcast or advertisement.
+Given a scheduled job or API role, when it tries to access the retired
+programme, then there is no accessible RPC or table. Subscription assistance,
+active accounts, private sharing, tracking and unrelated staff access survive.
+
+## Historical reference only
+
+## Sponsored transporters
 
 ### Scenario: sponsorship is clearly identified
 
-Given a visitor opens today's Daily Featured Trucks section\
+Given a visitor opens Featured transporters\
+When either the website or the app loads the demo\
+Then no sponsor identity, action, editorial text, artwork or schedule is returned.
+
+Given an active member opens Featured transporters\
 When sponsors are projected\
 Then the section is labeled Sponsors\
 And it appears in a compact command-style panel to the right of the featured-provider board rather than sharing the billboard surface or changing ordinary Market order\
-And on narrow screens that panel moves above the featured board and shows one sponsor at a time\
-And its mobile heading, cards, and responsibility reminder remain compact enough that the panel does not become a second full-height content section before the featured board\
-And every sponsored transporter card presents separate View profile and View trucks on map actions\
-And the profile action opens the canonical microsite while the map action filters the Truck Market to that transporter\
+And on narrow screens that panel follows the featured board and shows one sponsor at a time\
+And its mobile heading, cards, and responsibility reminder remain compact enough that the panel does not become a second full-height content section\
+And every sponsored transporter card offers one View profile action\
+And the profile action opens the transporter’s profile, which owns its vehicle list\
 And every outside advertiser card shows its administrator-supplied business name and concise description plus only its validated HTTPS website and public phone actions\
 And sponsorship does not mean Loadgistic recommends, certifies, guarantees, or ranks the provider\
 And the due-diligence reminder remains visible.
@@ -61,9 +80,9 @@ And an outside advertiser is not presented as a verified transporter and receive
 ### Scenario: public sponsorship projection is bounded and safe
 
 Given eligible active sponsorships overlap today\
-When an anonymous visitor reads Daily Featured Trucks\
+When a signed-in user reads Featured transporters\
 Then at most five placements are returned in deterministic administrator order\
-And a transporter placement contains only provider identity, public profile image, general city and region, provider type, public review summary, active-truck count, available-now count, and microsite handle\
+And a transporter placement contains only provider identity, public profile image, general city and region, provider type, public review summary, listed vehicle count, and microsite handle\
 And an outside-advertiser placement contains only the saved public business name, description, HTTPS website or social page, public phone, and optional approved artwork\
 And exact coordinates, account data, evidence files, administrative notes, payment records, and private contacts are absent.
 
@@ -72,7 +91,7 @@ And exact coordinates, account data, evidence files, administrative notes, payme
 Given the featured schedule contains one or more programme interludes and active sponsors exist for that day\
 When the administrator opens the generated schedule\
 Then each programme interlude names one active sponsor in deterministic rotation\
-And the public schedule may use the same safe sponsor name without exposing admin or contact-only fields\
+And the member schedule may use the same safe sponsor name without exposing admin or contact-only fields\
 And no sponsor assignment changes provider presentation duration or order\
 And a day without active sponsors retains a generic Programme pause.
 
@@ -83,7 +102,7 @@ safe projection remain unchanged; timing qualification belongs to FEAT-FTR-001.
 
 ## Contract ownership
 
-- Public page: Sponsors panel beside the Daily Featured Trucks board on wide screens and above it on narrow screens
+- Signed-in members see sponsors beside Featured transporters on wide screens and below it on narrow screens
   when a placement is active. A wide page with no current placement still shows
   the Sponsors section with its empty state. A compact view reserves this space
   for the programme when there are no active sponsors.
@@ -102,7 +121,7 @@ Revoked staff and other roles cannot save or disable placements. The focused
 catalogue reads the dated sponsor schedule without loading truck/driver roster
 evidence. After a save or disable the form returns directly to the catalogue.
 
-Given active, eligible placements for today's region and date, Featured displays
+Given active, eligible placements for today's region and date, the member view displays
 one sponsor at a time on desktop, phone web and Expo, including an unpublished
 or empty provider day. Every eight seconds the next placement appears in order.
 Manual navigation remains available when paused or reduced motion is enabled.

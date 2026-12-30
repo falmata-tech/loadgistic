@@ -98,6 +98,9 @@ begin
  insert into driver_permissions(user_id,can_manage_capacity) values(driver_id,true);
  request_result:=decide_account_connection(driver_id,driver_connection,'ACCEPT');
  perform pg_temp.assert_connection(request_result->>'status'='ACCEPTED','DRIVER_ACCEPTANCE');
+ perform pg_temp.connection_denied(format('select public.grant_account_capacity_access(%L,%L,%L)',driver_id,driver_connection,vehicle_fixture_id));
+ request_result:=request_account_connection(business_owner,'ORGANIZATION',org_id);
+ perform decide_account_connection(fleet_owner,(request_result->>'id')::uuid,'ACCEPT');
  vehicle_grant:=grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id,true,null);
  perform pg_temp.assert_connection(vehicle_grant->>'created'='true' and
   vehicle_grant->>'exclusive'='true' and public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'DRIVER_EXACT_VEHICLE_GRANT');

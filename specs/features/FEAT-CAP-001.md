@@ -9,7 +9,45 @@ observability: [capacity_audit, capacity_route_audit, public_capacity_query, cur
 rollout: Apply the additive journey migration after testing publication and search on a local restore. Retain historical Planned area data while limiting active publication to ordered routes. Roll back by restoring the previous publication and discovery functions while preserving capacity, journey and audit history. Use the managed backend for the entire workflow.
 ---
 
+## December 27 — route summaries
+
+Given a saved route, show each stop in reading order and wrap complete
+stops inside the available width. Connect each city to the next with a
+forward arrow. Preferred coverage keeps its two directions. Preserve
+the full saved names for assistive technology and cross-border trips.
+Stop editors and pickup and delivery tasks keep their explicit roles.
+This changes presentation only. Verify reading order, long names, short
+routes and keyboard navigation. Restore the previous renderer to roll back.
+
+## December 27 — driver map and source
+
+Given a current vehicle report with a saved approximate fix, when a driver
+or solo owner opens Home, the vehicle at that fix shows its current free
+space and the reporting device. Opening the marker reviews location.
+Capacity and location update times remain separate. Missing, off-duty and
+unreported states never invent capacity. Without a fix, preserve the
+summary and show no vehicle on a route midpoint. The public driver
+preview follows this pattern using its managed example only.
+
+Verify the capacity projection and visible marker on refresh, selection and
+rotation. No location fields, storage changes or new grants are required.
+Rollback restores the previous presentation and source mapping.
+
 # Example capacity and private vehicle publication
+
+## Driver and dispatch location age
+
+A recent capacity update never makes a location recent. At four days, the
+existing last-reported threshold, show **Location out of date** beside the saved
+phone or GPS report. Keep the independent age in the location details. A
+missing timestamp has unknown age. The dispatch control for an old or undated
+fix says **Last reported area**. A preferred-coverage match with no authorized
+position has no location control.
+
+Only the on-duty driver using Phone can refresh the report from the map. The
+action cannot change GPS selection, start duty, edit fleet capacity or publish
+an exact location. Managers open the vehicle's own location settings and keep
+the roster context on return.
 
 ## December 13 reporting-language extension — local
 
@@ -37,6 +75,16 @@ Use **Preferred route** for an ordered corridor and **Preferred area** for a
 saved area across driver, transporter, buyer and platform workspaces. Use
 **Preferred coverage** when a filter or map group includes both. Action labels
 can reflect the role’s permissions while retaining those data names.
+
+## Guest and member capacity boundaries
+
+Given a visitor opens Dispatch Vehicles or the transporter fleet preview
+When they inspect a vehicle
+Then the demo is disclosed once in the introduction. Dispatch reads managed
+example capacity and the fleet preview uses fictional local assignments.
+Neither gives access to an owner's fleet endpoint. A signed-in operational
+workspace starts with its own vehicles or explicit grants only. Discovery
+visibility preferences do not create, revoke or copy a grant.
 
 ## Compact guest filter task
 
@@ -115,9 +163,10 @@ return-path qualification remains separate from renderer/hook evidence.
 A vehicle can have one current route and one upcoming planned route.
 Starting a route moves it to current and opens a planned slot. Removing a
 planned route also opens its slot. Passing an estimated departure or arrival
-time leaves the driver's plan intact. If an older assignment has multiple saved
-upcoming trips, the first upcoming trip is shown to partners. The managing
-provider can still see the existing plans and resolve them in the route editor.
+time leaves the driver's plan intact. Storage, API, editor and maps share this single limit.
+Migration 388 retains the route previously shown to partners and preserves
+the pre-change row in a private recovery schema. It invalidates stale edits.
+No reader offers a second plan or a separate review path for earlier records.
 
 Given a driver or fleet owner with existing capacity publishing authority,
 when they add a planned route, they select two to five different cities in
@@ -1093,12 +1142,12 @@ And assignment invalidation retains the prior value and report time in an intern
 
 Given a public current-capacity projection is selected on the map\
 When its Driver location is available\
-Then a labeled dashed slate privacy circle is always shown at the Driver-selected accuracy\
+Then the blue circle shows the reported approximate area at the permitted radius\
 And a Service area uses a separate labeled outline joining its surrounding cities and identifies the center city\
 And a Capacity route uses a labeled polyline joining every selected city in order\
-And both use green for Empty and amber for Partial\
+And both use cobalt for Empty and navy for Partial\
 And color is reinforced by text and shape rather than being the only meaning\
-And the dashed slate privacy circle remains distinct from every capacity, trip, and recurring signal.
+And the shaded location circle remains distinct from every capacity, trip and recurring signal.
 
 ### Scenario: a preferred route belongs to one truck and its current driver
 
@@ -1113,7 +1162,7 @@ And a preferred route asks for no date and never claims that a truck is currentl
 And the selected-truck map card exposes the complete saved signal immediately without a disclosure control or line clamping\
 And a Preferred route joins its cities with ↔ while a Preferred area names its center and boundary cities\
 And both state Confirm availability\
-And the selected map uses dotted slate for Preferred coverage, solid cobalt for Planned coverage, and a lightly shaded blue radius for approximate location.
+And the selected map uses thick slate dashes for Preferred routes, long blue dashes for the Planned route and a lightly shaded blue circle for approximate location.
 
 ### Scenario: preferred route removal updates the selected vehicle
 
@@ -1357,14 +1406,14 @@ Given the same assigned vehicle has an authorized planned route on the Driver ma
 When the fleet-managed Driver selects its route line\
 Then a focused read-only Planned route dialog shows its ordered stops, provided journey times and estimated reserved space\
 And missing dates or reserved estimates remain explicitly unknown\
-And existing legacy multi-leg commitments remain readable with their map-matching numbered routes instead of silently showing an arbitrary first leg\
+And the review shows the same single planned route as Dispatch\
 And only Close is available, without planned-route editing, starting, removal or cargo-photo controls\
 And closing the dialog returns to the same mounted map, its chosen zoom and saved route geometry.
 
 Given the same authorized Driver uses native Home without planned-route editing permission\
 When the Driver selects an existing valid planned route, including while Off Duty\
 Then a read-only review shows its estimated reserved space, supplied departure and arrival dates, ordered stops and inquiry status\
-And the displayed route numbers match the geometrically valid routes on the map\
+And the review uses the selected route's stops and shows no route ordinal\
 And missing facts remain unknown rather than inferred from current capacity or preferred coverage\
 And only Close is available without mounting the mutation-authorized trip workspace or editor\
 And a permitted planner with no saved plan retains the existing Add planned route workflow\
@@ -1438,6 +1487,15 @@ Then urgent Tracking updates appear in a compact section before the truck-capaci
 And the existing capacity summary retains its map, current availability, approximate location, regular service, focused Edit actions, and direct location controls\
 And Tracking does not duplicate, replace, cover, or move the capacity map into another workflow\
 And completing or collapsing a Tracking update returns the Driver to the same Home hierarchy.
+
+### Scenario: Driver actions leave the map available
+
+Given a driver, solo owner or signed-out driving preview has a map\
+When the map fits its saved signals at phone or desktop widths\
+Then permitted actions sit together in a floating strip with full accessible names and at least 44px tap targets\
+And compact captions yield to icons before any action is clipped, wraps into a second row or covers zoom controls\
+And each action opens its existing review or management destination, with publishing still restricted by assignment and permission\
+And when there is no coverage to map, the controls remain in flow above setup instead of covering it.
 
 ### Scenario: managed provider capacity is authorized and persisted atomically
 
@@ -1664,6 +1722,20 @@ This replaces the earlier centered read-only detail modal in these web
 workspaces. Tests exercise desktop and compact inspection, map gestures,
 keyboard dismissal, and route-specific links and photos.
 
+### Scenario: A signal and its details stay together on the map
+
+Given a driver, fleet manager, dispatcher or visitor is inspecting a vehicle\
+When they choose its current or planned trip, preferred coverage or approximate location\
+Then the map and the detail panel use the same authorized signal\
+And a selected path is shown on its saved coordinates with the other layers removed\
+And a selected location keeps the permitted radius and vehicle marker\
+And routes and areas differ in both color and stroke pattern, with numbered stops for travel order\
+And planned trips have no map number or numbered heading\
+And nearby routes have a 22-pixel target on either side with an equivalent labeled choice when lines overlap\
+And the compact reader leaves the map visible and lets the user expand longer trip details\
+And closing restores the vehicle overview and any camera position adjusted for the inspection\
+And a refreshed or revoked signal cannot keep showing older geometry or details.
+
 ### Scenario: Current route keeps the space and trip summary together
 
 Given a visitor or authorized private network member opens a current route\
@@ -1763,7 +1835,11 @@ Given a selected truck has adjacent capacity and regular-service signals.
 
 When a phone visitor taps one signal, closes its detail modal and quickly taps another signal.
 
-Then both details are individually readable and the map camera stays unchanged.
+Then both details are individually readable. Keep the camera steady for a leg
+that already fits at a readable scale. If the sheet covers a stop or the leg is
+too small to distinguish its dashes, frame it while its details are open.
+Closing restores the vehicle overview. Switching from a roster to a side panel
+must fit the selection in the remaining map column.
 
 And a subsequent zoom-button action still increases zoom normally.
 
@@ -1801,11 +1877,13 @@ Driver Home, a fleet workspace or a shared map \
 When availability, preferred coverage, approximate location or a selected
 vehicle appears \
 Then Empty uses cobalt and Partial uses navy with the same round vehicle marker, and Off Duty uses a neutral status treatment \
-And after a vehicle is selected, planned coverage uses a solid cobalt line,
-preferred coverage uses a slate dotted line, and approximate location uses
-a thin blue circle with light shading and no extra location pin \
-And the radius is hidden below a readable screen size while the Location
-button still opens the saved radius and freshness details \
+And after a vehicle is selected, Current uses solid cobalt, Planned uses
+long deep blue dashes and Preferred uses thicker, more frequent slate dashes \
+And each signal can be selected along the route, including between dashes,
+or through the matching control when routes coincide \
+And zooming out keeps the selected vehicle's authorized circle at its true
+radius. Current Location focuses the circle. Inspecting a route hides other
+signals until dismissal restores the vehicle overview \
 And the selected vehicle keeps its availability color inside a white gap and soft slate outline \
 And GPS and phone use distinct icons and labels on neutral badges \
 And public and private tracking maps use the same approximate-location color. \

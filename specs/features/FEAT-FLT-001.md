@@ -9,6 +9,20 @@ observability: [driver_permission_audit, driver_duty_audit, vehicle_configuratio
 rollout: Add service-role-only PostgreSQL workspace and atomic Driver-access commands with conservative defaults, retain transporter-owner access, and roll back by hiding owner controls while preserving stored settings; local development, Preview, and Production never fall back to SQLite.
 ---
 
+## Selected vehicle map
+
+On narrow screens, a manager inspecting a vehicle on web or Expo can reach
+the eligible capacity, plan, location, preferred coverage and sharing controls
+from a single floating row. Each target is at least 44 × 44. Opening a
+vehicle does not start an edit. Only a manager driving the selected vehicle
+can publish its phone location. The location shortcut for another driver
+opens the assigned location source.
+
+On desktop web, keep detailed status controls beside the geometry. When the
+map includes inherited preferences, show that coverage instead of an empty
+preference. Selecting a saved fleet route opens read-only details. An
+assignment's own preference retains its separate edit and save path.
+
 ## General freight vehicle catalog
 
 Given a provider adds a vehicle, selects a trailer, or filters capacity, the
@@ -183,12 +197,30 @@ And an otherwise Live private truck is never made public by publication alone.
 
 ### Scenario: reviewed authority controls each vehicle's external visibility
 
-Given a Multi Fleet Operator or Single Owner Operator takes a vehicle Live
-When Discovery, a public profile, Featured or a partner asks to see it
+Given a Multi Fleet Operator or Solo Owner Operator takes a vehicle Live
+When Discovery, a member profile or a partner asks to see it
 Then current reviewed ownership or permission to use that exact vehicle is required
 And the owner and assigned team can manage the vehicle and report capacity internally
 And a reviewed, vehicle-specific licence establishing owned or financed authority can qualify
 And a declaration, unrelated licence or another vehicle's review cannot qualify it.
+
+### Scenario: one personally driven Solo vehicle (December 29 exception)
+
+Given a Solo Owner Operator manages an active vehicle and personally drives it
+When the earliest active vehicle is Live and assigned to that same owner
+Then it may qualify without proof, clearly marked as unverified
+And it gains no verified fact, partner grant, customer link or fleet privilege.
+Keep all existing scope, active assignment, visibility and consent checks.
+Another driver, a second vehicle or a different operator cannot inherit this
+exception. Reassignment must not rotate it to a later vehicle. A retired
+primary can be replaced subject to the existing unfinished shipment guard.
+Never undo a denial, expiry or withdrawal by treating it as missing evidence.
+Keep the existing one-active-vehicle Self-Managed Driver rule unchanged.
+
+Deploy migration 399 ahead of clients. Check the owner roster and Discovery,
+partner sharing and pending versus agreed Tracking separately. Log no private
+evidence. On unexpected visibility, restore the earlier restrictive predicate
+under review and preserve assignment, review and shipment history.
 
 Given a Self-Managed Driver has an active vehicle, including one in Draft
 When they try to register or restore a different vehicle
@@ -766,8 +798,12 @@ keeps the current filters when the owner opens a vehicle and returns to the list
 
 ### Scenario: inspect a fleet on one map
 
-An authorized provider owner can switch Vehicles between List (the default) and
-Map while keeping the same roster search, publication and reported-space filters.
+Multi Fleet Operators open Vehicles on the map. A wide screen shows the roster
+beside the map until a vehicle is selected. On a phone, Choose a vehicle opens the
+roster on demand. The full paginated List stays available, and returning from
+vehicle management restores the chosen view. A new fleet starts with Add
+vehicle. Drivers and driving owners retain their personal capacity home.
+Map and List share the same roster search, publication and reported-space filters.
 The map uses the selected, dated phone or GPS report; preferred coverage never
 fabricates a vehicle location. Unlocated vehicles remain selectable in the roster.
 Draft, Off Duty and unreported vehicles are distinguishable from available space.

@@ -27,6 +27,20 @@ function renderLocation(area,{canView=true,truck=null,route=true}={}){
  return nodes(TrackingLocationMap({shipment:{...shipment,truck}}));
 }
 
+test('tracking uses distinct numbered stops without permanent overlapping place labels',()=>{
+ const route=['First','Intermediate','Last'].map((label,index)=>({placeRef:String(index),coordinate:[38,9],label}));
+ const map=nodes(TrackingLocationMapLeaflet({route,location:null,truck:null}));
+ const stops=map.filter(item=>item.type==='MapCalloutMarker');
+ assert.equal(stops.length,3);
+ assert.deepEqual(stops.map(stop=>stop.props.spread),[[-3,0],[0,1],[3,0]]);
+ for(const [index,stop] of stops.entries()){
+  assert.equal(stop.props.label,(index+1)+'. '+route[index].label);
+  assert.ok(stop.props.html.includes('>'+String(index+1)+'</span>'));
+  assert.equal(stop.props.html.includes(route[index].label),false);
+  assert.equal(Boolean(nodes(stop).find(item=>item.type==='Tooltip').props.permanent),false);
+ }
+});
+
 test('Tracking names the authorized area and explains the exact published circle radius in caption and tooltips',()=>{
  for(const truck of [null,{configuration:'Box Truck'}]){
   const tree=renderLocation(' Around   Adama, Ethiopia ',{truck});
@@ -85,4 +99,4 @@ test('Tracking map projection preserves only allowlisted source on an authorized
  for(const operational_status of ['COMPLETED','CANCELLED'])assert.equal(trackingMapData({...base,operational_status}).location,null);
 });
 
-test('Demo location copy is present in both supported translations without translating record data',()=>{const {gpsMessages}=load('src/lib/i18n/gps-messages.ts',{});for(const locale of ['am','om'])assert.ok(gpsMessages[locale]['Demo location']&&gpsMessages[locale]['Demo location']!=='Demo location');});
+test('Example location copy is present in both supported translations without translating record data',()=>{const {gpsMessages}=load('src/lib/i18n/gps-messages.ts',{});for(const locale of ['am','om'])assert.ok(gpsMessages[locale]['Example location']&&gpsMessages[locale]['Example location']!=='Example location');});

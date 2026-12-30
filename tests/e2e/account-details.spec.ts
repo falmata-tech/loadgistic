@@ -174,12 +174,12 @@ test('providers and Company drivers save private account phones even with limite
     for(const identity of [company,independent]){
       await login(page,identity.email);await page.goto('/app/more?tab=details',{waitUntil:'domcontentloaded',timeout:60000});
       let form=await openAccountDetails(page);
-      await form.getByLabel('Public contact phone',{exact:true}).fill('+251900222333');
+      await form.getByLabel('Contact phone',{exact:true}).fill('+251900222333');
       await saveAccountDetails(page,form);await page.reload();form=await openAccountDetails(page);
-      await expect(form.getByLabel('Public contact phone',{exact:true})).toHaveValue('+251900222333');
+      await expect(form.getByLabel('Contact phone',{exact:true})).toHaveValue('+251900222333');
       expect((await service.from('profiles').select('phone,public_callback_phone').eq('id',identity.id).single()).data).toEqual({phone:null,public_callback_phone:'+251900222333'});
-      await form.getByLabel('Public contact phone',{exact:true}).fill('');await saveAccountDetails(page,form);await page.reload();form=await openAccountDetails(page);
-      await expect(form.getByLabel('Public contact phone',{exact:true})).toHaveValue('');
+      await form.getByLabel('Contact phone',{exact:true}).fill('');await saveAccountDetails(page,form);await page.reload();form=await openAccountDetails(page);
+      await expect(form.getByLabel('Contact phone',{exact:true})).toHaveValue('');
       expect((await service.from('profiles').select('phone,public_callback_phone').eq('id',identity.id).single()).data).toEqual({phone:null,public_callback_phone:null});
     }
     const companyPageAfterCallbacks=await service.from('company_pages').select('*').eq('organization_id',orgId).single();
@@ -213,13 +213,13 @@ test('providers and Company drivers save private account phones even with limite
   }
 });
 
-test('a verified broker chooses only the business username and opens the private workspace',async({page,browser})=>{
+test('a verified broker chooses only the business username and opens the private workspace',async({page,browser,baseURL})=>{
  test.setTimeout(120000);
  const db=localService(),suffix=randomUUID().slice(0,12),handle='broker-ui-'+suffix;
  const email=handle+'@example.test';
  const result=await db.auth.admin.createUser({email,email_confirm:true});expect(result.error).toBeNull();
  const id=result.data.user!.id;
- const guest=await browser.newContext({baseURL:'http://127.0.0.1:3100'});
+ const guest=await browser.newContext({baseURL});
  try{
   await localSupportLogin(page,id);
   await acceptAuditContentPolicy(db,id);
@@ -270,8 +270,9 @@ test('a verified broker chooses only the business username and opens the private
   await upload.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.goto('/app/business/account');
   const businessAccount=page.getByRole('main');
-  await expect(businessAccount.getByRole('heading',{name:'Synthetic Freight Desk',exact:true})).toBeVisible();
-  await expect(businessAccount.getByRole('paragraph').filter({hasText:new RegExp('^@'+handle+'$')})).toBeVisible();
+  const businessName=businessAccount.getByRole('heading',{name:'Synthetic Freight Desk',exact:true});
+  await expect(businessName).toBeVisible();
+  await expect(businessName.locator('..').getByText('@'+handle,{exact:true})).toBeVisible();
   expect(before.data.username).toEqual(expect.any(String));
   await expect(page.getByText('@'+before.data.username,{exact:true})).toHaveCount(0);
   expect((await page.request.get('/api/business-workspaces/'+workspace.id)).status()).toBe(200);
@@ -316,8 +317,17 @@ test('a verified broker chooses only the business username and opens the private
   await expect(businessAccount.getByRole('button',{name:'Edit workspace details'})).toBeEnabled();
   expect(writes).toBe(1);
   const after=await db.rpc('user_username_state',{actor_user_id:id});expect(after.error).toBeNull();expect(after.data).toEqual(before.data);
-  expect((await guest.request.get('/@'+handle)).status()).toBe(404);
-  expect((await guest.request.get('/@'+before.data.username)).status()).toBe(404);
+  for(const identity of [handle,before.data.username]){
+   expect((await guest.request.get('/api/mobile/public/providers/'+identity)).status()).toBe(404);
+  }
+  // Guests receive the same sign-in gate for real and unknown handles.
+  for(const path of ['/@'+handle,'/@'+before.data.username,'/for-transporters/logistics-providers/'+handle]){
+   const response=await guest.request.get(path);
+   expect(response.status()).toBe(200);
+   const body=await response.text();
+   expect(body.includes('Sign in to view this profile.')).toBe(true);
+   for(const secret of ['Synthetic Freight Desk',email,workspace.id,id])expect(body.includes(secret)).toBe(false);
+  }
  }finally{
   await guest.close();
   // Exact generated handle + authenticated owner must agree before removing

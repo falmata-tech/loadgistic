@@ -50,3 +50,31 @@ export function clusterExpansionOffsets(points,viewport,markerSize,obstacles=[])
  }
  return null;
 }
+
+// The list is an alternative to the expanded markers. Give its button one
+// free edge slot rather than reserving space for the former count at centre.
+/**
+ * @param {number[][]} points
+ * @param {number[]} viewport
+ * @param {number} markerSize
+ * @param {{left:number,right:number,top:number,bottom:number}[]} obstacles
+ */
+export function expandedClusterLayout(points,viewport,markerSize,obstacles){
+ const offsets=clusterExpansionOffsets(points,viewport,markerSize,obstacles);
+ if(!offsets)return null;
+ const [width,height]=viewport,half=markerSize/2+4;
+ const occupied=points.map(([x,y],index)=>{
+  const [dx,dy]=offsets[index];
+  return {left:x+dx-half,right:x+dx+half,top:y+dy-half,bottom:y+dy+half};
+ });
+ for(const top of [10,height-54,62,height-106,(height-44)/2]){
+  for(const left of [width-54,10]){
+   const box={left,top,right:left+44,bottom:top+44};
+   if(left<0||top<0||box.right>width||box.bottom>height)continue;
+   if(occupied.every(other=>fitsBetween(box,other))&&obstacles.every(other=>fitsBetween(box,other))){
+    return {offsets,control:{left,top}};
+   }
+  }
+ }
+ return null;
+}

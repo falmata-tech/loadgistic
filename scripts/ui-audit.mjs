@@ -168,7 +168,7 @@ try {
   for (const viewport of viewports) {
     const publicContext = await browser.newContext({ viewport });
     const publicPage = await publicContext.newPage();
-    for (const route of ['/', '/?view=private', '/featured', '/about', '/providers', '/providers/blueline-transport', '/track', '/login', '/apply']) {
+    for (const route of ['/', '/?view=private', '/about', '/providers', '/providers/blueline-transport', '/track', '/login', '/apply']) {
       const result = await inspectPage(
         publicPage,
         route,

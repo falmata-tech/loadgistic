@@ -1,22 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {publicDestinations,visitorDestinations,visitorUtilities,phoneDestinations,workspaceDestinations,hasWorkspace,workspaceRoleLabel,workspaceCapabilities,accountSections,activeDestination,isWorkspace} from '../src/navigation/destinations.ts';
+import {publicDestinations,visitorDestinations,aboutDestination,phoneDestinations,workspaceDestinations,hasWorkspace,workspaceRoleLabel,workspaceCapabilities,accountSections,activeDestination,isWorkspace} from '../src/navigation/destinations.ts';
 import {parseSession} from '../src/session/contract.ts';
 const session=(role='TRANSPORTER',operatingModel='FLEET_TRANSPORTER',granted=true)=>({state:'ACTIVE',user:{id:'local',role,operatingModel},access:{granted}});
 const links=items=>items.map(item=>item.href);
-test('public phone tabs mirror web and retain visitor Tracking outside provider workspace',()=>{
+test('public tabs mirror web, and customer tracking is reachable only from a link',()=>{
  assert.deepEqual(links(visitorDestinations),['/','/for-transporters']);
- assert.deepEqual(links(visitorUtilities),['/featured','/about','/visitor-tracking']);
- assert.deepEqual(links(publicDestinations),['/','/featured']);
+ assert.deepEqual(visitorDestinations.map(item=>item.label),['Logistics Teams','Transporters']);
+ assert.equal(aboutDestination.href,'/about');
+ assert.deepEqual(links(publicDestinations),['/']);
  assert.deepEqual(links(phoneDestinations(null)),['/','/for-transporters','#menu']);
  for(const member of [null,session(),session('DRIVER','COMPANY_DRIVER')]){
   assert.equal(isWorkspace('/visitor-shipment',member),false);assert.equal(isWorkspace('/',member),false);
  }
- assert.equal(activeDestination('/visitor-shipment',false),'/visitor-tracking');
+ for(const path of ['/visitor-shipment','/visitor-tracking'])assert.equal(activeDestination(path,false),'');
  assert.equal(activeDestination('/shipment-detail',true),'/shipments');
  assert.equal(activeDestination('/transporter',false),'/');
  assert.equal(activeDestination('/logistics-provider',false),'/for-transporters');
- assert.equal(activeDestination('/logistics-partner',true,session()),'/network');
+ for(const path of ['/for-transporters','/logistics-provider','/logistics-partner']){
+  assert.equal(isWorkspace(path,null),false);
+  assert.equal(isWorkspace(path,session()),true);
+  assert.equal(activeDestination(path,true,session()),'/network');
+ }
 });
 test('guest, setup and web-only roles never receive operating menus',()=>{
  for(const member of [null,{...session(),state:'ONBOARDING'},{...session(),state:'JOIN_FLEET'},session('ADMIN'),session('SUPPORT')]){
@@ -24,8 +29,8 @@ test('guest, setup and web-only roles never receive operating menus',()=>{
  }
 });
 test('provider navigation places work first and leaves utilities in More',()=>{
- assert.deepEqual(links(workspaceDestinations(session())),['/account','/network','/shipments','/featured','/support','/account-settings']);
- assert.deepEqual(links(workspaceDestinations(session('DRIVER','COMPANY_DRIVER'))),['/account','/network','/shipments','/featured','/support','/account-settings']);
+ assert.deepEqual(links(workspaceDestinations(session())),['/account','/network','/shipments','/support','/account-settings']);
+ assert.deepEqual(links(workspaceDestinations(session('DRIVER','COMPANY_DRIVER'))),['/account','/network','/shipments','/support','/account-settings']);
  assert.deepEqual(links(phoneDestinations(session())),['/account','/network','/shipments','#menu']);
  for(const model of ['OWNER_OPERATOR','SELF_MANAGED_DRIVER'])assert.ok(!links(workspaceDestinations(session('DRIVER',model))).includes('/fleet'));
  assert.equal(activeDestination('/regular-service',true,session()),'/account');
@@ -36,9 +41,14 @@ test('provider navigation places work first and leaves utilities in More',()=>{
 test('shipper and broker phone navigation has a dedicated partner workspace',()=>{
  const customer={...session('CUSTOMER'),user:{...session('CUSTOMER').user,selectedBusinessWorkspace:{membershipRole:'OWNER',permissions:{capacity:true,tracking:true}}}};
  assert.deepEqual(links(phoneDestinations(customer)),['/','/network','/business-tracking','#menu']);
- assert.deepEqual(links(workspaceDestinations(customer)),['/network','/business-tracking','/business-account']);
+ assert.deepEqual(links(workspaceDestinations(customer)),['/network','/business-tracking','/support','/business-account']);
  assert.equal(activeDestination('/network',true,customer),'/network');
- assert.deepEqual(links(publicDestinations),['/','/featured']);
+ for(const path of ['/support','/support-chat'])assert.equal(activeDestination(path,true,customer),'/support');
+ for(const path of ['/about','/privacy'])assert.equal(activeDestination(path,false,customer),path);
+ const trackingOnly={...customer,user:{...customer.user,selectedBusinessWorkspace:{permissions:{tracking:true}}}};
+ assert.deepEqual(links(phoneDestinations(trackingOnly)),['/','/business-tracking','#menu']);
+ assert.deepEqual(links(workspaceDestinations(trackingOnly)),['/business-tracking','/support','/business-account']);
+ assert.deepEqual(links(publicDestinations),['/']);
  assert.equal(workspaceDestinations(customer).some(item=>item.href==='/featured'),false);
  assert.deepEqual(links(visitorDestinations),['/','/for-transporters']);
 });
@@ -59,7 +69,7 @@ test('session parser retains known operating models without accepting arbitrary 
 
 test('each transport account has its own label while employed drivers keep their job label',()=>{
  assert.equal(workspaceRoleLabel(session()),'Multi Fleet Operator');
- assert.equal(workspaceRoleLabel(session('DRIVER','OWNER_OPERATOR')),'Single Owner Operator');
+ assert.equal(workspaceRoleLabel(session('DRIVER','OWNER_OPERATOR')),'Solo Owner Operator');
  assert.equal(workspaceRoleLabel(session('DRIVER','COMPANY_DRIVER')),'Driver');
  assert.equal(workspaceRoleLabel(session('DRIVER','SELF_MANAGED_DRIVER')),'Self-Managed Driver');
  assert.equal(workspaceRoleLabel(session('TRANSPORTER',null)),'Transporter');
@@ -72,8 +82,8 @@ test('authoritative driving and fleet capabilities control navigation independen
  for(const role of ['DRIVER','TRANSPORTER']){
   const driving=owner(role,true),managing=owner(role,false);
   assert.deepEqual(links(phoneDestinations(driving)),['/account','/network','/shipments','#menu']);
-  assert.deepEqual(links(workspaceDestinations(driving)),['/account','/network','/shipments','/account?tab=vehicles','/featured','/support','/account-settings']);
-  assert.deepEqual(links(workspaceDestinations(managing)),['/account','/network','/shipments','/featured','/support','/account-settings']);
+  assert.deepEqual(links(workspaceDestinations(driving)),['/account','/network','/shipments','/account?tab=vehicles','/support','/account-settings']);
+  assert.deepEqual(links(workspaceDestinations(managing)),['/account','/network','/shipments','/support','/account-settings']);
   assert.equal(activeDestination('/fleet',true,driving),'/account');assert.equal(activeDestination('/fleet',true,managing),'/account');
   assert.equal(workspaceCapabilities(driving).drivesTruck,true);assert.equal(workspaceCapabilities(managing).drivesTruck,false);
  }

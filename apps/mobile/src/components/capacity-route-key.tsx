@@ -5,10 +5,11 @@ import {useLanguage} from '../localization/provider';
 import {palette} from './ui';
 
 export function CapacityRouteKey({kind,index}:{kind:CapacityRouteKind;index?:number}){
- const {t}=useLanguage(),{color,dash,label,number}=capacityRouteStyle(kind,index??0);
+ const {t}=useLanguage(),{color,dash,label}=capacityRouteStyle(kind,index??0);
+ const strokeWidth=kind==='regular'?3.5:3;
  return <View style={styles.row}>
-  <Svg width={28} height={12} aria-hidden><Path d="M2 6H26" stroke={color} strokeWidth={3} strokeLinecap="round" strokeDasharray={dash.length?dash.map(value=>value*3):undefined}/></Svg>
-  <Text style={styles.label}>{t(label)}{number&&index!==undefined?' '+number:''}</Text>
+  <Svg width={28} height={12} aria-hidden><Path d="M2 6H26" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeDasharray={dash.length?dash.map(value=>value*strokeWidth):undefined}/></Svg>
+  <Text style={styles.label}>{t(label)}</Text>
  </View>;
 }
 const styles=StyleSheet.create({row:{flexDirection:'row',alignItems:'center',gap:8},label:{fontSize:11,lineHeight:16,color:palette.ink,flexShrink:1}});

@@ -540,9 +540,6 @@ jobs:
       - name: Refresh and verify the full application example generation
         run: npm run db:examples:refresh
 
-      - name: Verify exact Featured migration bootstrap with rolled-back fixtures
-        run: node scripts/verify-featured-bootstrap-local.mjs
-
       - name: Verify the Data API guard through SQL, REST and GraphQL
         run: node scripts/verify-data-api-guard.mjs
 
@@ -552,7 +549,7 @@ jobs:
       - name: Verify Driver linkage and optional documents without retaining test writes
         run: docker exec -i supabase_db_loadgistic-local psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/sql/capacity-driver-eligibility.sql
 
-      - name: Verify plan-free access and automatic Featured with rollback
+      - name: Verify plan-free access with rollback
         run: docker exec -i supabase_db_loadgistic-local psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/sql/platform-controls.sql
 
       - name: Verify planned journey timing and access with rollback
@@ -574,12 +571,13 @@ jobs:
           for suite in worldwide-capacity-loads capacity-sharing-policy tracking-owner-handover tracking-owner-retention tracking-device-location capacity-launch-matching capacity-offer-union capacity-reported-space pilot-operations example-private-network provider-visibility-reminders transporter-directory directory-candidate-prefilter private-practice-preference cargo-space-photos cargo-space-photo-filter route-cargo-photos fresh-cargo-photo-capture example-account-provenance capacity-discovery-reuse capacity-discovery-noop-guards capacity-discovery-input-projection \
             independent-single-truck provider-owner-fleets fleet-vehicle-paging provider-vehicle-authority provider-live-publication-limit provider-publication-owner-scope provider-authority-recovery provider-authority-command-denials provider-authority-search-path provider-authority-erasure provider-driving-intent provider-fleet-erasure provider-billing-retired capacity-search-metadata-cost capacity-multiple-options telematics telematics-account-privacy active-tracking-gps-assignment tracking-continuity-terms tracking-continuity-cases tracking-continuity-updates tracking-gps-travel-status security-boundaries browser-boundaries account-details account-security capacity-viewport driver-portraits tracking-route-map \
             fleet-driver-onboarding driver-location-bootstrap driver-preverification dashboard-activity admin-service-geometry lifecycle-recovery public-provider-paging provider-tracking-history \
-            public-provider-privacy support-attachments support-history support-polling support-tracking-context chat-read-receipts driver-handover-alerts native-push-outbox tracking-proof-access fresh-tracking-proof-capture tracking-email-session truck-document-alternatives capacity-ranked-search profile-search-page-cost public-provider-map-page-cost personal-fleet-capacity-sharing featured-operation-status featured-team-permission featured-broadcast-window featured-tiktok-broadcast-state provider-only-support freight-vehicle-catalogue \
+            account-connection-pages pending-partner-task driver-tracking-summary personal-tracking-support-push vehicle-telematics-workspace provider-cover-video \
+            public-provider-privacy support-attachments support-history support-polling support-tracking-context chat-read-receipts driver-handover-alerts native-push-outbox tracking-proof-access fresh-tracking-proof-capture tracking-email-session truck-document-alternatives capacity-ranked-search profile-search-page-cost public-provider-map-page-cost personal-fleet-capacity-sharing provider-only-support freight-vehicle-catalogue \
             account-deletion public-content-safety content-policy-acceptance app-review-accounts play-scope-safeguards play-review-business-isolation public-capacity-policy-scope \
-            truck-regular-service-scope personal-public-identity staff-active-permission-preservation review-moderation-restrictions provider-rating-window public-provider-sitemap admin-business-identities admin-business-handle-search support-waiting-claim-eligibility \
+            truck-regular-service-scope personal-public-identity staff-active-permission-preservation retired-programme review-moderation-restrictions provider-rating-window public-provider-sitemap admin-business-identities admin-business-handle-search support-waiting-claim-eligibility \
             platform-brokerage-retirement customer-business-workspaces business-capacity-sharing tracking-owner-delegation tracking-session-links tracking-access-activity tracking-single-partner location-radius-choices tracking-selected-sources \
-            phone-location-installations phone-location-renewal-recovery business-support-alerts business-native-push provider-public-account-identity private-personal-usernames vehicle-numbers public-fleet-employee-identity example-location-source-scenarios business-directory-verification business-network-verification-required logistics-provider-registration standalone-business-registration-retirement transporter-account-taxonomy business-office-city business-directory-retention capacity-published-location-source-filter driver-manual-capacity-location \
-            account-shared-capacity account-connections public-logistics-directory partner-invites account-directory-status account-network-visibility account-capacity-search account-first-provider-search account-only-private-capacity featured-provider-rounds featured-evening-window featured-save-eligibility-once; do
+            phone-location-installations phone-location-renewal-recovery business-support-alerts business-native-push provider-public-account-identity private-personal-usernames vehicle-numbers public-fleet-employee-identity example-location-source-scenarios business-directory-verification business-network-verification-required business-document-supersession business-document-renewals business-directory-privacy logistics-provider-registration standalone-business-registration-retirement transporter-account-taxonomy business-office-city business-directory-retention capacity-published-location-source-filter driver-manual-capacity-location \
+            account-shared-capacity account-connections public-logistics-directory partner-directory-visibility partner-invites account-directory-status account-network-visibility account-capacity-search account-first-provider-search account-only-private-capacity; do
             echo "::group::SQL regression: $suite"
             if ! docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "tests/sql/$suite.sql"; then
               failed_suites+=("$suite")
@@ -715,81 +713,14 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
-  featured-prepare:
-    needs: [validate, mobile-internal]
-    # Keep browser OS dependencies stable across GitHub latest-image changes.
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        featured_case: [platform-controls, featured-operations-review, featured-team-permission]
-    # Prepare persists rotation history. Each case has its own database, and
-    # desktop/phone runs stay sequential inside that case's runner.
-    timeout-minutes: 60
-    env:
-      CI: true
-      SESSION_SECRET: ci-only-session-secret-not-for-production-123456
-      TRACKING_CODE_SECRET: ci-only-tracking-code-secret-not-for-production-123456
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-
-      - name: Reserve fixed local service ports on this disposable runner
-        env:
-          LOADGISTIC_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: node scripts/ci-reserve-local-ports.mjs
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install locked dependencies
-        run: npm ci
-
-      - name: Set up pinned Supabase CLI
-        uses: supabase/setup-cli@v2
-        with:
-          version: 2.111.0
-
-      - name: Start isolated Supabase
-        run: node scripts/ci-start-local-supabase.mjs
-
-      - name: Apply provider-owned PostGIS containment on isolated local services
-        run: node scripts/prepare-local-security.mjs
-
-      - name: Reject unsafe public RLS, browser relation grants and definer RPCs
-        run: docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/check-database-security.sql
-
-      - name: Import and verify managed fixtures
-        run: npm run supabase:local:configure
-
-      - name: Verify the Data API guard through SQL, REST and GraphQL
-        run: node scripts/verify-data-api-guard.mjs
-
-      - name: Install Chromium runtime
-        run: npx playwright install --with-deps chromium
-
-      - name: Check browser fixture contract before Featured workflows
-        run: node scripts/ci-fixture-preflight.mjs
-
-      - name: Run isolated Featured Prepare workflow on desktop and phone
-        run: node scripts/ci-featured-prepare.mjs '${{ matrix.featured_case }}'
-
-      - name: Stop isolated Supabase
-        if: always()
-        run: supabase stop --no-backup
-
   e2e:
-    needs: [e2e-shards, featured-prepare]
+    needs: [e2e-shards]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require every browser shard and isolated Featured workflow to pass
+      - name: Require every browser shard to pass
         run: |
           test '${{ needs.e2e-shards.result }}' = 'success'
-          test '${{ needs.featured-prepare.result }}' = 'success'
 
   container:
     needs: [validate, mobile-internal]
@@ -808,7 +739,7 @@ jobs:
         run: docker build --tag loadgistic:${{ github.sha }} .
 
   release-ready:
-    needs: [validate, e2e, featured-prepare, mobile-internal, container]
+    needs: [validate, e2e, mobile-internal, container]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -817,6 +748,5 @@ jobs:
           set -euo pipefail
           test '${{ needs.validate.result }}' = 'success'
           test '${{ needs.e2e.result }}' = 'success'
-          test '${{ needs.featured-prepare.result }}' = 'success'
           test '${{ needs.mobile-internal.result }}' = 'success'
           test '${{ needs.container.result }}' = 'success'

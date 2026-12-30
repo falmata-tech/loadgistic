@@ -47,9 +47,10 @@ export async function readMobileDiscoveryConnections(path:string,request:(path:s
   const legacyPath=path.replace('?view=discovery&','?');
   const legacy=await request(legacyPath) as {items?:{status?:string;account?:{kind?:string;handle?:string|null}}[]}|null;
   if(!Array.isArray(legacy?.items)||legacy.items.length>=100)throw Error('Incomplete workspace connection list');
-  return {handles:legacy.items.flatMap(item=>item.status==='ACCEPTED'&&
+  const handlesFor=(status:string)=>legacy.items!.flatMap(item=>item.status===status&&
    (item.account?.kind==='ORGANIZATION'||item.account?.kind==='PROVIDER_PROFILE')&&typeof item.account.handle==='string'
-    ?[item.account.handle]:[])};
+    ?[item.account.handle]:[]);
+  return {handles:handlesFor('ACCEPTED'),pendingHandles:handlesFor('PENDING')};
  }
 }
 
@@ -57,13 +58,29 @@ export async function readTransporterDiscovery(
  handle:string,
  readPublic:(path:string)=>Promise<DirectoryPage>,
  workspace?:DiscoveryWorkspace,
- readPrivate?:(path:string)=>Promise<unknown>
+ readPrivate?:(path:string)=>Promise<unknown>,
+ signal?:AbortSignal
 ){
- if(handle||!workspace)return readDirectory(handle,readPublic);
+ // A transient gateway error shouldn't strand the visitor on a blank map.
+ // Retry one public GET in the whole walk, preserving the same cursor and
+ // overall deadline. Never replay a workspace or permissions request.
+ let retried=false;
+ async function page(path:string){
+  try{return await readPublic(path);}
+  catch(error){
+   if(retried||!signal||signal.aborted||!(error instanceof DiscoveryReadError)
+      ||![502,503,504].includes(error.status))throw error;
+   retried=true;
+   await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*300)));
+   if(signal.aborted)throw error;
+   return readPublic(path);
+  }
+ }
+ if(handle||!workspace)return readDirectory(handle,page);
  if(!readPrivate)throw Error('Workspace connection lookup required');
  // A failed public read must not hide a denial of the workspace scope. Start
  // the reads together, then verify access before using the directory result.
- const publicRead=readDirectory('',readPublic).then(
+ const publicRead=readDirectory('',page).then(
   items=>({items} as const),error=>({error} as const)
  );
  const connections=await readPrivate(partnerApiPath('/api/account-connections?view=discovery',workspace));
@@ -71,6 +88,11 @@ export async function readTransporterDiscovery(
  if(!Array.isArray(handles)||handles.some(handle=>typeof handle!=='string'))throw Error('Invalid workspace connections');
  const result=await publicRead;
  if('error' in result)throw result.error;
+ const pendingHandles=(connections as {pendingHandles?:unknown}).pendingHandles;
+ if(pendingHandles!==undefined&&(!Array.isArray(pendingHandles)||pendingHandles.some(handle=>typeof handle!=='string')))throw Error('Invalid pending connections');
+ const pending=new Set<string>(pendingHandles as string[]|undefined);
  const connected=new Set<string>(handles);
- return result.items.filter(item=>!connected.has(item.handle));
+ return result.items.filter(item=>!connected.has(item.handle)).map(item=>
+  pending.has(item.handle)?{...item,pendingConnection:true}:item
+ );
 }

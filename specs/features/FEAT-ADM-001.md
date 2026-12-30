@@ -17,8 +17,10 @@ Given an authenticated platform administrator enters Loadgistic administration\
 When the administrator opens the workspace home or selects Overview\
 Then `/admin` presents a compact platform overview rather than a generic client dashboard\
 And Accounts is the primary directory for people and their related business/work\
-And separate truck, Driver, Tracking, Capacity and route inventories serve operational tasks\
-And Featured and sponsors, private Capacity shared with Loadgistic, Review Center, customer Support, and platform-team management are directly reachable as named work areas\
+And authorized staff can open Workspaces from Accounts and return to the same search from a record\
+And inventory tabs and totals both follow the staff member’s permissions\
+And separate vehicle, Driver, Tracking, Capacity and route inventories serve operational tasks\
+And GPS devices, Review Center, customer Support, and platform-team management are directly reachable as named work areas\
 And account management is labelled Accounts rather than database-shaped Users and Clients directories\
 And the selected destination remains understandable on desktop and phone.
 
@@ -47,6 +49,7 @@ Given an administrator opens a Transport Provider account with Operations access
 When the account overview is rendered\
 Then the provider's vehicles, assigned drivers and GPS-device inventory are grouped in the Fleet area of that same account\
 And a provider with no registered GPS devices sees a concise empty state there\
+And in Fleet GPS devices, the platform administrator can see each device’s assigned vehicle and last report without expanding the record\
 And device rows remain read-only and omit IMEI values and raw location\
 And a staff member without the required current Operations access sees no device inventory or device-empty state.
 

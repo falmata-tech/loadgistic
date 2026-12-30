@@ -210,7 +210,7 @@ operational evidence. Local simulation is not a deployed GPS server or physical
 device certification. Real engine control remains disabled without the specified
 hardware safeguards and separately authorized commissioning.
 
-## Tracking and Featured
+## Tracking
 
 Provider-created Tracking requires pickup and delivery cities. A passing-through
 city and a registered shipment owner can be added when applicable. The
@@ -233,32 +233,6 @@ in distinct sections on web and Android. Location data and map camera behavior
 remain unchanged; the owner's US phone location is intentional. Recovery controls must match the server's
 editable fields and actual eligible replacement vehicles. FEAT-TRK/MOB-001 owns
 qualification; the public guest Track layout is unchanged by this work.
-
-Featured automatically prepares up to eight eligible Transport Provider account
-showcases per scheduled day, rotates accounts through complete rounds, and keeps
-their eligible vehicles and assigned drivers within each account's presentation.
-Manual days remain protected. The current window is 22:30–23:59 Africa/Addis_Ababa
-(10:30PM–11:59PM EAT). Rotation correctness must
-cover later dates and exhausted rounds, not only today's populated demo.
-The Featured header names the TikTok LIVE broadcast separately from the vehicle
-timetable. It says when the broadcast is planned and says “TikTok LIVE broadcast
-is on now” only after a permitted staff member confirms the stream has started.
-
-Featured presentation shows AM/PM with EAT beside displayed
-times, leaving canonical 24-hour schedule storage and calculations unchanged.
-It omits the How Featured works disclosure and does not show a negative TikTok
-strip when there is no scheduled/Live broadcast. The daily lineup remains
-available independently of TikTok. FEAT-FTR-001 owns the display contract.
-
-At most eight accounts receive at least ten minutes each; up to four two-minute
-sponsor mentions fit inside that same 89-minute window. The heading is Daily Featured on TikTok
-LIVE on web and Android. This identifies the programme; only a confirmed actual
-broadcast is called on now. Past snapshots remain history, and incompatible
-future manual schedules require exact review rather than silent rewriting.
-Migration 210 is installed and the November 12 live public web review confirms the
-evening window and eight-account lineup. This is not installed Android evidence
-or proof that TikTok is broadcasting. FEAT-FTR/CON-001 and PROGRESS own the
-contract and qualification respectively.
 
 ## Product boundaries and presentation
 

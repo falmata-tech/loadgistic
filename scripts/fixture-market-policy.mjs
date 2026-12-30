@@ -1,14 +1,6 @@
 import crypto from 'node:crypto';
 import {freightExampleReplacement} from './freight-vehicle-catalog.mjs';
-import {DEFAULT_FEATURED_SCHEDULE_CONFIG,validateFeaturedScheduleConfig} from '../src/lib/expo-broadcast.js';
 import discovery from '../resources/fixtures/managed-market-discovery.json' with {type:'json'};
-
-export function managedFixtureFeaturedSchedule(targetCount){
-  const config={...DEFAULT_FEATURED_SCHEDULE_CONFIG,targetCount};
-  validateFeaturedScheduleConfig(config);
-  return {broadcast_start_time:config.dayStart,broadcast_end_time:config.dayEnd,
-    schedule_mode:'AUTO',schedule_config_json:config};
-}
 
 const previousTrailerConfigurations=Object.freeze([
   'Tractor + Container Trailer','Tractor + Dry Van Trailer','Tractor + Heavy Equipment Trailer'

@@ -33,6 +33,15 @@ test('an employed driver keeps personal pairing review separate from provider au
  assert.equal(result.allowed_types.includes('VEHICLE_AUTHORIZATION'),false);
  assert.equal(result.allowed_types.includes('VEHICLE_OWNERSHIP'),true);
 });
+test('solo owner business documents are optional, renewable and limited to the owner document center',()=>{
+ const source={subject_type:'PROVIDER_PROFILE',subject_id:uuid(1),verification_types:['IDENTITY','DRIVER_IDENTITY'],
+  approved_documents:[{verification_type:'BUSINESS_LICENSE',expires_on:'2999-01-01'},{verification_type:'BUSINESS_ADDRESS',expires_on:'2000-01-01'}]};
+ assert.deepEqual(projectVerificationSubject(source).badges.map(b=>b.type),source.verification_types);
+ const owner=projectVerificationSubject({...source,verification_types:[...source.verification_types,'BUSINESS_LICENSE','BUSINESS_ADDRESS']});
+ assert.deepEqual(owner.allowed_types,['IDENTITY','DRIVER_IDENTITY','BUSINESS_ADDRESS']);
+ assert.equal(owner.badges.find(b=>b.type==='BUSINESS_LICENSE').verified,true);
+ assert.equal(owner.badges.find(b=>b.type==='BUSINESS_ADDRESS').expired,true);
+});
 
 async function withRpc(handler,run){
  const previous={fetch:globalThis.fetch,url:process.env.NEXT_PUBLIC_SUPABASE_URL,key:process.env.SUPABASE_SERVICE_ROLE_KEY};

@@ -30,6 +30,9 @@ export function networkProviderIntent(provider,workspace=''){
 
 export function networkReturnIntent(value){
  if(typeof value!=='string'||value.length>640||!value.startsWith('/')||value.startsWith('//')||/[\\#\x00-\x1f\x7f]/.test(value))return '';
+ // A member profile link cannot carry arbitrary parameters or a vehicle
+ // selection. The profile itself will resolve the viewer after sign-in.
+ if(value.startsWith('/@')&&handle.test(value.slice(2)))return value.toLowerCase();
  const [path,query,...rest]=value.split('?');
  if(!query||rest.length)return '';
  const params=new URLSearchParams(query),keys=[...params.keys()];
@@ -89,11 +92,13 @@ export function networkPostLoginTarget(user,from,requested){
  if(!user?.active||['ADMIN','SUPPORT'].includes(user.platform_role||user.role))return '';
  const target=networkAuthContinuation('EXISTING',from,requested);
  if(from==='partner-discovery'){
+  if(!requested&&['TRANSPORTER','DRIVER'].includes(user.role))return '/for-transporters/logistics-providers';
   const query=logisticsPartnerQuery(target);
   return query&&['TRANSPORTER','DRIVER'].includes(user.role)?'/for-transporters/logistics-providers/'+query.slice(1).toLowerCase():'';
  }
  if(from!=='shared-capacity')return '';
  if(!target)return '';
+ if(target.startsWith('/@')&&!target.includes('?'))return target;
  if(target.startsWith('/?')&&['TRANSPORTER','DRIVER'].includes(user.role)){
   const query=new URLSearchParams(target.slice(2)).get('partnerQuery');
   return query?'/app/network?'+new URLSearchParams({q:query}):'/app/network';

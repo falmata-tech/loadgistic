@@ -37,12 +37,13 @@ test('email-only login completes a real inbox code and rejects paused Google ent
     await form.getByLabel('Email',{exact:true}).fill(actor.email);const requested=Date.now();
     await form.getByRole('button',{name:'Email me a code'}).click();
     await expect(page.getByTestId('email-code-form')).toBeVisible({timeout:30000});
+    await expect(page.getByText('Check your email for a six-digit code.',{exact:true})).toHaveCount(0);
     await page.screenshot({path:info.outputPath('login-code.png'),scale:'css'});
     const code=await localMailpitNumericCode(actor.email,requested,['Your Loadgistic signup code','Your Loadgistic sign-in code']);
     await page.getByLabel('Six-digit code',{exact:true}).fill(code==='000000'?'111111':'000000');
     await page.getByRole('button',{name:'Continue',exact:true}).click();
     await expect(page.getByTestId('email-code-form')).toBeVisible();
-    await expect(page.locator('.alert.error')).toBeVisible();
+    await expect(page.locator('.alert.error')).toHaveText('The code is incorrect or expired. Request a fresh code if needed.');
     await page.screenshot({path:info.outputPath('login-invalid-code.png'),scale:'css'});
     await page.getByLabel('Six-digit code',{exact:true}).fill(code);
     await page.getByRole('button',{name:'Continue',exact:true}).click();

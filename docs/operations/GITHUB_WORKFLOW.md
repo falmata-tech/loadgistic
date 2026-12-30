@@ -4,6 +4,15 @@ This is Loadgistic's working convention. AGENTS and production authority control
 permissions; these instructions do not install GitHub protections or authorize
 a merge. Start with current [PROGRESS](../PROGRESS.md), not historical PR results.
 
+## December 21 — business workflows
+
+The candidate has 13 required jobs after removing three programme jobs. They
+cover validation, mobile boundaries, the container, eight browser shards,
+their aggregate and release readiness. Promotion requires exactly these jobs
+from the current main run, once each and successful. Recheck the repository's
+required status names before integration. The local job list does not change
+GitHub branch protection or grant publishing authority.
+
 ## December 9 — finish the prior refresh before testing a stale target
 
 Run48460419640 passed13 jobs; its one browser failure was reproduced by

@@ -31,7 +31,7 @@ test('retired transport intake and brokerage routes deny old clients without wri
   expect(response.headers()['cache-control']).toContain('no-store');
   expect(await response.json()).toEqual({ok:false,error:{code:'PLATFORM_BROKERAGE_RETIRED',message:'This service is no longer available.'}});
  }
- for(const path of ['/','/about','/featured','/tracking']){
+ for(const path of ['/','/about','/tracking']){
   await page.goto(path,{waitUntil:'domcontentloaded'});
   await expect(page.getByRole('button',{name:'Need help with transport?',exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Arrange transport',exact:true})).toHaveCount(0);

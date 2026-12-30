@@ -5,7 +5,7 @@ import {writeFileSync} from 'node:fs';
 import {createSmokeDrivingFixture} from './smoke-driving-fixture';
 import {checked} from './audit-helpers';
 import {nativeTrackingAccountLogin} from './native-tracking-fixtures';
-import {registeredTrackingOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
+import {registeredLogisticsOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {calendarDates,calendarDay,todayDate} from '../../src/lib/date-calendar';
 import {statusLabel as shipmentStatusLabel} from '../../src/lib/domain.js';
 import {inviteFleetDriver} from '../../src/lib/fleet-driver-management';
@@ -134,13 +134,13 @@ test('Expo canonical passing city and shipment status and appeal retain acknowle
   await f.cleanup();await cleanupTrackingOwnerFixtures();if(customerId){const found=await f.service.auth.admin.getUserById(customerId);expect(found.data.user).toBeNull();expect(found.error?.status).toBe(404);expect(checked(await f.service.from('profiles').select('id').eq('id',customerId))).toHaveLength(0);writeFileSync(info.outputPath('clarity-tracking-owner-cleanup.json'),JSON.stringify({profiles:0,authActors:0,shipments:checked(await f.service.from('provider_shipments').select('id').eq('id',shipmentId)).length,appeals:checked(await f.service.from('provider_tracking_appeals').select('id').eq('shipment_id',shipmentId)).length},null,2)+'\n',{mode:0o600});}receipt();
  });
  {
-  const customer=await registeredTrackingOwner(f.service,`clarity-customer-${nonce}@example.test`);customerId=customer.id;writeFileSync(info.outputPath('clarity-tracking-owner.private.json'),JSON.stringify({id:customerId,email:customer.email,created:customer.created,shipmentCargo:cargo},null,2)+'\n',{mode:0o600});
+  const customer=await registeredLogisticsOwner(f.service,`clarity-customer-${nonce}@example.test`);customerId=customer.id;writeFileSync(info.outputPath('clarity-tracking-owner.private.json'),JSON.stringify({id:customerId,email:customer.email,created:customer.created,shipmentCargo:cargo},null,2)+'\n',{mode:0o600});
   await context.grantPermissions(['camera']);await login(page,f.actor.email);await page.goto(preview+'/shipments');await page.getByRole('button',{name:'Start tracking',exact:true}).click();
   const originId=await city(page,'Pickup city','Addis Ababa'),destinationId=await city(page,'Delivery city','Dire Dawa');
   // Search text alone is not a Place selection in the native picker.
   await page.getByText('Passing through city (optional)',{exact:true}).locator('..').getByRole('button').click();await page.getByLabel('Search cities',{exact:true}).fill('Bishoftu');await page.getByRole('button',{name:'Close',exact:true}).click();await expect(page.getByLabel('Search cities',{exact:true})).toHaveCount(0);
   await expect(page.getByText('Passing through city (optional)',{exact:true}).locator('..').getByRole('button',{name:'Choose a city',exact:true})).toBeVisible();
-  const passingId=await city(page,'Passing through city (optional)','Adama');await page.getByLabel('Cargo',{exact:true}).fill(cargo);await page.getByLabel('Shipment owner email',{exact:true}).fill(customer.email);
+  const passingId=await city(page,'Passing through city (optional)','Adama');await page.getByLabel('Cargo',{exact:true}).fill(cargo);await page.getByLabel('Logistics team email',{exact:true}).fill(customer.email);
   const zone=await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);const delivery=calendarDates(todayDate(new Date(),zone),'week').at(-1)!;const date=calendarDay(delivery,'en',{timeZone:zone});const dateLabel=date.label+(date.ethiopian?`, Ethiopian calendar: ${date.ethiopian.label}`:'');
   await page.getByRole('button',{name:'Expected delivery: Choose date',exact:true}).click();await page.getByTestId('journey-calendar').getByRole('button',{name:dateLabel,exact:true}).click();
   const created=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/mobile/shipments'&&r.request().method()==='POST');await page.getByRole('button',{name:'Create shipment',exact:true}).click();const response=await created;expect(response.status()).toBe(201);const body=await response.json();shipmentId=body.id;f.recordShipment(shipmentId);

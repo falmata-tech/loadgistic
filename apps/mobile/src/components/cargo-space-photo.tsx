@@ -18,8 +18,7 @@ import {CargoPhotoBrowserCamera} from './cargo-photo-browser-camera';
 import {requestNativeCameraPermission,takeNativeCameraPhoto} from './native-camera-photo';
 
 type Photo={id:string;vehicleId:string;receivedAt:string;contentPath:string;captureVerification?:'NEAR_REPORTED_LOCATION'|'CAMERA_ONLY'|null};
-type PhotoRoute={id:string;label:string;starts?:string|null};
-type PhotoSummary={currentRoute?:PhotoRoute|null;routes?:(PhotoRoute&{current:boolean;pending:boolean})[];photo:Photo|null;requests:{id:string;workspaceId:string;requestedAt:string}[]};
+type PhotoSummary={currentRoute:{id:string}|null;photo:Photo|null;requests:{id:string;workspaceId:string;requestedAt:string}[]};
 type Capture={id:string;generation:number};
 type Picked={file:SelectedFile;captureId:string;location?:PhotoObservation;actorId:string};
 const photoSizeLimit=Math.ceil(uploadLimit/3)*4;
@@ -36,19 +35,13 @@ type ScopeProps={vehicleId:string;assignedDriverId:string;canRemove:boolean;expe
 type PhotoQuery=ReturnType<typeof useAccountQuery<PhotoSummary>>;
 function PhotoScope(props:ScopeProps){
  const summary=useAccountQuery<PhotoSummary>(cargoPhotoCollectionPath(props.vehicleId));
- const legacy=summary.data?.currentRoute===undefined;
- const route=legacy?summary.data?.routes?.find(item=>item.current):summary.data?.currentRoute;
+ const route=summary.data?.currentRoute;
  if(summary.loading)return <LoadingSpinner accessibilityLabel="Loading photo"/>;
  if(summary.error)return <><ErrorText message={summary.error}/><Button secondary message="Refresh" onPress={()=>{void summary.reload();}}/></>;
- if(!route||props.expectedRouteId&&route.id!==props.expectedRouteId)return <Copy message="No current route reported."/>;
- if(legacy)return <RoutePhotoPanel key={route.id} {...props} routeId={route.id} onChanged={summary.reload}/>;
+ if(!route?.id||props.expectedRouteId&&route.id!==props.expectedRouteId)return <Copy message="No current route reported."/>;
  return <PhotoPanel key={route.id} {...props} routeId={route.id} query={summary}/>;
 }
-function RoutePhotoPanel(props:ScopeProps&{routeId:string;onChanged:()=>Promise<void>}){
- const query=useAccountQuery<PhotoSummary>(cargoPhotoCollectionPath(props.vehicleId,props.routeId));
- return <PhotoPanel {...props} query={query}/>;
-}
-function PhotoPanel({vehicleId,assignedDriverId,canRemove,onBusyChange,query,onChanged,routeId}:ScopeProps&{query:PhotoQuery;onChanged?:()=>Promise<void>;routeId:string}){
+function PhotoPanel({vehicleId,assignedDriverId,canRemove,onBusyChange,query,routeId}:ScopeProps&{query:PhotoQuery;routeId:string}){
  const {t,locale}=useLanguage(),account=useAccount();
  const actorId=account.session?.user.id||'',canUpload=Boolean(actorId&&actorId===assignedDriverId&&['DRIVER','TRANSPORTER'].includes(account.session?.user.role||''));
  const [picked,setPicked]=useState<Picked|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[imageData,setImageData]=useState<string|null>(null),[opening,setOpening]=useState(false);
@@ -111,7 +104,7 @@ function PhotoPanel({vehicleId,assignedDriverId,canRemove,onBusyChange,query,onC
   try{
    const body=uploadBody(cargoPhotoUploadCommand(vehicleId,picked.captureId,routeId,picked.location),picked.file);
    await account.request('/api/capacity/cargo-space-photos',body);
-   if(focused.current&&account.session?.user.id===actorId){setPicked(null);setNotice('Photo saved.');await query.reload();await onChanged?.();}
+   if(focused.current&&account.session?.user.id===actorId){setPicked(null);setNotice('Photo saved.');await query.reload();}
   }catch(caught){if(focused.current){
    if(caught instanceof ApiError&&['CARGO_PHOTO_CAPTURE_REQUIRED','CARGO_PHOTO_CAPTURE_EXPIRED','CARGO_PHOTO_OUTSIDE_LOCATION','CARGO_PHOTO_ROUTE_CHANGED'].includes(caught.code))setPicked(null);
    setError(errorMessage(caught));
@@ -124,7 +117,7 @@ function PhotoPanel({vehicleId,assignedDriverId,canRemove,onBusyChange,query,onC
   locked.current=true;setBusy(true);onBusyChange?.(true);setError('');setNotice('');
   try{
    await account.request(cargoPhotoRemovePath(query.data.photo.contentPath),undefined,{method:'DELETE'});
-   setImageData(null);setNotice('Photo removed.');await query.reload();await onChanged?.();
+   setImageData(null);setNotice('Photo removed.');await query.reload();
   }catch{setError('Could not remove the photo. Please try again.');}
   finally{locked.current=false;setBusy(false);onBusyChange?.(false);}
  }
@@ -144,9 +137,6 @@ function PhotoPanel({vehicleId,assignedDriverId,canRemove,onBusyChange,query,onC
  const photo=query.data?.photo;
  const verification=photo?.captureVerification==='NEAR_REPORTED_LOCATION'?t('Near reported location'):photo?.captureVerification==='CAMERA_ONLY'?t('Location not checked'):'';
  return <View style={{gap:12}} testID="cargo-space-photo-section">
-  {query.loading&&<LoadingSpinner accessibilityLabel={t('Loading photo')}/>}
-  <ErrorText message={query.error?t(query.error):''}/>
-  {!!query.error&&<Button secondary message="Refresh" onPress={()=>{void query.reload();void onChanged?.();}}/>}
   {query.data?.requests.length?<Copy message="New photo requested"/>:null}
   {!picked&&(photo?<View style={{gap:8}}><Copy>{t('Photo received {date}',{date:date(photo.receivedAt)})}</Copy>{!!verification&&<Copy>{t('Taken in app')} · {verification}</Copy>}<Button secondary message="Open photo" busy={opening} onPress={()=>{void openPhoto();}}/></View>:query.data?<Copy message="No photo yet"/>:null)}
   {canUpload&&!picked&&<><Copy message="If available, we privately check the photo location against the reported area."/><Button message="Take photo" busy={busy} disabled={browserOpen} onPress={()=>{void choose();}}/></>}

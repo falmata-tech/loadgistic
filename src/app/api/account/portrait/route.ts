@@ -8,7 +8,7 @@ import {errorMessage} from '@/lib/errors';
 export const runtime='nodejs';
 export async function POST(request:NextRequest){
   const user=await getCurrentUser({allowLimited:true});
-  if(!user)return NextResponse.json({error:'Please log in.'},{status:401});
+  if(!user)return NextResponse.json({error:'Please sign in.'},{status:401});
   if(!canManageOwnDriverPortrait(user))return NextResponse.json({error:'You do not have permission to change a Driver photo.'},{status:403});
   try{
     const form=await request.formData();
@@ -23,6 +23,6 @@ export async function POST(request:NextRequest){
     const file=form.get('photo');
     if(!(file instanceof File))throw new Error('PORTRAIT_REQUIRED');
     await updateDriverPortrait(user,file,text(form,'consent')==='on');
-    return redirectWith(request,'/app/more','success','Public Driver photo updated.');
+    return redirectWith(request,'/app/more','success','Photo updated.');
   }catch(error){return redirectWith(request,'/app/more','error',errorMessage(error));}
 }

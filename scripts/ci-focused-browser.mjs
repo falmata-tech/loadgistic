@@ -10,16 +10,16 @@ const entry=(file,title,projects)=>({file:`${file}.spec.ts`,title,projects});
 export const cohort=Object.freeze([
  entry('business-verification-policy','BROKER owner supplies all three documents before dispatch activates',[phone]),
  entry('business-verification-policy','SHIPPER owner supplies all three documents before dispatch activates',[phone]),
- entry('capacity-cluster-picker','two colocated vehicles immediately offer a picker with ordinary vehicle details',[phone]),
- entry('driver-portraits',"independent Driver controls their public portrait while Featured keeps the provider's separate identity",[desktop]),
- entry('driver-portraits',"company Driver controls their public portrait while Featured keeps the provider's separate identity",[desktop]),
+ entry('capacity-cluster-picker','colocated vehicles separate without a duplicate count or automatic picker',[phone]),
+ entry('driver-portraits',"independent Driver controls their public portrait separately from the transporter profile",[desktop]),
+ entry('driver-portraits',"company Driver controls their public portrait separately from the transporter profile",[desktop]),
  entry('admin-tracking-layout','Operations keeps the selected shipment map while details and proof history open as focused tasks',[desktop,phone]),
  entry('smoke','public entry makes capacity immediately usable without an account',[phone]),
  entry('restricted-driver-location-refresh','a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',[desktop,phone])
 ]);
 const expoShard8=Object.freeze([
  entry('mobile-personal-identity','Expo personal account edits and separate profile and Driver photos preserve private data through replace and remove',[phone]),
- entry('provider-featured-driving-owner','a driving owner qualifies for Featured and the native public profile keeps driver details private',[phone])
+ entry('provider-driving-owner','a driving owner keeps driver details private on the native transporter profile',[phone])
 ]);
 const mapSharedCamera=Object.freeze([entry('map-shared-segment','JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes separately tappable',[desktop,phone])]);
 const fleetAssignment=entry('fleet-onboarding','fleet assigns an unverified driver, then email-code login unlocks the same assignment',[desktop,phone]);
@@ -35,7 +35,7 @@ const postReleaseCases=Object.freeze([
 const localeAndCapacity=Object.freeze([
  entry('tracking-location-controls','Driver selects Tracking privacy radius with truthful cooldown and foreground-only updates',[desktop,phone]),
  entry('public-card-presentation','native Capacity facts remain readable while details close and selected exit preserves applied filters',[desktop,phone]),
- entry('public-card-presentation','native Featured account and transporter cards retain real facts and destinations in readable bounded groups',[desktop,phone]),
+ entry('public-card-presentation','native transporter cards retain real facts and destinations in readable bounded groups',[desktop,phone]),
  entry('map-clarity','capacity detail scroll leaves camera still and map zoom resumes after dismissal',[desktop,phone])
 ]);
 export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts','expo-shard8-phone':'expo-shard8-phone','map-and-fleet-four':'map-and-fleet-four','route-paint-phone':'route-paint-phone','post-release-cases':'post-release-cases','verification-submit':'verification-submit','locale-and-capacity':'locale-and-capacity'});

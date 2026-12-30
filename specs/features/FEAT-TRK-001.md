@@ -2,20 +2,99 @@
 id: FEAT-TRK-001
 title: Per-load tracking sessions, expiring links and codes
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-IAM-001, FEAT-SHP-001, FEAT-REV-001, FEAT-GEO-001]
-problem: A broker needs to share one agreed load’s private progress with customers or another workflow without attaching anonymous access to email.
-behavior: November17 replaces email-wide guest access with a per-load expiring link AND separate code. Authorized brokers or shippers can create Pending provider sessions or share existing authorized shipments. Normal authenticated provider acceptance connects an eligible truck. Actual account owners and current authorized workspace members retain account shipment lists; implementation and qualification are in progress.
+problem: A logistics provider needs to share one shipment’s progress with a customer for a limited time.
+behavior: Customers follow a private shipment link and enter its separate code. The logistics owner controls link creation. The logistics owner or the transporter managing this shipment can end customer access. Authenticated participants retain their operational duties and records.
 contracts: [TrackingSession, TrackingSessionLink, SingleSessionGrant, PendingProviderConnection, TrackingSessionWorkspace, CustomerSafeTrackingView, TrackingLocationConsent, ManagedTrackingRepository]
 observability: [tracking_session_created, tracking_session_connected, tracking_link_issued, tracking_link_revoked, tracking_link_access_denied, tracking_location_denied]
-rollout: Qualify228 and229 locally with permission, state-transition, file, web and native workflow checks, then exact owner-reviewed hosted source and SQL release gates. Never deploy an older guest client over new no-email records; rollback disables new access while retaining history.
+rollout: Qualify migrations 366 through 368 before deploying new clients. Verify permissions, partner and vehicle selection, handover, customer access, web and native workflows. Preserve customer cutoffs and vehicle authorization when reverting clients.
 ---
 
 # Guest tracking
 
-Given a recipient opens an incomplete customer link, show a Tracking-specific
-recovery page with the manual Tracking ID and code entry as its next action.
+## December 29 · Creating a new customer link
+
+Given a registered logistics team receives a shipment or creates a request
+When a member opens customer sharing or tries to issue a new link
+Then check the actual session, the selected team, existing role permissions
+and all three current approvals for that team (FEAT-VER-001, FEAT-ENT-001).
+Apply the same rule to pending requests, transporter handoffs and older
+clients. A personal record without a qualifying team cannot issue new links.
+Show a review prompt only to an otherwise eligible manager. A refusal must
+leave the session and link count unchanged. Keep reading authorized shipments,
+ending access, revoking links and existing link expiry independent of this
+creation check. No operational detail or document status belongs in a guest
+response. Direct fleet links retain their separate owner, vehicle and
+three-vehicle requirements, including revalidation on every read.
+
+Apply migration 398 before enabling these clients. Monitor issue refusals
+without logging credentials. Reverting a client must preserve the database
+restriction. Test manager, staff, multi-team and unverified recipient paths.
+
+## Active shipments on Driver Home
+
+A driver, including an owner who drives, can inspect their current vehicle's
+active Tracking assignments without leaving the capacity map. Read this
+section independently. A failure must leave the map and publishing available
+and display a retry state. Clear old results on a vehicle or account change,
+loss of permission or a failed refresh. The gateway rechecks the current
+identity and assignment on each read. It accepts only an optional page number.
+
+Both `/api/provider-shipments/active` and `/api/mobile/shipments/active` read
+the same five-item `DriverTrackingSummary` page. Include an exact active count,
+route endpoints, status, reference, pickup and delivery dates and update time.
+Keep a stable newest-created order regardless of status or location refreshes.
+Show status-only work alongside location-enabled work. Tracking starts count
+even before the first pickup, and a reported problem remains active until
+resolution. Completed and cancelled work stays in history. Incoming requests
+belong in Updates until a shipment is assigned. A partner or customer link
+expiring does not release an assigned driver. Never expose a customer's link,
+contact, coordinates, proof, notes or a different driver's assignments.
+
+Apply migration 397 before enabling this read. Verify `tests/sql/driver-tracking-summary.sql`
+and `tests/driver-tracking-summary.test.mjs`. Reverting clients leaves the
+read-only function and active assignment index unused. No operational rows,
+assignments, tracking access or phone permissions change.
+
+## Customer access
+
+Customer tracking starts from the private link sent by the logistics provider.
+Keep Tracking in signed-in workspaces. A missing or incomplete link points the
+recipient back to the sender for a current link and code.
 When validly formatted credentials fail to open a shipment, keep the generic
 denial and suggest asking the sender for a fresh link and code. The denial never
 reveals whether a link exists, has expired, or was revoked.
+
+## Ending customer access
+
+For a request created by a logistics workspace, the owner or an admin with
+Tracking and team-management permissions can create and revoke links. When
+the transporter starts the shipment, only the registered logistics account
+named as load owner has that authority. An employee assigned to drive, a
+staff member who can follow the load, and a customer with a link cannot
+manage customer access.
+
+An authorized owner can revoke just one link. With at least one active link,
+that owner or the transporter managing the shipment can also end all customer
+access permanently. The transporter must own the fleet or manage their own
+vehicle on this shipment. Ending access closes every customer link for this
+shipment, rejects new links and records who acted and when. Repeated requests
+leave the original decision intact. The operation leaves other loads on the
+same vehicle, signed-in access, GPS reporting, proof, approval and review
+permissions unchanged.
+
+Unloading still awaits handover. Approved completion or cancellation cuts off
+customer access automatically, including when a staff decision ends a dispute.
+An expired pending request, expired guest window or revoked source grant also
+denies access. A link can expire earlier than the shipment. Every customer
+read, including one using a saved browser or mobile grant, rechecks the link.
+Restore no private content after access ends.
+
+Authenticated clients query `/api/tracking/customer-access` with either
+`sessionId` or `shipmentId`. A POST with that same single identifier in the
+body confirms the permanent cutoff. The response contains only `canEnd` and
+`ended` in the data envelope. A historical record with no sharing session
+offers no action. Ordinary shipment and guest payloads keep their existing
+shapes for installed clients.
 
 ## Provider shipment history
 
@@ -95,11 +174,13 @@ and vehicle context. Direct Tracking keeps its independent pickup and delivery
 route. It needs no duplicate capacity listing. Neither start creates a space
 reservation or changes estimated capacity by itself.
 
-Given a shipment owner opens Start Tracking request on an eligible current or
+Given a shipment owner chooses Assign shipment on an eligible current or
 planned trip, prefill the editable pickup and delivery and its single passing
 city where available. On a longer trip, ask which one passing city to include.
 After saving the draft, look up the exact vehicle using the existing scoped
-request lookup. The broker still explicitly sends the request. If the vehicle
+request lookup. The logistics team still explicitly sends the request.
+Explain before sending that tracking starts on transporter acceptance.
+The transporter keeps Start Tracking for a shipment already agreed. If the vehicle
 is no longer eligible, show the normal search without substituting another
 vehicle. Catalog, workspace, vehicle, and provider request authorization retain
 their existing write boundaries. Rollback restores the two-step manual search.
@@ -165,24 +246,39 @@ migration before clients. On rollback keep two-point routes, references and
 decision history readable and disable new edits if compatibility requires it.
 Permission and revision checks cover NR-87 and guest isolation under 234.
 
-## Targeted transport requests — November 17
+## Targeted transport requests
 
-Given a broker with management rights on a pending session, when they search by truck number, driver name or provider handle, then show currently discoverable assigned trucks and put connections first. Search is independent of available capacity. A broker selects the truck and its current driver. A replacement selection requires the saved revision.
+Logistics providers can create a load before choosing a vehicle. When they
+choose one, search and direct selection require both an accepted connection
+with the vehicle's transporter and an active share for that exact vehicle.
+Either partner may have initiated the connection. An employee's personal
+connection cannot substitute for a connection with the fleet. The vehicle
+needs a current driver and the required reviewed authority. No current
+capacity report is needed to send a request.
 
-Given a pending request, when the assigned driver with Tracking permission or the truck's authorized fleet owner accepts, then recheck assignment, actor, expiry, review scope and lifecycle, then create the normal operational shipment once. A forwarded viewing link, a different driver, an old assignment, or a manager's disabled driver permission cannot authorize acceptance. The broker and guests retain their existing views.
+The assigned driver with Tracking permission or the authorized fleet owner
+can accept. Recheck the original connection, share, assignment, actor, expiry,
+review scope and lifecycle before creating the shipment. A changed assignment,
+revoked share or lost connection removes the pending request from the inbox
+and hides the target label and other-load summary. Reconnecting or granting
+access again requires a fresh selection at the saved revision. Never stop an
+agreed shipment or discard its history when the relationship changes.
 
 Given a newly added fleet driver, initialize Tracking permission on. Preserve existing permission decisions, and require a current assignment to act. Preserve capacity permissions. The broker can see the saved target, and eligible providers find incoming requests in Tracking without link or code.
 
-Contracts include signed-in target search, selection, incoming requests and acceptance. Record changes with actor and session. Deploy database before clients. Pending untargeted sessions require a broker selection. During rollback keep the credential-only connect path closed.
+Contracts include signed-in target search, selection, incoming requests and
+acceptance. Record changes with actor and session. Deploy the database first.
+Pending untargeted sessions require a logistics provider selection. For an
+emergency rollback, pause new targeting and acceptance with the 367 rollback
+script. Keep the original authorization records and existing shipments.
 
-Given a pending session and a populated truck directory, when the broker searches
-by truck number, driver name or provider name or handle, then the existing
-matches and connection ordering return within the deployed search request limit.
+For a pending session, search by vehicle number, driver name, transporter name
+or handle within the workspace's authorized vehicles. Support legacy vehicle
+numbers and return up to 25 results ordered by vehicle number and ID.
 Inactive assignments, review scope and current private sharing still govern
 eligibility. Exact selection rechecks the same eligibility and current driver.
 Measure the authenticated search and verify the same truck reaches the provider
-inbox and customer view. Migration 246 only replaces the target lookup. Rollback
-restores its previous definition without rewriting pending or connected sessions.
+inbox and customer view. Migration 367 supersedes the search from migration 246.
 
 Given the broker opens a connected session inside the workspace list, when they
 refresh after the driver posts an update, then the map controls stay within the
@@ -230,8 +326,8 @@ controls.
 Implementation and release qualification are in progress. Linked base IDs remain
 BASE-FE-001, BASE-BE-001 and BASE-DEP-001, with FEAT-IAM/SHP/ENT/GPS/MOB-001.
 
-Given a visitor opens `/track` on a 320×740 phone viewport\
-When the Tracking ID and code form is ready in any supported language\
+Given a visitor opens a private tracking link on a 320×740 phone viewport\
+When the code form is ready in any supported language\
 Then the **Open tracking** action and account sign-in link are reachable without scrolling the form or overlapping the mobile navigation.
 
 Given a current shipper/broker member with Tracking permission\
@@ -248,12 +344,9 @@ And expiry defaults to seven days, is bounded to thirty days, and is revocable\
 And a view-only actor cannot issue a more powerful link.
 
 Given a visitor opens Track without a shipment link\
-When they enter the opaque Tracking ID shared by the shipment owner and its separate code\
-Then the same per-link checks authorize their guest view without exposing an internal shipment ID\
-And the form labels remain **Tracking ID** and **Tracking code** on web and mobile in every supported language\
-And pasting an existing shared link remains compatible, while a public `LGT-…` shipment reference grants no access\
-And successful manual entry adopts the shared link URL so the same short-lived browser grant can be resumed on reload\
-And signed-in account holders can open their authorized shipment list.
+Then the visitor must obtain the correct link from the sender\
+And a public `LGT-…` shipment reference grants no access\
+And signed-in account holders can still open their authorized shipment list.
 
 Given a guest opens a shared Tracking link\
 When the code entry opens\
@@ -363,7 +456,7 @@ Given historical Tracking without an additive session\
 When ownership has no valid captured account ID in its existing business attachment\
 Then a current matching email cannot claim the shipment or populate a personal list\
 And only a currently valid captured attachment with a real catalogue route is admitted once\
-And unknown history stays unbound; a normal authorized provider may share it without inventing a customer owner.
+And unknown history stays unbound. A transporter can work on a permitted shipment without acquiring customer-link authority.
 
 Given a valid link/code pair\
 When its session is read\
@@ -739,14 +832,13 @@ When the managed scheduled worker later leases the delivery\
 Then it retries through the same idempotent provider request\
 And a completion email includes the ordered customer-safe Status timeline without private proof paths, actor identities, or location coordinates.
 
-### Scenario: completed guest access lasts 30 days
+### Scenario: completed shipments and the legacy 30-day cleanup window
 
-Given a shipment is Complete\
-When fewer than 30 days have passed\
-Then authorized recipient email access remains available for corrections, delivery retries, and disputes\
-And when 30 days have passed recipient access, OTP challenges, and browser grants expire and guest-facing access is denied\
-And the provider-owned authenticated history remains\
-And retention cleanup records counts and identifiers without logging party emails or codes.
+At completion, deny all customer links and grants immediately. The historical
+30-day retention window controls removal of old guest data. It grants no
+extra viewing time. Keep authenticated shipment history available according
+to the participant's permissions. Record cleanup counts and identifiers
+without logging party emails or codes.
 
 ### Scenario: retention cleanup redacts guest data without deleting provider history
 
@@ -1178,15 +1270,40 @@ read clears cached controls and cannot leave a link or proof visible.
 
 ### December 6 — customer link ownership and Tracking activity (local candidate)
 
-The shipment owner shares customer Tracking links. A transporter or assigned
-company driver does not acquire this authority by starting or operating the
-shipment. The exact registered owner can share their own provider-started load;
-for a broker-created session, only the owning workspace's current OWNER or ADMIN
-with the established Tracking and team-management permissions can issue or
-revoke links. Ordinary delegated viewers remain read-only. An already attached
-shipment owner uses their account access; do not ask the transporter to send
-that owner a customer link. Keep the legitimate Add partner flow for an
-unclaimed, provider-started shipment and preserve provider reporting agreements.
+For registered shipments the owner controls customer links. In a logistics
+team's own session, issuance and revocation require the established OWNER or
+ADMIN permissions. A team member who can view Tracking cannot issue links
+solely on that basis. A transporter owner or the assigned driver with active
+Tracking permission may attach an eligible logistics team to an unclaimed
+shipment. The email must resolve to one active team with an authorized contact
+and owner. Bind the owner and workspace in the same transaction. Reject stale
+permissions, reassignment and ambiguous identities.
+
+For an active shipment without a registered owner, show Customer links to
+transporter owners with guidance when ineligible. Only a Multi Fleet Operator
+owner with verified national ID, business license, address and three distinct
+active vehicles with verified authority can issue a direct link. Include the
+assigned vehicle in that requirement. Check current evidence at issuance and
+on recipient reads. Adding the team revokes all existing direct credentials.
+Preserve reporting agreements and existing proof safeguards. See migrations
+392–394 and [role guidance](../../docs/operations/TRANSPORTER_ACCESS.md).
+
+### December 26 — keep Tracking in the selected workspace
+
+Given a member with Tracking access to two teams, when a stale link opens
+team A's session with team B selected, return a private 404 without session data.
+Reject duplicate or invalid workspace parameters before listing or reading.
+When creating a customer link, check any supplied workspace against the locked
+session after checking the issuer. A mismatch returns a conflict and leaves the
+session revision, credentials and access history unchanged. Keep owner and fleet
+requests without a selected workspace subject to all existing checks.
+
+Ship migration 395 before the updated API. If reverting the application, retain
+this additive check. Track status codes without recording link tokens or codes.
+See NR-99, `tests/tracking-session-access.test.mjs` and
+`tests/sql/tracking-single-partner.sql`.
+
+### Tracking activity
 
 `Tracking activity` is a focused, paginated, read-only task. Both operational
 sides see customer link creation and deliberate copy/share actions, and

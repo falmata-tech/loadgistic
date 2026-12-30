@@ -2,7 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {canManageTrackingRequest,trackingRefreshAllowed,trackingRefreshDelay,trackingSessionIsActive,trackingSessionRefreshDelay,trackingShipmentActiveStatus} from '../src/lib/tracking-refresh-policy.js';
 import {trackingRefreshState} from '../src/lib/tracking-refresh-revision.js';
-import {newestTrackingSession,trackingSessionStatusMessage} from '../src/lib/tracking-sessions/status.ts';
+import {newestTrackingSession,trackingManagerStatusMessage,trackingSessionStatusMessage} from '../src/lib/tracking-sessions/status.ts';
+
+test('a vehicle request can only describe the matching pending session at its current or newer revision',()=>{
+ const pending={id:'load',state:'PENDING_PROVIDER',revision:4};
+ const sent={sessionId:'load',revision:5,status:'REQUESTED'};
+ assert.equal(trackingManagerStatusMessage(pending,sent),'Request sent');
+ assert.equal(trackingManagerStatusMessage({...pending,id:'other'},sent),'Pending');
+ assert.equal(trackingManagerStatusMessage({...pending,revision:6},sent),'Pending');
+ assert.equal(trackingManagerStatusMessage({...pending,requestExpired:true},sent),'This tracking request has expired.');
+ assert.equal(trackingManagerStatusMessage({...pending,state:'CANCELLED'},sent),'Tracking cancelled');
+ assert.equal(trackingManagerStatusMessage({...pending,state:'CONNECTED',tracking:{status:'LOADING'}},sent),'Loading');
+});
 
 test('automatic Tracking reads run only for a visible active shipment before absolute expiry',()=>{
  const input={active:true,visible:true,expiresAt:300000,now:60000};

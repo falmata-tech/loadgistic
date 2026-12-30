@@ -1,5 +1,9 @@
 .form { display:grid; gap:1rem }
 .form label { display:grid; gap:.45rem }
+.sharingVehicle { display:flex; align-items:center; gap:.5rem; color:var(--ink); font-size:.92rem }
+.sharingVehicle svg { color:var(--blue); flex:none }
+.sharingVehicle,.confirmRecipient { min-width:0; overflow-wrap:anywhere }
+.confirmRecipient { font-size:.92rem }
 .note { display:flex; gap:.5rem; color:var(--muted); font-size:.9rem; margin:0 }
 .note svg { width:19px; height:19px; flex:none; color:var(--blue) }
 

@@ -73,7 +73,7 @@
     },
     {
       "file": "admin-workspace-view-mode.spec.ts",
-      "title": "Featured and GPS administration start in view mode and explicit tasks cancel without writes",
+      "title": "GPS administration starts in view mode and explicit tasks cancel without writes",
       "project": "mobile-chromium"
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "file": "cargo-photo-business-reads.spec.ts",
-      "title": "private cargo photo request goes from a broker\u2019s map to the assigned driver and back to permitted staff",
+      "title": "private cargo photo request goes from a broker’s map to the assigned driver and back to permitted staff",
       "project": "mobile-chromium"
     },
     {
@@ -157,16 +157,6 @@
       "project": "mobile-chromium"
     },
     {
-      "file": "featured-schedule-review.spec.ts",
-      "title": "capture focused featured schedule review",
-      "project": "desktop-chromium"
-    },
-    {
-      "file": "featured-schedule-review.spec.ts",
-      "title": "capture focused featured schedule review",
-      "project": "mobile-chromium"
-    },
-    {
       "file": "fixture-contract-preflight.spec.ts",
       "title": "synthetic provider setup follows current driver and publication rules",
       "project": "mobile-chromium"
@@ -197,6 +187,11 @@
       "project": "mobile-chromium"
     },
     {
+      "file": "map-entry-coverage.spec.ts",
+      "title": "short Dispatch selection leaves the map usable and keeps partner actions separate from Discovery",
+      "project": "desktop-chromium"
+    },
+    {
       "file": "mobile-confirmation-actions.spec.ts",
       "title": "Expo confirmations cancel safely and persist fleet, sharing and Tracking changes",
       "project": "desktop-chromium"
@@ -209,6 +204,11 @@
     {
       "file": "mobile-map-entry-coverage.spec.ts",
       "title": "Expo Tracking entry has an empty map behind verification without private shipment reads",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-map-entry-coverage.spec.ts",
+      "title": "Expo guest audiences share a single introduction above their workspace tabs",
       "project": "desktop-chromium"
     },
     {
@@ -258,12 +258,37 @@
     },
     {
       "file": "mobile-transporter-preview.spec.ts",
+      "title": "Expo partners show the same vehicle access by role and require a real sign-in to change it",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-transporter-preview.spec.ts",
+      "title": "Expo signup starts with the audience of the selected workspace and can be changed",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-transporter-preview.spec.ts",
+      "title": "Expo manager opens the selected vehicle’s sharing, returns to the map and checks a partner",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-transporter-preview.spec.ts",
       "title": "Expo visitors explore transporter roles and search public logistics profiles",
       "project": "desktop-chromium"
     },
     {
       "file": "mobile-transporter-preview.spec.ts",
-      "title": "the public profile resumes after sign-in and requests only the chosen connection",
+      "title": "Expo matches logistics teams by service, vehicle and route on a narrow phone",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-transporter-preview.spec.ts",
+      "title": "signed-out Expo profile links offer a safe sign-in handoff without previewing private records",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-transporter-preview.spec.ts",
+      "title": "the demo sign-in discards the example target and a member selects their own connection",
       "project": "desktop-chromium"
     },
     {
@@ -338,11 +363,6 @@
     },
     {
       "file": "public-card-presentation.spec.ts",
-      "title": "native Featured board and detail fit an English 320px phone",
-      "project": "desktop-chromium"
-    },
-    {
-      "file": "public-card-presentation.spec.ts",
       "title": "native card labels translate in Amharic and Oromo while public record content stays unchanged",
       "project": "desktop-chromium"
     },
@@ -358,7 +378,7 @@
     },
     {
       "file": "public-logistics-directory.spec.ts",
-      "title": "a transporter resumes the public profile after sign-in and sends one connection request",
+      "title": "a test transporter signs in from a demo, chooses a partner again and sends one connection request",
       "project": "mobile-chromium"
     },
     {

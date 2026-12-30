@@ -10,7 +10,9 @@ export const capacityMapColors = Object.freeze({
   selection: '#6c809d',
   location: '#526276',
   preferred: '#526276',
-  planned: '#155eef',
+  current: '#155eef',
+  planned: '#1245ac',
+  shipmentRoute: '#155eef',
   selectedLocation: '#2f70da',
   selectedPreferred: '#526276',
 });

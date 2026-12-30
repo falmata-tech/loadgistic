@@ -38,7 +38,15 @@ test('the authenticated outer layout receives only signed-in Network requests; g
       config.cookies.setAll([{name:'renewal',value:'checked',options:{httpOnly:true,path:'/'}}]);return {data:{user}};
     }}})}};
   const api={};new Function('require','exports',compiled)(name=>{assert.ok(name in modules);return modules[name];},api);
-  const response=await api.refreshSupabaseSession({nextUrl:new URL(pathname,'https://loadgistic.com'),method,cookies:cookieJar()});
+  const request={nextUrl:new URL(pathname,'https://loadgistic.com'),method,cookies:cookieJar()};
+  request.cookies.set('loadgistic_language','om');
+  if(user)request.cookies.set('sb-fixture-auth-token','session');
+  else if(!continued){
+   const anonymous=await api.refreshSupabaseSession(request);
+   assert.deepEqual(anonymous.cookies.getAll(),[],'no browser session to refresh');
+   request.cookies.set('sb-fixture-auth-token.0','chunk');
+  }
+  const response=await api.refreshSupabaseSession(request);
   assert.equal(response.status,continued?307:200);
   assert.equal(response.headers.get('location'),continued?'https://loadgistic.com'+networkLoginHref(continued):null);
   assert.deepEqual(response.cookies.getAll(),[{name:'renewal',value:'checked',httpOnly:true,path:'/'}]);
@@ -78,6 +86,8 @@ test('the public alias fallback retains the sample flag and a single canonical v
 
 test('public logistics discovery resumes only an exact provider lookup for a signed-in transporter',()=>{
  const continuation=intent.networkProviderIntent('Sample-Logistics');
+ assert.equal(networkPostLoginTarget({active:true,role:'TRANSPORTER'},'partner-discovery',''),'/for-transporters/logistics-providers');
+ assert.equal(networkPostLoginTarget({active:true,role:'CUSTOMER'},'partner-discovery',''),'');
  const href=new URL(networkLoginHref(continuation,'partner-discovery'),'https://loadgistic.com');
  assert.equal(href.searchParams.get('from'),'partner-discovery');
  assert.equal(href.searchParams.get('continue'),continuation);
@@ -88,4 +98,16 @@ test('public logistics discovery resumes only an exact provider lookup for a sig
   assert.equal(intent.networkAuthContinuation('EXISTING','partner-discovery',target),'');
   assert.equal(networkPostLoginTarget({active:true,role:'TRANSPORTER'},'partner-discovery',target),'');
  }
+});
+
+test('only a bare transporter handle resumes a member profile, never a signup or partner-discovery request',()=>{
+ const path='/@fleet_01',target=new URL(networkLoginHref('/@Fleet_01'),'https://loadgistic.com').searchParams.get('continue');
+ assert.equal(target,path);
+ for(const role of ['CUSTOMER','TRANSPORTER','DRIVER','SHIPPER']){
+  assert.equal(networkPostLoginTarget({active:true,role},'shared-capacity',target),path);
+ }
+ assert.equal(networkPostLoginTarget({active:true,role:'ADMIN'},'shared-capacity',target),'');
+ assert.equal(intent.networkAuthContinuation('EXISTING','partner-discovery',path),'');
+ assert.equal(intent.networkAuthContinuation('BUSINESS','shared-capacity',path),'');
+ for(const bad of ['/@a','/@ab?','/@ab#fleet','/@ab?path=/other','/@ab/../admin','/@ab%2Fadmin','/@abc/','//outside.invalid/@ab','/@a@b'])assert.equal(networkReturnIntent(bad),'');
 });

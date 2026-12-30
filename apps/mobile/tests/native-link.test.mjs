@@ -1,26 +1,81 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
 import queryString from 'query-string';
 import { normalizeNativeLink as normalize } from '../src/navigation/native-link.ts';
 import { customerAppLinkDestination,customerAppLinkHref,customerFleetSelection } from '../src/navigation/customer-app-link.ts';
+import {memberSupportHref} from '../../../src/lib/support-history.js';
 import {networkLoginHref,networkPartnerSignupHref,networkPartnersIntent,networkProviderIntent} from '../../../src/lib/network-return-intent.js';
 
 const linkId='e5df8dc7-76cc-4c33-a5b4-bb09b221ddbd';
 const otherId='cf9cb5e1-1ddd-4df1-a5d3-98a8abbc6e44';
 const taskOf=path=>new URL(path,'https://loadgistic.com').searchParams.get('continue');
 
+test('translated web pages have the same mobile destinations as canonical pages',()=>{
+ for(const locale of ['am','om','so']){
+  for(const path of ['','/about','/for-transporters','/for-transporters/logistics-providers']){
+   const canonical=normalize('https://loadgistic.com'+path);
+   assert.notEqual(canonical,'/link-unavailable');
+   assert.equal(normalize('https://loadgistic.com/browse/'+locale+path),canonical);
+  }
+  assert.equal(normalize('https://loadgistic.com/browse/'+locale+'?view=private'),normalize('/?view=private'));
+  assert.equal(normalize('https://loadgistic.com/browse/'+locale+'/install'),'/link-unavailable');
+ }
+});
+
+test('a driver sharing a shipment URL never sets the recipient’s return stack',()=>{
+ const url='https://loadgistic.com/app/provider-shipments/'+linkId;
+ assert.equal(taskOf(normalize(url+'?from=driver-home')),'/shipment-detail?id='+linkId);
+ for(const suffix of ['?from=other','?from=driver-home&from=driver-home','?from=driver-home&id='+otherId]){
+  assert.equal(normalize(url+suffix),'/link-unavailable');
+ }
+});
+
+test('known team links keep the selected logistics profile without importing the browser search',()=>{
+ const url='https://loadgistic.com/for-transporters/logistics-providers/abay-grain?knownPage=2';
+ assert.equal(normalize(url+'&knownQuery=%40abay'),'/logistics-provider?handle=abay-grain');
+ for(const suffix of ['&knownPage=3','&next=/admin','&knownQuery=a&knownQuery=b','&knownQuery='+'a'.repeat(121)]){
+  assert.equal(normalize(url+suffix),'/link-unavailable');
+ }
+});
+
 test('public logistics App Links open only the known workspace, list or profile',()=>{
  const origin='https://loadgistic.com',landing='/for-transporters',list=landing+'/logistics-providers';
  assert.equal(normalize(origin+landing),landing);
- assert.equal(normalize(origin+list+'?q=Adama'),`${landing}?view=partners&q=Adama`);
+ assert.equal(normalize(origin+landing+'?view=partners&q=legacy'),landing+'?view=directory&q=legacy');
+ for(const role of ['fleet','owner','driver']){
+  assert.equal(normalize(origin+landing+'?role='+role),landing+'?role='+role);
+  assert.equal(normalize(origin+landing+'?view=partners&role='+role),landing+'?view=partners&role='+role);
+  assert.equal(normalize(origin+list+'?role='+role),landing+'?view=directory&role='+role);
+  assert.equal(normalize(origin+list+'/example-network-broker?role='+role),'/logistics-provider?handle=example-network-broker&role='+role);
+ }
+ for(const path of [landing,list,list+'/example-network-broker']){
+  for(const query of ['role=owner&role=driver','role=unknown']){
+   assert.equal(normalize(origin+path+'?'+query),'/link-unavailable');
+  }
+ }
+ for(const route of ['/featured','/browse/om/featured','/browse/am/featured','/browse/so/featured']){
+  assert.equal(normalize(origin+route),'/');
+  assert.equal(normalize(route+'?next=/account'),'/link-unavailable');
+  assert.equal(normalize(route+'#vehicle'),'/link-unavailable');
+ }
+ assert.equal(normalize('loadgistic://featured'),'/');
+ assert.equal(normalize(origin+list+'?q=Adama'),`${landing}?view=directory&q=Adama`);
  assert.equal(normalize(origin+list+'/example-network-broker'),'/logistics-provider?handle=example-network-broker');
- assert.equal(normalize(origin+'/browse/om'+list+'?q=Adama&examples=0'),`${landing}?view=partners&q=Adama&examples=0`);
+ assert.equal(normalize(origin+'/browse/om'+list+'?q=Adama&examples=0'),`${landing}?view=directory&q=Adama&examples=0`);
  assert.equal(normalize(origin+list+'/example-network-broker?q=Adama&after=other-logistics&examples=0'),'/logistics-provider?handle=example-network-broker&q=Adama&after=other-logistics&examples=0');
  for(const input of [origin+list+'/ab',origin+list+'/test%2Fother',origin+list+'/example-network-broker?workspaceId='+linkId,origin+list+'/example-network-broker/extra',origin+list+'?q=x&q=y'])assert.equal(normalize(input),'/link-unavailable');
  const intent=networkProviderIntent('example-network-broker');
  const login=normalize(origin+networkLoginHref(intent,'partner-discovery'));
  assert.match(login,/^\/account\?from=partner-discovery&/);
  assert.equal(taskOf(login),intent);
+});
+
+test('a login for a member transporter profile keeps only the exact profile destination',()=>{
+ const login=normalize('https://loadgistic.com'+networkLoginHref('/@rift-valley'));
+ assert.equal(login,'/account?from=capacity&continue=%2F%40rift-valley');
+ assert.equal(normalize('https://loadgistic.com/login?from=shared-capacity&continue='+encodeURIComponent('/@rift-valley?evil=true')),'/link-unavailable');
 });
 
 test('a public transporter signup link preserves the business task when Android opens it',()=>{
@@ -46,11 +101,11 @@ test('known public and protected destinations preserve identifiers without grant
   assert.equal(normalize('/?view=example&workspace='+id),'/link-unavailable');
   assert.equal(normalize('loadgistic:///?view=unpublished'),'/link-unavailable');
 });
-test('the website Tracking entry opens link-and-code entry without granting access',()=>{
+test('legacy bare tracking links only open recovery, never a query-based lookup',()=>{
  for(const path of ['/track','/track/','https://loadgistic.com/track','https://www.loadgistic.com/track','loadgistic://track']){
   assert.equal(normalize(path),'/visitor-tracking');
  }
- for(const path of ['/track?email=person@example.test','/track?code=123456','/track#token=secret','https://evil.example/track']){
+ for(const path of ['/track?linkToken='+'a'.repeat(43),'/track?email=person@example.test','/track?code=123456','/track#token=secret','https://evil.example/track']){
   assert.equal(normalize(path),'/link-unavailable');
  }
 });
@@ -148,7 +203,8 @@ test('area grouping preserves existing public and provider deep-link destination
    assert.ok(!routes.has(route),`Ambiguous deep link ${route}`);routes.set(route,group);
   }
  }
- for(const route of ['/','/featured','/about','/visitor-tracking']){
+ assert.equal(routes.has('/featured'),false);
+ for(const route of ['/','/about','/visitor-tracking']){
   assert.equal(normalize(route),route);assert.equal(routes.get(route),'(marketplace)');
  }
  for(const route of ['/account','/account-settings','/fleet','/manage-capacity','/shipments','/network','/support','/documents','/profile','/billing']){
@@ -178,10 +234,27 @@ test('one bounded Tracking token reaches code entry while code-in-URL and foreig
  assert.equal(normalize(`/visitor-tracking?linkToken=${token}`),`/visitor-tracking?linkToken=${token}`);
  for(const path of [`/track/${token}?code=ABCD-EF23`,`/track/${token}#code=ABCD-EF23`,`/track/${token}/extra`,`/visitor-tracking?linkToken=${token}&code=ABCD-EF23`,`https://foreign.test/track/${token}`,`/track/${'a'.repeat(42)}`])assert.equal(normalize(path),'/link-unavailable');
 });
+test('Android claims received HTTPS tracking URLs and routes cold and warm opens to the same code prompt',()=>{
+ const config=JSON.parse(readFileSync(new URL('../app.json',import.meta.url),'utf8'));
+ assert.ok(config.expo.android.intentFilters.some(rule=>rule.autoVerify&&rule.action==='VIEW'&&rule.category.includes('BROWSABLE')&&
+  rule.data.some(data=>data.scheme==='https'&&data.host==='loadgistic.com'&&data.pathPrefix==='/track/')));
+ const source=readFileSync(new URL('../src/app/+native-intent.tsx',import.meta.url),'utf8');
+ const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const intent={};
+ new Function('exports','require','__DEV__',code)(intent,path=>{
+  assert.equal(path,'../navigation/native-link');return{normalizeNativeLink:normalize};
+ },false);
+ const token='a'.repeat(43),path='https://loadgistic.com/track/'+token;
+ for(const initial of [true,false]){
+  assert.equal(intent.redirectSystemPath({path,initial}),'/visitor-tracking?linkToken='+token);
+  assert.equal(intent.redirectSystemPath({path:path+'?code=ABCD-EF23',initial}),'/link-unavailable');
+  assert.equal(intent.redirectSystemPath({path:path+'#code=ABCD-EF23',initial}),'/link-unavailable');
+ }
+});
 
-test('external vehicle profiles preserve canonical, historical, and report links within the same transporter',()=>{
+test('external demo links drop vehicle identifiers and preserve the transporter and origin',()=>{
  const report='bc737f08-fdaa-cd2e-7bed-788f50828159';
- for(const [query,normalized] of [['vehicle=LG-TRK-F0103','vehicle=LG-VEH-F0103'],['vehicle=LG-VEH-F0103','vehicle=LG-VEH-F0103'],['truck='+report,'truck='+report]]){
+ for(const query of ['vehicle=LG-TRK-F0103','vehicle=LG-VEH-F0103','truck='+report]){
   for(const base of ['https://loadgistic.com/@sheger','loadgistic://transporter?handle=sheger']){
    const join=base.includes('?')?'&':'?';assert.equal(normalize(base+join+query+'&example=1&origin=capacity'),'/transporter?handle=sheger&origin=capacity');
   }
@@ -251,6 +324,14 @@ test('customer HTTPS routes reach their exact native task and preserve validated
   [`/app/support?new=1&category=LOAD_TRACKING&trackingSession=${linkId.toUpperCase()}`,`/support?category=LOAD_TRACKING&trackingSession=${linkId}`],
   [`/app/support?new=1&category=LOAD_TRACKING&trackingShipment=${otherId}`,`/support?category=LOAD_TRACKING&trackingShipment=${otherId}`],
   ['/app/fleet','/fleet'],['/app/home/vehicles','/fleet'],
+  ['/app/fleet?view=drivers','/fleet?view=drivers'],
+  ['/app/home/vehicles?view=devices','/fleet?view=devices'],
+  ['/app/home/vehicles?view=trucks','/fleet?view=trucks'],
+  [`/app/home/vehicles?view=drivers&driver=${linkId.toUpperCase()}`,`/fleet?view=drivers&driver=${linkId}`],
+  [memberSupportHref({start:true}),'/support?new=1'],
+  [memberSupportHref({start:true,page:3}),'/support?new=1&page=3'],
+  [memberSupportHref({page:2}),'/support?page=2'],
+  [memberSupportHref({conversation:linkId,page:2}),`/support-chat?id=${linkId}&page=2`],
   [`/app/fleet/${linkId}?view=documents`,`/fleet?view=documents&id=${linkId}`],
  ];
  for(const [url,task] of cases){
@@ -275,6 +356,12 @@ test('customer links reject unrelated descendants and arbitrary continuations be
   `/app/provider-shipments/${'z'.repeat(8)}${linkId.slice(8)}`,`/app/provider-shipments/${linkId}?code=private`,
   `/app/provider-shipments/${linkId}%2Fextra`,`/app/fleet/${linkId}?view=edit`,`/app/support?conversation=${linkId}&before=${otherId}`,
   '/app/support?new=1&category=ACCOUNT','/app/verification?redirect=/admin',
+  '/app/support?new=0','/app/support?page=0','/app/support?new=1&new=1','/app/support?new=1&page=10001',
+  `/app/support?conversation=${linkId}&page=1&page=2`,`/app/support?conversation=${linkId}&new=1`,
+  `/app/support?conversation=${linkId}&page=2&before=${otherId}`,`/app/support?conversation=${linkId}&page=bad`,
+  '/app/fleet?view=drivers&driver=invalid',`/app/fleet?view=devices&driver=${linkId}`,
+  `/app/fleet?view=drivers&driver=${linkId}&driver=${otherId}`,`/app/fleet/${linkId}?view=drivers`,
+  `/app/fleet?view=drivers&vehicle=${linkId}`,`/app/fleet?view=drivers&driver=${linkId}&setup=assign-self`,
   '/app/business/account?view=admin','/app/business/account?view=documents&view=documents','/app/business/account?view=documents&workspace=invalid',
   `/app/support?new=1&category=LOAD_TRACKING&trackingSession=${linkId}&trackingShipment=${otherId}`,
   `/app/support?new=1&category=LOAD_TRACKING&trackingSession=${linkId}&code=private`,
@@ -332,4 +419,68 @@ test('post-login route is authorized by the selected audience and business works
  for(const role of ['ADMIN','SUPPORT'])assert.equal(customerAppLinkDestination(create({role}),'/support'),'/link-unavailable');
  assert.equal(customerAppLinkDestination(create({role:'DRIVER'},'JOIN_FLEET'),provider),'');
  assert.equal(customerAppLinkDestination(create({...fleet.user,usernameChosen:false}),fleetDetail),'');
+});
+
+test('a transporter sign-in handoff resumes only the canonical handle, never a private vehicle query',()=>{
+ const path='/transporter?handle=example-fleet';
+ for(const role of ['CUSTOMER','DRIVER','TRANSPORTER']){
+  const session={state:'ACTIVE',user:{role}};
+  assert.equal(customerAppLinkDestination(session,path),path);
+  for(const invalid of ['/transporter','/transporter?handle=two&handle=other',path+'&vehicle=LG-VEH-0123',path+'&url=https://elsewhere.test','/transporter?handle=..']){
+   assert.equal(customerAppLinkDestination(session,invalid),'/link-unavailable');
+  }
+ }
+});
+
+test('shipment and recovery screens do not mount a request for a missing or ambiguous ID',async()=>{
+ const {customerLinkUuid}=await import('../src/navigation/customer-app-link.ts');
+ const compiled=ts.transpileModule(readFileSync(new URL('../src/components/shipment-route.tsx',import.meta.url),'utf8'),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}
+ }).outputText;
+ let id;
+ const ports={'react/jsx-runtime':{jsx:(type,props)=>({type,props})},
+  'expo-router':{Redirect:'Redirect',useLocalSearchParams:()=>({id})},
+  '../navigation/customer-app-link':{customerLinkUuid}};
+ const exports={};
+ new Function('require','exports',compiled)(key=>ports[key],exports);
+ const children={type:'Details'};
+ for(const input of [undefined,'','bad',linkId+'/recovery',[linkId,otherId]]){
+  id=input;
+  assert.deepEqual(exports.ShipmentRoute({children}),{type:'Redirect',props:{href:'/link-unavailable'}});
+ }
+ id=linkId;
+ assert.equal(exports.ShipmentRoute({children}),children);
+});
+
+test('logistics filters retain configured vehicles, directions and labels in app links',()=>{
+ const list='https://loadgistic.com/for-transporters/logistics-providers';
+ const params=new URLSearchParams({services:'Freight forwarding,Freight brokerage',vehicles:'Tractor + Dry Van Trailer,Cargo van',from:'builtin:addis ababa',to:'builtin:adama',fromName:'Addis Ababa',toName:'Adama'});
+ assert.equal(normalize(list+'?'+params),'/for-transporters?view=directory&'+params);
+ assert.equal(normalize(list+'/discovery-team?'+params),'/logistics-provider?handle=discovery-team&'+params);
+ for(const invalid of ['?services=Other','?vehicles=Pickup','?from=x','?from=x&to=x','?area=x&from=y&to=x','?services=Freight+brokerage&services=Freight+forwarding','?areaName=City']){
+  assert.equal(normalize(list+invalid),'/link-unavailable',invalid);
+ }
+});
+
+test('guest partner links carry only a validated preview context into the native app',()=>{
+ assert.equal(normalize('https://loadgistic.com/?view=partners'),'/?view=partners');
+ assert.equal(normalize('https://loadgistic.com/?view=private&provider=test-fleet'),'/?view=private&provider=test-fleet');
+ for(const [from,origin] of [['partners','partners'],['dispatch','capacity']]){
+  assert.equal(normalize('https://loadgistic.com/@test-fleet?from='+from),'/transporter?handle=test-fleet&origin='+origin);
+ }
+ for(const bad of ['/?view=partners&provider=private','/@test-fleet?from=partners&origin=directory','/@test-fleet?from=unknown']){
+  assert.equal(normalize('https://loadgistic.com'+bad),'/link-unavailable');
+ }
+});
+
+test('web campaign fields never become native actions or relax private links',()=>{
+ const open=path=>normalize('https://loadgistic.com'+path);
+ for(const path of ['/','/about','/browse/am/about','/for-transporters','/for-transporters/logistics-providers','/privacy']){
+  assert.equal(open(path+'?utm_source=ads&fbclid=test'),open(path));
+ }
+ assert.equal(open('/?view=directory&utm_campaign=launch'),open('/?view=directory'));
+ for(const path of ['/track/'+'a'.repeat(43),'/partner-invite','/app/provider-shipments/'+linkId]){
+  assert.equal(open(path+'?utm_source=ads'),'/link-unavailable');
+ }
+ assert.equal(open('/about?utm_source=ads&token=test'),'/link-unavailable');
 });

@@ -26,6 +26,6 @@ export const requestStatusMessages={
  NOT_REQUESTED:'',
  REQUESTED:'Waiting for this transporter to accept.',
  DECLINED:'The transporter declined the request.',
- WITHDRAWN:'You withdrew the request.',
+ WITHDRAWN:'The tracking request was withdrawn.',
  EXPIRED:'This tracking request has expired.',
 } as const;

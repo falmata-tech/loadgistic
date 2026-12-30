@@ -5,7 +5,7 @@ import {Text} from './localization';
 type PracticeSource='dispatch'|'driver'|'fleet'|'tracking';
 
 export function PracticeLink({source}:{source?:PracticeSource}={}){
- return <Link href={source?`/app/practice?from=${source}`:'/app/practice'} className="button secondary small" prefetch={false}><Text message="Practice workspace"/></Link>;
+ return <Link href={source?`/app/practice?from=${source}`:'/app/practice'} className="button secondary small" prefetch={false}><Text message="Workspace tour"/></Link>;
 }
 
 // An unavailable onboarding aid must not fail a real operational workspace.

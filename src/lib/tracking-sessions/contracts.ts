@@ -18,6 +18,9 @@ export const trackingSessionId=z.string().uuid();
 export const trackingActivityScopeSchema=z.union([
  z.object({sessionId:trackingSessionId}).strict(),z.object({shipmentId:trackingSessionId}).strict()
 ]);
+export const trackingCustomerAccessSchema=z.object({canEnd:z.boolean(),ended:z.boolean()}).strict()
+ .refine(access=>!access.canEnd||!access.ended);
+export type TrackingCustomerAccess=z.infer<typeof trackingCustomerAccessSchema>;
 export const trackingActivityCommandSchema=z.union([
  z.object({action:z.literal('OPEN'),sessionId:trackingSessionId,openId:trackingSessionId}).strict(),
  z.object({action:z.literal('OPEN'),shipmentId:trackingSessionId,openId:trackingSessionId}).strict(),
@@ -45,7 +48,10 @@ export const trackingSessionView=z.object({
  partialLoadOwners:partialLoadOwnersSchema.nullish(),
  id:trackingSessionId,reference:z.string(),brokerReference:brokerReference.optional(),requestExpired:z.boolean().optional(),state:z.enum(['PENDING_PROVIDER','CONNECTED','CANCELLED']),revision:z.number().int().nonnegative(),
  workspaceId:trackingSessionId.nullable(),shipmentId:trackingSessionId.nullable(),route:z.array(trackingRoutePoint).min(2).max(3),cargoSummary:z.string(),pickupDate:date,deliveryDate:date,
- capabilities:z.object({canIssueLink:z.boolean(),canRevokeLink:z.boolean(),canAcceptProvider:z.boolean(),canApprove:z.boolean().optional(),canReadProof:z.boolean().optional(),canReview:z.boolean().optional(),canManageTeam:z.boolean().optional(),canManageRequest:z.boolean().optional()}).strict(),links:z.array(trackingSessionLink).max(100),
+ capabilities:z.object({
+  teamLinkVerificationRequired:z.literal(true).optional(),
+  directLinkRequirements:z.array(z.enum(['NATIONAL_ID','BUSINESS_LICENSE','BUSINESS_ADDRESS','VEHICLE_AUTHORITY','FLEET_MINIMUM'])).max(5).optional(),
+  canIssueLink:z.boolean(),canRevokeLink:z.boolean(),canAcceptProvider:z.boolean(),canApprove:z.boolean().optional(),canReadProof:z.boolean().optional(),canReview:z.boolean().optional(),canManageTeam:z.boolean().optional(),canManageRequest:z.boolean().optional()}).strict(),links:z.array(trackingSessionLink).max(100),
  tracking:z.object({shipmentId:trackingSessionId,code:z.string(),status:z.string(),updatedAt:z.string(),trackingMode:z.enum(['STATUS_ONLY','LOCATION_AND_STATUS']),location:location.nullable(),events:z.array(z.object({id:trackingSessionId,status:z.string(),note:z.string(),createdAt:z.string(),hasProof:z.boolean().optional(),proofCaptureVerification:z.literal('CAMERA_ONLY').optional()}).strict()).max(1000),review:z.object({rating:z.number().int().min(1).max(5),note:z.string(),createdAt:z.string().optional()}).strict().nullable().optional()}).strict().nullable()
 }).strict();
 export type TrackingSessionView=z.infer<typeof trackingSessionView>;

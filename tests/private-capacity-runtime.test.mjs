@@ -29,7 +29,6 @@ test('the public Capacity page uses the business workspace for Shared with you',
   assert.doesNotMatch(source,/lib\/repository\.js|lib\/private-capacity\.js/);
   assert.match(source,/listBusinessCapacity/);
   assert.match(source,/if\(privateView&&!exampleView&&user&&user\.role!=='CUSTOMER'\)redirect\('\/'\)/);
-  assert.match(source,/examplePreview\?<PrivateCapacityEntry[^>]*><PublicCapacityFeed[^>]+preview[^>]+apiPath="\/api\/public\/capacity"/);
   assert.doesNotMatch(source,/if\(!user\)redirect\('\/login\?from=shared-capacity'\)/);
 });
 

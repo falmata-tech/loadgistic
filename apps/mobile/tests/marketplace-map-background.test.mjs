@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as discovery from '../src/api/discovery.ts';
-import {capacityIntroduction} from '../../../src/lib/platform-copy.js';
+import {capacityIntroduction,publicWorkspaceIntro} from '../../../src/lib/platform-copy.js';
 import * as transporterSearch from '../../../src/lib/transporter-search.js';
 import * as capacityRefresh from '../src/map/capacity-refresh.ts';
+import * as nativeNetworkReturn from '../src/navigation/network-return.ts';
 import * as navigation from '../src/navigation/destinations.ts';
 import {createTrackingSessionController} from '../src/session/tracking-session-controller.ts';
 import * as refreshPolicy from '../../../src/lib/tracking-refresh-policy.js';
@@ -76,15 +77,15 @@ function trackingEntry(token){
  return{controller,requests,port,queries:()=>requests.filter(request=>request.path.startsWith('/api/tracking/sessions/')).length,fail:()=>{failure=true;},recover:()=>{failure=false;},render:()=>render.render(screen.default)};
 }
 
-test('public Track offers a tracking ID and code over an empty basemap',()=>{
- const entry=trackingEntry(),tree=entry.render(),map=find(tree,item=>item.type==='Map');
+test('a received link offers only the code field over an empty basemap',()=>{
+ const entry=trackingEntry(linkToken),tree=entry.render(),map=find(tree,item=>item.type==='Map');
  assert.ok(map,'entry must display the basemap before authorization');assert.equal(map.props.attribution,true);
  const mapHost=nodes(tree).find(({node})=>node===map).ancestors.at(-1);
  assert.deepEqual(style(mapHost),{position:'absolute',top:0,left:0,right:0,bottom:0});
  assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking link'),undefined);
- assert.ok(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking ID'));
+ assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking ID'),undefined);
  assert.ok(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking code'));
- assert.ok(find(tree,item=>item.type==='Button'&&item.props.message==='Sign in to view your shipments'));
+ assert.equal(find(tree,item=>item.type==='Button'&&item.props.message==='Sign in to view your shipments'),undefined);
  assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Your email'),undefined);
  assert.equal(nodes(map).filter(({node})=>node.type==='Marker'||node.type==='GeoJSONSource').length,0);
  assert.equal(entry.queries(),0);assert.equal(entry.requests.length,0);
@@ -109,7 +110,7 @@ test('both credentials and retry remain usable over the empty map without an ema
 });
 
 test('checking an exact-session resume and background pause retain the neutral map without private markers',async()=>{
- const entry=trackingEntry();await entry.controller.open(linkToken,'ABCD-EF23');entry.controller.setForeground(false);
+ const entry=trackingEntry(linkToken);await entry.controller.open(linkToken,'ABCD-EF23');entry.controller.setForeground(false);
  let tree=entry.render();assert.ok(find(tree,item=>item.type==='Map'));assert.equal(find(tree,item=>item.type==='TrackingWorkspace'),undefined);
  assert.ok(find(tree,item=>item.type==='Copy'&&item.props.message==='Private access is paused while the app is in the background.'));
  assert.equal(entry.queries(),0);
@@ -120,34 +121,53 @@ test('checking an exact-session resume and background pause retain the neutral m
  resolve({ok:true,data:trackingView()});await settle();assert.ok(find(entry.render(),item=>item.type==='TrackingWorkspace'));
 });
 
-function capacityScreen(){
+function capacityScreen(auth={session:null,busy:false}){
  const render=renderer(),visitor={ready:true,snapshot:{foreground:true,capacity:null},controller:{touch:async()=>{},request:async()=>{},clear:async()=>{}}};
  const screen=render.compile('../src/screens/capacity.tsx',{
+  '../components/workspace-recovery':render.compile('../src/components/workspace-recovery.tsx',{'./ui':ui}),
   '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/practice-entry':{PracticeEntry:'PracticeEntry'},
-  'react-native':{...native,Keyboard:{dismiss(){}}},'expo-router':{Link:'Link',useLocalSearchParams:()=>({view:'private'}),useFocusEffect:()=>{}},
+  'react-native':{...native,Keyboard:{dismiss(){}}},'expo-router':{Link:'Link',Redirect:'Redirect',useLocalSearchParams:()=>({view:'private'}),useFocusEffect:()=>{}},
   '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:2})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked:[]})},
-  '../localization/provider':language,'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:null,busy:false})},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},
+  '../localization/provider':language,'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>auth},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},
   '../components/app-link':{AppLink:'AppLink'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://127.0.0.1',apiRequest:async()=>{}},
-  '../api/discovery':discovery,'../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},
+  '../api/discovery':discovery,'../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/dispatch-partners':{DispatchPartners:'DispatchPartners'},'../components/dispatch-vehicle-rows':{DispatchVehicleRows:'DispatchVehicleRows'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},
   '../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},
+  '../components/public-workspace-header':render.compile('../src/components/public-workspace-header.tsx',{
+   'expo-router':{Link:'Link'},'react-native':native,'./ui':ui,'../localization/provider':language,'../../../../src/lib/platform-copy.js':{publicWorkspaceIntro},
+  }),
   '../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},
   '../api/public-capacity':{loadCapacity:async()=>{},loadSharedCapacity:async()=>{}},'../../../../src/lib/transporter-search.js':transporterSearch,
   '../map/capacity-refresh':capacityRefresh,
   '../components/business-documents':{BusinessDocuments:'BusinessDocuments'},
-  '../components/business-partners':{BusinessPartners:'BusinessPartners'},'../../../../src/lib/partner-workspace.js':partnerWorkspace,'../../../../src/lib/network-return-intent.js':networkReturn,'../navigation/network-return':{},'../navigation/destinations':navigation,
+  '../components/business-partners':{BusinessPartners:'BusinessPartners'},'../../../../src/lib/partner-workspace.js':partnerWorkspace,'../../../../src/lib/network-return-intent.js':networkReturn,'../navigation/network-return':nativeNetworkReturn,'../navigation/destinations':navigation,
   '../api/business-workspaces':{loadBusinessCapacity:()=>{throw Error('business-only loader used by public Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
   '../components/ui':ui
  });
  return{render:()=>render.render(screen.default)};
 }
 
+test('guest Dispatch measures both toolbar labels before shrinking them on a narrow phone',()=>{
+ const tree=capacityScreen().render();
+ for(const label of ['Search transporters','Vehicle filters']){
+  const button=find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel===label);
+  const layout=style(button);
+  // A positive flex shorthand in Yoga can start at a zero basis even with flexBasis auto.
+  assert.equal(layout.flex,undefined);
+  assert.ok(layout.flexBasis===undefined||layout.flexBasis==='auto');
+  assert.ok(layout.minWidth>=44&&layout.minHeight>=44);
+  assert.equal(layout.flexShrink,1);
+  assert.equal(find(button,node=>node.type==='Text').props.numberOfLines,1);
+ }
+});
+
 test('Capacity keeps the map full height with search and vehicle filters after transport chat retirement',()=>{
  const capacity=capacityScreen();let tree=capacity.render();
  const tabs=nodes(tree).filter(({node})=>node.props.accessibilityRole==='tab');
  const intro=tabs[0].ancestors.at(-2);
  const introductionText=nodes(intro).filter(({node,ancestors})=>node.type==='Text'&&!ancestors.some(parent=>parent.props.accessibilityRole==='tab'));
- assert.deepEqual(introductionText.map(({node})=>node.props.children),[capacityIntroduction.privatePreviewTitle,capacityIntroduction.privatePreviewDescription]);
- assert.equal(tabs.length,2);
+ assert.deepEqual(introductionText.map(({node})=>node.props.children).filter(value=>typeof value==='string'),[publicWorkspaceIntro.mobile,publicWorkspaceIntro.mobileDescription],'Phone map keeps one compact introduction above the tabs');
+ assert.equal(nodes(intro).some(({node})=>node.props.href?.startsWith('/signup')),false,'Sign up belongs in the guest header');
+ assert.deepEqual(tabs.map(({node})=>node.props.accessibilityLabel),['Discover Transporters','Manage partners','Dispatch Vehicles']);
  for(const {node} of tabs)assert.ok(style(node).minHeight>=44,'map choices keep a useful touch target');
  const workspace=find(tree,item=>item.props.testID==='capacity-map-workspace');
  assert.ok(workspace);assert.equal(style(workspace).flex,1);
@@ -165,7 +185,7 @@ test('Capacity keeps the map full height with search and vehicle filters after t
 test('the actual results drawer focuses phone search and preserves wide insets and close sequencing',()=>{
  const render=renderer();let width=1024;
  const drawer=render.compile('../src/components/results-drawer.tsx',{
-  'react-native':{...native,useWindowDimensions:()=>({width,height:844}),Animated:{View:'AnimatedView',Value:class{constructor(value){this.value=value;}},timing:()=>({start(){},stop(){}})}},
+  'react-native':{...native,useWindowDimensions:()=>({width,height:844}),Animated:{View:'AnimatedView',multiply:(value,multiplier)=>value.value*multiplier,Value:class{constructor(value){this.value=value;}},timing:()=>({start(){},stop(){}})}},
   './ui':{palette:{border:'#cbd5e1',ink:'#0b1d3a'}},'../components/ui':{palette:{blue:'#155eef',blueSoft:'#eaf1ff',success:'#155eef',successSoft:'#eaf1ff',muted:'#526375',borderSoft:'#e5eaf1',canvas:'#f3f5f7'}},'./app-icon':{AppIcon:'AppIcon'},'../localization/provider':language
  });
  const configured=()=>drawer.ResultsDrawer({bottom:112,onClose(){}});
@@ -177,7 +197,9 @@ test('the actual results drawer focuses phone search and preserves wide insets a
  assert.ok(style(close).minHeight>=44&&style(close).minWidth>=44);
  width=320;
  const phone=render.render(configured),phonePanel=style(find(phone,item=>item.type==='AnimatedView'));
- assert.deepEqual([phonePanel.top,phonePanel.left,phonePanel.bottom,phonePanel.width,phonePanel.maxWidth,phonePanel.borderRadius],[0,0,0,'100%',undefined,0]);
+ assert.deepEqual([phonePanel.top,phonePanel.left,phonePanel.bottom,phonePanel.width,phonePanel.maxWidth,phonePanel.borderRadius],['28%',0,0,'100%',undefined,14]);
+ const editing=render.render(()=>drawer.ResultsDrawer({editing:true,onClose(){}}));
+ assert.equal(style(find(editing,item=>item.type==='AnimatedView')).top,0,'allow the keyboard and search results to share the remaining height');
  const back=find(phone,item=>item.type==='Pressable'&&item.props.accessibilityLabel==='Back to map');
  assert.ok(back,'phone search has an explicit return to its retained map');
  assert.ok(find(back,item=>item.type==='Text'&&item.props.children==='Back to map'));
@@ -188,4 +210,21 @@ test('the actual results drawer focuses phone search and preserves wide insets a
  find(render.render(dismissing),item=>item.type==='Pressable').props.onPress();
  assert.equal(closing,1,'pending search must be invalidated when closing starts');
  assert.equal(closed,0,'existing exit animation can still finish before unmount');
+});
+
+
+test('failed Dispatch restores offer a saved sign-in retry without loading any guest or private vehicles',async()=>{
+ let attempt=0;
+ const auth={session:null,busy:false,error:'Could not reconnect.',restoreRetryable:true,reload:async()=>{attempt++}};
+ const screen=capacityScreen(auth);
+ const tree=screen.render();
+ assert.equal(find(tree,item=>item.type==='CapacityMap'),undefined);
+ assert.equal(find(tree,item=>item.type==='AppLink'),undefined);
+ find(tree,item=>item.type==='Button'&&item.props.message==='Try saved sign-in again').props.onPress();
+ await settle();
+ assert.equal(attempt,1);
+ auth.restoreRetryable=false;
+ const denied=screen.render();
+ assert.equal(find(denied,item=>item.type==='Button'),undefined);
+ assert.equal(find(denied,item=>item.type==='Redirect').props.href,'/account?from=capacity');
 });

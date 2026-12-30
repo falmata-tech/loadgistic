@@ -25,9 +25,9 @@ export async function POST(request:NextRequest){
       email:text(form,'email'),name:text(form,'name'),phone:text(form,'phone')
     });
     const delivery=await sendFleetInvitation(user.id,id);
-    if(delivery==='failed')return redirectWith(request,returnTo,'error','Invitation saved, but the email could not be delivered. Retry email, or ask the driver to log in with the invited email.');
+    if(delivery==='failed')return redirectWith(request,returnTo,'error','Invitation saved, but the email could not be delivered. Retry email, or ask the driver to sign in with the invited email.');
     return redirectWith(request,returnTo,'success',delivery==='sent'
       ?'Invitation sent. After the driver accepts, assign their vehicle here.'
-      :'Invitation is pending. The driver can log in with the invited email. Wait a minute before retrying email.');
+      :'Invitation is pending. The driver can sign in with the invited email. Wait a minute before retrying email.');
   }catch(error){return redirectWith(request,returnTo,'error',errorMessage(error));}
 }

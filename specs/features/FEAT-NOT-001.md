@@ -11,6 +11,64 @@ rollout: Implement and verify locally with RLS/private service-only commands and
 
 # Chat alerts and read receipts
 
+## December 27 · isolate notification failures
+
+Given a successful Updates baseline and permission for browser alerts,
+when a new unread Tracking interruption appears in the actor's authorized feed,
+then an open web or Expo web client can alert once with generic text.
+The click destination is the existing authenticated Tracking session.
+Opening that alert does not record Seen. Replays and older pages stay quiet.
+Clear the banner on case removal or permission withdrawal and respect an
+identity's browser opt-out across tabs. Native event kinds remain unchanged.
+
+Given a signed-in user with a selected active workspace, when the phone or web
+app requests its task feed, then return at most one current task for each
+actionable category. Reuse the authorized incoming shipment inbox, latest
+actionable partner request and current driver's photo projection. Omit hidden examples as
+the source permits, inaccessible requests and empty categories. Never return
+cargo, stops, names, contact details, proof or other workspaces' records.
+A task clears with the underlying request. No click acknowledges or accepts
+it. Refresh independently of the existing chat and handover loops.
+The private GET endpoints are `/api/notifications/tasks` and
+`/api/mobile/notifications/tasks`. They accept no actor, workspace or vehicle
+selection from the client. They echo the authenticated actor and effective
+workspace IDs so stale clients can discard a different account response.
+A stale membership cannot fall back to another role.
+For a current-trip photo request, apply the same assignment rule as FEAT-CSP-001.
+An active driver can respond even when the fleet has disabled capacity edits
+and Tracking. Check the current trip and live workspace grant, then recheck
+`cargo_photo_driver_assignment` for the authenticated driver and vehicle.
+Inspection rights alone never qualify the fleet owner. Reassignment, loss of
+the grant, fulfillment or a route change removes the task on the next refresh.
+Capture and upload independently verify the assignment again.
+Refresh once a minute while active. After a timeout, permit one early
+foreground retry. Apply migration 396 before deploying the task feed.
+The service-only `pending_partner_task` returns at most one request ID
+and timestamp for the current recipient with management rights. Exclude
+hidden examples and unavailable accounts before limiting the result.
+The same request leads the first Partners page, even when newer accepted
+connections or outgoing requests fill multiple pages. Preserve accepted-only
+ordering and membership revision checks. Exercise both roles and service-only
+permissions with `tests/sql/pending-partner-task.sql`. On rollback revert
+the application first. The additive read function and Partners ordering can
+remain in place without rewriting requests or changing email delivery.
+
+Given several leased push deliveries or receipts, when one context is
+malformed, then the valid rows still reach the provider with matching tickets.
+An invalid row cannot redirect a push or change another delivery's status.
+Keep the same bounded retry and current-recipient checks.
+
+Given a committed shipment completion, when immediate notification work fails,
+then the driver still sees completion. Never promise email to an account-free
+customer. If a send result cannot be recorded, report a safe worker failure
+without recording the opposite outcome or blocking unrelated leased rows.
+
+Use the existing worker counters and managed operations failure codes.
+Roll out with matched web clients and workers. The push and mail worker
+changes use the existing subscriptions and delivery permissions.
+Roll back the application changes if
+necessary without replaying a committed shipment or resetting leases.
+
 ## October 18 business customer push compatibility — implemented locally
 
 FEAT-ENT-001 retires visitor Brokerage push and adds verified business customer

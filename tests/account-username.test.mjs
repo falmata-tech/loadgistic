@@ -104,8 +104,7 @@ test('staff exact Accounts search keeps a business handle separate from a person
  };
  const {getAdminOperations}=moduleWithPorts('src/lib/platform-admin/supabase.js',{
   '../transporter-kind.js':transporterKind,
-  '../domain.js':{},'../expo-broadcast.js':{},'../provider-regions.js':{},'../featured-trucks.js':{},
-  '../featured-truck-candidates.js':{},'../featured-save-diagnostic.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>({rpc})}
+  '../supabase-adapter.js':{createSupabaseAdminClient:()=>({rpc})}
  });
  const actor={id:webId,role:'SUPPORT',can_manage_customers:true};
  const lookup=(value,page=1,view='USERS')=>getAdminOperations(actor,value,{view,page,pageSize:1});
@@ -140,7 +139,7 @@ test('verified signup and provider setup resume only the authenticated actor’s
   '@/lib/identity/supabase':{getManagedCurrentUser:async(_client,principal)=>{assert.equal(principal.id,webId);return state.user;}},
   '@/lib/provider-signup.js':{readProviderSignupHandoff:()=>state.handoff,managedProviderSignupEligible:async id=>{assert.equal(id,webId);return state.eligible;},maskedProviderSignupEmail:()=>''},
   '@/lib/fleet-driver-management':{hasJoinableFleetInvitation:async id=>{assert.equal(id,webId);return state.join;}},
-  '@/lib/signup-audience.js':{signupAudience:value=>value},'@/lib/platform-copy.js':{platformAbout:{title:'',body:''},signupBenefits:{provider:[],business:[]}},
+  '@/lib/signup-audience.js':{signupAudience:value=>value},'@/lib/platform-copy.js':{publicWorkspaceIntro:{title:''},platformAbout:{title:'',body:''},signupBenefits:{provider:[],business:[]}},
   '@/lib/network-return-intent.js':networkReturn,
  };
  const signup=moduleWithPorts('src/app/signup/page.tsx',ports).default,apply=moduleWithPorts('src/app/apply/page.tsx',ports).default;
@@ -170,6 +169,7 @@ test('verified signup and provider setup resume only the authenticated actor’s
 test('direct private capacity entry sends verified incomplete accounts to their own setup before any data read',async()=>{
  const state={actor:{id:webId,email_confirmed_at:'2026-01-01'},user:{id:webId,active:false},eligible:true,join:false};
  const auth=moduleWithPorts('src/lib/auth.ts',{
+  react:{cache:read=>read},
   './network-return-intent.js':networkReturn,
   './account-username.js':{usernameOnboardingUrl,usesPersonalUsername},'./auth-flow.js':{managedWorkspaceDestination},'./tracking-session.js':{},'next/headers':{},'./security.js':{},
   'next/navigation':{redirect:path=>{throw Error('REDIRECT '+path);}},

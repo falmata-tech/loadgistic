@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import {NavigationLink as ClientNavigationLink} from './navigation-link';
 import {usePathname,useRouter} from 'next/navigation';
 import {Download,MonitorDown,Play} from 'lucide-react';
 import {androidTestingPath} from '@/lib/android-testing.js';
@@ -22,7 +22,7 @@ function takeAppInstallPrompt(){
 export function AppInstallLink({className,onOpen,documentNavigation=false,androidTesting=false}:{className?:string;onOpen?:()=>void;documentNavigation?:boolean;androidTesting?:boolean}){
  const router=useRouter();
  const pathname=usePathname();
- const NavigationLink=documentNavigation?'a':Link;
+ const NavigationLink=documentNavigation?'a':ClientNavigationLink;
  return <NavigationLink href="/install" className={className} data-pwa-install-link="" aria-current={pathname==='/install'&&!androidTesting?'page':undefined} onClick={(event:React.MouseEvent<HTMLAnchorElement>)=>{
   onOpen?.();
   if(event.defaultPrevented||event.button!==0||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
@@ -33,12 +33,13 @@ export function AppInstallLink({className,onOpen,documentNavigation=false,androi
  }}><Download aria-hidden="true"/><span><Text message="Install to desktop"/></span></NavigationLink>;
 }
 
-export function GooglePlayLink({onOpen,current=false}:{onOpen?:()=>void;current?:boolean}){
+export function GooglePlayLink({onOpen,current=false,documentNavigation=false}:{onOpen?:()=>void;current?:boolean;documentNavigation?:boolean}){
+ const NavigationLink=documentNavigation?'a':ClientNavigationLink;
  const {t}=useTranslation();
- return <a className={styles.playLink} href={androidTestingPath} data-android-testing-link="" aria-current={current?'page':undefined} aria-label={t('Get it on Google Play')} onClick={onOpen}>
+ return <NavigationLink className={styles.playLink} href={androidTestingPath} data-android-testing-link="" aria-current={current?'page':undefined} aria-label={t('Get it on Google Play')} onClick={onOpen}>
   <Play size={20} fill="currentColor" aria-hidden="true"/>
   <span className={styles.playCopy}><small><Text message="Get it on"/></small><strong>{googlePlayWordmark}</strong></span>
- </a>;
+ </NavigationLink>;
 }
 
 export function AppInstall({embedded=false}:{embedded?:boolean}={}){

@@ -1,4 +1,21 @@
 import type {TrackingSessionView} from './contracts';
+import type {requestStatusMessages} from './requests';
+
+export type TrackingRequestStatus={sessionId:string;revision:number;status:keyof typeof requestStatusMessages};
+
+// A session can be pending before a vehicle is chosen. Only the request
+// response says whether a transporter has actually been invited.
+export function trackingManagerStatusMessage(session:TrackingSessionView,request?:TrackingRequestStatus|null){
+ if(session.state!=='PENDING_PROVIDER'||session.requestExpired)return trackingSessionStatusMessage(session);
+ if(!request||request.sessionId!==session.id||request.revision<session.revision)return 'Pending';
+ switch(request.status){
+  case 'NOT_REQUESTED':return 'Not assigned to a vehicle';
+  case 'REQUESTED':return 'Request sent';
+  case 'DECLINED':return 'Declined';
+  case 'WITHDRAWN':return 'Withdrawn';
+  case 'EXPIRED':return 'This tracking request has expired.';
+ }
+}
 
 const shipmentStatus:Record<string,string>={
  CREATED:'Tracking started',TO_PICKUP:'Going to pickup',LOADING:'Loading',

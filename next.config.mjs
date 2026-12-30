@@ -21,7 +21,14 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    return [{source:'/@:handle',destination:'/providers/:handle'},...marketingLocaleRewrites()];
+    return [
+      {source:'/@:handle',destination:'/providers/:handle'},
+      ...marketingLocaleRewrites(),
+      // These aliases stay outside Android App Links. Redirects would reopen
+      // Loadgistic behind the consent or location modal that opened the page.
+      {source:'/legal/privacy',destination:'/privacy?via=mobile-policy'},
+      {source:'/legal/delete-account',destination:'/delete-account'}
+    ];
   },
   async headers() {
     return [

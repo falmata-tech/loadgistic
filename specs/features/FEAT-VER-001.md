@@ -11,6 +11,66 @@ rollout: Document names remain extensible; use private Supabase Storage plus act
 
 # Verification
 
+## Renewing dated business documents — December 23
+
+Given an owner has an approved business proof with an expiry date, when they
+choose Renew, then the form identifies that proof and accepts a new private
+file and a later expiry. Pass the current expiry as `renewingExpiresOn` to
+confirm intent. A stale renewal, an ordinary duplicate or a second pending
+request fails before it can change the current approval.
+
+Given an explicit renewal, when staff seek a correction or decline the new
+proof, then only its still-current predecessor remains effective until its
+own expiry. Staff and the owner can distinguish the renewal from the current
+approval. Staff approval replaces the original immediately. A change of
+owner identity or evidence identity, expiry or supersession still applies.
+Neither historical approvals nor unlinked replacements can restore access.
+No extra fields enter guest, member directory or business badge projections.
+
+Apply migrations 385 through 387 before enabling the two clients. Check denial and approval
+counts via existing submission and review events. Run business-document-renewals
+and business-document-supersession with local rollback fixtures. Disable the
+new submission control if needed and leave the history and expiry checks intact.
+
+Trust reviewers can search by business name or @handle. The queue and
+decision dialog identify the workspace separately from the submitter.
+Migration 387 includes the registration check with that authorized page,
+keeping the number of server requests independent of how many licences
+are shown. These fields stay out of the public and owner document APIs.
+
+A pending renewal needs a Trust decision even if the interface reverts. See NR-96.
+
+## Replacing business evidence — December 23
+
+Given an owner submits a replacement for the same workspace, document type
+and evidence identity after a request for more information or expiry, when
+Trust opens the queue, then the earlier decision stays visible as history
+with `superseded: true`. The new submission is the only one open for a
+decision. A pending, unexpired submission or current approval still prevents
+another ordinary submission for the same evidence. Other subjects retain their own
+review rules.
+
+Given a reviewer had already opened the older item, when a replacement wins
+the workspace lock, then the database refuses the stale review with
+`VERIFICATION_SUBJECT_CHANGED`. Neither the original review note nor the
+decision changes. Accepted decisions still write `VERIFICATION_REVIEWED`.
+Submission still writes `VERIFICATION_SUBMITTED`. Keep file access, owner
+transfer privacy and private history pagination intact.
+
+Given the older request was already approved on an earlier build, when the
+newest matching evidence is pending, rejected or expired, then the older
+approval cannot restore a badge, a licence trust signal, network access,
+Dispatch or publication. A subsequent valid approval restores eligibility
+only if all other existing requirements hold. Opt-in is still required.
+
+Deploy migration 379 before the review interface. It changes adjudication,
+badges and activation reads without changing evidence, files or audience rules.
+Before release check for changes in eligible workspace counts and run
+`tests/sql/business-document-supersession.sql` with the verification and
+directory suites. Track stale decision denials without document content.
+If the client needs to roll back, retain the database checks and correct
+unexpected scope changes with a reviewed follow-up migration. See NR-96.
+
 ## Private document delivery
 
 Web and native document reads authorize the exact actor and request before
@@ -532,6 +592,16 @@ before inspecting the distinct Driver and truck badge groups. The Driver name
 is read from that modal's current identity row; private file links remain absent.
 `tests/e2e/driver-document-clarity.spec.ts` preserves the original assertions.
 
+## December 29 · Verification at the action that needs it
+
+Keep signup, browsing and receiving an assigned shipment available before
+document review. Given a logistics team with missing or outdated approvals,
+when a member tries to add a partner, dispatch or issue a new customer link,
+then require the current owner's national ID, business licence and location
+proof. Existing shipment access and security removals remain available.
+Apply FEAT-TRK-001 to new links and FEAT-FLT-001 to the one personally driven
+Solo vehicle exception. Permission to share is never evidence of verification.
+
 ## Business network activation — December 6 policy
 
 Brokerage and enterprise shipper workspaces require current approved business
@@ -545,7 +615,10 @@ Business name/location changes invalidate their affected evidence contexts.
 
 Signup, public browsing, existing agreed Tracking and Support remain accessible
 under their existing permissions. Transporter identity, business license and
-address verification remain optional. The existing proof-of-authority safeguard
+address verification remain optional for normal transporter operations.
+The direct customer-link exception in FEAT-TRK-001 requires all three current
+approvals and at least three distinct, active, authority-verified vehicles
+including the shipment vehicle. The existing proof-of-authority safeguard
 for additional Live vehicles is unchanged. Private ID files and owner family
 names do not become public directory data.
 

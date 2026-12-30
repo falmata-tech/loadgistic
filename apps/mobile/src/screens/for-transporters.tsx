@@ -1,108 +1,186 @@
-import {useState} from 'react';
-import {router,useLocalSearchParams} from 'expo-router';
-import {Pressable,StyleSheet,Text,View} from 'react-native';
-import {previewCoverage,previewPartners,transporterPreviewRoles,transporterPreviewVehicles,type PreviewRole} from '../../../../src/lib/transporter-preview';
+import {WorkspaceRecovery} from '../components/workspace-recovery';
+import {useCallback,useMemo,useRef,useState} from 'react';
+import {Redirect,router,useLocalSearchParams} from 'expo-router';
+import {Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {previewCoverage,previewRole,previewReservedPercent,previewSchedule,previewSpaceStatus,transporterPreviewRoles,transporterPreviewVehicles,type PreviewVehicle} from '../../../../src/lib/transporter-preview';
 import {logisticsDirectoryFilters} from '../../../../src/lib/logistics-directory-links';
+import type {FleetMapItem,FleetMapRoute} from '../api/fleet-map';
+import {AppIcon} from '../components/app-icon';
 import {Choices} from '../components/choices';
+import {ExampleBadge} from '../components/example-badge';
+import {DriverHomePreview} from '../components/driver-home-preview';
+import {FleetDispatchMap} from '../components/fleet-dispatch-map';
 import {LogisticsDirectory} from '../components/logistics-directory';
-import {Button,Card,Copy,Page,palette,Title} from '../components/ui';
-import {WorkspaceAction,WorkspaceFact,WorkspaceTabs,WorkspaceTaskPane} from '../components/workspace-task';
+import {PublicWorkspaceHeader,WorkspaceModeTabs,workspaceHeaderStyles} from '../components/public-workspace-header';
+import {PartnerSharingPreview,TransporterPreviewSheet,VehicleSharingPreview} from '../components/transporter-preview-sheet';
+import {Button,LoadingSkeleton,Page,Title,palette} from '../components/ui';
+import {WorkspaceAction,WorkspaceFact,WorkspaceTaskPane} from '../components/workspace-task';
 import {useLanguage} from '../localization/provider';
+import {hasProviderHome,workspaceHome} from '../navigation/destinations';
 import {useAccount} from '../session/provider';
 
-const tabs=[{id:'workspace',message:'Transporter workspace'},{id:'partners',message:'Find logistics providers'}];
-const signals=[{id:'current',message:'Current route'},{id:'planned',message:'Planned route'},{id:'coverage',message:'Preferred coverage'},{id:'location',message:'Current location'}];
+const tabs=[['workspace','Manage Fleet','Fleet'],['partners','Manage partners','Partners'],['directory','Discover logistics providers','Discover']] as const;
+const wideTabs=tabs.map(([key,label])=>[key,label] as const);
 
 export default function ForTransporters(){
- const {view,...params}=useLocalSearchParams<{view?:string;q?:string;after?:string;examples?:string}>();
+ const {view,role:roleParam,...params}=useLocalSearchParams<{view?:string;role?:string;q?:string;after?:string;examples?:string}>();
+ const {t}=useLanguage();
+ const {width}=useWindowDimensions();
  const filters=logisticsDirectoryFilters(params);
- const selected=view==='partners'?'partners':'workspace';
- return <Page>
-  <Title message="For Transporters"/>
-  <WorkspaceTabs balanced compact value={selected} items={tabs} onChange={next=>router.setParams({view:next})}/>
-  <WorkspaceTaskPane active={selected==='workspace'}><WorkspacePreview/></WorkspaceTaskPane>
-  <WorkspaceTaskPane active={selected==='partners'}>
-   <LogisticsDirectory key={JSON.stringify(filters)} initialQuery={filters.query} initialAfter={filters.after} initiallyHideExamples={filters.examples==='0'} active={selected==='partners'}/>
+ // Older directory links used view=partners plus the search filters.
+ const directory=view==='directory'||(view==='partners'&&!roleParam&&Object.keys(params).length>0);
+ const selected=directory?'directory':view==='partners'?'partners':'workspace';
+ const {session,busy,restoreRetryable,cleanupRequired,error,reload}=useAccount();
+ const viewport=useRef<ScrollView>(null);
+ const [inspecting,setInspecting]=useState(false);
+ const role=previewRole(roleParam);
+ const [choosingRole,setChoosingRole]=useState(false);
+ const isFleet=role==='fleet';
+ const roleName=transporterPreviewRoles.find(item=>item.id===role)!.label;
+ const focusVehicle=useCallback((open:boolean)=>{
+  setInspecting(open);
+  viewport.current?.scrollTo({y:0,animated:false});
+ },[]);
+ if(busy&&!session)return <Page><LoadingSkeleton layout="list"/></Page>;
+ if(!session&&(restoreRetryable||cleanupRequired||error)){
+  return restoreRetryable&&!cleanupRequired?<WorkspaceRecovery retry={reload}/>:<Redirect href="/account"/>;
+ }
+ if(session){
+  if(selected==='partners'&&hasProviderHome(session))return <Redirect href="/network"/>;
+  if(!directory||!hasProviderHome(session))return <Redirect href={workspaceHome(session)}/>;
+  return <Page>
+   <Title message="Discover logistics providers"/>
+   <LogisticsDirectory key={JSON.stringify([session.user.id,filters])} partner initialSelection={filters.selection} invalid={filters.invalid} initialQuery={filters.query} initialAfter={filters.after} initiallyHideExamples={filters.examples==='0'}/>
+  </Page>;
+ }
+ function gate(){
+  router.push('/account');
+ }
+ const floatingRole=selected==='workspace'&&!isFleet;
+ const rolePicker=<Pressable accessibilityRole="button" accessibilityLabel={t(roleName)} onPress={()=>setChoosingRole(true)} style={[styles.role,floatingRole?styles.mapRole:styles.flexRole]}>
+  <AppIcon name={isFleet?'truck':'user'} color={palette.blue} size={18}/>
+  {floatingRole?<View style={styles.roleBody}>
+   <Text style={styles.roleLabel}>{t(roleName)}</Text><ExampleBadge kind="vehicle"/>
+  </View>:<Text style={styles.roleName}>{t(roleName)}</Text>}
+  <AppIcon name="chevronDown" size={16}/>
+ </Pressable>;
+ return <ScrollView ref={viewport} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page,width<690&&styles.compactPage]}>
+  <View style={width>=690?workspaceHeaderStyles.frame:styles.compactHeader}>
+   {(!inspecting||selected!=='workspace'||!isFleet)&&<PublicWorkspaceHeader compact={width<690}/>}
+   <WorkspaceModeTabs value={selected} items={width<690?tabs:wideTabs} onChange={next=>{if(next!==selected){focusVehicle(false);router.setParams({view:next,role});}}}/>
+  </View>
+  {selected==='partners'&&<>
+   <View style={styles.roleRow}>{rolePicker}</View>
+   <PartnerSharingPreview key={role} role={role} onManage={gate}/>
+  </>}
+  {selected==='workspace'&&(isFleet?<FleetPreview tools={rolePicker} inspecting={inspecting} onInspection={focusVehicle} onSignIn={gate}/>:
+   <DriverHomePreview key={role} role={role} rolePicker={rolePicker} onSignIn={gate}/>)}
+  <WorkspaceTaskPane active={directory}>
+   <LogisticsDirectory role={role} key={JSON.stringify(filters)} initialSelection={filters.selection} invalid={filters.invalid} initialQuery={filters.query} initialAfter={filters.after} initiallyHideExamples={filters.examples==='0'} active={directory}/>
   </WorkspaceTaskPane>
- </Page>;
+  {choosingRole&&<TransporterPreviewSheet title={t('Account type')} close={()=>setChoosingRole(false)}>
+   <Choices value={role} options={transporterPreviewRoles.map(item=>({id:item.id,label:t(item.label)}))} onChange={value=>{
+    const next=transporterPreviewRoles.find(item=>item.id===value);
+    if(next){router.setParams({role:next.id});setChoosingRole(false);focusVehicle(false);}
+   }}/>
+  </TransporterPreviewSheet>}
+ </ScrollView>;
 }
 
-function WorkspacePreview(){
- const account=useAccount();
+const fleet=transporterPreviewVehicles.fleet;
+function previewFleet():FleetMapItem[]{
+ const now=Date.now();
+ return fleet.map((vehicle,index)=>{
+  const coverage=previewCoverage('fleet',index),place=coverage.location;
+  const {starts,ends,plannedStarts,plannedEnds,updated}=previewSchedule(now,index);
+  const stops=(points:typeof coverage.route):FleetMapRoute['stops']=>points.map(point=>({coordinate:[point.lng,point.lat],label:point.label}));
+  return {
+   id:vehicle.number,title:vehicle.model,number:vehicle.number,configuration:vehicle.configuration,
+   driver:vehicle.driver,driverId:'',phone:'',canStartTracking:false,
+   status:previewSpaceStatus(vehicle.space),availablePercent:vehicle.space,availablePercentReportedAt:updated,
+   location:{coordinate:[place.lng,place.lat],area:place.label,radiusKm:coverage.radius,updatedAt:updated,source:vehicle.source},
+   routes:[
+    {kind:'current',geometry:'ROUTE',stops:stops(coverage.route),starts,ends},
+    {kind:'planned',geometry:'ROUTE',stops:stops(coverage.planned),starts:plannedStarts,ends:plannedEnds,reserved:previewReservedPercent},
+    {kind:'preferred',geometry:'ROUTE',stops:stops(coverage.preferred)},
+   ],
+  };
+ });
+}
+
+type FleetProps={tools:React.ReactNode;inspecting:boolean;onInspection:(open:boolean)=>void;onSignIn:(destination:string)=>void};
+
+function FleetPreview({tools,inspecting,onInspection,onSignIn}:FleetProps){
+ const vehicles=useMemo(()=>previewFleet(),[]);
+ return <FleetDispatchMap onCompactInspection={onInspection} vehicles={vehicles} onAddVehicle={()=>onSignIn('/account?tab=vehicles')}
+  tools={!inspecting&&tools} previewActions={(item,signal,signalChoices)=>
+   <FleetPreviewActions key={item.id} vehicle={fleet.find(record=>record.number===item.id)!} signal={signal} signalChoices={signalChoices} onSignIn={onSignIn}/>
+  }/>;
+}
+
+type ActionProps={
+ vehicle:PreviewVehicle;
+ signal:'location'|FleetMapRoute['kind']|undefined;
+ signalChoices:React.ReactNode;
+ onSignIn:FleetProps['onSignIn'];
+};
+
+function FleetPreviewActions({vehicle,signal,signalChoices,onSignIn}:ActionProps){
  const {t}=useLanguage();
- const [role,setRole]=useState<PreviewRole>('fleet');
- const [chooseRole,setChooseRole]=useState(false);
- const [view,setView]=useState('vehicles');
- const [vehicleIndex,selectVehicle]=useState(0);
- const [vehicleOpen,setVehicleOpen]=useState(false);
- const [signal,setSignal]=useState('current');
- const [partners,setPartners]=useState('sharing');
- const vehicles=transporterPreviewVehicles[role];
- const vehicle=vehicles[vehicleIndex];
- const data=previewCoverage(role,vehicleIndex);
- const fleet=role==='fleet';
- const roleName=transporterPreviewRoles.find(item=>item.id===role)!.label;
- const shareCount=vehicle.sharing==='multiple'?2:vehicle.sharing==='exclusive'?1:0;
- const gate=(signedInRoute:string)=>router.push(account.session?signedInRoute:'/account');
- const location=t(vehicle.source==='GPS'?'GPS device':'Driver’s phone');
- const currentView=[{id:'vehicles',message:fleet?'Manage vehicles':'Your vehicle'},{id:'capacity',message:fleet?'Vehicle capacity':'My capacity'},{id:'partners',message:'Manage partners'}];
- const places=(points:{label:string}[])=>points.map(point=>point.label).join(' → ');
- function changeRole(id:string){
-  const next=transporterPreviewRoles.find(item=>item.id===id);
-  if(!next)return;
-  setRole(next.id);setChooseRole(false);selectVehicle(0);setVehicleOpen(false);setSignal('current');setPartners('sharing');setView(next.id==='fleet'?'vehicles':'capacity');
+ const [panel,setPanel]=useState<'details'|'driver'|'capacity'|'sharing'|null>(null);
+ function gate(destination='/account?tab=vehicles'){
+  setPanel(null);
+  onSignIn(destination);
  }
+ // A map tap returns directly to the card. A choice made in the capacity
+ // sheet restores that sheet on Back, scoped to this selected vehicle.
+ if(signal)return <View style={styles.action}><Button compact message={
+  signal==='location'?'Manage location':signal==='planned'?'Edit planned route':signal==='preferred'?'Edit preferred coverage':'Manage vehicle capacity'
+ } onPress={()=>gate()}/></View>;
  return <>
-  <Text style={styles.preview}>{t('Example workspace · Sign in to make changes')}</Text>
-  <WorkspaceAction message={roleName} detail={t('Account type')} icon={fleet?'truck':'user'} onPress={()=>setChooseRole(current=>!current)}/>
-  {chooseRole&&<Choices value={role} options={transporterPreviewRoles.map(item=>({id:item.id,label:t(item.label)}))} onChange={changeRole} compact/>}
-  <WorkspaceTabs balanced compact value={view} items={currentView} onChange={next=>{setView(next);if(next==='vehicles')setVehicleOpen(false);}}/>
-  {view==='vehicles'&&(fleet&&!vehicleOpen?<>
-   {vehicles.map((item,index)=><WorkspaceAction key={item.number} label={item.model} detail={`${item.number} · ${item.driver}`} icon="truck" onPress={()=>{selectVehicle(index);setVehicleOpen(true);}}/>)}
-   <Button secondary message="Add vehicle" onPress={()=>gate('/account?tab=vehicles')}/>
-  </>:<Card>
-   {fleet&&<Button secondary compact message="Back to vehicles" onPress={()=>setVehicleOpen(false)}/>}
-   <Title>{vehicle.model}</Title><Copy>{vehicle.number} · {t(vehicle.configuration)}</Copy>
-   <WorkspaceFact message="Assigned driver" value={vehicle.driver}/>
-   <WorkspaceFact message="Location source" value={location}/>
-   {fleet&&<WorkspaceFact message="Capacity updates" value={t(vehicle.driverReports?'Driver can update':'Fleet manages updates')}/>}
-   <Button secondary message="View capacity" onPress={()=>setView('capacity')}/>
-   <Button message="Edit vehicle" onPress={()=>gate('/account?tab=vehicles')}/>
-  </Card>)}
-  {view==='capacity'&&<Card>
-   <Title>{vehicle.model}</Title><Copy>{vehicle.number} · {vehicle.driver}</Copy>
-   <View accessibilityRole="tablist" style={styles.signals}>{signals.map(option=>{
-    const selected=signal===option.id;
-    return <Pressable key={option.id} accessibilityRole="tab" accessibilityLabel={t(option.message)} accessibilityState={{selected}} aria-selected={selected} onPress={()=>setSignal(option.id)} style={[styles.signal,selected&&styles.selectedSignal]}>
-     <Text style={[styles.signalLabel,selected&&styles.selectedSignalLabel]}>{t(option.message)}</Text>
-    </Pressable>;
-   })}</View>
-   {signal==='current'&&<WorkspaceFact message="Current route" value={`${t('{space}% space available',{space:vehicle.space})}\n${places(data.route)}`}/>}
-   {signal==='planned'&&<WorkspaceFact message="Planned route" value={`${t('Tomorrow at 8:30 AM')}\n${places(data.planned)}`}/>}
-   {signal==='coverage'&&<WorkspaceFact message={role==='driver'?'Preferred area':'Preferred route'} value={role==='driver'?data.preferred.map(point=>point.label).join(' · '):places(data.preferred)}/>}
-   {signal==='location'&&<WorkspaceFact message="Current location" value={`${location}\n${t('Within {distance} km of {place}',{distance:data.radius,place:data.location.label})}`}/>}
-   <Button message={signal==='location'?'Manage location':signal==='planned'?'Edit planned route':signal==='coverage'?'Edit preferred coverage':fleet?'Manage vehicle capacity':'Publish capacity'} onPress={()=>gate(fleet?'/account?tab=vehicles':'/account')}/>
-  </Card>}
-  {view==='partners'&&<Card>
-   <WorkspaceTabs balanced compact value={partners} items={[{id:'sharing',message:'Vehicle sharing'},{id:'connections',message:'Connections'}]} onChange={setPartners}/>
-   {partners==='sharing'&&<><Title>{vehicle.model}</Title><Copy>{vehicle.number} · {t('Who can see this vehicle')}</Copy></>}
-   {previewPartners.map((name,index)=><View key={name} style={styles.partner}>
-    <Text style={styles.partnerName}>{name}</Text>
-    <Text style={styles.partnerStatus}>{t(partners==='connections'?'Connected':index>=shareCount?'Not shared':vehicle.sharing==='exclusive'?'Exclusive share':'Can see capacity')}</Text>
-   </View>)}
-   <Button message={partners==='sharing'?'Manage vehicle sharing':'Invite a logistics provider'} onPress={()=>gate('/network')}/>
-  </Card>}
-  {!account.session&&<Button secondary message="Create a transporter account" onPress={()=>router.push('/signup?setup=provider')}/>}
+  <View style={styles.action}><Button compact secondary message="Manage vehicle" onPress={()=>setPanel('details')}/></View>
+  <View style={styles.action}><Button compact message="Capacity signals" onPress={()=>setPanel('capacity')}/></View>
+  {panel&&<TransporterPreviewSheet
+   title={panel==='driver'?vehicle.driver:panel==='capacity'?t('Capacity signals'):panel==='sharing'?t('Vehicle sharing'):vehicle.model}
+   subtitle={panel==='details'?vehicle.number+' · '+t(vehicle.configuration):vehicle.model+' · '+vehicle.number}
+   close={()=>setPanel(null)}
+   back={panel==='sharing'?()=>setPanel('capacity'):panel==='driver'?()=>setPanel('details'):undefined}>
+   {panel==='details'&&<>
+    <WorkspaceAction icon="user" label={vehicle.driver} detail={t('Assigned driver')} onPress={()=>setPanel('driver')}/>
+    <WorkspaceAction icon={vehicle.source==='GPS'?'gps':'phone'}
+     label={vehicle.source==='GPS'?vehicle.gpsLabel||t('GPS device'):t('Driver’s phone')}
+     detail={t(vehicle.source==='GPS'?'Manage GPS device':'Edit location source')} onPress={()=>gate()}/>
+    <WorkspaceFact message="Vehicle authority" value={t('Verified ownership')}/>
+    <Button secondary message="Documents" onPress={()=>gate()}/>
+    <Button message="Edit vehicle" onPress={()=>gate()}/>
+   </>}
+   {panel==='capacity'&&<>
+    <WorkspaceFact message="Current capacity" value={t('Available space: {percent}%',{percent:vehicle.space})}/>
+    <WorkspaceFact message="Capacity updates" value={t(vehicle.driverReports?'Driver can update':'Fleet manages updates')}/>
+    {signalChoices}
+    <Button secondary message="Vehicle sharing" onPress={()=>setPanel('sharing')}/>
+    <Button message="Manage vehicle capacity" onPress={()=>gate()}/>
+   </>}
+   {panel==='driver'&&<>
+    <WorkspaceFact message="Update current capacity" value={t(vehicle.driverReports?'Allowed':'Not allowed')}/>
+    <WorkspaceFact message="Update tracking" value={t('Allowed')}/>
+    <Button message="Edit assignment and access" onPress={()=>gate()}/>
+   </>}
+   {panel==='sharing'&&<VehicleSharingPreview vehicle={vehicle} onManage={()=>gate('/network?view=vehicles')}/>}
+  </TransporterPreviewSheet>}
  </>;
 }
 
 const styles=StyleSheet.create({
- preview:{fontSize:13,lineHeight:18,color:palette.muted,fontWeight:'600'},
- signals:{flexDirection:'row',flexWrap:'wrap',gap:6},
- signal:{flexBasis:'46%',flexGrow:1,minHeight:44,padding:7,justifyContent:'center',borderRadius:8,borderColor:palette.border,borderWidth:1},
- selectedSignal:{backgroundColor:palette.blueSoft,borderColor:palette.blue},
- signalLabel:{fontSize:13,lineHeight:17,fontWeight:'600',textAlign:'center',color:palette.ink},
- selectedSignalLabel:{color:palette.blue},
- partner:{minHeight:46,paddingVertical:8,borderBottomWidth:1,borderBottomColor:palette.borderSoft,justifyContent:'center',gap:2},
- partnerName:{fontSize:15,fontWeight:'700',color:palette.ink},partnerStatus:{fontSize:13,color:palette.muted},
+ compactPage:{paddingVertical:4,gap:4},
+ page:{flexGrow:1,gap:6,padding:6,backgroundColor:palette.canvas},
+ compactHeader:{gap:4},
+ flexRole:{flex:1},
+ role:{minWidth:145,maxWidth:365,minHeight:44,paddingVertical:6,paddingHorizontal:8,flexDirection:'row',alignItems:'center',gap:6,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface},
+ mapRole:{minWidth:0,maxWidth:280,paddingVertical:5},
+ roleBody:{flexShrink:1,gap:2},
+ roleLabel:{fontSize:12,lineHeight:16,fontWeight:'700',color:palette.ink},
+ roleName:{flex:1,fontSize:13,fontWeight:'700',color:palette.ink},
+ roleRow:{flexDirection:'row',alignItems:'center'},
+ action:{flex:1,minWidth:112},
 });

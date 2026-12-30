@@ -14,7 +14,8 @@ const {CAPACITY_FILTER_PRESENTATION:presentation}=filterPresentation;
 function component(path,dependencies){
  const state=[];let cursor=0;
  const react={useState:initial=>{const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],value=>{state[i]=typeof value==='function'?value(state[i]):value;}];},useRef:initial=>{const i=cursor++;if(!(i in state))state[i]={current:initial};return state[i];}};
- const jsx=(type,props)=>({type,props:props||{}}),exports={};
+ const sheets=[dependencies['./picker-sheet']?.PickerSheet,dependencies['./configuration-sheet']?.ConfigurationSheet].filter(Boolean);
+ const jsx=(type,props)=>sheets.includes(type)?type(props):{type,props:props||{}},exports={};
  const imports={react,'react/jsx-runtime':{jsx,jsxs:jsx},'../../../../src/lib/business-capacity/photo-filter.js':privatePhotoFilters,...dependencies};
  const source=ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','exports',source)(name=>{assert.ok(name in imports,`unexpected dependency ${name}`);return imports[name];},exports);
@@ -29,16 +30,29 @@ const ui=Object.fromEntries(['Page','Title','Button','Copy','ErrorText'].map(nam
 ui.palette={ink:'#0b1d3a',border:'#cbd5e1'};
 const common={'./dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},'./map-filter-sheet':{MapFilterSheet:'MapFilterSheet'},'./journey-time-fields':{JourneyTimeFields:'JourneyTimeFields'},'../../../../src/lib/capacity-journey.js':journey,'../theme/capacity-status-presentation':{capacityStatusPresentation},'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/discovery':discovery,'./ui':ui,'./app-icon':{AppIcon:'AppIcon'},'../../../../src/lib/capacity-filter-presentation':filterPresentation};
 
+function picker(name,language={}){
+ const deps={...common,...language,
+  'react-native':{...native,KeyboardAvoidingView:'KeyboardAvoidingView',Platform:{OS:'android'}},
+  '../api/http':{apiOrigin:'https://loadgistic.com'},
+  './map-filter-sheet':{useSheetViewport:()=>({maxHeight:530,compact:false,wide:false})}
+ };
+ deps['./picker-sheet']=component('../src/components/picker-sheet.tsx',deps).exports;
+ deps['./configuration-sheet']=component('../src/components/configuration-sheet.tsx',deps).exports;
+ return component(`../src/components/${name}.tsx`,deps);
+}
+
 test('native freight pickers preserve Pickup truck artwork and canonical values behind translated labels',()=>{
  const options=[{name:'Pickup truck',image:'/vehicle-configurations/pickup-truck.jpg'},{name:'Cargo van',image:'/vehicle-configurations/cargo-van.jpg'}];
  const language={'../localization/provider':{useLanguage:()=>({t:message=>'translated '+message})}};
- const single=component('../src/components/configuration-picker.tsx',{...common,...language,'../api/http':{apiOrigin:'https://loadgistic.com'}});let chosen='';
+ const single=picker('configuration-picker',language);let chosen='';
  const render=()=>single.render('ConfigurationPicker',{value:chosen,options,onChange:value=>{chosen=value;}});
+ find(render(),node=>node.type==='Button').props.onPress();
  let tree=render();find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='translated Pickup truck').props.onPress();
  assert.equal(chosen,'Pickup truck');tree=render();
  assert.equal(find(tree,node=>node.type==='Image'&&node.props.accessibilityLabel==='translated Pickup truck').props.source.uri,'https://loadgistic.com/vehicle-configurations/pickup-truck.jpg');
- const multi=component('../src/components/multiple-configuration-picker.tsx',{...common,...language,'../api/http':{apiOrigin:'https://loadgistic.com'},'./app-icon':{AppIcon:'AppIcon'}});let value='';
+ const multi=picker('multiple-configuration-picker',language);let value='';
  const renderMulti=()=>multi.render('MultipleConfigurationPicker',{value,options,onChange:next=>{value=next;}});
+ find(renderMulti(),node=>node.type==='Button').props.onPress();
  find(renderMulti(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='translated Pickup truck').props.onPress();
  find(renderMulti(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='translated Cargo van').props.onPress();
  assert.equal(value,'Cargo van,Pickup truck');
@@ -47,19 +61,26 @@ test('native freight pickers preserve Pickup truck artwork and canonical values 
 
 test('native pictured filter picker toggles several configurations without closing or changing fleet picker behavior',()=>{
  const options=[{name:'Cargo van',image:'/vehicle-configurations/cargo-van.jpg'},{name:'Pickup truck',image:'/vehicle-configurations/pickup-truck.jpg'}];
- const multi=component('../src/components/multiple-configuration-picker.tsx',{...common,'../api/http':{apiOrigin:'https://loadgistic.com'},'./app-icon':{AppIcon:'AppIcon'}});
+ const multi=picker('multiple-configuration-picker');
  let value='';const props=()=>({value,options,onChange:next=>{value=next;}}),render=()=>multi.render('MultipleConfigurationPicker',props());
  find(render(),node=>node.type==='Button'&&node.props.label==='All vehicle types').props.onPress();
- for(const name of ['Cargo van','Pickup truck']){const checkbox=find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel===name);assert.equal(checkbox.props.accessibilityRole,'checkbox');assert.equal(checkbox.props['aria-checked'],checkbox.props.accessibilityState.checked);checkbox.props.onPress();assert.equal(find(render(),node=>node.type==='Modal').props.visible,true);}
+ for(const name of ['Cargo van','Pickup truck']){const checkbox=find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel===name);assert.equal(checkbox.props.accessibilityRole,'checkbox');assert.equal(checkbox.props['aria-checked'],checkbox.props.accessibilityState.checked);checkbox.props.onPress();assert.ok(find(render(),node=>node.type==='Modal').props.transparent);}
  assert.equal(value,'Cargo van,Pickup truck');assert.ok(nodes(render()).some(node=>node.props?.label==='2 vehicle types'));
  assert.equal(find(render(),node=>node.props?.testID==='selected-vehicle-type-names').props.children,'Cargo van · Pickup truck');
  assert.equal(nodes(render()).filter(node=>node.type==='Pressable'&&node.props.accessibilityState?.checked).length,2);
+ const tree=render(),scroll=find(tree,node=>node.type==='ScrollView');
+ const close=find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Close');
+ assert.ok(!nodes(scroll).includes(close),'close control remains outside the scrolling options');
+ assert.ok(nodes(tree).some(node=>node.type==='Text'&&node.props.children===2),'header shows the live selection count');
+ close.props.onPress();
+ assert.ok(!nodes(render()).some(node=>node.type==='Modal'));
+ find(render(),node=>node.type==='Button'&&node.props.label==='2 vehicle types').props.onPress();
  find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Cargo van').props.onPress();assert.equal(value,'Pickup truck');
  find(render(),node=>node.type==='Button'&&node.props.message==='All vehicle types').props.onPress();assert.equal(value,'');
- const single=component('../src/components/configuration-picker.tsx',{'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../api/http':{apiOrigin:'https://loadgistic.com'},'./ui':ui,'../localization/provider':{useLanguage:()=>({t:message=>message})}});
+ const single=picker('configuration-picker');
  const renderSingle=()=>single.render('ConfigurationPicker',props());
  find(renderSingle(),node=>node.type==='Button').props.onPress();find(renderSingle(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Cargo van').props.onPress();
- assert.equal(value,'Cargo van');assert.equal(find(renderSingle(),node=>node.type==='Modal').props.visible,false,'registration remains one configuration and closes after selection');
+ assert.equal(value,'Cargo van');assert.ok(!nodes(renderSingle()).some(node=>node.type==='Modal'),'registration remains one configuration and closes after selection');
 });
 
 test('native option groups combine in a draft, preserve all document requirements and apply only on confirmation',()=>{

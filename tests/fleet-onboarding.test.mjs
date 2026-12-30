@@ -1,8 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {fleetLifecycleReturnPath,fleetReturnPath} from '../src/lib/fleet-navigation.js';
+import {fleetDriverRemovalReturnPath,fleetLifecycleReturnPath,fleetReturnPath,vehicleSharingHref,vehicleSharingReturnPath} from '../src/lib/fleet-navigation.js';
 import {buildEmailMessage} from '../src/lib/email-templates.js';
+
+test('Removing a driver returns to the matching roster, never a removed contact',()=>{
+  const driver='12345678-1234-1234-1234-123456789012',vehicle='22345678-1234-1234-1234-123456789012';
+  const from=`/app/home/vehicles?driverPage=3&vehicle=${vehicle}&view=drivers&driver=${driver}&task=contact&success=spoof#driver-access`;
+  assert.equal(fleetDriverRemovalReturnPath(from,driver),`/app/home/vehicles?driverPage=3&vehicle=${vehicle}&view=drivers`);
+  for(const path of ['//external.invalid',`/app/fleet/${vehicle}?driver=${driver}`,from.replace(`driver=${driver}`,`driver=${vehicle}`)]){
+    assert.equal(fleetDriverRemovalReturnPath(path,driver),'/app/home/vehicles?view=drivers');
+  }
+});
 
 test('Fleet redirects keep truck/pagination context without accepting external destinations',()=>{
   const id='12345678-1234-1234-1234-123456789012';
@@ -59,4 +68,24 @@ test('Membership hardening changes only its two scoped Fleet functions',()=>{
   assert.equal((migration.match(/member.organization_id=driver.organization_id/g)||[]).length,2);
   assert.match(migration,/Recheck membership after waiting/);
   assert.doesNotMatch(migration,/workspace_dashboard/);
+});
+
+test('partner access retains only the originating vehicle and authorized fleet navigation fields',()=>{
+  const id='12345678-1234-1234-1234-123456789012';
+  const other='abcdef12-1234-1234-1234-123456789012';
+  const map='/app/home/vehicles?vehicleQuery=Isuzu+FSR&space=REPORTED&mapVehicle='+id+'&layout=map';
+  const result=new URL(vehicleSharingHref(id,map+'&success=forged','Vehicle shared.'),'https://fleet.invalid');
+  assert.equal(result.pathname,'/app/network');
+  assert.deepEqual(Object.fromEntries(result.searchParams),{view:'vehicles',vehicle:id,returnTo:map,success:'Vehicle shared.'});
+  assert.equal(vehicleSharingReturnPath('/app/home',id),'/app/home');
+  const editor='/app/fleet/'+id+'?view=signals';
+  assert.equal(vehicleSharingReturnPath(editor,id),editor);
+  const primary='/app/fleet/'+id;
+  assert.equal(vehicleSharingReturnPath(primary,id),primary);
+  assert.equal(vehicleSharingReturnPath(primary+'?view=documents',id),'');
+  assert.equal(vehicleSharingReturnPath(primary+'?layout=map&mapVehicle='+id,id),primary+'?mapVehicle='+id+'&layout=map');
+  for(const stale of [map.replace(id,other),editor.replace(id,other),map+'&scope=retired',map+'&driver='+other,'/app/home/vehicles','//outside.test/',null,[map],'/app/admin','/app/home?workspace=other']){
+    assert.equal(vehicleSharingReturnPath(stale,id),'');
+  }
+  assert.equal(vehicleSharingHref(other,map),'/app/network?view=vehicles&vehicle='+other);
 });

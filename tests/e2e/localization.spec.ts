@@ -32,7 +32,7 @@ test('journey time selection shows the Gregorian weekday while picking and submi
  expect(dateBox).not.toBeNull();expect(hourBox).not.toBeNull();
  if(phone)expect(hourBox!.y).toBeGreaterThanOrEqual(dateBox!.y+dateBox!.height);
  else expect(hourBox!.x).toBeGreaterThanOrEqual(dateBox!.x+dateBox!.width);
- expect(await filter.evaluate((el:Element)=>getComputedStyle(el,'::backdrop').backgroundColor)).toBe('rgba(11, 29, 58, 0.14)');
+ expect(await filter.evaluate((el:Element)=>getComputedStyle(el,'::backdrop').backgroundColor)).toBe('rgba(11, 29, 58, 0.24)');
  await journey.evaluate((el:Element)=>el.scrollIntoView({block:'center'}));
  await page.screenshot({path:info.outputPath('dispatch-journey-fields.png'),scale:'css'});
  await date.click();
@@ -68,7 +68,7 @@ test('language changes preserve form content and persist across public navigatio
  const email=page.getByTestId('email-code-request-form').locator('input[name=email]');await email.fill('Home+Account@example.test');
  for(const [locale] of languages){await picker.selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);await expect(email).toHaveValue('Home+Account@example.test');await expect(email).toHaveAttribute('name','email');await expect(page.getByTestId('email-code-request-form')).toHaveAttribute('action','/api/applications/email-otp/request');}
  for(const [locale,about] of languages){
-  await picker.selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);await page.goto('/about',{waitUntil:'domcontentloaded'});await expect(page.getByRole('tablist',{name:about})).toBeVisible();
+  await picker.selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);await page.goto('/about',{waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:about,level:1,exact:true})).toBeVisible();
   await page.reload({waitUntil:'domcontentloaded'});await expect(picker).toHaveCount(1);await expect(picker).toBeEnabled();await expect(page.locator('html')).toHaveAttribute('lang',locale);await expect(picker).toHaveValue(locale);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath(`about-${locale}.png`),fullPage:true});
@@ -155,11 +155,11 @@ test('profile headings and filter distances translate without rewriting transpor
  }
 });
 
-test('Somali guidance explains the two tracking fields and an invalid ID',async({page},info)=>{
+test('Somali guidance explains link-based tracking and an invalid code',async({page},info)=>{
  test.setTimeout(60_000);
  const messages=JSON.parse(readFileSync('src/lib/i18n/messages/so.json','utf8'));
- await page.goto('/track',{waitUntil:'domcontentloaded'});
- await expect(page.getByLabel('Tracking ID',{exact:true})).toBeEnabled({timeout:20_000});
+ await page.goto('/track/'+'S'.repeat(43),{waitUntil:'domcontentloaded'});
+ await expect(page.getByLabel('Tracking code',{exact:true})).toBeEnabled({timeout:20_000});
  const picker=page.getByRole('banner').getByRole('combobox',{name:'Language',exact:true});
  await expect(picker).toBeEnabled({timeout:20_000});
  await picker.selectOption('so');
@@ -167,11 +167,11 @@ test('Somali guidance explains the two tracking fields and an invalid ID',async(
  await expect(page.getByRole('heading',{name:messages['Follow your shipment'],exact:true})).toBeVisible();
  const id=page.getByLabel(messages['Tracking ID'],{exact:true});
  const code=page.getByLabel(messages['Tracking code'],{exact:true});
- await id.fill('invalid');
- await code.fill('ABCD-EFGH');
+ await expect(id).toHaveCount(0);
+ await code.fill('ABC');
  await page.getByRole('button',{name:messages['Open tracking'],exact:true}).click();
- await expect(page.locator('.tracking-unlock-panel').getByRole('alert')).toHaveText(messages['Enter the tracking ID you received.']);
- await expect(id).toHaveValue('invalid');
+ await expect(page.locator('.tracking-unlock-panel').getByRole('alert')).toHaveText(messages['Enter the 8-character tracking code.']);
+ await expect(code).toHaveValue('ABC');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
- await page.screenshot({path:info.outputPath('tracking-so-invalid-id.png')});
+ await page.screenshot({path:info.outputPath('tracking-so-invalid-code.png')});
 });

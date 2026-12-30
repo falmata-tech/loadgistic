@@ -74,6 +74,12 @@ export function projectVerificationSubject(subject,requests=[],options={}){
       ||subject.subject_type==='VEHICLE'&&request.verification_type==='VEHICLE_AUTHORIZATION'&&request.related_vehicle_id===subject.subject_id));
   const documents=subject.approved_documents||[];
   const badges=verificationBadgesFromApproved(subject.subject_type,documents);
+  // Only the owner’s document center includes the solo account’s business
+  // records. A public driver profile keeps its existing badge scope.
+  if(subject.subject_type==='PROVIDER_PROFILE'){
+    badges.push(...verificationBadgesFromApproved('ORGANIZATION',documents)
+      .filter(badge=>badge.type!=='IDENTITY'&&verificationTypes.includes(badge.type)));
+  }
   const pairingAuthorization=subject.subject_type!=='VEHICLE'&&verificationTypes.includes('VEHICLE_AUTHORIZATION');
   const pairingBadges=pairingAuthorization
     ?(subject.vehicles||[]).map(vehicle=>truckAuthorizationBadgeFromApproved(documents,vehicle.id,vehicle.label)):[];

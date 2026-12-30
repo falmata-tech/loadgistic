@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readdirSync} from 'node:fs';
 import {hostedExampleInventory} from '../scripts/prepare-hosted-example-network.mjs';
 import {inspectHostedGeneration,planHostedGeneration,captureHostedGeneration,hostedGenerationSql} from '../scripts/prepare-hosted-example-generation.mjs';
 import {pilotUuid} from '../scripts/production-pilot-policy.mjs';
@@ -48,9 +49,17 @@ test('recurring plan binds all 143 standard and two different privately isolated
  assert.ok(captureHostedGeneration(planOf(rows)).startsWith('begin read only;'));
  for(const options of [{},{commit:true},{restore:true},{commit:true,restore:true}]){
   const sql=hostedGenerationSql(planOf(rows),beforeOf(rows),options);
-  assert.match(sql,/is distinct from 363 then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED'/);
+  assert.match(sql,/max\(version::integer\) from supabase_migrations\.schema_migrations\) is distinct from 400/);
+  assert.match(sql,/select generate_series\(365,400\)::text\s+except select version from supabase_migrations\.schema_migrations\s*\) then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED'/);
   if(!options.restore)assert.match(sql,/w\.audience='STANDARD' and loadgistic_identity\.example_fleet_preview_allows\(w\.vehicle_id\)/);
  }
+});
+test('the current example release covers every migration since the previous web release',()=>{
+ const versions=readdirSync(new URL('../supabase/migrations/',import.meta.url))
+   .filter(name=>name.endsWith('.sql')).map(name=>Number(name.split('_')[0])).sort((a,b)=>a-b);
+ const previousSchema=364,releaseSchema=400;
+ assert.deepEqual(versions.filter(version=>version>previousSchema),Array.from({length:releaseSchema-previousSchema},(_,i)=>previousSchema+1+i),
+   'Review the release compiler, its recovery guard and the hosted scope when migrations change');
 });
 test('role, reporter, provenance, audience and complete inventory are required to propose any writes',()=>{
  const rows=inventory(),single=(patch,key=rows[0].key)=>rows.map(r=>r.key===key?{...r,...patch}:r);
@@ -68,9 +77,10 @@ test('baseline receipts cannot authorize writes and recovery requires exact orig
  const rows=inventory(),plan=planOf(rows);
  const receipt=beforeOf(rows);
  for(const patch of [{baseline:true},{protected_digest:null},{catalog:{...rows[0].catalog,model:'Different'}},{owner_id:id('different')},
-  {report_id:id('stale')},{report:{secret_photo_path:'private'}},{trip:{assignment_id:rows[0].assignment_id,revision:1,legs:[{},{},{}]}}]){
+  {report_id:id('stale')},{report:{secret_photo_path:'private'}},{trip:{assignment_id:rows[0].assignment_id,revision:1,legs:[{},{}]}}]){
   const stale={rows:[{...receipt.rows[0],...patch},...receipt.rows.slice(1)]};assert.throws(()=>hostedGenerationSql(plan,stale));}
  const dry=hostedGenerationSql(plan,receipt),apply=hostedGenerationSql(plan,receipt,{commit:true}),restore=hostedGenerationSql(plan,receipt,{restore:true});
+ assert.doesNotMatch(restore,/disable trigger/i);
  assert.equal(apply,dry.replace(/rollback;\s*$/,'commit;\n'));assert.match(restore,/rollback;\s*$/);
  for(const check of ['EXAMPLE_GENERATION_CAS_FAILED','PRIVATE_REVIEW_BOUNDARY_CHANGED','EXAMPLE_GENERATION_EXTERNAL_SIDE_EFFECT','EXAMPLE_GENERATION_POSTCONDITION',
  'EXAMPLE_FREIGHT_OWNER_CHANGED','public.capacity_sharing_mode','set constraints all immediate','original','HOSTED_EXAMPLE_GENERATION_VERIFIED',

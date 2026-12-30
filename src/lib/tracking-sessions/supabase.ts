@@ -2,7 +2,8 @@ import {targetResult,incomingResult,acceptedResult,type RequestCommand} from './
 import {z} from 'zod';
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
 import {trackingMapLocation} from '../tracking-map.js';
-import {partialLoadOwnersSchema,brokerReference,continuityTermsView,trackingSessionId,trackingSessionView,trackingSessionLink,trackingSessionCreate,trackingSessionIssueInput,trackingSessionListSchema,trackingActivityViewSchema,type TrackingActivityScope,type TrackingSessionView} from './contracts';
+import {trackingLogisticsContact} from './logistics-contact.js';
+import {partialLoadOwnersSchema,brokerReference,continuityTermsView,trackingSessionId,trackingSessionView,trackingSessionLink,trackingSessionCreate,trackingSessionIssueInput,trackingSessionListSchema,trackingActivityViewSchema,trackingActivityScopeSchema,trackingCustomerAccessSchema,type TrackingActivityScope,type TrackingSessionView} from './contracts';
 
 export class TrackingSessionError extends Error {constructor(public code:string){super(code);}}
 export interface TrackingSessionRpc {rpc(name:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:{message:string}|null}>}
@@ -11,22 +12,37 @@ const projection=z.object({id:trackingSessionId,code:z.string(),operational_stat
  can_view_location:z.boolean(),current_location:z.unknown().optional(),events:z.array(z.object({id:trackingSessionId,status:z.string(),note:z.string().nullable().optional(),created_at:z.string(),has_proof:z.boolean().optional(),proof_capture_verification:z.literal('CAMERA_ONLY').nullish()})).max(1000).default([]),review:z.object({rating:z.number().int().min(1).max(5),note:z.string(),createdAt:z.string().optional()}).nullable().optional()});
 const base={reference:z.string(),state:z.enum(['PENDING_PROVIDER','CONNECTED','CANCELLED']),shipmentId:trackingSessionId.nullable(),route:rawRoute,cargoSummary:z.string(),pickupDate:z.string().nullable(),deliveryDate:z.string().nullable()};
 const manager=z.object({...base,partialLoadOwners:partialLoadOwnersSchema.nullish(),brokerReference:brokerReference.nullish(),requestExpired:z.boolean().optional(),id:trackingSessionId,revision:z.number().int().nonnegative(),workspaceId:trackingSessionId.nullable(),
- continuityTerms:continuityTermsView.optional(),
- capabilities:trackingSessionView.shape.capabilities,links:z.array(trackingSessionLink).max(100),shipment:projection.nullable().optional()});
+ continuityTerms:continuityTermsView.optional(),directLinkRequirements:trackingSessionView.shape.capabilities.shape.directLinkRequirements.nullish(),
+ teamLinkVerificationRequired:z.literal(true).optional(),
+ capabilities:trackingSessionView.shape.capabilities.omit({directLinkRequirements:true,teamLinkVerificationRequired:true}),links:z.array(trackingSessionLink).max(100),shipment:projection.nullable().optional()});
 const guest=z.object({...base,id:trackingSessionId,sessionId:trackingSessionId,expiresAt:z.string(),shipment:projection.nullable()});
 function result<T>(schema:z.ZodType<T>,value:unknown,code='TRACKING_UNAVAILABLE'):T{const parsed=schema.safeParse(value);if(!parsed.success)throw new TrackingSessionError(code);return parsed.data;}
-function view(raw:z.infer<typeof manager>|z.infer<typeof guest>,isGuest=false,includeProofCapture=false,includeActivity=false):TrackingSessionView{
+type CustomerLinkView='legacy'|'direct'|'team';
+function view(raw:z.infer<typeof manager>|z.infer<typeof guest>,isGuest=false,includeProofCapture=false,includeActivity=false,linkView:CustomerLinkView='legacy'):TrackingSessionView{
  const sessionId='sessionId'in raw?raw.sessionId:raw.id,shipment=raw.shipment;
  if((raw.state==='PENDING_PROVIDER'&&(raw.shipmentId!==null||shipment))||(raw.state==='CONNECTED'&&raw.shipmentId===null)||(shipment&&shipment.id!==raw.shipmentId))throw new TrackingSessionError('TRACKING_UNAVAILABLE');
  const point=shipment&&raw.state==='CONNECTED'?trackingMapLocation(shipment):null;
  const canReadProof=!isGuest&&'capabilities'in raw&&raw.capabilities.canReadProof;
- const capabilities={...(!isGuest&&'capabilities'in raw?raw.capabilities:{canIssueLink:false,canRevokeLink:false,canAcceptProvider:false})};
+ const capabilities:TrackingSessionView['capabilities']={...(!isGuest&&'capabilities'in raw?raw.capabilities:{canIssueLink:false,canRevokeLink:false,canAcceptProvider:false})};
  if(!includeActivity)delete capabilities.canManageRequest;
+ // Older clients parse capabilities strictly. Expose guidance only to the
+ // matching manager screen. The database decides issue and revoke separately.
+ const includeDirectLinks=linkView==='direct';
+ const direct=!isGuest&&'directLinkRequirements'in raw?raw.directLinkRequirements:null;
+ if(!isGuest&&'teamLinkVerificationRequired'in raw&&raw.teamLinkVerificationRequired){
+  if(direct||capabilities.canIssueLink)throw new TrackingSessionError('TRACKING_UNAVAILABLE');
+  if(linkView==='team')capabilities.teamLinkVerificationRequired=true;
+ }
+ if(direct){
+  if(raw.state!=='CONNECTED'||!('workspaceId'in raw)||raw.workspaceId!==null||direct.length&&capabilities.canIssueLink)throw new TrackingSessionError('TRACKING_UNAVAILABLE');
+  if(includeDirectLinks)capabilities.directLinkRequirements=direct;
+  else {capabilities.canIssueLink=false;capabilities.canRevokeLink=false;}
+ }
  return result(trackingSessionView,{
   ...(!isGuest&&'continuityTerms'in raw&&raw.continuityTerms?{continuityTerms:raw.continuityTerms}:{}),
   id:sessionId,reference:raw.reference,...(!isGuest&&'partialLoadOwners'in raw&&raw.partialLoadOwners?{partialLoadOwners:raw.partialLoadOwners}:{}),...(!isGuest&&'brokerReference'in raw&&raw.brokerReference?{brokerReference:raw.brokerReference}:{}),...(!isGuest&&'requestExpired'in raw&&raw.requestExpired?{requestExpired:true}:{}),state:raw.state,revision:'revision'in raw?raw.revision:1,workspaceId:'workspaceId'in raw?raw.workspaceId:null,shipmentId:raw.shipmentId,
   route:raw.route.map(p=>({placeRef:p.placeRef,label:p.label,coordinate:p.coordinate??[p.longitude,p.latitude]})),cargoSummary:raw.cargoSummary,pickupDate:raw.pickupDate??'',deliveryDate:raw.deliveryDate??'',
-  capabilities,links:!isGuest&&'links'in raw?raw.links:[],
+  capabilities,links:!isGuest&&(!direct||includeDirectLinks)&&'links'in raw?raw.links:[],
   tracking:shipment?{shipmentId:shipment.id,code:shipment.code,status:shipment.operational_status,updatedAt:shipment.updated_at,trackingMode:shipment.can_view_location?shipment.tracking_mode:'STATUS_ONLY',
    location:point&&(point.source==='GPS'||point.source==='MOBILE')?{coordinate:[point.longitude,point.latitude],radiusKm:point.radius,label:point.area,updatedAt:point.updatedAt,source:point.source,...(point.demo===true?{demo:true}:{})}:null,
    events:shipment.events.map(event=>({id:event.id,status:event.status,note:event.note??'',createdAt:event.created_at,
@@ -43,12 +59,16 @@ export function trackingSessionService(client:TrackingSessionRpc=createSupabaseA
  function requireTermsAvailable(){if(!termsAvailable)throw new TrackingSessionError('TRACKING_TERMS_UNAVAILABLE');}
  async function rpc(name:string,args:Record<string,unknown>){
   const {data,error}=await client.rpc(name,args);
-  if(error&&['TRACKING_TERMS_ACCEPTANCE_REQUIRED','TRACKING_GPS_REQUIRED','VEHICLE_TRACKING_REVIEW_HOLD'].includes(error.message))throw new TrackingSessionError(error.message);
+  if(error&&['TRACKING_TEAM_VERIFICATION_REQUIRED','TRACKING_TERMS_ACCEPTANCE_REQUIRED','TRACKING_GPS_REQUIRED','VEHICLE_TRACKING_REVIEW_HOLD'].includes(error.message))throw new TrackingSessionError(error.message);
   if(error){const code=['TRACKING_ACCESS_DENIED','TRACKING_SESSION_FORBIDDEN','TRACKING_SESSION_NOT_FOUND','TRACKING_SESSION_CHANGED','TRACKING_SESSION_ALREADY_CONNECTED','TRACKING_SESSION_CONNECTED','TRACKING_REGISTERED_OWNER_REQUIRED','TRACKING_SHARING_CHANGED','TRACKING_RECIPIENT_LIMIT','TRACKING_APPROVAL_FORBIDDEN','TRACKING_HANDOVER_PROOF_REQUIRED','TRACKING_NOT_READY_FOR_APPROVAL','BUSINESS_FORBIDDEN','REVIEW_WORKSPACE_ONLY','REVIEW_NOT_ALLOWED','REVIEW_ALREADY_SUBMITTED','INVALID_RATING','INVALID_TRACKING_INPUT','INVALID_TRACKING_MODE','INVALID_DELIVERY_DATE','INVALID_CARGO_SUMMARY','LOCALITY_REQUIRED','ROUTE_LOCATIONS_MUST_DIFFER','NOT_FOUND','FORBIDDEN','SUBSCRIPTION_ACCESS_REQUIRED','INVALID_VEHICLE','DRIVER_REQUIRED_FOR_SHIPMENT','TRACKING_ALREADY_EXISTS','POLICY_REQUIRED'].find(code=>error.message.includes(code));throw new TrackingSessionError(code??'TRACKING_UNAVAILABLE');}
   return data;
  }
  const actor=(value:string)=>result(trackingSessionId,value);
- async function managed(name:string,args:Record<string,unknown>,expectedId?:string,includeProofCapture=false,includeActivity=false){const parsed=result(manager,await rpc(name,args));if(expectedId&&parsed.id!==expectedId)throw new TrackingSessionError('TRACKING_UNAVAILABLE');return withAvailability(view(parsed,false,includeProofCapture,includeActivity));}
+ async function managed(name:string,args:Record<string,unknown>,expectedId?:string,includeProofCapture=false,includeActivity=false,linkView:CustomerLinkView='legacy'){
+  const parsed=result(manager,await rpc(name,args));
+  if(expectedId&&parsed.id!==expectedId)throw new TrackingSessionError('TRACKING_UNAVAILABLE');
+  return withAvailability(view(parsed,false,includeProofCapture,includeActivity,linkView));
+ }
  function activityScope(actorId:string,scope:TrackingActivityScope){
   return {actor_user_id:actor(actorId),target_session_id:'sessionId'in scope?actor(scope.sessionId):null,target_shipment_id:'shipmentId'in scope?actor(scope.shipmentId):null};
  }
@@ -59,9 +79,16 @@ export function trackingSessionService(client:TrackingSessionRpc=createSupabaseA
    if(command.continuityTerms)requireTermsAvailable();
    return managed(command.continuityTerms?'create_tracking_session_with_terms':'create_tracking_session',{actor_user_id:actor(actorId),command});
   },
-  detail:(actorId:string,id:string,terms=false,includeProofCapture=false,includeActivity=false)=>managed(terms?'tracking_session_terms_detail':'tracking_session_detail',{actor_user_id:actor(actorId),target_session_id:actor(id)},id,includeProofCapture,includeActivity),
+  detail:(actorId:string,id:string,terms=false,includeProofCapture=false,includeActivity=false,linkView:CustomerLinkView='legacy')=>
+   managed(terms?'tracking_session_terms_detail':'tracking_session_detail',{actor_user_id:actor(actorId),target_session_id:actor(id)},id,includeProofCapture,includeActivity,linkView),
   async activity(actorId:string,scope:TrackingActivityScope,cursor?:string){
    return result(trackingActivityViewSchema,await rpc('tracking_access_activity',{...activityScope(actorId,scope),page_cursor:cursor===undefined?null:actor(cursor)}));
+  },
+  async customerAccess(actorId:string,scope:TrackingActivityScope,endAccess:boolean){
+   const args=activityScope(actorId,result(trackingActivityScopeSchema,scope,'INVALID_TRACKING_INPUT'));
+   const access=result(trackingCustomerAccessSchema,await rpc('tracking_customer_access',{...args,end_access:endAccess}));
+   if(endAccess&&!access.ended)throw new TrackingSessionError('TRACKING_UNAVAILABLE');
+   return access;
   },
   async recordOpen(actorId:string,scope:TrackingActivityScope,openId:string){
    return result(z.boolean(),await rpc('record_tracking_access_open',{...activityScope(actorId,scope),open_id:actor(openId)}));
@@ -98,12 +125,20 @@ export function trackingSessionService(client:TrackingSessionRpc=createSupabaseA
    const {sessionId,...fields}=command;
    return result(targetResult,await rpc('manage_tracking_request',{actor:user,session_id:sessionId,command:fields}));
   },
-  async attachPartner(actorId:string,shipmentId:string,email:string,digest:string){
-   return result(z.literal(true),await rpc('attach_tracking_partner',{actor_user_id:actor(actorId),target_shipment_id:actor(shipmentId),partner_email:email,recipient_digest:digest}));
+  async attachPartner(actorId:string,shipmentId:string,email:string){
+   const sender=actor(actorId),shipment=actor(shipmentId);
+   const team=trackingLogisticsContact(await rpc('resolve_tracking_logistics_partner',{actor_user_id:sender,contact_email:email}));
+   if(!team)throw new TrackingSessionError('TRACKING_UNAVAILABLE');
+   return result(z.literal(true),await rpc('attach_tracking_partner',{actor_user_id:sender,target_shipment_id:shipment,
+    partner_email:team.ownerEmail,recipient_digest:team.digest,contact_email:email,recipient_workspace_id:team.workspaceId}));
   },
   fromShipment:(actorId:string,shipmentId:string,workspaceId:string|null)=>managed('link_tracking_shipment',{actor_user_id:actor(actorId),target_shipment_id:actor(shipmentId),target_workspace_id:workspaceId===null?null:actor(workspaceId)}),
   async issue(actorId:string,id:string,digests:{linkDigest:string;codeDigest:string},input:unknown){
-   const command=result(trackingSessionIssueInput,input,'INVALID_TRACKING_INPUT'),raw=result(trackingSessionLink.extend({sessionId:trackingSessionId}),await rpc('issue_tracking_session_link',{actor_user_id:actor(actorId),target_session_id:actor(id),link_digest:digests.linkDigest,code_digest:digests.codeDigest,command:{expiresInDays:command.expiresInDays,allowLocation:command.allowLocation}}));
+   const command=result(trackingSessionIssueInput,input,'INVALID_TRACKING_INPUT');
+   const raw=result(trackingSessionLink.extend({sessionId:trackingSessionId}),await rpc('issue_tracking_session_link',{
+    actor_user_id:actor(actorId),target_session_id:actor(id),
+    link_digest:digests.linkDigest,code_digest:digests.codeDigest,command
+   }));
    if(raw.sessionId!==id||raw.revokedAt!==null||raw.allowLocation!==command.allowLocation)throw new TrackingSessionError('TRACKING_UNAVAILABLE');return raw;
   },
   revoke:(actorId:string,id:string,linkId:string)=>managed('revoke_tracking_session_link',{actor_user_id:actor(actorId),target_session_id:actor(id),target_link_id:actor(linkId)},id),

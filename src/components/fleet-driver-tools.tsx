@@ -2,7 +2,7 @@
 import {DisclosureSummary} from '@/components/disclosure-summary';
 import {Text} from '@/components/localization';
 import Link from 'next/link';
-import {Mail,UserPlus,UserRound} from 'lucide-react';
+import {Mail,UserMinus,UserPlus,UserRound} from 'lucide-react';
 import type {FleetInvitation} from '@/lib/fleet-driver-management';
 import {WorkspaceTaskDialog} from './workspace-task-dialog';
 
@@ -19,7 +19,6 @@ export function FleetInvitations({invitations,returnTo,showAdd=true}:{invitation
 
 export function FleetDriverContact({id,name,phone,returnTo}:{id:string;name:string;phone:string|null;returnTo:string}){
   return <div className="fleet-driver-contact-tools">
-    <dl className="profile-facts"><div><dt><Text message="Driver name"/></dt><dd>{name}</dd></div><div><dt><Text message="Contact phone"/></dt><dd>{phone||'—'}</dd></div></dl>
     <WorkspaceTaskDialog title="Edit contact" triggerLabel="Edit contact" icon={<UserRound aria-hidden="true"/>}>
       <form method="post" action={`/api/fleet/drivers/${id}/contact`} className="form-grid">
         <input type="hidden" name="returnTo" value={returnTo}/>
@@ -28,9 +27,10 @@ export function FleetDriverContact({id,name,phone,returnTo}:{id:string;name:stri
         <button className="button secondary"><Text message="Save contact"/></button>
       </form>
     </WorkspaceTaskDialog>
-    <WorkspaceTaskDialog title="Remove from fleet" triggerLabel="Remove from fleet" variant="danger">
+    <WorkspaceTaskDialog title="Remove from fleet" triggerLabel="Remove from fleet" variant="danger" icon={<UserMinus aria-hidden="true"/>}>
       <form method="post" action={`/api/fleet/drivers/${id}/contact`}>
         <input type="hidden" name="returnTo" value={returnTo}/><input type="hidden" name="action" value="remove"/>
+        <p><strong>{name}</strong>{phone?<> · {phone}</>:null}</p>
         <p><Text message="This ends the driver’s current vehicle assignment and access to your fleet. Shipment and document history is kept."/></p>
         <label className="fleet-remove-confirm"><input type="checkbox" name="confirm" required/><Text message="I confirm removal from this fleet."/></label>
         <button className="button danger"><Text message="Remove driver"/></button>

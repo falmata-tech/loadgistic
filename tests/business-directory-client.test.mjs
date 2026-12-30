@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as contract from '../src/lib/business-directory/client-contract.js';
-import {todayDate} from '../src/lib/date-calendar.js';
+import {todayDate,formatWeekdayDate} from '../src/lib/date-calendar.js';
 import {browserRequest} from '../src/lib/browser-request.ts';
 import {ApiError} from '../apps/mobile/src/api/response.ts';
 
@@ -20,6 +20,20 @@ test('directory client accepts only the bounded safe business projection and all
  assert.deepEqual(contract.parseBusinessDirectoryPage(value),value);
  for(const [key,privateValue] of [['email','private@example.test'],['subjectId',workspaceId],['filePath','private/document.pdf'],['latitude',9.1]]){const bad=page();bad.items[0][key]=privateValue;assert.throws(()=>contract.parseBusinessDirectoryPage(bad));}
  for(const mutate of [v=>{v.pageSize=100;},v=>{v.items.push(clone(v.items[0]));},v=>{v.items[0].documents.pop();},v=>{v.items[0].documents[0].verified=true;v.items[0].documents[0].expired=true;},v=>{v.items[0].managerName=42;},v=>{v.page=0;}]){const bad=page();mutate(bad);assert.throws(()=>contract.parseBusinessDirectoryPage(bad));}
+});
+test('directory accepts a scoped boolean example marker while rejecting extra or malformed data',()=>{
+ for(const example of [true,false]){
+  const data=page();
+  data.items[0].example=example;
+  assert.equal(contract.parseBusinessDirectoryPage(data).items[0].example,example);
+  data.items[0].email='private@example.test';
+  assert.throws(()=>contract.parseBusinessDirectoryPage(data));
+ }
+ for(const example of ['true',1,null,undefined]){
+  const data=page();
+  data.items[0].example=example;
+  assert.throws(()=>contract.parseBusinessDirectoryPage(data));
+ }
 });
 test('document client binds private request history to the selected owner workspace and excludes it from team views',()=>{
  const owner=documents();owner.requests.push(request());assert.deepEqual(contract.parseBusinessDocuments(owner,workspaceId,true),owner);
@@ -72,12 +86,39 @@ const settle=async()=>{for(let n=0;n<12;n++)await Promise.resolve();};
 function runtime(path,ports={}){
  const states=[],refs=[],effects=[],effectSlots=[];let si=0,ri=0,ei=0;
  const react={useId:()=> 'test-dialog',useState(initial){const index=si++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return[states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];},useRef(initial){const index=ri++;return refs[index]||(refs[index]={current:initial});},useEffect(callback,deps){const index=ei++,old=effectSlots[index];if(!old||!deps||deps.some((item,n)=>item!==old.deps?.[n])){effects.push(()=>{old?.cleanup?.();effectSlots[index]={deps,cleanup:callback()};});}}};
- const element=(type,props)=>({type,props:props||{}}),known={react:{__esModule:true,default:react,...react},'react/jsx-runtime':{jsx:element,jsxs:element},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/business-directory/client-contract.js':contract,'../../../../src/lib/business-directory/client-contract.js':contract,'@/lib/browser-request':{browserRequest},'./business-directory':{BusinessDocumentBadges:'BusinessDocumentBadges'},'./date-picker':{DatePicker:'DatePicker'},'@/lib/date-calendar':{todayDate},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:key=>key})},'next/navigation':{useRouter:()=>({refresh(){}})},'./business-directory.module.css':{default:{}},...ports};
+ const element=(type,props)=>({type,props:props||{}}),known={react:{__esModule:true,default:react,...react},'react/jsx-runtime':{jsx:element,jsxs:element},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/business-directory/client-contract.js':contract,'../../../../src/lib/business-directory/client-contract.js':contract,'@/lib/browser-request':{browserRequest},'./business-directory':{BusinessDocumentBadges:'BusinessDocumentBadges'},'./date-picker':{DatePicker:'DatePicker'},'@/lib/date-calendar':{todayDate,formatWeekdayDate},'../../../../src/lib/date-calendar.js':{formatWeekdayDate},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:key=>key})},'next/navigation':{useRouter:()=>({refresh(){}})},'./business-directory.module.css':{default:{}},...ports};
  known['./loading-state']={SurfaceSkeleton:'SurfaceSkeleton'};
  const source=readFileSync(path,'utf8'),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,exports={};
  new Function('require','exports',code)(name=>{assert.ok(name in known,'Unexpected import '+name);return known[name];},exports);
- return{render(name,props={}){si=ri=ei=0;return exports[name](props);},renderComponent(component,props={}){si=ri=ei=0;return component(props);},flush(){while(effects.length)effects.shift()();}};
+ // A child has its own hook slots. Keep them separate from the owner checklist.
+ const children=new Map();
+ return{render(name,props={}){si=ri=ei=0;return exports[name](props);},renderComponent(component,props={}){
+  if(!children.has(component))children.set(component,children.size+1);
+  si=ri=ei=children.get(component)*100;
+  return component(props);
+ },flush(){while(effects.length)effects.shift()();}};
 }
+test('business document expiry rolls over with review eligibility at UTC midnight',async()=>{
+ const previous=globalThis.fetch;
+ globalThis.fetch=async()=>({ok:true,json:async()=>documents()});
+ try{
+  const props={workspaceId,canManage:true,verificationRequired:true,activation:true};
+  let instant=new Date('2026-12-26T21:30:00Z');
+  assert.equal(todayDate(instant,'Africa/Addis_Ababa'),'2026-12-27');
+  const view=runtime('src/components/business-documents.tsx',{
+   '@/lib/date-calendar':{formatWeekdayDate,todayDate:(_now,zone)=>todayDate(instant,zone)},
+  });
+  const render=()=>view.render('BusinessDocuments',props);
+  render();view.flush();await settle();
+  find(render(),'button',node=>find(node,'Text',text=>text.props.message==='Submit document')).props.onClick();
+  const picker=()=>find(render(),'DatePicker',node=>node.props.name==='expiresOn').props;
+  assert.equal(picker().timeZone,'UTC');
+  assert.equal(picker().min,'2026-12-26');
+  instant=new Date('2026-12-27T00:00:00Z');
+  assert.equal(picker().min,'2026-12-27');
+ }finally{globalThis.fetch=previous;}
+});
+
 test('web documents are read-first; Cancel writes nothing and a committed upload retries only its read',async()=>{
  const previousFetch=globalThis.fetch,previousData=globalThis.FormData,calls=[];let failRead=false;
  class TestFormData{constructor(values){this.values=new Map(values instanceof Map?values:[]);}get(key){return this.values.get(key)||null;}set(key,value){this.values.set(key,value);}}
@@ -330,4 +371,49 @@ test('web document HTTP 408 holds one upload until explicit scoped readback; HTT
    else{assert.equal(button(tree,'Send for review').props.disabled,true);button(tree,'Resume draft').props.onClick();assert.equal(button(view.render('BusinessDocuments',props),'Send for review').props.disabled,false);}
   }
  }finally{globalThis.fetch=previousFetch;globalThis.FormData=previousData;}
+});
+
+test('web and mobile keep the original approval visible and send only the selected renewal',async()=>{
+ const data=documents(),props={workspaceId,canManage:true,verificationRequired:true},expiry='2096-02-28',later='2096-02-29';
+ for(const document of data.documents){document.verified=true;if(document.type==='BUSINESS_LICENSE')document.expiresOn=expiry;}
+ data.subjects[0].badges=data.documents;data.subjects[0].allowedTypes=[];
+ const posts=[],originalFetch=globalThis.fetch,originalData=globalThis.FormData;
+ const expected={verificationType:'BUSINESS_LICENSE',documentName:'Business license',expiresOn:later,renewingExpiresOn:expiry};
+ class TestFormData{constructor(values){this.values=new Map(values instanceof Map?values:[]);}get(key){return this.values.get(key)||null;}set(key,value){this.values.set(key,value);}}
+ globalThis.FormData=TestFormData;
+ globalThis.fetch=async(path,options={})=>{
+  if(options.method==='POST'){
+   posts.push(JSON.parse(options.body.get('command')));
+   data.requests=[{...request(),expiresOn:later}];
+   return {ok:true,json:async()=>({ok:true,id:requestId})};
+  }
+  return {ok:true,json:async()=>data};
+ };
+ try{
+  const web=runtime('src/components/business-documents.tsx'),render=()=>web.render('BusinessDocuments',props);
+  render();web.flush();await settle();
+  const renew=tree=>find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Renew'));
+  renew(render()).props.onClick();
+  const upload=render();
+  assert.equal(find(upload,'select'),undefined);
+  assert.equal(find(upload,'DatePicker').props.min,later);
+  assert.equal(find(upload,'DatePicker').props.required,true);
+  const file=new File(['proof'],'renewal.pdf',{type:'application/pdf'});
+  find(upload,'form').props.onSubmit({preventDefault(){},currentTarget:new Map([['file',file],['expiresOn',later]])});
+  await settle();
+  assert.deepEqual(posts,[expected]);
+  assert.equal(renew(render()),undefined);
+  assert.equal(contract.businessVerificationReview(data).approved,true);
+  data.requests=[];
+  const selection={file:{name:'renewal.pdf',type:'application/pdf',size:120},setFile(file){this.file=file;}};
+  const account={request:async(_path,body)=>{posts.push(body.command);return{ok:true,id:requestId};}};
+  const app=runtime('apps/mobile/src/components/business-documents.tsx',nativePorts(data,account,selection,async()=>true));
+  find(app.render('BusinessDocuments',props),'Button',button=>button.props.message==='Renew').props.onPress();
+  const submit=nodes(app.render('BusinessDocuments',props)).find(node=>typeof node.type==='function'&&node.type.name==='Submit');
+  const nativeForm=()=>app.renderComponent(submit.type,submit.props);
+  assert.equal(find(nativeForm(),'Choices'),undefined);
+  const picker=find(nativeForm(),'DatePicker');assert.equal(picker.props.min,later);picker.props.onChange(later);
+  find(nativeForm(),'Button',button=>button.props.message==='Send for review').props.onPress();await settle();
+  assert.deepEqual(posts,[expected,expected]);
+ }finally{globalThis.fetch=originalFetch;globalThis.FormData=originalData;}
 });

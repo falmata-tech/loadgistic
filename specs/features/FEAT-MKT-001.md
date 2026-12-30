@@ -3,11 +3,63 @@ id: FEAT-MKT-001
 title: Frictionless public capacity marketplace
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-CAP-001, FEAT-FTR-001, FEAT-PRV-001, FEAT-SPN-001, FEAT-TRK-001, FEAT-VER-001]
 problem: Manufacturers, workshops, growers, producers, and other capacity seekers need to discover legitimate road-freight options immediately without creating an account or posting demand.
-behavior: The public transporter directory lists eligible providers by default. Published provider profiles reveal their approved vehicles, preferred coverage and contact methods. Signed-out Dispatch Vehicles demonstrates example capacity and photo requests. Signed-in enterprises and licensed brokers see their own private vehicles and can discover or invite new partners.
+behavior: Signed-out Discover Transporters, Dispatch Vehicles and Discover logistics providers use managed demonstrations. Signed-in members discover eligible published accounts and can hide example profiles. A new workspace starts with its own empty fleet or private dispatch network.
 contracts: [PublicAppShell, PublicWorkspaceNavigation, PublicMarketplaceView, PublicCapacityProjection, PublicTrackingEntry, LocationConsentPrompt, ProgressiveCapacityMap]
 observability: [public_workspace_navigation, public_capacity_query, public_tracking_entry, location_consent_outcome, anonymous_projection_review]
 rollout: Release the public capacity surface with retired-route redirects, purge fake local demand records, and require a backup plus operator approval before any destructive cloud purge.
 ---
+
+## Guest Dispatch partners
+
+Migration 391 scopes both the guest map and partner list to the same managed
+roster of 19 vehicles across three fleets and five individual transporters.
+Intersect filters with this roster before pagination. Never grant a real
+connection or limit a member's private Dispatch records to the demo roster.
+
+When a cluster can separate into individually selectable markers, replace its
+count with connector lines and individual pins. Keep the original coordinates.
+Leave the map visible until a pin or the list control is selected. Keep a
+list fallback for groups that cannot fit without overlapping.
+
+`GET /api/public/capacity/providers` lists the transporters with visible
+vehicles in the guest Dispatch map. Count each vehicle once across report
+pages, verify its owner as a managed example and return only the public
+handle, display name and vehicle count. A signed-in session does not expand
+this endpoint's audience. It never reads a member's private connections.
+Selecting a transporter scopes the guest map to that exact handle. An
+unknown handle returns no vehicles. A conflicting vehicle number cannot
+override the transporter filter.
+
+Run `tests/demo-dispatch-providers.test.mjs` for the projection and denial
+cases. With local previews running, `node scripts/verify-demo-dispatch-providers-local.mjs`
+compares every roster count with the paginated guest map.
+
+## December 22 — public and member workspaces
+
+Visitors choose Logistics Teams or Transporters. The transporter tabs are
+Manage Fleet, Manage partners and Discover logistics providers. Solo Owner Operator and Self-Managed
+Driver open single-vehicle reporting. Saved owner filters still select owners.
+Returning members open their working home or the partner directory. The fleet
+publication label is Published. Location freshness uses observation time.
+
+## December 21 — public workspace header and service directory
+
+This decision supersedes previous instructions to promote Featured or sponsors.
+Given a signed-out visitor, when moving among Discovery, Dispatch, the
+transporter workspace and the logistics directory, then one shared heading
+and summary sit above two task links for the selected audience. On small
+phones show the short platform summary above the task links. Keep distinct
+metadata for each indexable route. Profiles, tracking, account entry and About
+keep their task-specific content. Exclude programme URLs from the sitemap,
+social previews and alternate language links.
+
+Given a fresh example refresh, when browsing the logistics directory, then
+brokerages, third-party logistics providers and forwarders are represented
+with distinct service areas. Exercise the next cursor. Hiding example
+listings must exclude them before counts, search and direct profile reads.
+Re-running the refresh preserves identities and creates no duplicate records.
+Roll out with FEAT-FTR-001 and FEAT-SPN-001 retirement, keeping NR-95 in force.
+
 
 
 ## Discover Transporters and Dispatch Vehicles
@@ -22,15 +74,24 @@ emphasizes its anchor and offers a way to close the selection. Its publicly
 listed vehicles use smaller configuration markers. An independent provider has
 their own identity marker and reveals the vehicle after selection. Closing
 restores the prior search and map. Display public preferred corridors or service
-areas with the provider and vehicle context. Show live location, current route,
-and planned route as read-only capabilities with one explanation of network
-access. Use **Add to Network** on the provider card and full provider profile.
-Use **Dispatch Vehicle** on a selected vehicle and its eligible dispatch route.
-Guests start at sign-in. For real providers and vehicles the sign-in stores only
-the validated task identifiers. Connection and vehicle access are checked in the
-active business workspace. A route-based Tracking request requires the vehicle
-and route to be shared with that workspace. Sample actions point to the user's
-own workspace, and a public preview requests only public data.
+areas with the transporter and vehicle context. Open preferred coverage
+first. In Discovery, location, current route and planned route explain access
+inside their own rows without reading private signals. Use **Add to Network**
+on the transporter and **Connect with Transporter** on a Discovery vehicle.
+Pending requests open the existing relationship. Guests sign in first.
+Guest Dispatch represents connected partners and uses **Assign shipment**.
+A guest must never acquire a real connection or assignment from demo data.
+
+Given a workspace has requested a connection or received a request
+When a planner opens that partner’s profile
+Then the existing relationship goes to Manage partners. Only an accepted
+connection in either direction plus an active, authorized vehicle share can
+enable dispatch. Check both when requesting and accepting. Preserve existing
+shipment obligations if network access changes. See FEAT-TRK-001.
+
+A temporary 502, 503 or 504 from the public directory can retry that cursor
+once within the original read deadline. Keep membership checks separate,
+abort superseded requests and do not retry permission denials or mutations.
 
 Desktop Discovery gives the map most of the workspace and aligns its results,
 transporter and vehicle panels to the same edges. Compact layouts keep the map
@@ -46,9 +107,12 @@ Public Discovery retrieves up to twelve provider records per cursor request.
 The map follows the cursor across the eligible directory so coverage and filters
 include later pages. Exact handle links use the same visibility rules.
 
-Discover's example-visibility control stays available when examples are hidden
-or the search is empty. Guests keep a device preference for Discover. Signed-in
-users update their existing account preference for example visibility.
+Guests explore only operator-managed accounts in Discover Transporters and
+Discover logistics providers. Keep one shared introduction and use compact localized
+badges on managed records. Phones show a short summary above the active tab. The server checks owner provenance
+before pagination, search results and exact-handle reads. The guest directory
+serves no real contact records. Legacy browser and device preferences cannot
+clear a demonstration. There is no visitor switch.
 
 Given a user compares transporters on web or mobile, when they select several
 vehicle types, show providers with at least one listed vehicle of any selected
@@ -58,12 +122,28 @@ directory filters. Vehicle-type and vehicle-level coverage criteria match on
 the same vehicle. Clear restores the unrestricted group. A saved single-choice
 history entry still opens with that choice selected.
 
-Discover shows a control for example profiles beside its map and results. A
-signed-in change uses the account preference that also applies to Dispatch,
-Featured and partner lists. A visitor’s choice applies to Discover on that
-device or browser. Signing in uses the account’s own preference. Hiding examples
-filters browsing results without changing existing connections or direct
-profile access.
+Signed-in members can show or hide examples even when their search is empty.
+The account preference applies across Discover, Dispatch, Featured and partner
+lists. Hiding examples preserves existing connections and private grants.
+### December 20 — member directories and guest demonstrations
+
+Given a signed-out visitor, when opening a directory, a profile, a portrait,
+Featured, or a vehicle on web or mobile, only managed examples may appear.
+A valid real handle and an unknown handle receive the same sign-in invitation
+without a contact, image, vehicle, title or search snippet identifying a member.
+Marketing entry pages stay indexable. The individual profiles stay unindexed.
+Guest navigation remains interactive. Add to Network opens sign-in. A
+demonstration never supplies a real recipient for a connection request.
+Given a signed-in member, when reading a profile, honor publication, blocking,
+hidden examples and account permissions. The Featured card opens the profile,
+which owns vehicle inspection. The connection and vehicle grant control dispatch.
+Team Tracking remains in the authorized workspace. A private link and code
+provide separate shipment access to a customer.
+
+Check the visitor and member API projections and browser account transitions
+without logging handles, links or phone numbers. Deploy the service projections
+before the clients. A rollback must retain the more restrictive read gates
+and purge caches that could serve old profile pages or assets.
 
 When a signed-in user opens Dispatch Vehicles from Discover and uses browser
 Back, restore their committed directory filters, search, and last completed map
@@ -75,10 +155,11 @@ inventory. Opening it creates no connection, grant or shipment and provides a
 return to the signed-in workspace. Local role fixtures provide a populated
 network for walkthroughs.
 
-The signed-out Dispatch preview uses the heading **Dispatch the right vehicle for
-your customers**. The paragraph identifies the sample map, names the available
-space, routes, and reported locations, and points to Sign in. The map has no signup
-footer. A signed-in user exploring examples can return to their workspace.
+The signed-out Dispatch preview uses **Find the right vehicle for your next
+load**. Explain space, routes and departure times. A member controls
+**Show example listings** in Account. Hiding them excludes managed records
+before counting or paginating results. Direct entry must also respect the
+preference. The read-only **Workspace tour** is a separate opt-in view.
 
 Dispatch filters also leave the map visible behind the dialog. In the journey
 filters, departure and arrival each have their own date, hour, minute, and AM/PM.
@@ -87,7 +168,7 @@ under the date on narrow screens. The date picker returns to the journey filters
 
 ## Broker map navigation
 
-A visitor looking for a transporter sees one result per public provider. A
+A visitor looking for a transporter sees one result per eligible demo transporter. A
 fleet with one published truck still has a company marker at its published
 base. Opening a fleet scopes the map to that fleet's vehicles. Its name and
 each vehicle's number distinguish similar vehicles. An independent driver has
@@ -168,9 +249,9 @@ requires a workspace vehicle grant and goes through the same scoped feed.
 ## Directory discovery and private map preview — December 2
 
 Given an ordinary transporter has published a truck and a public profile, when
-a visitor opens that profile, the visitor can see the truck and its current
+a member opens that profile, the member can see the vehicle and its current
 verification. Switching its capacity to private preserves the public profile.
-Discover lists eligible transport providers automatically. A provider with an
+Signed-in Discover lists eligible transporters automatically. A provider with an
 unpublished full profile still has a directory summary with their public
 handle, provider type, registered fleet name or independent handle, and a
 catalog-based town when recorded. A suspended, deactivated, moderated or
@@ -182,7 +263,7 @@ Featured fleet size counts published trucks. Its availability indicator requires
 a marked example with an open report, a current driver and a valid planned route.
 
 Given a transporter publishes their full profile, when
-a visitor selects the transporter, they can open the published profile, choose
+a signed-in member selects the transporter, they can open the published profile, choose
 a fleet truck, and inspect preferred routes and current reviewed credentials.
 A fleet company has one directory marker at its base city, including when it
 has just one published vehicle or the search shows one matching vehicle. A
@@ -215,7 +296,7 @@ When a web profile's preferred route save is uncertain, the editor keeps the sel
 When people compare transporters, the directory can filter by operator type, base, equipment and current reviewed evidence. Two places must match one preferred corridor or one preferred area. An area match uses published place coordinates inside or on its boundary. Equipment and vehicle coverage must match the same vehicle. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. On wide screens, an adjacent workspace holds transporter results and the selected fleet or vehicle. On phones, the map shows a compact selected record and offers separate, explicit Results and Details tasks. Transporter identity and profile/network actions stay accessible while the visitor scrolls vehicle records, reviewed evidence and preferred corridors. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
 
 Given a visitor inspects a provider or vehicle in Discover Transporters or its
-public profile map, **Add to Network** or **Dispatch Vehicle** starts at sign-in.
+public profile map, **Add to Network** or **Connect with Transporter** starts at sign-in.
 An eligible signed-in business can request the transporter from discovery using
 its network permissions. Live location, Current route, and Planned route on the
 public card describe the signals available after sharing. The transporter
@@ -223,8 +304,8 @@ chooses which vehicles to share with the business workspace.
 
 Given a visitor opens Dispatch Vehicles, they can interact with operator-managed
 examples, inspect an illustrative cargo photo and try requesting an update.
-The preview cannot write a real request or notify a driver. A single signup
-action sits below the map. Sign in remains in the header. Authenticated private
+The preview cannot write a real request or notify a driver. Sign in remains in the
+header. The selected vehicle offers the connection action. Authenticated private
 maps use real grants.
 
 ## Visible Capacity freshness — November13 owner direction
@@ -1024,13 +1105,11 @@ The private-network preview has one page-level disclosure. Visitors inspect the 
 
 ## December 13 — About and signup narrative
 
-About has two keyboard-accessible audience tabs, Logistics providers and
-Transporters. The logistics audience includes freight brokers, forwarders and
-third-party logistics teams. Transporters can choose Self-managed drivers,
-Owner-operators or Fleet operators within their tab. Each view includes a concise
-summary, concrete benefits and its signup action before supporting detail.
-Sharing/location/Tracking details and
-setup requirements use styled disclosures. Business activation still requires
+About shows Logistics Teams and Transporters side by side or stacked on
+phones. Each audience has a short summary and a direct, keyboard-accessible
+signup action for guests. Signed-in members retain their navigation and the
+policy links. The transporter operating model is selected during setup.
+Business activation still requires
 approved current-owner ID, business licence and location proof. Provider identity
 documents remain optional; additional Live vehicles retain authority review.
 All four languages receive the same capabilities without booking guarantees.
@@ -1077,7 +1156,7 @@ Use the reviewed conventional cab-over stake-body vehicle scene across the
 public narrative and generic backgrounds. Prefer optimized public images;
 format conversion must preserve the actual featured board and its actions.
 Record full-image and rendered-crop checks in MARKETING_ASSETS.md. Tracking entry
-metadata uses Tracking ID and its separate code, matching the real form.
+is private. A received link opens a code-only form. The bare path offers recovery and no shipment lookup.
 
 ### Phone map, results and details
 
@@ -1109,3 +1188,14 @@ Browser coverage comes from
 [`transporter-search.spec.ts`](../../tests/e2e/transporter-search.spec.ts),
 [`mobile-transporter-search.spec.ts`](../../tests/e2e/mobile-transporter-search.spec.ts)
 and [`map-feedback.spec.ts`](../../tests/e2e/map-feedback.spec.ts).
+
+## Vehicle lookup before eligibility
+
+Given a small fleet with many historical capacity reports, when loading
+the newest eligible example results, then the website must return the same
+ordered, filtered results and private-field projection as before. Verify with
+the rollback-only search parity and designated example checks. Migration 383
+resolves the exact vehicle before evaluating driver eligibility. It changes
+no authorization or payload. Inspect the loop count for the vehicle scan in
+a local execution plan. Rollback restores the previous join in that function
+while retaining all visibility checks.

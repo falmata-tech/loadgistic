@@ -10,6 +10,15 @@ export async function getProviderCapacityWorkspace(user){
   return getSupabaseProviderCapacityWorkspace(user);
 }
 
+/** A failed workspace read must never be rendered as an empty fleet. */
+export function capacityReadUnavailable(/** @type {unknown} */ error){
+  if(error instanceof Error&&(
+    error.message==='SUPABASE_PROVIDER_CAPACITY_WORKSPACE_FAILED'
+    ||error.message==='CAPACITY_REVIEWS_UNAVAILABLE'
+  ))return null;
+  throw error;
+}
+
 /** Read only the caller-authorized selected truck's expected current pair. */
 export async function getProviderRegularCapacity(user,/** @type {RegularCapacityScope} */ scope){
   const workspace=await getSupabaseProviderCapacityWorkspace(user);

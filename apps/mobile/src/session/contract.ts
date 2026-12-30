@@ -1,5 +1,5 @@
 export type BusinessWorkspaceIdentity = {
-  id:string;name:string;handle:string;kind:'BROKER'|'SHIPPER'|'RECEIVER';city:string|null;
+  id:string;name:string;handle:string;kind:'BROKER'|'SHIPPER'|'RECEIVER';city:string|null;example?:boolean;
   version:number;actorId:string;actorRole:'CUSTOMER';membershipRole:'OWNER'|'ADMIN'|'STAFF';membershipRevision:number;
   permissions:{capacity:boolean;tracking:boolean;team:boolean;owner:boolean};
 };
@@ -61,10 +61,12 @@ function parseBusinessIdentity(user:Record<string,unknown>,actorId:string,role:s
   const workspaces=user.businessWorkspaces.map(raw=>{
     const row=record(raw),permissions=record(row.permissions);
     if(row.actorId!==actorId||row.actorRole!=='CUSTOMER'||!['BROKER','SHIPPER','RECEIVER'].includes(String(row.kind))||!['OWNER','ADMIN','STAFF'].includes(String(row.membershipRole))
+      ||'example' in row&&typeof row.example!=='boolean'
       ||!Number.isSafeInteger(row.version)||Number(row.version)<1||!Number.isSafeInteger(row.membershipRevision)||Number(row.membershipRevision)<1
       ||['capacity','tracking','team','owner'].some(key=>typeof permissions[key]!=='boolean')
       ||permissions.owner!==(row.membershipRole==='OWNER')||permissions.team!==['OWNER','ADMIN'].includes(String(row.membershipRole)))throw new Error('Invalid sign-in response');
     return {id:text(row.id,128),name:text(row.name,100),handle:text(row.handle,60),kind:row.kind,city:optional(row.city),version:row.version,actorId,actorRole:'CUSTOMER',membershipRole:row.membershipRole,membershipRevision:row.membershipRevision,
+      ...('example' in row?{example:row.example}:{}),
       permissions:{capacity:permissions.capacity,tracking:permissions.tracking,team:permissions.team,owner:permissions.owner}} as BusinessWorkspaceIdentity;
   });
   if(new Set(workspaces.map(item=>item.id)).size!==workspaces.length)throw new Error('Invalid sign-in response');
@@ -75,7 +77,7 @@ function parseBusinessIdentity(user:Record<string,unknown>,actorId:string,role:s
   const rawSelected=user.selectedBusinessWorkspace;
   let selected:BusinessWorkspaceIdentity|null=null;
   if(rawSelected!==null){const row=record(rawSelected);selected=workspaces.find(item=>item.id===row.id)||null;
-    if(!selected||row.actorId!==actorId||row.actorRole!=='CUSTOMER'||row.membershipRevision!==selected.membershipRevision)throw new Error('Invalid sign-in response');}
+    if(!selected||row.actorId!==actorId||row.actorRole!=='CUSTOMER'||row.membershipRevision!==selected.membershipRevision||row.example!==selected.example)throw new Error('Invalid sign-in response');}
   if(role==='CUSTOMER'&&!selected||role!=='CUSTOMER'&&selected)throw new Error('Invalid sign-in response');
   if(['SHIPPER','RECEIVER'].includes(role)&&(platformRole!==role||selected!==null||user.providerWorkspaceAvailable!==false||user.ownsProviderAccount||user.canManageFleet||user.drivesTruck||user.currentDriverId||user.currentDrivenVehicleId))throw new Error('Invalid sign-in response');
   if(role==='CUSTOMER'&&(user.ownsProviderAccount||user.canManageFleet||user.drivesTruck||user.currentDriverId||user.currentDrivenVehicleId))throw new Error('Invalid sign-in response');

@@ -63,3 +63,22 @@ test('workspace editor keeps a nested or busy dialog open when Escape is pressed
  assert.deepEqual(cancel(newWorkspace().children[1]),['prevent','stop']);
  assert.equal(newWorkspace().children.some(element=>element?.type==='dialog'),false);
 });
+
+test('workspace tasks keep only a named heading and close button above the scrollable instructions',()=>{
+ const render=mount('WorkspaceTaskDialog','workspace-task-dialog');
+ const options={title:'Review document',description:'Use the current business licence.',children:'Fields'};
+ render(options).children[0].props.onClick();
+ const dialog=render(options).children[1];
+ assert.match(dialog.props.className,/\btask-surface\b/);
+ const [header,body]=dialog.children;
+ assert.deepEqual(header.children.map(node=>node.type),['h2','button']);
+ assert.equal(dialog.props['aria-labelledby'],header.children[0].props.id);
+ assert.equal(body.children[0].type,'p');
+ assert.equal(dialog.props['aria-describedby'],body.children[0].props.id);
+ assert.equal(body.children[1],'Fields');
+ const close=header.children[1];
+ assert.equal(close.props['aria-label'],'Close editor');
+ assert.equal(close.props.type,'button');
+ close.props.onClick();
+ assert.equal(render(options).children.some(node=>node?.type==='dialog'),false);
+});

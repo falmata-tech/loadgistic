@@ -37,7 +37,7 @@ test('local, self-hosted, wrong-project and non-Linux contexts cannot invoke ker
 });
 test('every isolated CI workflow reserves ports before network dependency and container setup',()=>{
  const source=readFileSync('.github/workflows/ci.yml','utf8');
- for(const name of ['validate','e2e-shards','featured-prepare']){
+ for(const name of ['validate','e2e-shards']){
   const block=source.split(`  ${name}:`)[1].split(/^  [a-z][a-z-]*:/m)[0];
   assert.ok(block.indexOf('ci-reserve-local-ports.mjs')<block.indexOf('actions/setup-node@'));
   assert.match(block,/LOADGISTIC_RUNNER_ENVIRONMENT: \$\{\{ runner.environment \}\}/);

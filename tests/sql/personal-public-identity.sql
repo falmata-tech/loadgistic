@@ -10,6 +10,7 @@ begin
   insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
   values(fixture_id,fixture_email,clock_timestamp(),'{}','{"fixture_key":"sql229-registered-customer"}');
   update public.profiles set role='SHIPPER',active=true,full_name='Synthetic registered customer'where id=fixture_id;
+  perform public.business_workspace_create(fixture_id,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(fixture_id::text,12)));
  end loop;
 end $registered229$;
 create function pg_temp.assert_identity(ok boolean,message text) returns void language plpgsql as $$
@@ -72,8 +73,8 @@ begin
  perform set_provider_vehicle_publication(person,truck,'LIVE');
  capacity_id:=publish_provider_capacity(person,jsonb_build_object('vehicle_id',truck,'status','EMPTY','accepted_loads','BOTH','availability_geometry','ROUTE','location_source','DEVICE_OBSCURED',
  'approximate_lat',(places->0->>'lat')::float8,'approximate_lng',(places->0->>'lng')::float8,'location_precision_km',20,'current_route_places',places-2,'sharing_mode','BOTH'));
- insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
- values(broker_actor,'identity-broker-'||broker_actor||'@example.invalid',now(),'{}');
+ insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
+ values(broker_actor,'identity-broker-'||broker_actor||'@example.invalid',now(),'{"fixture_source":"loadgistic"}','{}');
  update profiles set role='SHIPPER',active=true where id=broker_actor;
  broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Identity broker','handle','identity-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
@@ -117,16 +118,11 @@ begin
  candidate:=capacity_search_results(jsonb_build_object('provider','identity-'||provider,'q',private_marker));
  perform pg_temp.assert_identity(jsonb_array_length(candidate->'items')=0,'PRIVATE_SURNAME_SEARCH_RESULT_RETURNED');
  perform pg_temp.assert_identity(jsonb_array_length(capacity_search_results(jsonb_build_object('provider','identity-'||provider,'q','Aster Hana'))->'items')=1,'PUBLIC_COMPOUND_FIRST_NOT_SEARCHABLE');
- -- Actual Featured projection, including the required explicit public contact.
  insert into verification_requests(subject_type,subject_id,verification_type,document_name,storage_path,original_name,mime_type,status,submitted_by,reviewed_at)
  values('PROVIDER_PROFILE',provider,'IDENTITY','Synthetic','synthetic-private-proof','synthetic.jpg','image/jpeg','APPROVED',person,now()),
  ('PROVIDER_PROFILE',provider,'DRIVER_IDENTITY','Synthetic','synthetic-private-proof-2','synthetic.jpg','image/jpeg','APPROVED',person,now()),
  ('VEHICLE',truck,'VEHICLE_OWNERSHIP','Synthetic','synthetic-private-proof-3','synthetic.jpg','image/jpeg','APPROVED',person,now());
- select p into strict candidate from public_featured_provider_candidates(array['OROMIA']) p where p->>'provider_profile_id'=provider::text;
- perform pg_temp.assert_identity(candidate->>'name'='Aster Hana' and candidate->>'eligible'='false' and candidate->>'base_place' is null and candidate->>'base_region_code' is null and strpos(candidate::text,private_marker)=0,'FEATURED_PERSONAL_NAME_CONTACT_OR_BASE_LEAK');
  perform update_own_account_details(person,'{"firstName":"Aster Hana","lastName":"Personalprivate141","phone":"","publicCallbackPhone":"+251900123141"}');
- select p into strict candidate from public_featured_provider_candidates(array['OROMIA']) p where p->>'provider_profile_id'=provider::text;
- perform pg_temp.assert_identity(candidate->>'eligible'='true','FEATURED_EXPLICIT_CALLBACK_NOT_ELIGIBLE');
  update provider_profiles set content_hidden=true where id=provider;
  perform pg_temp.assert_identity(public_person_portrait_url(person) is null,'MODERATED_PORTRAIT_RETURNED');
  update provider_profiles set content_hidden=false,public_visibility='PUBLIC' where id=provider;

@@ -4,12 +4,18 @@ import {PublicSiteIdentity} from '@/components/public-site-identity';
 import {Text,Localized} from '@/components/localization';
 import type {Metadata} from 'next';
 import {redirect} from 'next/navigation';
-import {isDispatchQuery,legacyDispatchQuery,publicPageMetadata} from '@/lib/seo.js';
+import {isDispatchQuery,isPublicLanding,legacyDispatchQuery,publicPageMetadata} from '@/lib/seo.js';
 import {marketingMetadataCopy} from '@/lib/i18n/marketing-metadata';
+import {PublicWorkspaceHeader} from '@/components/public-workspace-header';
+import {PartnerPreview} from '@/components/partner-preview';
+import {Search,Truck,Network,X} from 'lucide-react';
 import {PublicHeader} from '@/components/public-header';
 import {TransporterDirectory} from '@/components/transporter-directory';
 import {PublicCapacityFeed} from '@/components/public-capacity-feed';
 import Link from 'next/link';
+import React from 'react';
+import {NavigationLink} from '@/components/navigation-link';
+import {SurfaceSkeleton} from '@/components/loading-state';
 import {managePartnersHref} from '@/lib/partner-workspace.js';
 import {BusinessDocuments} from '@/components/business-documents';
 import {PrivateCapacityEntry} from '@/components/private-capacity-entry';
@@ -25,10 +31,31 @@ import {BrokerSavedLanes} from '@/components/broker-saved-lanes';
 import {PracticeEntry} from '@/components/practice-entry';
 import {savedLaneFilters} from '@/lib/broker-saved-lanes.js';
 
+type FeedProps=React.ComponentProps<typeof PublicCapacityFeed>;
+type InitialCapacity=Promise<FeedProps['initial']>;
+
+async function CapacityMap({result,...props}:Omit<FeedProps,'initial'>&{result:InitialCapacity}){
+  return <PublicCapacityFeed {...props} initial={await result}/>;
+}
+
+async function EmptyNetworkActions({result,actorId,showExamples}:{result:InitialCapacity;actorId:string;showExamples:boolean}){
+  const initial=await result;
+  if(initial.items.length||initial.loadError||initial.filterError)return null;
+  return <>
+    <PracticeEntry actorId={actorId} source="dispatch"/>
+    {showExamples?<NavigationLink href="/?view=example" className="button secondary small"><Text message="View dispatch map"/></NavigationLink>:null}
+  </>;
+}
+
 export const dynamic='force-dynamic';
 export async function generateMetadata({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}):Promise<Metadata>{
   const query=await searchParams;
-  const privateView=isDispatchQuery(query);
+  const partners=(Array.isArray(query.view)?query.view[0]:query.view)==='partners';
+  const privateView=partners||isDispatchQuery(query);
+  if(partners){
+    const copy=await marketingMetadataCopy('Manage partners',capacityIntroduction.webDescription);
+    return publicPageMetadata({path:'/',...copy,title:{absolute:`${copy.title} | Loadgistic`},query,privateView});
+  }
   const copy=await marketingMetadataCopy(privateView?capacityIntroduction.privatePreviewTitle:capacityIntroduction.title,
     privateView?capacityIntroduction.privatePreviewDescription:capacityIntroduction.searchDescription);
   return publicPageMetadata({path:'/',...copy,title:{absolute:`${copy.title} | Loadgistic`},query,privateView});
@@ -40,11 +67,15 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const legacyPrivateLink=legacyDispatchQuery(raw);
   const partnerIntent=raw.partners?networkPartnersIntent(raw.view,raw.partners,raw.partnerQuery,raw.workspace):'';
   const user=raw.view==='private'||legacyPrivateLink?await getPrivateCapacityEntryUser(partnerIntent):await getCurrentUser({allowLimited:true});
+  const partnersView=raw.view==='partners';
+  if(partnersView&&user)redirect(['CUSTOMER','DRIVER','TRANSPORTER'].includes(user.role)?managePartnersHref():'/app');
   const exampleView=raw.view==='example';
+  if(exampleView&&user?.hide_examples)redirect(user.role==='CUSTOMER'?'/?view=private':'/app');
   const privateView=exampleView||raw.view==='private'||!user&&legacyPrivateLink;
   const signedOutPrivate=privateView&&!user;
   const examplePreview=exampleView||signedOutPrivate;
   if(signedOutPrivate&&partnerIntent)redirect(networkLoginHref(partnerIntent));
+  if(partnerIntent==='/?view=private&partners=find'&&user?.role==='CUSTOMER'&&user.selected_business_workspace)redirect('/?view=directory');
   if(partnerIntent)redirect(managePartnersHref(raw.partners==='find'?'find':'connections',raw.partnerQuery,raw.workspace));
   const directoryView=raw.view==='directory'||raw.view==='open';
   if(user?.role==='CUSTOMER'&&!privateView&&!directoryView){
@@ -89,10 +120,12 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const denied={items:[],hasMore:false,nextCursor:null,pageSize:14,filterError};
   const unavailable={...denied,loadError:'Could not finish loading vehicles. Please try again.'};
   let apiPath='/api/public/capacity',searchApiPath: string|undefined,scope='public';
-  let initial;
+  // Resolve identity and permissions before streaming any scoped content. The
+  // map and empty-network actions share a single request, independent of the tabs.
+  let result:InitialCapacity=Promise.resolve(denied);
   let verificationRequired=false,capacityDenied=false;
   if(privateView){
-    if(!user||exampleView){scope='private-preview';initial=filterError?denied:await listPublicCapacityCursor(mapQuery,{pageSize:14}).catch(()=>unavailable);}
+    if(!user||exampleView){scope='private-preview';if(!filterError)result=listPublicCapacityCursor(mapQuery,{pageSize:14}).catch(()=>unavailable);}
     else if(!user.active)redirect('/signup?verified=1');
     else if(user.role==='CUSTOMER'){
       const workspace=user.selected_business_workspace;
@@ -105,45 +138,90 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
       scope=`${user.id}:${workspace.id}:${workspace.membershipRevision}:${user.hide_examples===true}`;
       apiPath=`/api/business-workspaces/${workspace.id}/capacity`;
       searchApiPath=`${apiPath}/search`;
-      initial=filterError||capacityDenied?{...denied,pageSize:100}:await listBusinessCapacity(user.id,workspace.id,mapQuery).catch(()=>({...unavailable,pageSize:100}));
+      if(!filterError&&!capacityDenied)result=listBusinessCapacity(user.id,workspace.id,mapQuery).catch(()=>({...unavailable,pageSize:100}));
     }else redirect('/');
-  }else initial=denied;
+  }
   const broker=user?.selected_business_workspace;
   const discoveryWorkspace=user?.role==='CUSTOMER'&&user.active&&broker&&broker.kind!=='RECEIVER'
     ?{id:broker.id,membershipRevision:broker.membershipRevision}:undefined;
   let laneFilters={};
-  if(privateView&&!exampleView&&broker?.kind==='BROKER'&&broker.permissions.capacity&&!filterError&&!('filterError' in initial&&initial.filterError)){
+  if(privateView&&!exampleView&&broker?.kind==='BROKER'&&broker.permissions.capacity&&!filterError){
     try{laneFilters=savedLaneFilters(mapQuery);}catch{/* Invalid searches cannot become saved lanes. */}
   }
-  const heading=signedOutPrivate?<Text message={capacityIntroduction.privatePreviewTitle}/>:exampleView?<Text message="Example dispatch network"/>:privateView
-    ?<Text message={capacityIntroduction.privateTitle}/>
+  const heading=privateView?<Text message={capacityIntroduction.privateTitle}/>
     :discoveryWorkspace&&broker?broker.name:<Text message={capacityIntroduction.title}/>;
-  const introductionDescription=privateView
-    ?(signedOutPrivate?capacityIntroduction.privatePreviewDescription:null)
-    :(!discoveryWorkspace?capacityIntroduction.webDescription:null);
   const previewReturn=exampleView&&user?(user.role==='CUSTOMER'?'/?view=private':['DRIVER','TRANSPORTER'].includes(user.role)?'/app/network':'/'):undefined;
-  const previewDispatchHref=!user?networkLoginHref(''):user.role==='CUSTOMER'?'/?view=private':user.business_workspace_eligible?networkWorkspaceHref('',true):undefined;
+  // A guest is inspecting a partner's vehicle. Resume their own Dispatch
+  // workspace after sign-in, without carrying a demo vehicle into it.
+  const previewDispatchHref=!user?networkLoginHref(''):undefined;
   const filtered=Boolean(raw.q)||Object.entries(mapQuery).some(([key,value])=>key!=='view'&&Boolean(value));
-  const offerExample=privateView&&!exampleView&&!user?.hide_examples&&broker&&!filterError&&!filtered&&
-    (capacityDenied||(!initial.items.length&&!('loadError' in initial&&initial.loadError)));
-  const offerPractice=privateView&&!exampleView&&user&&broker&&!filterError&&!filtered&&
-    (capacityDenied||(!initial.items.length&&!('loadError' in initial&&initial.loadError)));
-  return <>{!privateView&&!user?<PublicSiteIdentity/>:null}<PublicHeader user={user} signInFromCapacity={signedOutPrivate}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
-    <header className={`market-introduction${signedOutPrivate?' market-example-introduction':!user?' market-visitor-introduction':''}`}>
+  const canOfferSetup=!filtered&&!filterError;
+  const canSaveLane=broker?.kind==='BROKER'&&broker.permissions.capacity;
+  const partnerFilter=privateView&&!exampleView&&!capacityDenied&&!filterError&&raw.provider;
+  const unscoped=new URLSearchParams({view:'private'});
+  if(partnerFilter){
+    // Remove the partner and any linked vehicle together. Keep the journey filters.
+    for(const [key,value] of Object.entries(query)){
+      if(value&&!['provider','providers','vehicle','truck'].includes(key))unscoped.set(key,value);
+    }
+    if(broker)unscoped.set('workspace',broker.id);
+  }
+  const partnerPath=partnerFilter?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path" data-partner-scope="">
+    <NavigationLink prefetch={false} href={broker?managePartnersHref('connections','',broker.id):'/?view=partners'}>
+      <Text message="Manage partners"/>
+    </NavigationLink>
+    <span aria-hidden="true">›</span><bdi aria-current="page">@{partnerFilter}</bdi>
+    <Link prefetch={false} href={'/?'+unscoped}><X size={17} aria-hidden="true"/><span className="sr-only"><Text message="Show all transporters"/></span></Link>
+  </Localized>:null;
+  return <>{!privateView&&!partnersView&&!user&&isPublicLanding('/',input)?<PublicSiteIdentity/>:null}<PublicHeader user={user} signUpHref="/signup?audience=BUSINESS" signInFromCapacity={signedOutPrivate||partnersView}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
+    {!user?<PublicWorkspaceHeader>
+      <Localized as="nav" copy={["aria-label"]} aria-label="Capacity views">
+        <NavigationLink prefetch={false} href="/" aria-current={!privateView&&!partnersView?'page':undefined}>
+          <Search aria-hidden="true"/><span data-task-name=""><Text message="Discover Transporters"/></span><span data-task-short="" aria-hidden="true"><Text message="Discover"/></span>
+        </NavigationLink>
+        <NavigationLink prefetch={false} href="/?view=partners" aria-current={partnersView?'page':undefined}>
+          <Network aria-hidden="true"/><span data-task-name=""><Text message="Manage partners"/></span><span data-task-short="" aria-hidden="true"><Text message="Partners"/></span>
+        </NavigationLink>
+        <NavigationLink prefetch={false} href="/?view=private" aria-current={privateView?'page':undefined}>
+          <Truck aria-hidden="true"/><span data-task-name=""><Text message="Dispatch Vehicles"/></span><span data-task-short="" aria-hidden="true"><Text message="Dispatch"/></span>
+        </NavigationLink>
+      </Localized>
+    </PublicWorkspaceHeader>:<header className="market-introduction" data-navigation-tabs="">
       <h1>{heading}</h1>
-      {introductionDescription&&<p><Text message={introductionDescription}/></p>}
       {canViewShared&&!exampleView?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
-        <a href={user?'/?view=directory':'/'} aria-current={!privateView?'page':undefined}><Text message="Discover Transporters"/></a>
-        <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Dispatch Vehicles"/></a>
+        <NavigationLink prefetch={false} href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Discover Transporters"/></NavigationLink>
+        <NavigationLink prefetch={false} href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Dispatch Vehicles"/></NavigationLink>
       </Localized>:null}
-      {privateView&&!exampleView&&broker&&raw.provider&&!filterError?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path">
-        <Link href={managePartnersHref('connections','',broker.id)}><Text message="Manage partners"/></Link>
-        <span aria-hidden="true">›</span><span aria-current="page"><Text message="Shared vehicles"/></span>
-      </Localized>:null}
-      {privateView&&!exampleView&&broker&&((broker.kind==='BROKER'&&broker.permissions.capacity)||offerExample||offerPractice)?<div className="private-network-tools">{broker.kind==='BROKER'&&broker.permissions.capacity?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}{offerPractice?<PracticeEntry actorId={user.id} source="dispatch"/>:null}{offerExample?<Link href="/?view=example" className="button secondary small"><Text message="Explore example vehicles"/></Link>:null}</div>:null}
-    </header>
-    <div className="capacity-view-body">
-      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Dispatch Vehicles':'Discover Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory viewerHandle={user?.username} hideExamples={user?.hide_examples} workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace} key={JSON.stringify([raw.q,user?.id,discoveryWorkspace])} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(broker?.permissions.capacity)} signedIn={Boolean(user)} canRequestConnection={Boolean(broker?.permissions.team)} canStartTracking={Boolean(broker?.permissions.tracking&&broker.permissions.team)}/>:examplePreview?<PrivateCapacityEntry returnHref={previewReturn}><PublicCapacityFeed key={scope} preview previewDispatchHref={previewDispatchHref} apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:capacityDenied?verificationRequired&&broker?<BusinessDocuments key={scope} workspaceId={broker.id} canManage verificationRequired activation/>:<div className="card stack"><Text message="Your team access does not include that page. Contact your workspace admin."/><Link className="button secondary small" href="/app/business/account"><Text message="Account"/></Link></div>:<PublicCapacityFeed trackingAllowed={Boolean(broker?.permissions.tracking&&broker.permissions.team)} key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
-    </div>
+      {privateView&&!exampleView&&broker&&user&&(canSaveLane||canOfferSetup)?<div className="private-network-tools">
+        {canSaveLane?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}
+        {canOfferSetup?<React.Suspense key={scope} fallback={null}>
+          <EmptyNetworkActions result={result} actorId={user.id} showExamples={!user.hide_examples}/>
+        </React.Suspense>:null}
+      </div>:null}
+      {partnerPath}
+    </header>}
+    {partnersView?<PartnerPreview/>:<div className="capacity-view-body">
+      {!user&&partnerPath}
+      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Dispatch Vehicles':'Discover Transporters'}>
+        <div className="public-capacity-body">
+          {!privateView?<TransporterDirectory viewerHandle={user?.username} hideExamples={user?.hide_examples}
+            workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace}
+            key={JSON.stringify([raw.q,user?.id,discoveryWorkspace,user?.hide_examples])} initialQuery={raw.q?.trim().slice(0,100)}
+            business={Boolean(broker?.permissions.capacity)} signedIn={Boolean(user)} workspaceExample={broker?.example}
+            canRequestConnection={Boolean(broker?.permissions.team)}/>
+          :capacityDenied?verificationRequired&&broker
+            ?<BusinessDocuments key={scope} workspaceId={broker.id} canManage verificationRequired activation/>
+            :<div className="card stack"><Text message="Your team access does not include that page. Contact your workspace admin."/>
+              <Link className="button secondary small" href="/app/business/account"><Text message="Account"/></Link>
+            </div>
+          :<React.Suspense key={scope} fallback={<SurfaceSkeleton kind="map" label="Loading map"/>}>
+            {examplePreview?<PrivateCapacityEntry returnHref={previewReturn}>
+              <CapacityMap result={result} preview previewDispatchHref={previewDispatchHref} apiPath="/api/public/capacity" query={{...mapQuery,q:query.q}}/>
+            </PrivateCapacityEntry>:<CapacityMap result={result} trackingAllowed={Boolean(broker?.permissions.tracking&&broker.permissions.team)}
+              query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}
+          </React.Suspense>}
+        </div>
+      </Localized>
+    </div>}
   </main></>;
 }

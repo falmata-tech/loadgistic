@@ -1,11 +1,12 @@
+import {dispatchVehicleDetails,closeCompactDispatchSheet} from './capacity-drawer-helper';
 import {expect,test} from './browser-test';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditIdentity,auditLogin,auditProvider,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
-import {capacityIntroduction} from '../../src/lib/platform-copy.js';
+import {workspaceIntroFor} from './workspace-intro-helper';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
-import {directoryResultsButton} from './directory-filter-helper';
+import {directorySearchEntry} from './directory-filter-helper';
 
 test('Manage partners is a standalone broker workspace with a focused decision and map return',async({page},info)=>{
  test.setTimeout(90_000);
@@ -27,6 +28,8 @@ test('Manage partners is a standalone broker workspace with a focused decision a
  await expect(discover).toHaveAttribute('href','/?view=directory');
  const shared=main.getByRole('link',{name:'Shared vehicles',exact:true}).first();
  await expect(shared).toBeVisible({timeout:20000});
+ const partner=main.locator('article').filter({has:page.getByRole('link',{name:'Shared vehicles',exact:true})}).first();
+ await expect(partner.locator('header')).toContainText(/@[a-z0-9_-]+ · (Solo Owner Operator|Multi Fleet Operator|Self-Managed Driver)/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath('manage-partners.png')});
  if(info.project.use.isMobile){
@@ -52,6 +55,12 @@ test('Manage partners is a standalone broker workspace with a focused decision a
  await expect(disconnect).toBeFocused();
  await shared.click();
  await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private'&&Boolean(url.searchParams.get('provider')));
+ if(info.project.use.isMobile){
+  const lanes=main.getByRole('button',{name:'Saved lanes',exact:true});
+  await expect(lanes).toBeInViewport();
+  const tabs=main.getByRole('navigation',{name:'Capacity views'});
+  expect((await lanes.boundingBox())!.y).toBeLessThan((await tabs.boundingBox())!.y+(await tabs.boundingBox())!.height);
+ }
  await main.getByRole('navigation',{name:'Back',exact:true}).getByRole('link',{name:'Manage partners',exact:true}).click();
  await expect(page).toHaveURL(url=>url.pathname==='/app/network'&&Boolean(url.searchParams.get('workspace')),{timeout:30000});
  await expect(shared).toBeVisible({timeout:20000});
@@ -70,12 +79,76 @@ test('Manage partners is a standalone broker workspace with a focused decision a
  await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='directory');
 });
 
-test('signed-out visitors can open the Private invitation without accessing Network or shared vehicles',async({page,request})=>{
+test('a member sees the accepted relationship on the partner profile and can dispatch shared vehicles',async({page})=>{
+ test.setTimeout(90_000);
+ await auditLogin(page,'network-broker@loadgistic.local','/app/network');
+ const partner=page.locator('main article').filter({has:page.getByRole('link',{name:'Shared vehicles',exact:true})}).first();
+ const profile=partner.locator('header h2 a');
+ await expect(profile).toBeVisible({timeout:20000});
+ const shared=new URL((await partner.getByRole('link',{name:'Shared vehicles',exact:true}).getAttribute('href'))!,page.url());
+ const handle=shared.searchParams.get('provider');
+ expect(handle).toBeTruthy();
+ await profile.click();
+ await expect(page.locator('[data-relationship="ACCEPTED"]')).toBeInViewport({timeout:20000});
+ await expect(page.locator('main')).not.toContainText(/Add to Network|Connect with Transporter/);
+ await expect(page.locator('.provider-site-back a')).toHaveText('Manage partners');
+ await page.locator('.provider-profile-actions').getByRole('link',{name:'Shared vehicles'}).click();
+ await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private'&&url.searchParams.get('provider')===handle);
+ await expect(page.locator('[data-partner-scope]')).toContainText('@'+handle);
+});
+
+test('guest partners use the dispatch roster and preserve a searched partner on return',async({page})=>{
+ test.setTimeout(90_000);
+ const writes:string[]=[];
+ page.on('request',request=>{
+  const path=new URL(request.url()).pathname;
+  if(/^\/api\/(account-connections|account-vehicle-shares|business-workspaces)/.test(path))writes.push(path);
+ });
+ await page.goto('/');
+ await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Manage partners'}).click();
+ const record=page.locator('main article').first();
+ const profile=record.locator('h2 a');
+ await expect(profile).toBeVisible({timeout:25000});
+ const handle=new URL((await profile.getAttribute('href'))!,page.url()).pathname.slice(1);
+ const search=page.getByRole('searchbox');
+ await search.fill(handle);
+ await expect(record).toContainText(handle);
+ await profile.click();
+ await expect(page.locator('[data-relationship="ACCEPTED"]')).toBeInViewport({timeout:20000});
+ await expect(page.locator('.language-picker select')).toBeEnabled();
+ await page.locator('.provider-site-back a').click();
+ await expect(search).toHaveValue(handle);
+ await record.getByRole('link',{name:/shared vehicle/}).click({timeout:25000});
+ await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private'&&'@'+url.searchParams.get('provider')===handle);
+ await expect(page.locator('[data-partner-scope]')).toContainText(handle);
+ await expect(page.locator('.capacity-truck-map-marker').first()).toBeVisible({timeout:20000});
+ expect(writes).toEqual([]);
+});
+
+test('guest partners use a local retry and preserve the search when the roster is unavailable',async({page})=>{
+ let recover=false;
+ await page.route('**/api/public/capacity/providers',route=>route.fulfill(recover?
+  {status:200,json:{items:[{handle:'blue-fleet',name:'Blue Fleet',vehicleCount:1}]}}:
+  {status:503,json:{error:'Unavailable'}}));
+ await page.goto('/?view=partners');
+ const search=page.getByRole('searchbox');
+ const retry=page.getByRole('alert').getByRole('button',{name:'Retry',exact:true});
+ await expect(retry).toBeVisible();
+ await search.fill('blue');
+ await expect(page.getByRole('navigation',{name:'Capacity views'})).toBeVisible();
+ await expect(page.locator('main article')).toHaveCount(0);
+ recover=true;
+ await retry.click();
+ await expect(search).toHaveValue('blue');
+ await expect(page.getByRole('link',{name:'1 shared vehicle',exact:true})).toHaveAttribute('href','/?view=private&provider=blue-fleet');
+});
+
+test('signed-out Dispatch shows partner actions without granting private network access',async({page,request})=>{
   test.setTimeout(60_000);
   await page.goto('/');
   await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
   await expect(page).toHaveURL(/\/\?view=private$/,{timeout:30_000});
-  await expect(page.getByRole('heading',{level:1,name:capacityIntroduction.privatePreviewTitle,exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{level:1,name:workspaceIntroFor(page).title,exact:true})).toBeVisible();
   const entry=page.getByTestId('private-capacity-entry');
   await expect(entry.getByRole('link',{name:'Build your own network',exact:true})).toHaveCount(0);
   await expect(entry.getByRole('link',{name:'Sign in',exact:true})).toHaveCount(0);
@@ -83,10 +156,18 @@ test('signed-out visitors can open the Private invitation without accessing Netw
   const sample=examples.items.find((item:{account_is_demo?:boolean})=>item.account_is_demo);
   expect(sample).toBeTruthy();
   await page.goto('/?view=private&truck='+sample.id);
-  const dispatch=page.getByTestId('capacity-vehicle-identity').getByRole('link',{name:'Dispatch Vehicle',exact:true});
-  await expect(dispatch).toHaveAttribute('href','/login?from=shared-capacity');
+  const vehicle=page.getByTestId('capacity-vehicle-identity');
+  const dispatch=vehicle.getByRole('link',{name:'Assign shipment',exact:true});
+  const call=vehicle.getByRole('link',{name:/^Call (driver|transporter)$/});
+  const login='/login?from=shared-capacity';
+  await expect(dispatch).toHaveAttribute('href',login);
+  await expect(call).toHaveAttribute('href',login);
+  await expect(entry.getByRole('link',{name:/Connect with Transporter|Add to Network/})).toHaveCount(0);
+  await expect(entry.locator('a[href^="tel:"]')).toHaveCount(0);
   await dispatch.click();
-  await expect(page).toHaveURL(/\/login\?from=shared-capacity$/);
+  await expect(page).toHaveURL(url=>url.pathname+url.search===login);
+  await expect(page.getByText('Sign in to see vehicles your transport partners share with you.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Sign in to add transporters to your network.',{exact:true})).toHaveCount(0);
   await page.goto('/?view=private');
   await page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true}).click();
   await expect(page).toHaveURL(/\/login\?from=shared-capacity/);
@@ -105,6 +186,52 @@ test('signed-out visitors can open the Private invitation without accessing Netw
   expect((await request.post('/api/shared-capacity/otp',{data:{email:'visitor@example.test'}})).status()).toBe(410);
 });
 
+test('signed-in Dispatch starts the tracking request for the selected shared vehicle',async({page,isMobile})=>{
+  test.setTimeout(100_000);
+  const broker=await auditIdentity(localAuditService(),'network-broker@loadgistic.local');
+  const signOut=await localSupportLogin(page,broker.id);
+  try{
+    await page.goto('/?view=private');
+    const marker=page.locator('.capacity-truck-map-marker').first();
+    await expect(marker).toBeVisible({timeout:40_000});
+    await marker.click();
+    const vehicle=page.getByTestId('capacity-vehicle-identity');
+    await expect(vehicle).toBeVisible();
+    await expect(vehicle.getByRole('link',{name:/Connect with Transporter|Add to Network/})).toHaveCount(0);
+    const start=vehicle.getByRole('link',{name:'Assign shipment',exact:true});
+    // A compact icon-only call target must never squeeze a desktop label into
+    // a vertical column and stretch the entire row above the route.
+    await expect.poll(()=>start.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThanOrEqual(64);
+
+    await expect(start).toHaveAttribute('href',/^\/app\/business\/tracking\?/);
+    const destination=new URL((await start.getAttribute('href'))!,page.url());
+    const number=destination.searchParams.get('vehicle');
+    expect(number).toBeTruthy();
+    await expect(vehicle).toContainText(number!);
+    expect(destination.searchParams.get('workspace')).toBeTruthy();
+    expect(destination.searchParams.get('vehicleId')).toBeTruthy();
+    if(!isMobile){
+      await page.getByRole('button',{name:'Current route',exact:true}).click();
+      const routeStart=page.locator('.capacity-info-card').getByRole('link',{name:'Assign shipment',exact:true});
+      await expect(routeStart).toBeVisible();
+      await expect(start).toHaveCount(0);
+      const routeUrl=new URL((await routeStart.getAttribute('href'))!,page.url());
+      expect(routeUrl.searchParams.get('route')).toBeTruthy();
+      expect(routeUrl.searchParams.get('vehicle')).toBe(number);
+      await page.getByRole('button',{name:'Close map signal details',exact:true}).click();
+      await expect(start).toHaveAttribute('href',destination.pathname+destination.search);
+    }
+    await start.click();
+    await expect(page.getByRole('heading',{name:'Assign shipment',exact:true})).toBeVisible({timeout:40_000});
+    await expect(page.getByText('Tracking starts when the transporter accepts your request.',{exact:true})).toBeVisible();
+    await expect(page.getByText('Vehicle · '+number,{exact:true})).toBeVisible();
+    await page.getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
+    await expect(page.getByTestId('capacity-vehicle-identity')).toContainText(number!,{timeout:25_000});
+  }finally{
+    await signOut();
+  }
+});
+
 test('provider manages private connections and vehicle sharing, then browses the public directory',async({page,request})=>{
   test.setTimeout(120_000);
   const service=localAuditService(),actor=await auditProvider(service,'network-nav');
@@ -118,8 +245,9 @@ test('provider manages private connections and vehicle sharing, then browses the
   expect((await page.request.get('/api/account-directory')).status()).toBe(403);
   const exampleRequests:string[]=[];
   page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.startsWith('/api/')&&path.includes('capacity'))exampleRequests.push(path);});
-  await page.getByRole('link',{name:'Explore example vehicles',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Example dispatch network',exact:true})).toBeVisible();
+  await expect(page.locator('a[href="/?view=example"]')).toHaveCount(0);
+  await page.goto('/?view=example');
+  await expect(page.getByRole('heading',{name:'Dispatch Vehicles',exact:true})).toBeVisible();
   const preview=page.getByTestId('private-capacity-entry');
   await expect(preview).toBeVisible();
   expect(exampleRequests.every(path=>path==='/api/public/capacity')).toBe(true);
@@ -136,7 +264,7 @@ test('provider manages private connections and vehicle sharing, then browses the
   await page.goto('/?view=directory');
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
   await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','market');
-  await expect(directoryResultsButton(page.getByTestId('transporter-directory'))).toBeVisible();
+  await expect(directorySearchEntry(page.getByTestId('transporter-directory'))).toBeVisible();
   const response=await page.request.get('/api/account-capacity');
   expect(response.status()).toBe(200);
   expect(response.headers()['cache-control']).toMatch(/no-store/i);
@@ -177,6 +305,8 @@ test('Discover Transporters hides partners only for the selected business networ
     const scopeResponse=await connected;
     expect(scopeResponse.status()).toBe(200);
     expect((await scopeResponse.json()).handles).toContain(handle);
+    // The search and the membership read are independent. Wait for both.
+    await expect(directory.getByRole('region',{name:'Loading transporters…'})).toHaveCount(0,{timeout:30000});
     await expect(directory.getByText('No accounts match this search.')).toBeVisible();
     await expect(result).toHaveCount(0);
 
@@ -193,16 +323,22 @@ test('Discover Transporters hides partners only for the selected business networ
     await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
     await expect(page.getByRole('heading',{level:1,name:'Dispatch Vehicles',exact:true})).toBeVisible();
     await page.getByRole('link',{name:'Manage partners',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Manage partners',level:1})).toBeVisible({timeout:20_000});
     await expect(page).toHaveURL(/\/app\/network$/);
-    await expect(page.getByRole('heading',{name:'Manage partners',level:1})).toBeVisible();
     const partner=page.locator('main article').filter({hasText:`@${handle}`});
     const shared=partner.getByRole('link',{name:'Shared vehicles'});
     await expect(shared).toBeVisible();
     await shared.click();
     await expect(page).toHaveURL(url=>url.searchParams.get('provider')===handle);
     const returnPath=page.getByRole('navigation',{name:'Back',exact:true});
-    await expect(returnPath.getByText('Shared vehicles',{exact:true})).toBeVisible();
+    await expect(returnPath.locator('[aria-current="page"]')).toHaveText('@'+handle);
+    const reset=returnPath.getByRole('link',{name:'Show all transporters',exact:true});
+    const unscoped=new URL(await reset.getAttribute('href')||'',page.url());
+    expect(unscoped.searchParams.get('view')).toBe('private');
+    expect(unscoped.searchParams.has('provider')).toBe(false);
+    expect(unscoped.searchParams.has('vehicle')).toBe(false);
     await returnPath.getByRole('link',{name:'Manage partners',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Manage partners',level:1})).toBeVisible({timeout:20_000});
     await expect(page).toHaveURL(url=>url.pathname==='/app/network');
     await expect(partner.getByRole('link',{name:'Shared vehicles'})).toBeVisible();
   }finally{
@@ -269,16 +405,27 @@ test('Manage partners verifies uncertain decisions and clears rows after access 
  }
 });
 
-test('the Dispatch map key and Saved lanes use keyboard-operable disclosure controls',async({page},info)=>{
+test('the Dispatch map key and Saved lanes can be opened and dismissed with the keyboard',async({page},info)=>{
  test.setTimeout(90_000);
  if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:740});
  const service=localAuditService(),broker=await auditIdentity(service,'network-broker@loadgistic.local');
  const signOut=await localSupportLogin(page,broker.id);
  try{
   await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
-  const savedLanes=page.locator('.broker-saved-lanes'),mapKey=page.locator('.public-map-legend');
+  const savedLanes=page.getByRole('dialog',{name:'Saved lanes'}),mapKey=page.locator('.public-map-legend');
   await expect(mapKey.locator('summary')).toBeVisible({timeout:30000});
-  for(const disclosure of [savedLanes,mapKey]){
+  const laneButton=page.getByRole('button',{name:'Saved lanes',exact:true});
+  await expect(laneButton).toBeEnabled();
+  expect((await laneButton.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await laneButton.focus();await laneButton.press('Space');
+  await expect(savedLanes).toBeVisible();
+  await expect(savedLanes.getByRole('status')).toHaveCount(0,{timeout:30000});
+  await page.screenshot({path:info.outputPath('dispatch-saved-lanes.png')});
+  await page.keyboard.press('Escape');
+  await expect(savedLanes).toHaveCount(0);
+  await expect(laneButton).toBeFocused();
+  {
+   const disclosure=mapKey;
    const summary=disclosure.locator('summary');
    await expect(summary.locator('.app-disclosure-chevron')).toBeVisible();
    expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -286,8 +433,7 @@ test('the Dispatch map key and Saved lanes use keyboard-operable disclosure cont
    await summary.focus();await summary.press('Space');
    await expect(disclosure).toHaveJSProperty('open',true);
    await expect(summary.locator('.app-disclosure-chevron')).toHaveCSS('rotate','180deg');
-   if(disclosure===savedLanes)await expect(savedLanes.getByRole('status')).toHaveCount(0,{timeout:30000});
-   await page.screenshot({path:info.outputPath(disclosure===mapKey?'dispatch-map-key.png':'dispatch-saved-lanes.png')});
+   await page.screenshot({path:info.outputPath('dispatch-map-key.png')});
    await summary.press('Enter');
    await expect(disclosure).toHaveJSProperty('open',false);
   }
@@ -352,10 +498,12 @@ test('a connected recipient sees the exclusive badge only while the transporter 
   await page.goto(dispatchRoute);
   const identity=page.getByTestId('capacity-vehicle-identity');
   await expect(identity.getByText('Exclusive to your workspace',{exact:true})).toBeVisible({timeout:30_000});
-  const documents=identity.getByRole('button',{name:'Documents',exact:true});
+  const details=await dispatchVehicleDetails(page);
+  const documents=details.getByRole('button',{name:'Documents',exact:true});
   await expect(documents).toBeVisible();
-  const identityBounds=await identity.boundingBox(),documentBounds=await documents.boundingBox();
+  const identityBounds=await details.boundingBox(),documentBounds=await documents.boundingBox();
   expect(documentBounds!.x+documentBounds!.width).toBeLessThanOrEqual(identityBounds!.x+identityBounds!.width+1);
+  await closeCompactDispatchSheet(page);
   if(testInfo.project.name.includes('mobile')){
    const map=page.getByRole('region',{name:'Dispatch Vehicles',exact:true}).locator('.leaflet-container');
    const marker=await map.locator('.capacity-truck-map-marker.selected').boundingBox();

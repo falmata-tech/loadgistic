@@ -12,7 +12,7 @@ const all=(tree,type)=>nodes(tree).filter(node=>node.type===type);
 const id='11111111-1111-4111-8111-111111111111';
 function load(file,ports={}){
  const element=(type,props)=>({type,props:props||{}}),simple=new Proxy({},{get:(_target,key)=>key});
- const imports={'@/lib/account-username.js':{workspaceUsername},'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,
+ const imports={'@/lib/account-username.js':{workspaceUsername},'@/components/navigation-link':{NavigationLink:'Link'},'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,
   'next/navigation':{usePathname:()=>'/support/'+id,useSearchParams:()=>new URLSearchParams(),redirect:path=>{throw Error('REDIRECT:'+path);},notFound:()=>{throw Error('NOT_FOUND');}},
   '@/components/localization':{Text:'Text',Localized:'Localized'},'./localization':{Text:'Text',Localized:'Localized',LanguagePicker:'LanguagePicker',useTranslation:()=>({t:value=>value})},
   '@/components/workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'@/components/page-header':{PageHeader:'Header'},'@/components/flash':{Flash:'Flash'},'@/components/pagination':{Pagination:'Pagination'},'@/components/status-pill':{StatusPill:'Status'},'@/components/support-refresh':{SupportRefresh:'Refresh'},'./workspace-shell.module.css':{__esModule:true,default:simple},
@@ -35,19 +35,19 @@ test('admin Chats and Team render only their own authorized query and keep Team 
  assert.equal(chats,1);assert.equal(agents,1);assert.equal(all(teamTree,'Refresh').length,0);
  const forms=all(teamTree,'form'),create=forms.find(node=>node.props.action==='/api/admin/support-agents'),edit=forms.find(node=>node.props.action===`/api/admin/support-agents/${id}`);assert.ok(create);assert.ok(edit);
  for(const form of [create,edit]){
-  for(const permission of ['Customers','Operations','Trust','Support','Featured'])assert.ok(all(form,'input').some(node=>node.props.name==='canManage'+permission));
+  for(const permission of ['Customers','Operations','Trust','Support'])assert.ok(all(form,'input').some(node=>node.props.name==='canManage'+permission));
   assert.equal(all(form,'input').some(node=>node.props.name==='canManageBrokerage'),false);
  }
  assert.equal(all(edit,'input').find(node=>node.props.name==='canManageBilling').props.value,'on');
  assert.equal(nodes(teamTree).some(node=>node.props.message==='Guest support'),false);
 });
-test('admin navigation keeps Support, Accounts, Featured and review work available',()=>{
+test('admin navigation keeps Support, Accounts and review work available',()=>{
  const user={id,role:'ADMIN',name:'Administrator'};
  const shell=load('src/components/app-shell.tsx').AppShell;
  const tree=shell({user,children:'content'});
  assert.equal(all(tree,'PublicMobileNav').length,1);
  assert.equal(all(tree,'SiteTopbar').length,1);
- assert.deepEqual(memberDestinations(user).map(item=>item.href),['/admin','/admin/operations','/admin/featured','/admin/reviews','/admin/support']);
+ assert.deepEqual(memberDestinations(user).map(item=>item.href),['/admin','/admin/operations','/admin/reviews','/admin/support']);
  assert.equal(activeSiteDestination('/admin/support',user),'support');
 });
 test('staff navigation follows permissions while the account control remains available',()=>{

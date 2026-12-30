@@ -70,12 +70,8 @@ test('broker Tracking keeps the list, record, and create task separate on a narr
  await expect(progress).toHaveCount(0);
  await expect(progressAction).toBeFocused();
 
- await record.getByRole('button',{name:'Customer links',exact:true}).click();
- const links=page.getByRole('dialog',{name:'Customer links',exact:true});
- await expect(links.getByLabel('Link expiry',{exact:true})).toBeVisible();
- await expect(links.getByRole('button',{name:'Create customer link',exact:true})).toBeVisible();
- await page.keyboard.press('Escape');
- await expect(links).toHaveCount(0);
+ // Completed deliveries retain proof and reviews, but customer access has ended.
+ await expect(record.getByRole('button',{name:'Customer links',exact:true})).toHaveCount(0);
 
  await record.getByRole('button',{name:'Review transporter',exact:true}).click();
  const review=page.getByRole('dialog',{name:'Review transporter',exact:true});
@@ -89,7 +85,13 @@ test('broker Tracking keeps the list, record, and create task separate on a narr
 
  const createAction=list.getByRole('button',{name:'Create Tracking session',exact:true});
  await createAction.click();
- await expect(create.getByRole('heading',{name:'Create Tracking session',exact:true})).toBeVisible();
+ const createTitle=create.getByRole('heading',{name:'Create Tracking session',exact:true});
+ await expect(createTitle).toBeVisible();
+ await expect.poll(()=>createTitle.evaluate(node=>{
+  const title=node.getBoundingClientRect();
+  const header=document.querySelector('header')?.getBoundingClientRect();
+  return scrollY===0&&title.top>=(header?.bottom??0)-1&&title.bottom<innerHeight;
+ })).toBe(true);
  await expect(list).toHaveCount(0);
  await expect(record).toHaveCount(0);
  await expect(sharedEmpty).toHaveCount(0);
@@ -98,12 +100,64 @@ test('broker Tracking keeps the list, record, and create task separate on a narr
  await expect(createAction).toBeFocused();
  await expect(search).toHaveValue(reference);
 
- const sharedTab=list.getByRole('button',{name:'Shipments shared with this workspace',exact:true});
+ const sharedTab=list.getByRole('button',{name:'Shared shipments',exact:true});
+ const personal=list.getByRole('link',{name:'Shipments shared with my account',exact:true});
+ await expect(personal).toHaveCount(0);
  await sharedTab.click();
+ await expect(personal).toHaveAttribute('href','/app/tracking?view=personal');
  await expect(sharedTab).toHaveAttribute('aria-pressed','true');
  await expect(sharedEmpty).toBeVisible();
  await expect(search).toHaveCount(0);
  await list.getByRole('button',{name:'Tracking sessions',exact:true}).click();
  await expect(search).toHaveValue(reference);
  await expect(row).toBeVisible();
+});
+
+test('only an active shipment offers customer link creation and restores focus after closing',async({page},info)=>{
+ if(info.project.use.isMobile)await page.setViewportSize({width:320,height:740});
+ await auditLogin(page,'network-broker@loadgistic.local','/app/business/tracking');
+ const list=page.getByTestId('tracking-list-view');
+ const record=page.getByTestId('tracking-record-view');
+ const reference='Example LG-VEH-F0102 aboard';
+ await list.getByRole('searchbox',{name:'Search by your shipment reference'}).fill(reference);
+ await list.getByRole('button',{name:'Search',exact:true}).click();
+ await list.getByRole('button',{name:new RegExp(reference)}).click();
+ await expect(record.getByRole('heading',{name:/^LGT-/})).toBeVisible({timeout:30000});
+ await record.getByRole('button',{name:'Customer links',exact:true}).click();
+ const links=page.getByRole('dialog',{name:'Customer links',exact:true});
+ await expect(links.getByLabel('Link expiry',{exact:true})).toBeVisible();
+ await expect(links.getByRole('button',{name:'Create customer link',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(links).toHaveCount(0);
+
+ await expect(record.getByRole('button',{name:'Customer links',exact:true})).toBeFocused();
+});
+
+test('a failed Tracking list offers a visible retry without losing the workspace',async({page},info)=>{
+ test.setTimeout(120_000);
+ await page.setViewportSize({width:320,height:650});
+ const requestPath=(url:URL)=>url.pathname==='/api/tracking/sessions';
+ await page.route(requestPath,route=>route.fulfill({status:503,json:{ok:false}}));
+ await auditLogin(page,'network-broker@loadgistic.local','/app/business/tracking');
+ const list=page.getByTestId('tracking-list-view');
+ await expect(list.getByRole('alert')).toContainText('Could not load Tracking sessions');
+ const retry=list.getByRole('button',{name:'Refresh Tracking',exact:true});
+ await expect(retry).toHaveText('Refresh Tracking');
+ await page.screenshot({path:info.outputPath('tracking-retry.png')});
+ await page.unroute(requestPath);
+ await retry.click();
+ const row=list.locator('[data-tracking-session]').first();
+ await expect(row).toBeVisible({timeout:30000});
+ await expect(list.getByRole('alert')).toHaveCount(0);
+ await expect(retry).toHaveText('');
+ await page.screenshot({path:info.outputPath('tracking-recovered.png')});
+ await row.click();
+ const record=page.getByTestId('tracking-record-view');
+ await expect(record.getByRole('button',{name:'Shipment details',exact:true})).toBeVisible({timeout:30000});
+ await page.screenshot({path:info.outputPath('tracking-open.png')});
+ await record.getByRole('button',{name:'Back',exact:true}).click();
+ await expect(list.getByRole('link',{name:'Shipments shared with my account'})).toHaveCount(0);
+ await list.getByRole('button',{name:'Shared shipments',exact:true}).click();
+ await expect(list.getByRole('link',{name:'Shipments shared with my account'})).toBeVisible();
+ await expect(list.locator('[data-tracking-session]')).toHaveCount(0);
 });

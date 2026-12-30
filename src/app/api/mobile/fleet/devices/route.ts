@@ -1,9 +1,9 @@
 import {getTelematicsWorkspace} from '@/lib/telematics.js';
 import {mobileActor,mobileBody,mobileJson,mobileFailure} from '@/lib/mobile/server';
-import {mutateTelematics,telematicsFailure} from '@/lib/telematics-http';
+import {fleetDeviceQuery,mutateTelematics,telematicsFailure} from '@/lib/telematics-http';
 export const runtime='nodejs';
 export async function GET(request:Request){
- try{return mobileJson(await getTelematicsWorkspace(await mobileActor(request),{page:Number(new URL(request.url).searchParams.get('page'))||1}));}
+ try{return mobileJson(await getTelematicsWorkspace(await mobileActor(request),fleetDeviceQuery(request)));}
  catch(error){return mobileFailure(telematicsFailure(error));}
 }
 export async function POST(request:Request){

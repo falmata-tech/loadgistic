@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {locationOutOfDate} from '../src/lib/domain.js';
 import assert from 'node:assert/strict';
 import { mutationOriginAllowed } from '../src/lib/origin.js';
 import { validateCapacity, validateAcceptedLoads, validateCapacityServiceRadius, validateFreightLoadType, validateMovementScope, validateServiceRadius, distanceBetweenKm, pointInServiceArea, serviceAreasOverlap, validatePriceMode, canTransition, capacityFreshness, capacitySignalFreshness, capacityUpdateStage, capacityUpdatePresentation, capacityExpiryState, loadBoardDeadlineState, formatEtb, isPendingDirectRequest, roleCanCreateShipment, validateSupportCategory, validateSupportMessage } from '../src/lib/domain.js';
@@ -7,6 +8,14 @@ import { buildAlongRouteChains, distanceKm, poolCompatibleLoads } from '../src/l
 import { placeIdentity, placeLabel, qualifyCorridorList, qualifyPlaceList } from '../src/lib/place-labels.js';
 import { accessPeriodEnd, subscriptionAccess } from '../src/lib/subscription-access.js';
 import { capacityPrivacyRadii, obscureCoordinate, possibleDistanceRange, validateCapacityPrivacyRadius } from '../src/lib/location-privacy.js';
+
+test('only dated device observations reaching the last-reported bucket are called out of date',()=>{
+ const now=Date.parse('2026-12-22T00:00:00Z');
+ assert.equal(locationOutOfDate('2026-12-18T00:00:00.001Z',now),false);
+ assert.equal(locationOutOfDate('2026-12-18T00:00:00Z',now),true);
+ assert.equal(locationOutOfDate('2026-10-01T00:00:00Z',now),true);
+ for(const value of [null,undefined,'','not a time'])assert.equal(locationOutOfDate(value,now),false);
+});
 
 test('capacity rules are simple and strict',()=>{
  assert.equal(validateCapacity('EMPTY'),100);

@@ -35,6 +35,14 @@ test('staff sees the business handle while its account administrator retains a p
   for(const width of [1440,320]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath(`business-identity-private-administrator-${width}.png`),fullPage:true});}
  }finally{await logout();await viewer.cleanup();}
 });
+// afterEach has its own teardown budget even if the browser times out.
+let removeReader:(()=>Promise<void>)|undefined;
+test.afterEach(async()=>{
+ const cleanup=removeReader;
+ removeReader=undefined;
+ await cleanup?.();
+});
+
 test('Accounts joins exact owner and employee work and retains context through read/edit/cancel',async({page},info)=>{
  test.skip(info.project.name!=='desktop-chromium','One browser verifies both widths.');test.setTimeout(240000);
  const db=localAuditService(),admin=await auditIdentity(db,'admin@loadgistic.local'),owner=await auditIdentity(db,'transporter@loadgistic.local'),employee=await auditIdentity(db,'company-driver@loadgistic.local');
@@ -51,7 +59,14 @@ test('Accounts joins exact owner and employee work and retains context through r
  async function capture(name:string){const file=info.outputPath(name);await page.screenshot({path:file,fullPage:true,animations:'disabled'});chmodSync(file,0o600);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
  try{
   for(const width of[1440,320]){
-   evidence.stage=`OWNER_${width}`;await page.setViewportSize({width,height:900});await page.goto('/admin/operations');await expect(page.getByRole('heading',{name:'Accounts',exact:true})).toBeVisible();await expect(page.locator('.admin-view-tabs').getByRole('link',{name:'Workspaces',exact:true})).toHaveCount(0);
+   evidence.stage=`INVENTORY_${width}`;
+   await page.setViewportSize({width,height:900});
+   await page.goto('/admin/operations');
+   await expect(page.getByRole('heading',{name:'Accounts',exact:true})).toBeVisible();
+   if(width===320)await page.getByRole('main').getByRole('button',{name:'More',exact:true}).click();
+   const inventory=(width===320?page.getByRole('dialog'):page.getByRole('main')).getByRole('navigation',{name:'Platform record type',exact:true});
+   await expect(inventory.getByRole('link',{name:'Workspaces',exact:true})).toHaveAttribute('href','/admin/operations?view=WORKSPACES');
+   evidence.stage=`OWNER_${width}`;
    await page.goto(ownerPath);await expect(page.getByRole('heading',{name:'Transporter account',exact:true})).toBeVisible();await expect(page.getByText('Account owner',{exact:true})).toBeVisible();await expect(page.locator('input[name=name]')).toHaveCount(0);
    await expect(page.getByRole('link',{name:'Open vehicle',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'Open Tracking',exact:true})).toHaveCount(0);await capture(`account-overview-${width}.png`);
    await page.getByRole('navigation',{name:'Account sections',exact:true}).getByRole('link',{name:/^Fleet/}).click();await expect(page).toHaveURL(url=>url.searchParams.get('task')==='fleet');
@@ -69,12 +84,42 @@ test('Accounts joins exact owner and employee work and retains context through r
    evidence.stage=`EMPLOYEE_${width}`;await page.goto(employeePath);await expect(page.getByRole('heading',{name:'Works with',exact:true})).toBeVisible();await capture(`account-employee-overview-${width}.png`);await page.getByRole('navigation',{name:'Account sections',exact:true}).getByRole('link',{name:/^Assigned vehicle/}).click();await expect(page.getByRole('heading',{name:'Assigned vehicle',exact:true})).toBeVisible();const employeeTrucks=page.getByRole('link',{name:'Open vehicle',exact:true});await expect(employeeTrucks).toHaveCount(1);expect(await employeeTrucks.first().getAttribute('href')).toContain(current.vehicle_id);await capture(`account-employee-${width}.png`);await page.getByRole('navigation',{name:'Account sections',exact:true}).getByRole('link',{name:'Overview',exact:true}).click();await page.getByRole('navigation',{name:'Account sections',exact:true}).getByRole('link',{name:/^Tracking/}).click();await expect(page.getByRole('link',{name:'Open Tracking',exact:true})).toHaveCount(Math.min(5,employeeShipments.length));evidence.widths.push(width);
   }
   evidence.contextPreserved=true;
-  evidence.stage='CUSTOMERS_ONLY_CREATE';const email=`account-reader-${randomUUID().slice(0,8)}@loadgistic.local`;expect(checked(await db.from('profiles').select('id').eq('email',email))).toEqual([]);await page.goto('/admin/support?tab=team');await page.getByRole('button',{name:'Add member',exact:true}).click();const member=page.getByRole('dialog',{name:'Add member',exact:true});await member.getByLabel('Name',{exact:true}).fill('Synthetic account reader');await member.getByLabel('Sign-in email',{exact:true}).fill(email);await member.getByRole('checkbox',{name:'Support',exact:true}).uncheck();await member.getByRole('checkbox',{name:'Customers',exact:true}).check();await member.getByRole('button',{name:'Create member',exact:true}).click();await expect(page.getByText('Team member created. They can sign in with their email code.',{exact:true})).toBeVisible();readerId=checked(await db.from('profiles').select('id').eq('email',email).single()).id;
+  evidence.stage='CUSTOMERS_ONLY_CREATE';
+  const email=`account-reader-${randomUUID().slice(0,8)}@loadgistic.local`;
+  expect(checked(await db.from('profiles').select('id').eq('email',email))).toEqual([]);
+  const persist=()=>writeFileSync(info.outputPath('account-workflow-evidence.json'),JSON.stringify(evidence,null,2)+'\n',{mode:0o600});
+  const journal=()=>writeFileSync(info.outputPath('account-reader.private.json'),JSON.stringify({email,readerId}),{mode:0o600});
+  journal();
+  removeReader=async()=>{
+   const row=checked(await db.from('profiles').select('id,role,full_name').eq('email',email).maybeSingle());
+   if(!row&&!readerId)return;
+   if(!row||row.role!=='SUPPORT'||row.full_name!=='Synthetic account reader'||(readerId&&row.id!==readerId))throw Error('UNEXPECTED_ACCOUNT_READER');
+   readerId=row.id;
+   journal();
+   checked(await db.from('audit_logs').delete().eq('actor_user_id',row.id));
+   checked(await db.from('audit_logs').delete().eq('entity_id',row.id));
+   checked(await db.auth.admin.deleteUser(row.id));
+   expect((await db.auth.admin.getUserById(row.id)).error?.status).toBe(404);
+   expect(checked(await db.from('profiles').select('id').eq('id',row.id))).toEqual([]);
+   evidence.syntheticReaderRemoved=true;
+   persist();
+  };
+  await page.goto('/admin/support?tab=team');
+  await page.getByRole('button',{name:'Add member',exact:true}).click();
+  const member=page.getByRole('dialog',{name:'Add member',exact:true});
+  await member.getByLabel('Name',{exact:true}).fill('Synthetic account reader');
+  await member.getByLabel('Sign-in email',{exact:true}).fill(email);
+  await member.getByRole('checkbox',{name:'Support',exact:true}).uncheck();
+  await member.getByRole('checkbox',{name:'Customers',exact:true}).check();
+  await member.getByRole('button',{name:'Create member',exact:true}).click();
+  await expect(page.getByText('Team member created. They can sign in with their email code.',{exact:true})).toBeVisible();
+  readerId=checked(await db.from('profiles').select('id').eq('email',email).single()).id;
+  journal();
   await logout();logout=await localSupportLogin(page,readerId!);evidence.stage='CUSTOMERS_ONLY_READ';await page.goto(ownerPath);await choosePersonalUsername(page,'account-reader-'+readerId!.slice(0,8),'/support');await page.goto(ownerPath);await expect(page.getByRole('heading',{name:'Transporter account',exact:true})).toBeVisible();const sections=page.getByRole('navigation',{name:'Account sections',exact:true});await expect(sections.getByRole('link',{name:/^(Fleet|Tracking|Submitted documents|Your assigned chats)/})).toHaveCount(0);await page.goto(ownerPath+'?task=documents');await expect(page.getByText('This selection is no longer available in this workspace.',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Open vehicle',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'View document',exact:true})).toHaveCount(0);await capture('account-customers-only-phone.png');evidence.customersOnlySectionsDenied=true;
   await logout();const support=await auditIdentity(db,'support@loadgistic.local');logout=await localSupportLogin(page,support.id);evidence.stage='SUPPORT_ONLY_DENIAL';await page.goto(ownerPath);await expect(page).toHaveURL(/\/support(?:\?|$)/);evidence.supportOnlyAccountsDenied=true;expect(evidence.errors).toEqual([]);evidence.stage='COMPLETE';
  }catch{throw Error('Account overview workflow failed at '+evidence.stage+'.');}
  finally{
-  await logout();if(readerId){checked(await db.from('audit_logs').delete().eq('actor_user_id',readerId));checked(await db.from('audit_logs').delete().eq('entity_id',readerId));checked(await db.auth.admin.deleteUser(readerId));evidence.syntheticReaderRemoved=true;}
+  await logout();
   writeFileSync(info.outputPath('account-workflow-evidence.json'),JSON.stringify(evidence,null,2)+'\n',{mode:0o600});
  }
 });

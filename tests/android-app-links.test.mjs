@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import nextConfig from '../next.config.mjs';
+import {publicSitemap,seoResponseHeaders} from '../src/lib/seo.js';
 import {normalizeNativeLink} from '../apps/mobile/src/navigation/native-link.ts';
 import {LOCALE_COOKIE} from '../src/lib/i18n/core.js';
 import {MARKETING_LOCALE_HEADER,marketingLocalePage} from '../src/lib/i18n/marketing-routing.js';
@@ -25,6 +27,36 @@ test('Android claims only HTTPS paths with a supported Loadgistic destination',(
    const url='https://loadgistic.com'+(entry.path||entry.pathPattern?.replaceAll('.','a')||entry.pathPrefix+suffix);
    assert.notEqual(normalizeNativeLink(url),'/link-unavailable',url);
   }
+ }
+});
+test('modal policy links stay in the browser without redirecting to a claimed App Link',async()=>{
+ const production={NODE_ENV:'production',APP_URL:'https://loadgistic.com'};
+ const entries=config.android.intentFilters.flatMap(filter=>filter.data);
+ const rewrites=await nextConfig.rewrites(),redirects=await nextConfig.redirects();
+ const claimed=path=>entries.some(entry=>entry.path===path||entry.pathPrefix&&path.startsWith(entry.pathPrefix)||
+  entry.pathPattern&&new RegExp('^'+entry.pathPattern+'$').test(path));
+ assert.equal(claimed('/terms'),false);
+ for(const page of ['/privacy','/delete-account']){
+  const alias='/legal'+page;
+  assert.equal(claimed(page),true);
+  assert.equal(claimed(alias),false);
+  assert.equal(redirects.some(item=>item.source===alias),false);
+  const rewrite=rewrites.find(item=>item.source===alias);
+  assert.equal(rewrite.destination,page+(page==='/privacy'?'?via=mobile-policy':''));
+  assert.equal(publicSitemap(production).some(row=>row.url.endsWith(alias)),false);
+ }
+ assert.ok(seoResponseHeaders(production).some(item=>item.source==='/legal/:path*'&&item.headers[0].value.includes('noindex')));
+});
+
+test('every translated workspace and About link reaches its equivalent native screen',()=>{
+ const entries=config.android.intentFilters.flatMap(filter=>filter.data);
+ for(const language of ['am','om','so']){
+  for(const suffix of ['','/about','/for-transporters','/for-transporters/logistics-providers']){
+   const path='/browse/'+language+suffix;
+   assert.ok(entries.some(entry=>entry.path===path&&entry.host==='loadgistic.com'),path);
+   assert.equal(normalizeNativeLink('https://loadgistic.com'+path),normalizeNativeLink(suffix||'/'));
+  }
+  assert.ok(!entries.some(entry=>entry.path==='/browse/'+language+'/install'));
  }
 });
 test('customer record patterns open fixed-length IDs and leave other workspace paths to the browser',()=>{

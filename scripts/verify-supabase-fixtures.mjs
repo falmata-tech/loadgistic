@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {assignFixtureDriverPortraits} from './fixture-driver-portraits.mjs';
+import {offDutyFixture} from './fixture-off-duty-capacity.mjs';
 import {assertPublicFixtureVehicleDocumentBadges} from './fixture-provider-authority.mjs';
 
 const url=String(process.env.SUPABASE_SEED_URL||'').trim();
@@ -77,13 +78,18 @@ const {data:session,error:loginError}=await anon.auth.signInWithPassword({
 if(loginError||!session.user||!session.session?.access_token){
   throw new Error(`SUPABASE_FIXTURE_VERIFY_AUTH_FAILED:${loginError?.message||'missing session'}`);
 }
-const {data:projection,error:projectionError}=await anon.rpc('current_user_projection');
-if(projectionError)throw new Error(`SUPABASE_FIXTURE_VERIFY_IDENTITY_FAILED:${projectionError.message}`);
-if(projection?.id!==session.user.id||projection?.role!=='DRIVER'||projection?.driver_kind!=='COMPANY'){
-  throw new Error('SUPABASE_FIXTURE_VERIFY_IDENTITY_MISMATCH');
+try{
+  const {data:projection,error:projectionError}=await anon.rpc('current_user_projection');
+  if(projectionError)throw new Error(`SUPABASE_FIXTURE_VERIFY_IDENTITY_FAILED:${projectionError.message}`);
+  if(projection?.id!==session.user.id||projection?.role!=='DRIVER'||projection?.driver_kind!=='COMPANY'){
+    throw new Error('SUPABASE_FIXTURE_VERIFY_IDENTITY_MISMATCH');
+  }
+  if(!projection.workspace_subscription)throw new Error('SUPABASE_FIXTURE_VERIFY_SUBSCRIPTION_MISSING');
+}finally{
+  // Never invalidate another local browser or device using this fixture.
+  const {error}=await anon.auth.signOut({scope:'local'});
+  if(error)throw new Error('SUPABASE_FIXTURE_VERIFY_SIGN_OUT_FAILED');
 }
-if(!projection.workspace_subscription)throw new Error('SUPABASE_FIXTURE_VERIFY_SUBSCRIPTION_MISSING');
-await anon.auth.signOut();
 
 const {error:anonymousWriteError}=await anon.from('audit_logs').insert({
   id:'fixture-verification-must-not-write',
@@ -148,17 +154,21 @@ const firstIds=new Set(firstPage.items.map(item=>item.id));
 if(!secondPage.items.length||secondPage.items.some(item=>firstIds.has(item.id))){
   throw new Error('SUPABASE_FIXTURE_VERIFY_CAPACITY_CURSOR_DUPLICATE');
 }
-const partialPage=await listSupabasePublicCapacityCursor({status:'PARTIAL'},{pageSize:14});
+// The marker describes current space. An unrestricted route search may
+// also return a vehicle with space on its next planned trip.
+const partialPage=await listSupabasePublicCapacityCursor({status:'PARTIAL',routeScope:'CURRENT'},{pageSize:14});
 if(!partialPage.items.length||partialPage.items.some(item=>item.status!=='PARTIAL')){
   throw new Error('SUPABASE_FIXTURE_VERIFY_CAPACITY_STATUS_FILTER_FAILED');
 }
-const routeSignal=firstPage.items.find(item=>item.current_route_points.length>=2)
-  ||firstPage.items.find(item=>item.recurring_corridors.some(signal=>signal.route_points.length>=2));
-const routePoints=routeSignal?.current_route_points.length>=2
-  ?routeSignal.current_route_points:routeSignal?.recurring_corridors.find(signal=>signal.route_points.length>=2)?.route_points;
+const anyTrip=await listSupabasePublicCapacityCursor({status:'PARTIAL'},{pageSize:14});
+if(!anyTrip.items.length||anyTrip.items.some(item=>item.status!=='PARTIAL'&&
+  !item.planned_legs?.some(leg=>item.matched_routes?.includes(leg.route_id)&&leg.reserved>0&&leg.reserved<100))){
+  throw new Error('SUPABASE_FIXTURE_VERIFY_CAPACITY_ROUTE_SCOPE_FAILED');
+}
+const routePoints=firstPage.items.find(item=>item.current_route_points.length>=2)?.current_route_points;
 if(!routePoints)throw new Error('SUPABASE_FIXTURE_VERIFY_CAPACITY_ROUTE_MISSING');
 const routePage=await listSupabasePublicCapacityCursor({
-  originPlaceRef:routePoints[0].place_ref,destinationPlaceRef:routePoints.at(-1).place_ref
+  routeScope:'CURRENT',originPlaceRef:routePoints[0].place_ref,destinationPlaceRef:routePoints.at(-1).place_ref
 },{pageSize:14});
 if(!routePage.items.length||routePage.items.some(item=>!item.geographic_match_label)){
   throw new Error('SUPABASE_FIXTURE_VERIFY_CAPACITY_ROUTE_FILTER_FAILED');
@@ -168,27 +178,14 @@ const {error:anonymousCapacityError}=await anon.rpc('public_capacity_page',{
 });
 if(!anonymousCapacityError)throw new Error('SUPABASE_FIXTURE_VERIFY_PUBLIC_RPC_EXPOSED');
 
-const {data:regionPages,error:regionPageError}=await service.from('company_pages')
-  .select('base_region_code').eq('published',true).not('base_region_code','is',null);
-if(regionPageError)throw new Error(`SUPABASE_FIXTURE_VERIFY_REGION_READ_FAILED:${regionPageError.message}`);
-const regionCodes=[...new Set(regionPages.map(page=>page.base_region_code).filter(Boolean))];
-const {data:featuredCandidates,error:featuredCandidateError}=await service.rpc('public_featured_provider_candidates',{
-  requested_region_codes:regionCodes
-});
-if(featuredCandidateError)throw new Error(`SUPABASE_FIXTURE_VERIFY_FEATURED_CANDIDATES_FAILED:${featuredCandidateError.message}`);
 let freshnessTarget=null;
-for(const payload of featuredCandidates||[]){
-  const candidate=payload?.provider_profile_id&&Number(payload.fleet_size)===1&&Number(payload.active_capacity_count)===1?payload:null;
-  if(!candidate)continue;
-  const {data:vehicle,error:vehicleError}=await service.from('vehicles').select('id')
-    .eq('provider_profile_id',candidate.provider_profile_id).eq('active',true).limit(1).maybeSingle();
-  if(vehicleError)throw new Error(`SUPABASE_FIXTURE_VERIFY_FRESHNESS_VEHICLE_FAILED:${vehicleError.message}`);
-  if(!vehicle)continue;
+for(const vehicle of [...firstPage.items,...secondPage.items]){
+  if(!vehicle.vehicle_id||!vehicle.account_is_demo)continue;
   const {data:capacity,error:capacityError}=await service.from('capacities').select('*')
-    .eq('vehicle_id',vehicle.id).order('updated_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle();
+    .eq('vehicle_id',vehicle.vehicle_id).order('updated_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle();
   if(capacityError)throw new Error(`SUPABASE_FIXTURE_VERIFY_FRESHNESS_CAPACITY_FAILED:${capacityError.message}`);
   if(capacity?.visibility==='OPEN'&&['EMPTY','PARTIAL'].includes(capacity.market_status||capacity.status)){
-    freshnessTarget={candidate,capacity};
+    freshnessTarget={capacity};
     break;
   }
 }
@@ -203,29 +200,15 @@ try{
   const expiredLatest=await listSupabasePublicCapacityCursor({capacityId:freshnessTarget.capacity.id},{pageSize:14});
   if(expiredLatest.items.length!==1)throw new Error('SUPABASE_FIXTURE_VERIFY_EXPIRED_LATEST_HIDDEN');
 
-  const offDuty={...freshnessTarget.capacity,id:offDutyId,status:'OFF_DUTY',market_status:'OFF_DUTY',
-    available_percent:0,accepts_full_load:false,accepts_partial_load:false,
-    accepts_multi_pick:false,accepts_multi_drop:false,accepts_multi_stop:false,
-    updated_at:new Date(Date.now()+60_000).toISOString(),expires_at:new Date(Date.now()+60_000).toISOString()};
-  for(const generated of ['origin_geog','destination_geog','current_origin_geog','current_destination_geog','location_geog','map_envelope'])delete offDuty[generated];
+  const offDuty=offDutyFixture(freshnessTarget.capacity,offDutyId,new Date(Date.now()+60_000).toISOString());
   const {error:offDutyError}=await service.from('capacities').insert(offDuty);
   if(offDutyError)throw new Error(`SUPABASE_FIXTURE_VERIFY_OFF_DUTY_INSERT_FAILED:${offDutyError.message}`);
   const hiddenAfterOffDuty=await listSupabasePublicCapacityCursor({capacityId:freshnessTarget.capacity.id},{pageSize:14});
   if(hiddenAfterOffDuty.items.length)throw new Error('SUPABASE_FIXTURE_VERIFY_OFF_DUTY_PUBLIC');
-  const {data:afterOffDuty,error:afterOffDutyError}=await service.rpc('public_featured_provider_candidates',{
-    // Personal provider payloads deliberately omit their region. Use the same
-    // public region selection, then match the exact provider ID below.
-    requested_region_codes:regionCodes
-  });
-  if(afterOffDutyError)throw new Error(`SUPABASE_FIXTURE_VERIFY_OFF_DUTY_FEATURED_FAILED:${afterOffDutyError.message}`);
-  const featuredAfter=(afterOffDuty||[]).find(row=>row.provider_profile_id===freshnessTarget.candidate.provider_profile_id);
-  if(!featuredAfter||Number(featuredAfter.active_capacity_count)!==0){
-    throw new Error('SUPABASE_FIXTURE_VERIFY_OFF_DUTY_FEATURED_COUNT');
-  }
 }finally{
-  await anon.auth.signOut();
-  await service.from('capacities').delete().eq('id',offDutyId);
-  await service.from('capacities').update({expires_at:originalExpiry}).eq('id',freshnessTarget.capacity.id);
+  const {error:removeError}=await service.from('capacities').delete().eq('id',offDutyId);
+  const {error:restoreError}=await service.from('capacities').update({expires_at:originalExpiry}).eq('id',freshnessTarget.capacity.id);
+  if(removeError||restoreError)throw new Error('SUPABASE_FIXTURE_VERIFY_FRESHNESS_RESTORE_FAILED');
 }
 
 for(const handle of ['blueline-transport','abebe-owner-operator']){
@@ -251,19 +234,5 @@ const {error:anonymousProviderSummaryError}=await anon.rpc('public_provider_revi
   requested_organization_id:null,requested_provider_profile_id:null
 });
 if(!anonymousProviderSummaryError)throw new Error('SUPABASE_FIXTURE_VERIFY_PROVIDER_RPC_EXPOSED');
-
-const {getSupabaseDailyFeaturedTrucks}=await import('../src/lib/repository/supabase.js');
-const featured=await getSupabaseDailyFeaturedTrucks();
-if(!featured.published||!featured.providers.length||featured.walkthroughs.length!==featured.providers.length){
-  throw new Error('SUPABASE_FIXTURE_VERIFY_FEATURED_PROJECTION_FAILED');
-}
-if(featured.providers.some(provider=>Object.keys(provider).some(key=>key.endsWith('_id')||key==='eligible'))
-  ||featured.sponsored_providers.some(sponsor=>Object.keys(sponsor).some(key=>key.endsWith('_id')||key==='eligible'))){
-  throw new Error('SUPABASE_FIXTURE_VERIFY_FEATURED_PRIVATE_KEY_EXPOSED');
-}
-const {error:anonymousFeaturedError}=await anon.rpc('public_featured_provider_candidates',{
-  requested_region_codes:['ADDIS_ABABA']
-});
-if(!anonymousFeaturedError)throw new Error('SUPABASE_FIXTURE_VERIFY_FEATURED_RPC_EXPOSED');
 
 process.stdout.write('Local Supabase fixture verification passed.\n');

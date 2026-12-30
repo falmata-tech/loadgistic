@@ -24,7 +24,7 @@ export default function SupportChatScreen() {
  return <MemberThread key={`${account.session.user.id}:${params.id}`} id={params.id} historyPage={historyPage} />;
 }
 function SupportBack({historyPage}:{historyPage?:string}){
- return <AppLink href={historyPage?{pathname:'/support',params:{page:historyPage}}:'/support'} style={{paddingVertical:8,color:palette.blue}} message={historyPage?'Back to past chats':'Support home'}/>;
+ return <AppLink href={historyPage?{pathname:'/support',params:{page:historyPage}}:'/support'} style={{minHeight:44,paddingVertical:12,color:palette.bluePressed}} message={historyPage?'Back to past chats':'Support home'}/>;
 }
 function MemberThread({ id,historyPage }: { id: string;historyPage?:string }) {
  const {t,locale}=useLanguage();
@@ -64,10 +64,11 @@ function MemberThread({ id,historyPage }: { id: string;historyPage?:string }) {
    <View style={styles.action}><Button secondary compact message="Refresh chat" busy={query.loading||query.refreshing} disabled={busy} onPress={() => { void refreshChat(); }} /></View>
    {query.data&&!closed&&!before?<View style={styles.action}><ConfirmationButton compact message="End chat" title="End chat" detail="End this chat? Your conversation will remain in Past chats." cancel="Keep chatting" confirm="Confirm end chat" disabled={busy||!!readback} onConfirm={()=>{void submit(true);}}/></View>:null}
   </View>
+  {!!before&&<Button message="Latest messages" disabled={busy} onPress={()=>setBefore('')}/>}
   {query.loading&&!query.data&&<LoadingSkeleton/>}
   {query.data && <>{closed?<Card><Title message="Conversation closed"/>{query.data.closeResult?.endedBy&&<Copy>{t(query.data.closeResult.endedBy==='MEMBER'?'Closed by the customer':'Closed by Loadgistic Support')}{query.data.closeResult.endedAt&&` · ${formatDeviceDate(query.data.closeResult.endedAt,locale)}`}</Copy>}{!!query.data.closeResult?.resolution&&<Copy>{query.data.closeResult.resolution}</Copy>}</Card>:<Copy>{query.data.agent ? t('Assigned to {agent}',{agent:query.data.agent}) : t('Waiting for an available support agent. You can leave a message or end this chat.')}</Copy>}
   {query.data.trackingContext&&<Card><Title message="Linked shipment"/><Copy>{query.data.trackingContext.reference} · {t(query.data.trackingContext.status==='PENDING_PROVIDER'?'Waiting for the transporter':statusLabel(query.data.trackingContext.status))}</Copy>{!!query.data.trackingContext.trackingCase&&<Copy>{t('Support case reference')} · {query.data.trackingContext.trackingCase}</Copy>}</Card>}
-  {query.data.hasOlder && <Button secondary message="Older messages" disabled={query.loading || busy} onPress={() => setBefore(query.data!.nextBefore)} />}{!!before && <Button message="Latest messages" disabled={query.loading || busy} onPress={() => setBefore('')} />}
+  {query.data.hasOlder && <Button secondary message="Older messages" disabled={query.loading || busy || !!readback} onPress={() => setBefore(query.data!.nextBefore)} />}
   {query.data.messages.map(item => <View key={item.id} onLayout={receipts.messageLayout(item.sequence)} style={{ padding: 14, gap: 8, borderRadius: 14, backgroundColor: item.mine ? '#eaf1ff' : '#f2f5f7', marginLeft: item.mine ? 20 : 0, marginRight: item.mine ? 0 : 20 }}><Text style={{ color: palette.ink, fontWeight: '700' }}>{item.mine ? t('You') : t('Loadgistic Support')}</Text><Text selectable style={{ color: palette.ink, lineHeight: 23 }}>{item.body}</Text>{item.attachment && <PrivateFile label={t('Open {name}',{name:item.attachment.name || t('attachment')})} load={() => account.request(`${path}/attachments/${item.attachment!.id}`)} />}<Copy>{formatDeviceDate(item.createdAt,locale)}</Copy>{item.mine&&<ChatMessageReceipt state={receipts.state} sequence={item.sequence}/>}</View>)}
   {closed?<AppLink href="/support" style={{paddingVertical:12,color:palette.blue}} message="Return to Support to start a new chat"/>:null}
   </>}</Page>

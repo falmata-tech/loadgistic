@@ -6,9 +6,9 @@ import {Text, useTranslation} from './localization';
 import styles from './workspace-task-dialog.module.css';
 
 /** A deliberate, bounded edit preserves the record underneath it. */
-export function WorkspaceTaskDialog({title,triggerLabel,description,children,triggerClassName='button secondary small',disabled=false,variant='default',icon}:{
+export function WorkspaceTaskDialog({title,triggerLabel,description,children,triggerClassName='button secondary small',disabled=false,variant='default',icon,closeOnFilterSubmit=false}:{
   title:string;triggerLabel:string;description?:string;children:React.ReactNode;
-  triggerClassName?:string;disabled?:boolean;variant?:'default'|'danger';icon?:React.ReactNode;
+  triggerClassName?:string;disabled?:boolean;variant?:'default'|'danger'|'overview';icon?:React.ReactNode;closeOnFilterSubmit?:boolean;
 }){
   const {t}=useTranslation();
   const [open,setOpen]=React.useState(false);
@@ -37,16 +37,29 @@ export function WorkspaceTaskDialog({title,triggerLabel,description,children,tri
   },[open]);
   return <>
     <button ref={trigger} type="button" className={triggerClassName} disabled={disabled||!ready} aria-haspopup="dialog" onClick={()=>setOpen(true)}>{icon||<Pencil aria-hidden="true"/>}<Text message={triggerLabel}/></button>
-    {open?<dialog ref={dialog} className={`${styles.dialog} ${variant==='danger'?styles.danger:''}`} aria-labelledby={titleId} aria-label={t(title)} aria-describedby={description?descriptionId:undefined} aria-busy={pending} onCancel={event=>{
+    {open?<dialog ref={dialog} className={`task-surface ${styles.dialog} ${variant==='danger'?styles.danger:''}`} aria-labelledby={titleId} aria-describedby={description?descriptionId:undefined} aria-busy={pending} onCancel={event=>{
       if(event.target!==event.currentTarget)return;
       event.preventDefault();event.stopPropagation();close();
     }} onSubmit={event=>{
+      // Keep the filter visible until its read-only navigation commits.
+      if(closeOnFilterSubmit&&event.defaultPrevented){
+        React.startTransition(()=>setOpen(false));
+        return;
+      }
       // Only native navigation becomes pending here. Enhanced forms own their busy state.
       if(!event.defaultPrevented){submitting.current=true;setPending(true);}
     }}>
-      <header className={styles.header}><div><h2 id={titleId}><Text message={title}/></h2>{description?<p id={descriptionId}><Text message={description}/></p>:null}</div><button type="button" className="icon-button" aria-label={t('Close editor')} disabled={pending} onClick={close}><X aria-hidden="true"/></button></header>
-      <div className={styles.content}>{children}</div>
-      <footer className={styles.footer}><button type="button" className="button secondary" disabled={pending} onClick={close}><Text message="Cancel"/></button></footer>
+      <header className={styles.header}>
+        <h2 id={titleId}><Text message={title}/></h2>
+        <button type="button" className="icon-button" aria-label={t(variant==='overview'?'Close':'Close editor')} disabled={pending} onClick={close}>
+          <X aria-hidden="true"/>
+        </button>
+      </header>
+      <div className={styles.content}>
+        {description?<p className={styles.description} id={descriptionId}><Text message={description}/></p>:null}
+        {children}
+      </div>
+      {variant!=='overview'&&<footer className={styles.footer}><button type="button" className="button secondary" disabled={pending} onClick={close}><Text message="Cancel"/></button></footer>}
     </dialog>:null}
   </>;
 }

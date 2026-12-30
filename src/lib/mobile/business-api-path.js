@@ -12,7 +12,8 @@ export function businessApiPathAllowed(path){
  try{
   const pathname=decodeURIComponent(path.split('?')[0]);
   if(pathname.includes('\\')||pathname.split('/').some(part=>part==='.'||part==='..'))return false;
-  if(savedLanes.test(pathname)||capacityProviders.test(pathname)||publicProfile.test(pathname)||pathname==='/api/account/example-visibility')return !path.includes('?');
+  if(publicProfile.test(pathname))return path===pathname||path===pathname+"?structured=1";
+  if(savedLanes.test(pathname)||capacityProviders.test(pathname)||pathname==='/api/account/example-visibility')return !path.includes('?');
   if(capacityPhoto.test(pathname)){
    const query=path.includes('?')?new URLSearchParams(path.slice(path.indexOf('?')+1)):new URLSearchParams();
    const keys=[...query.keys()];

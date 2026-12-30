@@ -6,11 +6,6 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {z} from 'zod';
 import {statusLabel} from '../src/lib/domain.js';
-import * as featuredStatus from '../src/lib/featured-status.js';
-import * as featuredTikTok from '../src/lib/featured-tiktok-presentation.js';
-import * as featuredTime from '../src/lib/featured-time-presentation.js';
-import {DEFAULT_FEATURED_SCHEDULE_CONFIG} from '../src/lib/expo-broadcast.js';
-import * as featuredHeading from '../src/lib/featured-heading-presentation.js';
 import * as demoTrackingIdentity from '../src/lib/demo-tracking-identity.js';
 import {readWindowedPage} from '../src/lib/pagination.js';
 import * as accountNavigation from '../src/lib/admin-account-navigation.js';
@@ -35,7 +30,8 @@ function load(file,overrides={}){
  const imports={
   '@/lib/business-directory/client-contract.js':{businessDocumentLabel},
   '@/lib/transporter-kind.js':transporterKind,
-  '@/components/display-date':{DisplayDate:'DisplayDate'},react:{isValidElement:value=>Boolean(value?.type&&value.props)},'react/jsx-runtime':{jsx:node,jsxs:node},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,'zod':{z},
+  '@/components/workspace-filter-form':{WorkspaceFilterForm:'WorkspaceFilterForm'},
+  '@/components/navigation-link':{NavigationLink:'Link'},'@/components/display-date':{DisplayDate:'DisplayDate'},react:{isValidElement:value=>Boolean(value?.type&&value.props)},'react/jsx-runtime':{jsx:node,jsxs:node},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,'zod':{z},
   'next/navigation':{redirect:path=>{throw Error('REDIRECT:'+path);},notFound:()=>{throw Error('NOT_FOUND');}},
   '@/components/localization':{Text:'Text',Localized:'Localized'},'./localization':{Text:'Text',Localized:'Localized'},'@/components/page-header':{PageHeader:'PageHeader'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'StatusPill'},'@/components/pagination':{Pagination:'Pagination'},'@/components/disclosure-summary':{DisclosureSummary:'DisclosureSummary'},
   '@/components/transport-request-queue-summary':{TransportRequestQueueSummary:'TransportSummary'},'@/components/lifecycle-controls':{TrackingRecoveryControls:'Recovery'},'@/components/tracking-location-map':{TrackingLocationMap:'TrackingMap'},'@/components/tracking-proof-link':{TrackingProofLink:'Proof'},
@@ -47,16 +43,111 @@ function load(file,overrides={}){
   '@/lib/workspace.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{TRUST:'TRUST',OPERATIONS:'OPERATIONS'}},
   '@/lib/lifecycle.js':{getTrackingRecovery:async()=>({actions:[]}),adminTrackingLocation:async()=>null},'@/lib/provider-tracking.js':{listProviderTrackingAppeals:async()=>[]},
   '@/lib/review-navigation.js':reviewNavigation,
-  '@/lib/featured-status.js':featuredStatus,
-  '@/lib/featured-tiktok-presentation.js':featuredTikTok,
-  '@/lib/featured-time-presentation.js':featuredTime,
-  '@/lib/expo-broadcast.js':{DEFAULT_FEATURED_SCHEDULE_CONFIG},
-  '@/lib/featured-heading-presentation.js':featuredHeading,
+  '@/lib/platform-admin/staff-work':{},
   '@/lib/pagination.js':{readWindowedPage},'@/lib/support-policy.js':{supportCategoryName},'@/lib/team-navigation.js':teamNavigation,'@/lib/support-polling.js':{supportRevisionTag},'@/components/support-refresh':{SupportRefresh:'Refresh'},
   '@/app/admin/admin-presentation.module.css':{__esModule:true,default:simple},...overrides
  };
  const exports={};new Function('require','exports',code)(name=>{assert.ok(name in imports,'Unbounded import '+name);return imports[name];},exports);return exports.default||exports;
 }
+test('admin searches describe only fields supported by the selected inventory',async()=>{
+ const page=load('src/app/admin/operations/page.tsx');
+ const hints=[
+  ['USERS','Search Accounts','Name, email or @username'],
+  ['WORKSPACES','Search organizations and profiles','Name or city'],
+  ['TRUCKS','Search Vehicles','Vehicle number or plate'],
+  ['DRIVERS','Search Driver Access','Driver or vehicle number'],
+  ['TRACKING','Search Tracking','Shipment code or route'],
+  ['CAPACITY','Search Capacity','Vehicle or transporter'],
+  ['ROUTES','Search preferred routes','City or transporter'],
+ ];
+ for(const [view,label,hint] of hints){
+  const tree=await page({searchParams:Promise.resolve({view})});
+  const search=all(tree,'Localized').find(node=>node.props.id==='operations-search');
+  assert.equal(search.props.placeholder,hint);
+  assert.ok(search.props.copy.includes('placeholder'));
+  assert.match(text(all(tree,'label').find(node=>node.props.htmlFor==='operations-search')),new RegExp(label));
+ }
+});
+
+test('staff inventories and totals are limited to the same granted work areas',async()=>{
+ const counts={users:23,workspaces:5,trucks:16,drivers:13,tracking:17,board_capacity:12,routes:21};
+ for(const [scope,views,values] of [
+  ['CUSTOMERS',['USERS','WORKSPACES'],[23,5]],
+  ['OPERATIONS',['TRUCKS','DRIVERS','TRACKING','CAPACITY','ROUTES'],[16,13,17,12,21]]
+ ]){
+  const page=load('src/app/admin/operations/page.tsx',{
+   '@/lib/auth':{requireUser:async()=>({id,role:'SUPPORT'})},
+   '@/lib/platform-admin.js':{
+    hasPlatformPermission:(_,permission)=>permission===scope,
+    PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS',OPERATIONS:'OPERATIONS'},
+    getAdminOperations:async(_,query,{view})=>{
+     assert.equal(query,'Adama');
+     assert.equal(view,scope==='CUSTOMERS'?'WORKSPACES':'TRUCKS');
+     return {items:[],counts,pagination:{page:1,pageCount:1,total:0}};
+    }
+   }
+  });
+  const tree=await page({searchParams:Promise.resolve({view:'WORKSPACES',q:'Adama'})});
+  const more=all(tree,'PageHeader')[0].props.action;
+  for(const area of [tree,more]){
+   const nav=all(area,'Localized').find(n=>n.props.as==='nav'&&n.props['aria-label']==='Platform record type');
+   const links=all(nav,'Link');
+   assert.deepEqual(links.map(n=>n.props.href),views.map(view=>'/admin/operations?view='+view+'&q=Adama'));
+   assert.equal(links.filter(n=>n.props['aria-current']==='page').length,1);
+   if(scope==='CUSTOMERS')assert.match(text(links[1]),/Workspaces/);
+  }
+  assert.deepEqual(all(more,'strong').map(n=>n.props.children),values);
+ }
+});
+
+test('GPS records expose assignment and last report inline without raw hardware identifiers',async()=>{
+ const reported='2026-12-25T09:00:00Z';
+ const page=load('src/app/admin/devices/page.tsx',{
+  '@/components/admin-device-provision':{AdminDeviceProvision:'Provision'},
+  '@/lib/telematics.js':{
+   getAdminProviderDevices:async()=>({owner:{id,name:'Test fleet'},items:[
+    {id:vehicle,label:'Main tracker',imei:'sensitive-inventory-id',assignedVehicleLabel:'LG-VEH-001',last_seen_at:reported},
+    {id,label:'Spare tracker',last_seen_at:null}
+   ],pageCount:1}),
+   getAdminDemoFixtureChoices:async()=>[]
+  },
+  '@/lib/telematics-gateway-registration.js':{},
+  '@/lib/demo-admin-spare.js':{gpsDeviceDisplayLabel:device=>device.label}
+ });
+ const tree=await page({searchParams:Promise.resolve({owner:id,kind:'ORGANIZATION'})});
+ const [main,spare]=all(tree,'article');
+ assert.equal(all(tree,'details').length,0);
+ assert.match(text(main),/Main tracker.*Assigned vehicle.*LG-VEH-001.*Last report/);
+ assert.equal(all(main,'time')[0].props.dateTime,reported);
+ assert.match(text(spare),/Spare tracker.*Not assigned to a vehicle.*No GPS report yet/);
+ assert.doesNotMatch(text(tree),/sensitive-inventory-id/);
+ assert.equal(all(tree,'TaskDialog')[0].props.triggerLabel,'Add GPS device');
+});
+
+test('business records use a neutral label and identify owners only on a confirmed handle match',async()=>{
+ const base={role:'SHIPPER',workspace_name:'Loadgistic',active:true};
+ const items=[{id,...base},{id:vehicle,...base,matched_business_name:'Freight desk',matched_business_handle:'freight-desk'}];
+ const page=load('src/app/admin/operations/page.tsx',{'@/lib/platform-admin.js':{
+  hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS',OPERATIONS:'OPERATIONS'},
+  getAdminOperations:async()=>({items,counts:{},pagination:{page:1,pageCount:1,total:2}})
+ }});
+ const tree=await page({searchParams:Promise.resolve({view:'USERS'})});
+ const [member,owner]=all(tree,'article').map(node=>text(node).replace(/\s+/g,' ').replace(/@ /g,'@'));
+ assert.match(member,/Business account/);
+ assert.doesNotMatch(member,/Loadgistic|Owner|@current-admin/);
+ assert.match(owner,/Freight desk · @freight-desk/);
+ assert.match(owner,/Business account · Owner/);
+ assert.doesNotMatch(owner,/Loadgistic|@synthetic-member/);
+});
+
+test('admin workspace details identify a transporter profile without implying public access',async()=>{
+ const record={id,view:'WORKSPACES',record_kind:'PROVIDER_PROFILE',type:'TRANSPORT_COMPANY',name:'Fleet',handle:'fleet',provider_handle:'fleet'};
+ const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'},getAdminOperationRecord:async()=>record}});
+ const tree=await page({params:Promise.resolve({view:'workspaces',id}),searchParams:Promise.resolve({kind:record.record_kind})});
+ assert.equal(statusLabel(all(tree,'StatusPill')[0].props.status),'Transporter profile');
+ assert.ok(all(tree,'dt').some(term=>text(term)==='Username'));
+ assert.equal(text(all(tree,'a').find(a=>a.props.href==='/@fleet')).trim(),'Transporter profile');
+});
 test('record rows open details without entering edit mode or offering destructive list commands',async()=>{
  const record={id,record_kind:'PROVIDER_PROFILE',name:'Long transporter name',workspace_name:'Fleet',role:'DRIVER',active:true,type:'TRANSPORT_COMPANY',make:'Make',model:'Model',platform_number:'LG-002',plate:'AA-002',owner_name:'Fleet',status:'PARTIAL',visibility:'PRIVATE_NETWORK',geometry:'ROUTE',provider_name:'Fleet',provider_handle:'fleet',driver_name:'Driver',code:'TRK-02',cargo_summary:'Freight',origin:'A',destination:'B',can_manage_capacity:true,can_manage_tracking:false};
  const expected={USERS:['user'],WORKSPACES:[],TRUCKS:['vehicle'],DRIVERS:['driver_permissions','driver'],TRACKING:[],CAPACITY:['capacity'],ROUTES:['provider_profile']};
@@ -168,12 +259,138 @@ for(const queue of boundedQueues){
   await assert.rejects(()=>retry.page({searchParams:Promise.resolve({page:'4'})}),new RegExp(queue.unavailable));assert.deepEqual(retry.ranges,[[60,79],[0,19]]);
  });
 }
+const interruption={
+ id,reference:'Private shipment',vehicleNumber:'LG-001',reviewReason:null,reportingWindowMinutes:30,
+ deadlineAt:'2026-12-01T12:00:00Z',openedAt:'2026-12-01T12:01:00Z',
+ lastUsableFixAt:null,recoveredAt:null,trackingEndedAt:null,reviewState:'NEEDS_REVIEW',
+};
+const attentionClear='There are no urgent cases in your work areas.';
+function staffWork(client){
+ return load('src/lib/platform-admin/staff-work.ts',{'server-only':{},'../team-navigation.js':teamNavigation,
+  '../supabase-adapter.js':{createSupabaseAdminClient:()=>client}});
+}
+function attentionPage({read=async()=>({data:[],error:null}),items=[],permissions=['TRUST'],role='SUPPORT'}={}){
+ const calls=[];
+ const page=load('src/app/admin/attention/page.tsx',{
+  '@/lib/auth':{requireUser:async()=>({id,role})},
+  '@/lib/platform-admin.js':{hasPlatformPermission:(_,permission)=>permissions.includes(permission)},
+  '@/lib/platform-admin/staff-work':{...staffWork(),staffWorkExceptions:async()=>items},
+  '@/lib/tracking-sessions/continuity-view':load('src/lib/tracking-sessions/continuity-view.ts'),
+  '@/lib/supabase-adapter.js':{createSupabaseAdminClient:()=>({rpc:async(...args)=>{calls.push(args);return read();}})},
+ });
+ return {page,calls};
+}
+test('Needs attention sends trust reviewers to the open interruption queue without suggesting a total',async()=>{
+ for(const [reviewState,label] of [['NEEDS_REVIEW','Needs review'],['ON_HOLD','New work on hold']]){
+  const data=Array.from({length:20},()=>({...interruption,reviewState}));
+  const {page,calls}=attentionPage({read:async()=>({data,error:null})});
+  const tree=await page();
+  assert.deepEqual(calls,[['tracking_continuity_review_queue',{actor_user_id:id,requested_page:1}]]);
+  assert.ok(text(tree).includes(label));
+  assert.equal(text(tree).includes(attentionClear),false);
+  assert.equal(text(tree).includes(interruption.reference),false);
+  assert.equal(text(tree).includes('20'),false);
+  assert.equal(all(tree,'Link').filter(link=>link.props.href==='/admin/reviews/tracking').length,1);
+ }
+});
+test('Needs attention distinguishes resolved interruptions from an unavailable queue',async()=>{
+ for(const data of [[],[{...interruption,reviewState:'DISMISSED'},{...interruption,reviewState:'RESTORED'}]]){
+  const tree=await attentionPage({read:async()=>({data,error:null})}).page();
+  assert.ok(text(tree).includes(attentionClear));
+  assert.equal(all(tree,'Link').some(link=>link.props.href==='/admin/reviews/tracking'),false);
+ }
+ for(const read of [async()=>({error:{message:'FORBIDDEN'},data:[]}),async()=>({data:[{}]}),async()=>{throw Error('Offline');}]){
+  const tree=await attentionPage({read}).page();
+  assert.equal(text(tree).includes(attentionClear),false);
+  assert.ok(all(tree,'p').some(p=>p.props.role==='alert'&&text(p).includes('Could not load tracking interruption reviews.')));
+  assert.ok(all(tree,'Link').some(link=>link.props.href==='/admin/reviews/tracking'));
+ }
+});
+test('Needs attention never reads or links the interruption queue without trust permission',async()=>{
+ for(const permissions of [['OPERATIONS'],['SUPPORT']]){
+  const {page,calls}=attentionPage({permissions,read:async()=>({data:[interruption]})});
+  const tree=await page();
+  assert.deepEqual(calls,[]);
+  assert.ok(text(tree).includes(attentionClear));
+  assert.equal(all(tree,'Link').some(link=>link.props.href==='/admin/reviews/tracking'),false);
+ }
+});
+test('attention links open the exact document and direct only admins to a waiting thread',async()=>{
+ const items=[{id,kind:'DOCUMENT',status:'PENDING',label:'Business licence'},{id:vehicle,kind:'SUPPORT',status:'WAITING'}];
+ for(const role of ['ADMIN','SUPPORT']){
+  const tree=await attentionPage({items,role,permissions:['TRUST','SUPPORT']}).page();
+  const hrefs=all(tree,'Link').map(link=>link.props.href);
+  assert.ok(hrefs.includes('/admin/reviews?tab=documents&status=PENDING&attention='+id));
+  const waiting=teamNavigation.teamQueuePath('support',role,{view:'WAITING'});
+  assert.ok(hrefs.includes(role==='ADMIN'?teamNavigation.teamConversationHref('support',vehicle,waiting):waiting+'&attention='+vehicle));
+ }
+});
+function queueTarget(kind){
+ const document=kind==='DOCUMENT',status=document?'PENDING':'WAITING',clock=document?'submitted_at':'created_at';
+ const time='2026-12-23T12:01:02.345678+00:00';
+ const item={kind,id,status,label:'Shared title',due_at:time,related_id:null};
+ return staffWork({
+  async rpc(name,args){assert.equal(name,'staff_work_exceptions');assert.deepEqual(args,{actor_user_id:id});return {data:[item]};},
+  from(table){
+   assert.equal(table,document?'verification_requests':'support_conversations');
+   const checks=[];
+   return {
+    select(field,options){assert.equal(field,options.head?'id':clock);return this;},
+    eq(key,value){checks.push([key,value]);return this;},
+    is(key,value){checks.push([key,value]);return this;},
+    async maybeSingle(){assert.ok(checks.some(([key,value])=>key==='id'&&value===id));return {data:{[clock]:time}};},
+    async or(query){
+     assert.deepEqual(checks,document?[['status',status]]:[['status',status],['assigned_agent_user_id',null]]);
+     assert.equal(query,`${clock}.${document?'gt':'lt'}.${time},and(${clock}.eq.${time},id.lt.${id})`);
+     return {count:25};
+    }
+   };
+  }
+ });
+}
+test('a Trust attention selection resolves the correct page and never substitutes another same-name request',async()=>{
+ const target=queueTarget('DOCUMENT'),rows=[vehicle,id].map(id=>({id,document_name:'Shared title',status:'PENDING'}));
+ const page=load('src/app/admin/reviews/page.tsx',{'@/lib/platform-admin/staff-work':target,
+  '@/lib/verification.js':{listVerificationRequests:async(actor,options)=>{
+   assert.equal(actor.id,id);assert.equal(options.status,'PENDING');assert.equal(options.page,3);assert.equal(options.q,undefined);
+   return {items:rows,page:3,pageCount:4,total:44};
+  }}});
+ const read=()=>page({searchParams:Promise.resolve({attention:id,q:'Other',page:2,status:'REJECTED'})});
+ const tree=await read();
+ assert.deepEqual(all(tree,'a').map(link=>link.props.href),['/api/files/verification/'+id]);
+ assert.deepEqual(all(tree,'form').map(form=>form.props.action),['/api/admin/verifications/'+id]);
+ assert.equal(all(tree,'Pagination').length,0);
+ rows.pop();
+ const stale=await read();assert.equal(all(stale,'form').length,0);assert.equal(all(stale,'a').length,0);
+ assert.ok(text(stale).includes('This selection is no longer available'));
+});
+test('staff attention keeps waiting rows unassigned and only exposes an explicit claim on the selected row',async()=>{
+ const items=[vehicle,id].map(id=>({id,status:'WAITING',customer_name:'Customer',can_claim:id===vehicle,category:'ACCOUNT'}));
+ const page=load('src/app/support/page.tsx',{'@/lib/platform-admin/staff-work':queueTarget('SUPPORT'),
+  '@/lib/auth':{requireUser:async()=>({...user,role:'SUPPORT'})},
+  '@/lib/support.js':{listSupportInbox:async(_actor,view,options)=>{
+   assert.equal(view,'WAITING');assert.equal(options.page,2);
+   return {items,agent:{available:true,open_count:1},counts:{assigned:1,waiting:30,closed:1},page:2};
+  }}});
+ const read=()=>page({searchParams:Promise.resolve({view:'WAITING',attention:id})});
+ const tree=await read();
+ assert.equal(all(tree,'article').length,1);assert.equal(all(tree,'form').some(form=>form.props.action.endsWith('/claim')),false);
+ assert.equal(all(tree,'Link').some(link=>link.props.href.startsWith('/support/')),false);
+ items[1].can_claim=true;
+ assert.ok(all(await read(),'form').some(form=>form.props.action==='/api/support/conversations/'+id+'/claim'));
+ items.pop();assert.equal(all(await read(),'article').length,0);
+});
+test('invalid or unauthorized attention IDs cannot trigger a table lookup',async()=>{
+ const queue=staffWork({rpc:async()=>({data:[]}),from:()=>assert.fail('unauthorized table access')});
+ for(const value of [vehicle,'invalid',[id]])assert.equal(await queue.staffQueueTarget(id,'DOCUMENT',value,12),null);
+});
 test('a privacy exception opens only its exact case without depending on queue pagination',async()=>{
  const request=boundedQueues.find(queue=>queue.table==='account_deletion_requests').row;
  const requestQuery={eq(column,value){assert.equal(column,'id');assert.equal(value,id);return this;},order(){return this;},async range(start,end){assert.deepEqual([start,end],[0,19]);return {data:[request],count:1,error:null};}};
  const client={from:table=>({select:()=>table==='profiles'?{in:async()=>({data:[{id:vehicle,full_name:'Account owner',email:'owner@example.invalid'}],error:null})}:requestQuery})};
- const attention=load('src/app/admin/attention/page.tsx',{'@/lib/platform-admin/staff-work':{staffWorkExceptions:async()=>[{id,kind:'PRIVACY',status:'REQUESTED',due_at:request.review_due_at}]}});
- const attentionTree=await attention();
+ const attention=attentionPage({items:[{id,kind:'PRIVACY',status:'REQUESTED',due_at:request.review_due_at}],read:async()=>({data:[interruption]})});
+ const attentionTree=await attention.page();
+ assert.ok(all(attentionTree,'Link').some(link=>link.props.href==='/admin/reviews/tracking'));
  assert.ok(all(attentionTree,'Link').some(link=>link.props.href===`/admin/privacy?case=${id}`));
  const privacy=load('src/app/admin/privacy/page.tsx',{'@/lib/supabase-adapter.js':{createSupabaseAdminClient:()=>client}});
  const tree=await privacy({searchParams:Promise.resolve({case:id,page:'2'})});
@@ -188,7 +405,10 @@ test('unloading appeals are a separate Tracking view with context back to its se
  const search=await page({searchParams:Promise.resolve({view:'TRACKING',q:'LGT',page:'1'})});
  const inventory='/admin/operations?view=TRACKING&q=LGT&page=1',appeals=inventory+'&panel=appeals';
  assert.equal(appealReads,0);
- assert.ok(all(search,'Link').some(link=>link.props.href===appeals));
+ const menu=all(search,'PageHeader')[0].props.action;
+ assert.equal(menu.props.triggerLabel,'More');
+ assert.equal(menu.props.variant,'overview');
+ assert.ok(all(menu,'Link').some(link=>link.props.href===appeals));
  const task=await page({searchParams:Promise.resolve({view:'TRACKING',q:'LGT',page:'1',panel:'appeals'})});
  assert.equal(appealReads,1);
  assert.equal(all(task,'form').length,0);
@@ -211,12 +431,23 @@ test('team form retains separate permissions, email-code membership, account sta
  const agent={user_id:vehicle,name:'Agent',email:'agent@example.invalid',active:true,available:true,max_open_conversations:3,open_count:1,closed_count:2,can_manage_support:true,can_manage_brokerage:false,can_manage_billing:true};
  const page=load('src/app/admin/support/page.tsx',{'@/lib/support.js':{listSupportAgents:async()=>({items:[agent],total:1,page:1,pageCount:1}),listSupportInbox:async()=>({items:[],counts:{assigned:1,waiting:2,closed:3},page:1,pageCount:1,total:0})}});
  const tree=await page({searchParams:Promise.resolve({tab:'team'})});const create=all(tree,'form').find(n=>n.props.action==='/api/admin/support-agents'),edit=all(tree,'form').find(n=>n.props.action===`/api/admin/support-agents/${vehicle}`);
- for(const name of ['canManageCustomers','canManageOperations','canManageTrust','canManageSupport','canManageFeatured']){assert.ok(all(create,'input').some(n=>n.props.name===name));assert.ok(all(edit,'input').some(n=>n.props.name===name));}
+ for(const name of ['canManageCustomers','canManageOperations','canManageTrust','canManageSupport']){assert.ok(all(create,'input').some(n=>n.props.name===name));assert.ok(all(edit,'input').some(n=>n.props.name===name));}
  for(const form of [create,edit])assert.ok(!all(form,'input').some(n=>n.props.name==='canManageBrokerage'));
  const billing=all(edit,'input').find(n=>n.props.name==='canManageBilling');assert.equal(billing.props.value,'on');
  for(const form of [create,edit]){const max=all(form,'input').find(n=>n.props.name==='maxOpenConversations');assert.equal(max,undefined);assert.equal(form.props.method,'post');}
  assert.ok(all(tree,'TaskDialog').some(n=>n.props.description==='Members sign in with an email code.'));
  assert.equal(all(tree,'details').length,0);assert.equal(all(tree,'TaskDialog').length,2);
+});
+test('platform team shows unassigned only for members without current responsibilities',async()=>{
+ const items=[
+  {user_id:id,name:'Unassigned staff',active:true,open_count:0,can_manage_support:false},
+  {user_id:vehicle,name:'Team member',active:true,open_count:0,can_manage_support:true,can_manage_operations:true}
+ ];
+ const page=load('src/app/admin/support/page.tsx',{'@/lib/support.js':{listSupportAgents:async()=>({items,total:2,page:1,pageCount:1})}});
+ const tree=await page({searchParams:Promise.resolve({tab:'team'})});
+ const labels=member=>all(all(tree,'article').find(row=>row.props['data-member-id']===member),'span').map(text).filter(Boolean);
+ assert.deepEqual(labels(id),['Unassigned']);
+ assert.deepEqual(labels(vehicle),['Operations','Support']);
 });
 test('an empty Admin Support queue distinguishes no matches from no conversations',async()=>{
  const file='src/app/admin/support/page.tsx';
@@ -266,19 +497,6 @@ test('content review humanizes display but retains exact moderation command valu
  }
 });
 const sharedDisclosure=load('src/components/disclosure-summary.tsx');
-test('Featured overview retains seven day links, account rotation and manual disclosure',()=>{
- const component=load('src/components/featured-operation-overview.tsx',{'@/components/disclosure-summary':sharedDisclosure}).FeaturedOperationOverview;
- const days=Array.from({length:7},(_,index)=>({date:`2026-10-${13+index}`,theme:'Cargo vans',status:'PUBLISHED',source:'AUTO',selected:8,invalid:0,eligible:15,remaining:7}));
- const tree=component({mode:'AUTO',overview:{eligible:131,remaining:15,days,run:{outcome:'FAILED',checked_at:'2026-10-13T12:00:00Z',succeeded_at:null,created_count:5,skipped_count:2,empty_count:0}}});
- assert.equal(all(tree,'Link').length,7);for(const day of days)assert.ok(all(tree,'Link').some(link=>link.props.href===`/admin/featured?date=${day.date}#featured-day-editor`));
- assert.ok(text(tree).includes('Every 15 minutes'));assert.ok(text(tree).includes('Saved days stay unchanged.'));assert.ok(text(tree).includes('Drafts stay private until published.'));
- assert.ok(text(tree).includes('Transporters who have yet to appear this round go first.'));
- const window=all(tree,'Text').find(node=>node.props.message?.startsWith('Up to eight transporters share {time}.'));
- assert.equal(window?.props.values.time,'10:30 PM–11:59 PM EAT');assert.ok(text(tree).includes('Prepare upcoming days to retry.'));assert.ok(all(tree,'details').length===1);
- const summary=all(tree,'summary')[0];
- assert.equal(summary.props.className,'app-disclosure-summary');
- assert.equal(all(summary,'ChevronDown')[0].props['aria-hidden'],'true');
-});
 test('retired platform Brokerage queue denies access without reading requests',async()=>{
  let reads=0;
  const component=load('src/components/brokerage-queue.tsx',{
@@ -288,26 +506,6 @@ test('retired platform Brokerage queue denies access without reading requests',a
  assert.equal(reads,0);
 });
 
-test('Featured day starts read-only and the complete editor requires the explicit edit view',async()=>{
- const page=load('src/app/admin/featured/page.tsx',{
-  '@/components/date-picker':{DatePicker:'DatePicker'},'@/components/featured-operation-overview':{FeaturedOperationOverview:'FeaturedOverview'},
-  '@/components/disclosure-summary':sharedDisclosure,
-  '@/lib/featured-automation.js':{getFeaturedOverview:async()=>({})},
-  '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,getAdminFeaturedProviderDay:async()=>({candidates:[{provider_key:'needs-review',eligible:false,name:'Account pending review'}],slots:[],slotEvaluations:[],sponsorships:[],walkthroughs:[],providerCandidates:[],day:null,schedule:{}})},
-  '@/lib/featured-trucks.js':{FEATURED_PROVIDER_DAY:{label:'Transport Providers'}},
-  '@/components/featured-roster-editor':{FeaturedRosterEditor:'RosterEditor'},'@/components/sponsor-admin-form':{SponsorAdminForm:'SponsorForm'},
-  '@/lib/platform-controls.js':{getFeaturedControls:async()=>({featured_mode:'AUTO',featured_target_count:8})},
-  '@/components/platform-controls-form':{FeaturedControlsForm:'ControlsForm',FeaturedPrepareForm:'PrepareForm'}
- });
- const view=await page({searchParams:Promise.resolve({date:'2026-10-15'})});assert.equal(all(view,'RosterEditor').length,0);assert.equal(all(view,'details').length,0);assert.equal(all(view,'FeaturedOverview').length,1);
- assert.ok(all(view,'Link').some(n=>n.props.href==='/admin/featured?date=2026-10-15&edit=day#featured-day-editor'));
- const edit=await page({searchParams:Promise.resolve({date:'2026-10-15',edit:'day'})});assert.equal(all(edit,'RosterEditor').length,1);assert.equal(all(edit,'FeaturedOverview').length,0);
- const form=all(edit,'form').find(n=>n.props.action==='/api/admin/featured');assert.ok(form);assert.equal(form.props.method,'post');assert.ok(all(form,'button').some(n=>n.props.name==='command'&&n.props.value==='DRAFT'));assert.ok(all(form,'button').some(n=>n.props.name==='command'&&n.props.value==='PUBLISH'));
- const exclusions=all(form,'details').find(node=>node.props.className.includes('featured-exclusions'));
- assert.equal(all(exclusions,'summary')[0].props.className,'app-disclosure-summary');
- assert.ok(text(exclusions).includes('Account pending review'));
- assert.ok(all(edit,'Link').some(n=>n.props.href==='/admin/featured?date=2026-10-15'&&text(n)==='Cancel editing'));
-});
 
 for(const targetRole of ['ADMIN','SUPPORT','TRANSPORTER'])test(`account access controls reflect current authority for ${targetRole} targets`,async()=>{
  for(const active of [true,false])for(const actorIsAdmin of [true,false])for(const subject of ['@synthetic-member','%40synthetic-member']){

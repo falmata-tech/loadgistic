@@ -57,7 +57,9 @@ test('an incomplete verified business entrant resumes the private task after cho
 
 test('fixed Tracking intent never chooses an arbitrary return URL or changes provider/platform role destinations',()=>{
  for(const role of['SHIPPER','RECEIVER'])assert.equal(authFlow.managedAccountLoginDestination(role,null,'tracking'),'/app/tracking');
- assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',{permissions:{tracking:true}},'tracking'),'/app/tracking');
+ assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',{permissions:{tracking:true,capacity:true}},'tracking'),'/app/business/tracking');
+ assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',{permissions:{tracking:false,capacity:true}},'tracking'),'/app/business/capacity');
+ assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',{permissions:{tracking:false,capacity:false}},'tracking'),'/app/business/account');
  for(const role of['TRANSPORTER','DRIVER','ADMIN','SUPPORT','UNKNOWN'])assert.equal(authFlow.managedAccountLoginDestination(role,null,'tracking'),authFlow.managedWorkspaceDestination(role));
  for(const entry of['https://outside.example','//outside.example','/admin','tracking?next=/admin',''])assert.equal(authFlow.managedAccountLoginDestination('CUSTOMER',null,entry),'/app/business/capacity');
 });
@@ -160,7 +162,7 @@ function signup(){
   '@/lib/fleet-driver-management':{hasJoinableFleetInvitation:async()=>false},'@/lib/auth-flow.js':{...authFlow,localAuthInboxUrl:()=>null},
   '@/lib/provider-signup.js':{MANAGED_SIGNUP_COOKIE:'fixture-handoff',readProviderSignupHandoff:()=>({email:'synthetic@example.test'}),maskedProviderSignupEmail:()=> 'synthetic masked address',managedProviderSignupEligible:async()=>false},
   '@/lib/identity/supabase':{getManagedCurrentUser:async()=>null},'@/lib/supabase/server':{createSupabaseServerClient:async()=>({auth:{getUser:async()=>({data:{user:null},error:null})}})},
-  '@/lib/signup-audience.js':{signupAudience},'@/lib/platform-copy.js':{platformAbout:{title:'',body:''},signupBenefits:{business:[],provider:[]}}
+  '@/lib/signup-audience.js':{signupAudience},'@/lib/platform-copy.js':{publicWorkspaceIntro:{title:''},platformAbout:{title:'',body:''},signupBenefits:{business:[],provider:[]}}
  });return query=>page.default({searchParams:Promise.resolve(query)});
 }
 

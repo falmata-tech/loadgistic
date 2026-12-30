@@ -45,21 +45,34 @@ function FitShipment({route,location}:{route:TrackingRoutePoint[];location:Track
 export default function TrackingLocationMapLeaflet({route,location,locationLabel,radiusLabel,truck,onTruckClick}:{route:TrackingRoutePoint[];location:TrackingReportedLocation|null;locationLabel:string;radiusLabel:string;truck:TrackingPublicTruck|null;onTruckClick:()=>void}){
   const {t}=useTranslation();
   const positions=route.map(point=>[point.coordinate[1],point.coordinate[0]] as [number,number]);
+  const byLongitude=route.map((_,i)=>i).sort((a,b)=>positions[a][1]-positions[b][1]);
+  const west=byLongitude[0],east=byLongitude[byLongitude.length-1];
   const publishedSource=locationSourceLabel(location?.source);
-  const markerLabel=[locationLabel,radiusLabel,publishedSource?t(publishedSource):'',location?.demo===true?t('Demo location'):''].filter(Boolean).join(' · ');
+  const markerLabel=[locationLabel,radiusLabel,publishedSource?t(publishedSource):'',location?.demo===true?t('Example location'):''].filter(Boolean).join(' · ');
   const reportedArea=<><strong>{locationLabel}</strong><br/>{radiusLabel}</>;
   const markerTooltip=location?<Tooltip direction="top">{reportedArea}
     {publishedSource?<><br/><Text message={publishedSource}/></>:null}
-    {location.demo===true?<><br/><Text message="Demo location"/></>:null}
+    {location.demo===true?<><br/><Text message="Example location"/></>:null}
     {location.updatedAt?<><br/><DisplayDate value={location.updatedAt} time/></>:null}
   </Tooltip>:null;
   return <div className="tracking-location-map"><MapContainer center={positions[0]} zoom={7} minZoom={2} maxZoom={13} scrollWheelZoom={false} attributionControl zoomControl={false}>
     <BaseMapTiles/>
     <MapZoomControls position="bottomright"/>
     <FitShipment route={route} location={location}/>
-    <Polyline positions={positions} pathOptions={{className:'tracking-planned-route',color:'#155eef',weight:4,dashArray:'9 8'}} interactive={false}/>
-    {route.map((point,index)=><MapPointMarker key={`${point.placeRef}-${index}`} position={positions[index]} radius={8} className="tracking-city-marker" label={point.label} fill={index===route.length-1?'#f2b01e':'#155eef'} spread={[0,1]}><Tooltip direction="bottom" permanent><span className="tracking-city-label">{index+1}. {point.label}</span></Tooltip></MapPointMarker>)}
-    {location?<Circle center={[location.coordinate[1],location.coordinate[0]]} radius={location.radiusKm*1000} pathOptions={{className:'tracking-approximate-circle',color:capacityMapColors.location,weight:3,dashArray:'8 7',fillColor:capacityMapColors.location,fillOpacity:.1}}><Tooltip direction="top">{reportedArea}</Tooltip></Circle>:null}
+    <Polyline positions={positions} className="tracking-planned-route" pathOptions={{color:'#155eef',weight:4,dashArray:'9 8'}} interactive={false}/>
+    {route.map((point,index)=>{
+      // The card already names every stop. Keep adjacent stops legible even
+      // when their names are long or two stops share a city.
+      const last=index===route.length-1;
+      const spread:[number,number]=index===west?[-3,0]:index===east?[3,0]:[0,1];
+      const label=`${index+1}. ${point.label}`;
+      return <MapCalloutMarker key={`${point.placeRef}-${index}`} position={positions[index]} size={[28,28]}
+        className={markerStyles.stop} label={label} interactive spread={spread} tipColor={last?'#f2b01e':'#155eef'}
+        html={`<span class="tracking-city-marker ${last?markerStyles.delivery:markerStyles.pickup}">${index+1}</span>`}>
+        <Tooltip direction="auto"><span className="tracking-city-label">{label}</span></Tooltip>
+      </MapCalloutMarker>;
+    })}
+    {location?<Circle center={[location.coordinate[1],location.coordinate[0]]} radius={location.radiusKm*1000} className="tracking-approximate-circle" pathOptions={{color:capacityMapColors.location,weight:3,dashArray:'8 7',fillColor:capacityMapColors.location,fillOpacity:.1}}><Tooltip direction="top">{reportedArea}</Tooltip></Circle>:null}
     {location&&!truck&&publishedSource?<MapPointMarker position={[location.coordinate[1],location.coordinate[0]]} radius={6} className="tracking-reported-center" label={markerLabel} fill={capacityMapColors.location} weight={2}>
       {markerTooltip}
     </MapPointMarker>:null}

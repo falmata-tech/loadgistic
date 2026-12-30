@@ -1,6 +1,7 @@
 import type {Feature, FeatureCollection, Point} from 'geojson';
 import type {CapacitySignal} from '../api/public-capacity.ts';
-import {markerLocation, separateMarkers, type LngLat} from './capacity-geometry.ts';
+import {markerCallout, markerCalloutOffsets} from '../../../../src/lib/map-marker-callout.js';
+import {markerLocation, project, separateMarkers, type LngLat} from './capacity-geometry.ts';
 import type {MapPoint} from './focused-markers.ts';
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation.ts';
 
@@ -28,6 +29,17 @@ export function capacityMapData(items: CapacitySignal[]): Record<CapacityStatus,
   return result;
 }
 
+/** A refresh of capacity text cannot change cluster IDs or marker positions.
+ * Source order is significant for MapLibre's cluster membership. */
+export function sameCapacityProjection(before:ReturnType<typeof capacityMapData>,next:ReturnType<typeof capacityMapData>){
+  return before===next||capacityStatuses.every(status=>{
+    const a=before[status].features,b=next[status].features;
+    return a.length===b.length&&a.every(({id,geometry},i)=>id===b[i].id
+      && geometry.coordinates[0]===b[i].geometry.coordinates[0]
+      && geometry.coordinates[1]===b[i].geometry.coordinates[1]);
+  });
+}
+
 export function renderedCapacityPoints(features: Feature[], status: CapacityStatus, mine=false): MapPoint[] {
   const unique = new Map<string, MapPoint>();
   for (const feature of features) {
@@ -47,9 +59,82 @@ export function renderedCapacityPoints(features: Feature[], status: CapacityStat
   return [...unique.values()];
 }
 
+type PinViewport={
+  anchors:[number,number][];size:[number,number];top:number;bottom:number;
+  legend?:{left:number;right:number;top:number;bottom:number};
+};
 /** Displace only touch targets; source coordinates and cluster membership stay real. */
-export function capacityMarkerOffsets(points: MapPoint[], zoom: number) {
-  return separateMarkers(points.map(point => ({id: point.key, coordinate: point.coordinate})), zoom, 96);
+export function capacityMarkerOffsets(points: MapPoint[], zoom: number, viewport?:PinViewport) {
+  const offsets = separateMarkers(points.map(point => ({id: point.key, coordinate: point.coordinate})), zoom, 96);
+  if (points.length < 2) return offsets;
+
+  // Cluster membership is per status. Two different groups can end up facing
+  // each other. Try the other three pointer directions before covering a pin.
+  const pins = points.map((point,i) => {
+    const diameter = point.cluster !== null ? 58 : point.mine ? 64 : 54;
+    const size: [number, number] = [diameter, diameter];
+    const anchor=viewport?.anchors[i];
+    const {x,y}=anchor?{x:anchor[0],y:anchor[1]}:project(point.coordinate, zoom);
+    // Resolve each pin inside the visible rectangle before measuring overlaps.
+    // Flipping one pin in isolation can put a cluster directly behind a truck.
+    const radius=diameter/2+(point.cluster===null?8:2);
+    const fit=(dx:number,dy:number):LngLat=>viewport?[
+      Math.min(viewport.size[0]-radius,Math.max(radius,x+dx))-x,
+      Math.min(viewport.size[1]-viewport.bottom-radius,Math.max(viewport.top+radius,y+dy))-y,
+    ]:[dx,dy];
+    const {offset} = markerCallout({size,point:anchor,viewport:viewport?.size,spread:offsets[point.key],offset:undefined});
+    const [dx,dy]=fit(offset[0],offset[1]);
+    if(viewport)offsets[point.key]=[dx,dy];
+    return {key:point.key,x,y,size,radius,fit,cx:x+dx,cy:y+dy};
+  }).sort((a,b) => a.x - b.x || a.key.localeCompare(b.key));
+  // Only anchors within two pointer offsets + two badge radii can collide.
+  // Two passes let a neighbour move out of the way, without layout loops.
+  const reach=viewport?230:180;
+  for (let pass = 0; pass < 2; pass++) {
+    let start = 0, moved = false;
+    for (const pin of pins) {
+      while (pins[start].x < pin.x - reach) start++;
+      const overlap = (cx:number, cy:number) => {
+        let score = 0;
+        const box=viewport?.legend;
+        if(box){
+          const dx=Math.max(0,box.left-cx,cx-box.right),dy=Math.max(0,box.top-cy,cy-box.bottom);
+          score+=Math.max(0,pin.radius-Math.hypot(dx,dy))**2;
+        }
+        for (let i = start; i < pins.length && pins[i].x < pin.x + reach; i++) {
+          const other = pins[i];
+          if (other === pin || Math.abs(other.cy - cy) > 80) continue;
+          const distance = Math.hypot(other.cx - cx, other.cy - cy);
+          score += Math.max(0, pin.radius + other.radius - distance) ** 2;
+        }
+        return score;
+      };
+      let best = overlap(pin.cx, pin.cy);
+      if (!best) continue;
+      const choices=Object.values(markerCalloutOffsets(pin.size));
+      if(viewport){
+        choices.push([-32,-32],[32,-32],[-32,32],[32,32],[-68,0],[68,0],[0,-68],[0,68]);
+        // At a toolbar or screen edge, several raw directions can clamp to
+        // exactly the same slot. Test one row from the visible edge as well.
+        const [x,y]=pin.fit(0,0);
+        if(x||y)choices.push([x-68,y],[x+68,y],[x,y-68],[x,y+68]);
+        choices.push([x-49,y-49],[x+49,y-49],[x-49,y+49],[x+49,y+49]);
+      }
+      for (const [rawX,rawY] of choices) {
+        const [dx,dy]=pin.fit(rawX,rawY);
+        const score = overlap(pin.x + dx, pin.y + dy);
+        if (score >= best) continue;
+        best = score;
+        pin.cx = pin.x + dx;
+        pin.cy = pin.y + dy;
+        offsets[pin.key] = [dx,dy];
+        moved = true;
+        if (!best) break;
+      }
+    }
+    if (!moved) break;
+  }
+  return offsets;
 }
 
 /** Cluster leaves can finish loading after their source or access has changed. */

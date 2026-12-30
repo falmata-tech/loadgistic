@@ -1,5 +1,5 @@
 import {auditOpenRecordTask} from './audit-helpers';
-import {capacityDetails,capacityIdentity} from './capacity-drawer-helper';
+import {capacityDetails,dispatchVehicleDetails} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {chooseDate} from './date-picker-helper';
 import {auditDeleteVehicles} from './audit-helpers';
@@ -47,18 +47,35 @@ test('truck document alternatives submit private evidence and show only its revi
   await page.locator('.language-picker select').selectOption('en');
   await page.locator('input[name=file]').setInputFiles({name:'permission.png',mimeType:'image/png',buffer:readFileSync('public/icon-192.png')});
   await page.screenshot({path:info.outputPath('truck-permission-form.png'),fullPage:true});
-  await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();expect(new URL(page.url()).pathname).toBe(`/app/fleet/${truckId}`);
+  const submitted=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/verifications');
+  await page.getByRole('button',{name:'Submit for review',exact:true}).click();
+  expect((await submitted).status()).toBe(200);
   const stored=checked(await service.from('verification_requests').select('id,status,storage_path,subject_type,subject_id').eq('submitted_by',actor.id).single());ids.push(stored.id);paths.push(stored.storage_path.replace('supabase://verification/',''));
   expect(stored).toMatchObject({status:'PENDING',subject_type:'VEHICLE',subject_id:truckId});
+  await expect(page.locator('.alert.success')).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(`/app/fleet/${truckId}`);
   await page.goto(`/app/verification?truck=${truckId}`);await expect(type).toBeEnabled();await expect(type.locator('option[value=VEHICLE_AUTHORIZATION]')).toHaveCount(0);await expect(type.locator('option[value=VEHICLE_OWNERSHIP]')).toHaveCount(1);
   const admin=checked(await service.from('profiles').select('id').eq('role','ADMIN').eq('active',true).limit(1).single());
   checked(await service.rpc('review_managed_verification',{actor_user_id:admin.id,request_id:stored.id,review_status:'APPROVED',review_note:'Synthetic local document review'}));
-  await page.goto(`/app/fleet/${truckId}?view=documents`);const badge=page.locator('.verification-badge');await expect(badge).toHaveCount(1);await expect(badge).toContainText('Permission to use vehicle');await expect(badge).toContainText('Loadgistic reviewed');
+  await page.goto(`/app/fleet/${truckId}?view=documents`);
+  const badge=page.locator('#truck-documents [data-subject-kind="VEHICLE"] .verification-badge');
+  await expect(badge).toHaveCount(1);
+  await expect(badge).toHaveClass(/\bverified\b/);
+  await expect(badge.locator('summary')).toContainText('Permission to use vehicle');
+  await expect(badge.getByText('Verified',{exact:true})).toBeVisible();
   await badge.locator('summary').click();await expect(badge).toContainText('Review applies to this document category only.');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('truck-permission-reviewed.png'),fullPage:true});
   await page.goto('/app/more?tab=documents#documents');const owner=page.locator('#documents [data-subject-kind="PROVIDER_PROFILE"]');
-  await expect(owner).toBeVisible();await expect(owner.locator('.verification-badge')).toHaveCount(2);await expect(owner).not.toContainText('Permission to use vehicle');
+  await expect(owner).toBeVisible();
+  const badges=owner.locator('.verification-badge');
+  await expect(badges).toHaveCount(4);
+  for(const name of ['National ID','Driver license','Business License','Business Address']){
+   const category=badges.filter({hasText:name});
+   await expect(category.locator('summary')).toBeVisible();
+   await expect(category.getByText('Not verified',{exact:true})).toBeVisible();
+  }
+  await expect(owner).not.toContainText('Permission to use vehicle');
   await owner.screenshot({path:info.outputPath('owner-document-scope.png')});
  }finally{
   if(paths.length)checked(await service.storage.from('verification').remove(paths));
@@ -79,8 +96,17 @@ test('vehicle details show driver and vehicle evidence and link to account docum
  const viewer=await privateCapacityViewer(page,truck.vehicle_id);
  try{
  await page.goto(`/?view=private&truck=${truck.id}`,{waitUntil:'commit'});
- await capacityIdentity(page).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click({timeout:45000});
- await capacityIdentity(page.locator('#vehicle')).getByRole('button',{name:'Documents',exact:true}).click();
+ await (await dispatchVehicleDetails(page)).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click({timeout:45000});
+ const profile=page.locator('#vehicle');
+ await expect(profile.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toBeInViewport({timeout:30_000});
+ const backUrl=new URL((await profile.getByRole('link',{name:'Dispatch Vehicles',exact:true}).getAttribute('href'))!,page.url());
+ expect(backUrl.searchParams.get('view')).toBe('private');
+ expect(backUrl.searchParams.get('workspace')).toBeTruthy();
+ expect(backUrl.searchParams.get('vehicle')).toBe(new URL(page.url()).searchParams.get('vehicle'));
+
+ await expect(profile.getByRole('link',{name:'Transporter profile',exact:true})).toBeInViewport();
+ await expect(profile.getByRole('button',{name:'Back to map',exact:true})).toHaveCount(0);
+ await (await dispatchVehicleDetails(page.locator('#vehicle'))).getByRole('button',{name:'Documents',exact:true}).click();
  const sheet=capacityDetails(page,'Documents');await expect(sheet).toBeVisible();
  await expect(sheet.getByText(/^(Owner|Transport Provider) documents$/)).toHaveCount(0);await expect(sheet.getByText('Driver documents',{exact:true})).toBeVisible();await expect(sheet.getByText('Vehicle documents',{exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('public-entity-documents.png'),fullPage:true});
@@ -88,7 +114,9 @@ test('vehicle details show driver and vehicle evidence and link to account docum
  await expect(page.getByRole('heading',{name:'Vehicle capacity profile',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Account documents',exact:true})).toHaveCount(0);
  await page.getByRole('link',{name:'Transporter profile',exact:true}).click();
- await expect(page).toHaveURL(/\/@abyssinia-road-cargo-03#fleet$/,{timeout:20000});
+ await expect(page).toHaveURL(/\/@abyssinia-road-cargo-03\?from=dispatch$/,{timeout:20000});
+ await expect(page.locator('.provider-profile-identity-meta [data-relationship="ACCEPTED"]')).toHaveText('Connected');
+ await expect(page.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toBeVisible();
  await auditOpenRecordTask(page,'Account documents');
  const documents=page.getByRole('dialog',{name:'Account documents',exact:true});
  await expect(documents.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible({timeout:50000});

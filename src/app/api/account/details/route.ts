@@ -22,7 +22,7 @@ export async function POST(request:NextRequest){
     return nativeForm?redirectWith(request,'/app/more','error',message):NextResponse.json({ok:false,error:message},{status});
   }
   const user=await getCurrentUser({allowLimited:true});
-  if(!user)return failure('Please log in again to save your account details.',401);
+  if(!user)return failure('Please sign in again to save your account details.',401);
   let input:unknown;
   try{
     if(nativeForm){

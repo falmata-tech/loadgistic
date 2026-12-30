@@ -3,13 +3,124 @@ id: FEAT-MOB-001
 title: Native transporter and visitor application
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-IAM-001, FEAT-FLT-001, FEAT-CAP-001, FEAT-MKT-001, FEAT-SHR-001, FEAT-TRK-001, FEAT-FTR-001, FEAT-SEC-001, FEAT-SUP-001, FEAT-TRQ-001]
 problem: Transport providers and visitors need the existing verified web workflows on Android without exposing staff administration or privileged database access.
-behavior: Native screens follow the reviewed phone web structure with Capacity, Featured, Tracking and transporter workspace entry; provider and verified-email visitor sessions retain the existing authorization and expiry rules.
+behavior: Guest entry offers Logistics Teams and Transporters with a visible compact introduction. Members open role-specific tasks. Customer Tracking requires a private link and code. Existing provider and verified-email visitor sessions retain the existing authorization and expiry rules.
 contracts: [MobileApiV1, NativeIdentity, NativeVisitorGrant, NativeMap, MobileReleaseEvidence]
 observability: [mobile_request_failed, mobile_session_expired, mobile_build_verified]
 rollout: Review affected actual web, Expo and installed Android tasks under the current AGENTS.md workflow, then qualify the local APK/AAB and exact source gates. Preserve package and signing provenance; signing, testing-track upload, hosted SQL/web rollout and public publication retain their separate authority and readback requirements. Current delivery status belongs in docs/PROGRESS.md.
 ---
 
+## December 27 — driver map and source
+
+Given an authorized driver workspace with a simulated position, when
+the selected fix is the published example, show a device only for a
+recorded GPS or phone source. An unknown source stays an example.
+A newer phone fix keeps its own attribution. Use the same current space
+rule in Driver Home and the solo owner view.
+
+Verify the capacity projection and visible marker on refresh, selection and
+rotation. No location fields, storage changes or new grants are required.
+Rollback restores the previous presentation and source mapping.
+
+## December 23 — logistics service filters and published coverage
+
+Given a visitor or a member, when they filter logistics teams by services,
+requested vehicle configurations or one city or directional route, then the
+phone and website send the same catalogue identifiers and match the same
+authorized profiles. Back and pagination retain applied filters. Clear starts
+again at the first result. An invalid or incomplete route must be corrected
+before searching. A guest still sees only published examples. A basic identity
+never includes private requirements, areas or lanes.
+
+Given a phone, keep short selectors and previews sized to their content. Leave
+the current page visible above a sheet, including part of the map for filters.
+When the keyboard or landscape orientation shortens the screen, keep Close
+and Apply within reach and scroll only the choices. Closing the city or date
+picker must return to the same pending values. Check narrow phones in both
+orientations, including a selected route and a trip with both date bounds.
+
+Given an owner, when editing service details and choosing Done, then changes
+remain in the profile form until Save or Publish. Cancel discards the pending
+changes. Confirm writes using a fresh read of the IDs, direction, publication
+state and revision. Keep drafts private and preserve them during withdrawal.
+Deploy the structured directory endpoints before the clients. Roll back the
+clients while keeping structured fields protected for prior app versions.
+Exercise the owner and visitor directory suites and the private-profile SQL
+checks alongside FEAT-CON-001.
+
+## December 23 — vehicle browsing on phones
+
+Given a phone has room above the results, opening the list leaves part of
+the map visible. Keep the search field and Back reachable on short screens.
+Selecting a cluster should leave the map usable until the user asks for
+details. Keep the whole list accessible to people who cannot use the pins.
+
+Given a person chooses a Dispatch vehicle from the list, Back restores the
+list position for the same result set. A new filter starts at the top.
+Vehicles without a usable location remain reachable from the fleet list.
+Check the list, selection and return together on Expo and on the next
+installed Android candidate. Roll back the screen and its drawer together.
+
+## December 22 — public and member workspaces
+
+Visitors choose Logistics Teams or Transporters. The transporter tabs are
+Manage Fleet, Manage partners and Discover logistics providers. Solo Owner Operator and Self-Managed
+Driver open single-vehicle reporting. Saved owner filters still select owners.
+Returning members open their working home or the partner directory. The fleet
+publication label is Published. Location freshness uses observation time.
+
+## December 21 — loading within a screen
+
+Keep the fleet tabs and search controls in place when changing between
+Vehicles, Drivers and GPS or filtering a roster. Reserve the list area while
+records arrive. Keep the selected logistics handle and Back action visible
+while resolving its profile. Show connection actions only after the matching
+record is available. Tracking, partners and personal settings can load their
+own data independently. Account restoration and consent checks still gate
+protected content.
+
+## December 21 — public workspace header and service directory
+
+This decision supersedes previous instructions to promote Featured or sponsors.
+Given a signed-out visitor, when moving among Discovery, Dispatch, the
+transporter workspace and the logistics directory, then one shared heading
+and summary sit above two task links for the selected audience. On small
+phones show the short platform summary above the task links. Keep distinct
+metadata for each indexable route. Profiles, tracking, account entry and About
+keep their task-specific content. Exclude programme URLs from the sitemap,
+social previews and alternate language links.
+
+Given a vehicle selected in Dispatch, when the Android user presses Back,
+then close the active detail first and keep the current dispatch map and
+filters. With no detail or overlay open, Back returns to the previous task.
+An unfocused workspace must not intercept another screen's Back action.
+
+Given a fresh example refresh, when browsing the logistics directory, then
+brokerages, third-party logistics providers and forwarders are represented
+with distinct service areas. Exercise the next cursor. Hiding example
+listings must exclude them before counts, search and direct profile reads.
+Re-running the refresh preserves identities and creates no duplicate records.
+Roll out with FEAT-FTR-001 and FEAT-SPN-001 retirement, keeping NR-95 in force.
+
+
 # Native application
+
+## Transporter fleet entry and preview
+
+Given a visitor opens Transporters on Android
+When they select a vehicle from the map or chooser
+Then the vehicle list has no second set of inventory tabs. The driver,
+location source and routes belong to the selected vehicle. Back from driver
+access restores the vehicle. Management actions lead to sign-in. Changing
+account type resets selection. Editing, sharing and publishing require sign-in.
+Given a signed-in fleet manager opens Home
+When the fleet has reported locations
+Then the manager can switch between map and roster, open management and
+return to the selected vehicle. Signed-in workspaces never import preview
+assignments or capacity. Check the map, sheet, system Back and small screens
+before a release. Driver identities are projected for assignment navigation
+only in the authorized vehicle detail response. A recent space estimate cannot
+make an old position current. Flag dated positions at the last-reported stage,
+and keep missing report times distinct from old positions.
 
 ## Install and offline recovery
 
@@ -456,6 +567,22 @@ projections. Historical email-only Capacity access and Exclusive email policy ar
 retired; email-based shipment Tracking remains separate. A mode badge describes
 saved authority, never a draft or a transport booking.
 
+### Selecting fleet signals
+
+Given a fleet vehicle has shared route and location information
+When a manager selects the vehicle
+Then the overview frames its available routes, preferred coverage and reported radius.
+Zooming out preserves the circle at its reported scale. Selecting one signal
+focuses it until dismissal. A planned trip uses long blue dashes. Preferred
+routes use thicker, more frequent slate strokes. Selection works beside a
+stroke and from its corresponding vehicle control.
+
+When Driver Home shows several preferred routes or areas, the shortcut lists
+them by their stops. Choosing one focuses that geometry. Back returns to the
+list. Selecting a line directly or opening the only preference skips the list.
+Only the assigned, editable preference may open its editor. Inherited coverage
+stays read-only. Refreshing must never substitute a different preference.
+
 ### October 11 launch-blocking runtime and world-zoom verification
 
 Given a visitor opens Featured, Tracking or Capacity on web or mobile\
@@ -480,9 +607,9 @@ Verification must reproduce actual public navigation, repeated zoom/pan and save
 visitor Tracking access. Compilation or a response status alone is insufficient.
 The October 11 owner reports block release until the required workflows work.
 
-Given a visitor follows the canonical Loadgistic `/track` link from a shipment email\
+Given a visitor follows a private Loadgistic `/track/[token]` link\
 When the installed app receives that link\
-Then it opens the same email-verified Tracking entry as the app's Tracking navigation\
+Then it asks for the separate code. Bare `/track` explains how to get a link\
 And no session is granted by the link\
 And foreign, malformed, credential-bearing and unexpected-query links remain rejected.
 
@@ -762,12 +889,11 @@ truck's capacity and location controls directly, including first-use location an
 capacity setup. Company drivers retain the owner's existing editing permissions;
 an unassigned driver sees assignment guidance rather than an unavailable action.
 
-On a populated Driver Home, the saved capacity and its update time sit beside
-the primary reporting action before the map. Drivers with publishing authority
-see Update capacity. Drivers without it see Update duty status. Location, cargo
-photo and eligible preferred coverage controls remain reachable on a narrow phone
-without scrolling past the primary action. Vehicle identity stays with the editor,
-and the map carries the route and area instead of duplicating their labels here.
+On a populated Driver Home, the saved capacity and its update time stay above
+the map. Current capacity opens the assigned vehicle's saved details. Drivers
+without publishing authority see Duty status. Vehicle identity stays with the
+editor. Location, cargo photo and eligible preferred coverage remain reachable
+on a narrow phone without scrolling past the primary action.
 
 GIVEN an assigned driver is on duty and has already granted foreground location
 permission, WHEN Home or Truck capacity remains open and a location update is due,
@@ -813,22 +939,28 @@ Show only saved approximate location and current capacity coverage; before first
 location, render an unmarked map with clear setup guidance rather than inventing a
 truck position. Existing Tracking, Fleet, Network and Account navigation remains.
 
-WHEN the driver wants to change a signal at any time, THEN a floating Update
-capacity action remains visible over the map without scrolling or opening a menu.
-A separate floating Share truck location action captures and saves an obscured fix.
-Owner clarity correction: use three understandable tasks, not six configuration
-categories. Capacity sets available space now, the route/area for that space,
-and who can see it. Load preferences and pickup/drop-off options live inside
-Capacity under an optional disclosure. Regular service describes routes/areas the
-provider usually serves and stays distinct from current truck availability.
-Location controls the assigned driver's approximate position and privacy radius.
-Visible labels are Available space, Usual routes and Truck location for providers with those controls; a restricted company driver sees Duty status instead of an unavailable capacity-publishing action. Each opens its own focused editor; its spoken/accessibility name explains the action (Update capacity, Update duty status, Manage usual routes, Set vehicle location). First Capacity setup includes any required
-location/coverage fields; never pretend an incomplete signal can publish. Hide
-controls the driver cannot manage; restricted company drivers retain Location
-and duty controls. Keep the separate one-tap location refresh. Stack these three
-floating tasks vertically at the map's right edge. Use clear icons and short
-explanations inside each editor. On short/landscape screens the compact rail can
-scroll vertically; the map itself does not scroll away.
+WHEN an assigned driver, owner-operator or self-managed driver opens Home,
+THEN one raised white toolbar floats at the top center of the map. Current
+capacity or Duty status is the blue primary action. The toolbar shows eligible
+planned route, location and preferred coverage actions, with a divider before
+trip photo and sharing. Each action opens its own details directly. The guest
+driver and solo previews use the same toolbar and keep their example data,
+drafts and sign-in boundaries.
+
+At 320px all six actions fit in one row with at least 44 × 44 points each.
+Distinct icons retain full translated accessibility names. Show captions or
+full labels when they fit. On narrow screens or with enlarged text, pressing
+and holding an icon, hovering or moving keyboard focus reveals its name.
+Route timing review, requested photos and location errors remain identifiable.
+The rest of the map accepts gestures. Camera fitting and marker placement
+reserve space for the toolbar without moving any reported coordinate.
+
+Capacity sets available space now, the route or area for that space and who
+can see it. Load preferences and pickup/drop-off options stay inside Capacity.
+Preferred coverage describes routes or areas the provider usually serves.
+Location controls the assigned driver's approximate position and privacy
+radius. First setup still requires the applicable location and coverage
+fields. Hide unavailable actions and retain inspection of read-only signals.
 An editor opens above the retained map with the existing route/area, load, privacy
 and duty controls, respecting fleet-owner permissions. It can scroll for longer
 forms; close/back cannot dismiss an in-flight save. Successful saves and explicit

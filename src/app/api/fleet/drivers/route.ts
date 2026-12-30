@@ -20,7 +20,7 @@ export async function POST(request:NextRequest){
     const rate=await checkRateLimit(`fleet-driver-add:${user.id}`,20,10*60_000);
     if(!rate.allowed)return fail(429,'Please wait before adding more drivers.');
     await addFleetDriver(user.id,{email:text(form,'email'),name:text(form,'name'),phone:text(form,'phone')});
-    const message='Driver added. You can assign a vehicle now; email verification happens when they log in.';
+    const message='Driver added. You can assign a vehicle now; email verification happens when they sign in.';
     return asJson?NextResponse.json({ok:true,destination:returnTo,message},{status:201}):redirectWith(request,returnTo,'success',message);
   }catch(error){
     const code=error instanceof Error?error.message:'';

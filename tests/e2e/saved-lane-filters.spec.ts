@@ -7,7 +7,7 @@ test('broker saves the applied space filter, reopens it on Dispatch, and removes
  if(info.project.use.isMobile)await page.setViewportSize({width:320,height:740});
  const name=`Space for this lane ${randomUUID().slice(0,8)}`;
  const lanePath=(url:URL)=>/^\/api\/business-workspaces\/[^/]+\/saved-lanes$/.test(url.pathname);
- const drawer=page.locator('.broker-saved-lanes'),summary=drawer.locator('summary');
+ const drawer=page.getByRole('dialog',{name:'Saved lanes'}),trigger=page.getByRole('button',{name:'Saved lanes',exact:true});
  const filters=page.getByRole('dialog',{name:'Vehicle filters',exact:true});
  const space=filters.locator('#capacity-min-available-percent');
  const openFilters=async()=>{
@@ -26,7 +26,7 @@ test('broker saves the applied space filter, reopens it on Dispatch, and removes
   await page.goto('/?view=private');
   await applySpace('25');
   await page.route(lanePath,route=>route.fulfill({status:503,json:{error:{code:'BUSINESS_UNAVAILABLE'}}}),{times:1});
-  await summary.click();
+  await trigger.click();
   const field=drawer.getByRole('textbox',{name:'Lane name',exact:true});
   await field.fill(name);
   await expect(drawer.getByRole('alert')).toContainText('Could not load or update saved lanes.');
@@ -57,17 +57,17 @@ test('broker saves the applied space filter, reopens it on Dispatch, and removes
   expect(read.status()).toBe(200);
   expect((await read.json()).find((row:{id:string})=>row.id===savedId).filters).toEqual({minAvailablePercent:'25'});
 
+  await drawer.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(trigger).toBeFocused();
   await applySpace('50');
-  if(!await drawer.getAttribute('open')){
-   if(await drawer.getAttribute('open')===null)await summary.click();
-  }
+  await trigger.click();
   await lane.click();
   const workspace=path.split('/')[3];
   await expect(page).toHaveURL(url=>url.searchParams.get('minAvailablePercent')==='25'&&url.searchParams.get('workspace')===workspace,{timeout:30_000});
   await openFilters();
   await expect(space).toHaveValue('25');
   await filters.getByRole('button',{name:'Close filters',exact:true}).click();
-  await summary.click();
+  await trigger.click();
   const removed=page.waitForResponse(reply=>lanePath(new URL(reply.url()))&&reply.request().method()==='POST');
   await drawer.locator('.broker-lane-row').filter({has:page.getByRole('link',{name,exact:true})}).getByRole('button',{name:'Remove',exact:true}).click();
   const deletion=await removed;

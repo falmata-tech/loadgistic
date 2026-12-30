@@ -2,6 +2,8 @@ import {DisplayDate} from '@/components/display-date';
 
 import {Text} from '@/components/localization';
 import { BadgeCheck, Building2, CalendarClock, Check, FileCheck2, IdCard, KeyRound, MapPinned, Minus, Shield, ShieldCheck, Star } from 'lucide-react';
+import {DisclosureSummary} from './disclosure-summary';
+import disclosure from './document-disclosure.module.css';
 
 const labels: Record<string,string> = {
   IDENTITY: 'National ID',
@@ -39,9 +41,18 @@ export function VerificationBadges({badges,compact=false,rows=false,label,review
       const Icon=icons[badge.type]||Shield;
       const state=badge.verified?'verified':badge.expired?'expired':'unverified';
       const stateLabel=badge.verified?(rows?'Verified':'Loadgistic reviewed'):badge.expired?'Expired':'Not verified';
-      return <details className={`verification-badge ${state} badge-${badge.type.toLowerCase().replaceAll('_','-')}`} key={`${badge.type}:${badge.vehicleLabel||''}`}>
-        <summary><Icon aria-hidden="true"/><span><Text message={rows&&compact?compactLabels[badge.type]||labels[badge.type]||badge.type.replaceAll('_',' '):labels[badge.type]||badge.type.replaceAll('_',' ')}/></span><small>{badge.verified?<Check aria-hidden="true"/>:rows?<Minus aria-hidden="true"/>:null}<Text message={stateLabel}/></small></summary>
-        <div className="verification-badge-details"><strong><Text message={stateLabel}/></strong>{badge.vehicleLabel?<span>{badge.vehicleLabel}</span>:null}{badge.reviewedAt?<span><Text message="Reviewed "/><DisplayDate value={badge.reviewedAt}/></span>:null}{badge.expiresOn?<span><CalendarClock aria-hidden="true"/><Text message="Expires "/><DisplayDate value={badge.expiresOn}/></span>:null}<span>{badge.verified?<Text message="Review applies to this document category only."/>:<Text message="No current reviewed documents. Ask the transporter."/>}</span></div>
+      const name=(rows&&compact&&compactLabels[badge.type])||labels[badge.type]||badge.type.replaceAll('_',' ');
+      return <details className={`verification-badge ${state} badge-${badge.type.toLowerCase().replaceAll('_','-')} ${disclosure.badge}`} key={`${badge.type}:${badge.vehicleLabel||''}`}>
+        <DisclosureSummary className={disclosure.trigger} leading={<Icon aria-hidden="true"/>}
+          trailing={<small>{badge.verified?<Check aria-hidden="true"/>:rows?<Minus aria-hidden="true"/>:null}<Text message={stateLabel}/></small>}>
+          <Text message={name}/>
+        </DisclosureSummary>
+        <div className="verification-badge-details">
+          {badge.vehicleLabel?<span>{badge.vehicleLabel}</span>:null}
+          {badge.reviewedAt?<span><Text message="Reviewed "/><DisplayDate value={badge.reviewedAt}/></span>:null}
+          {badge.expiresOn?<span><CalendarClock aria-hidden="true"/><Text message="Expires "/><DisplayDate value={badge.expiresOn}/></span>:null}
+          <span>{badge.verified?<Text message="Review applies to this document category only."/>:<Text message="No current reviewed documents. Ask the transporter."/>}</span>
+        </div>
       </details>;
     })}
     {reviewCount?<span className="verification-badge verified reputation"><Star aria-hidden="true"/><span>{averageRating} / 5</span><small>{reviewCount}<Text message=" published "/>{reviewCount===1?<Text message="review"/>:<Text message="reviews"/>}</small></span>:null}

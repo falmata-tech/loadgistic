@@ -6,7 +6,7 @@ import * as testing from '../src/lib/android-testing.js';
 import {platformAbout} from '../src/lib/platform-copy.js';
 import {loadEffectiveWebCatalogs} from '../scripts/lib/effective-i18n-catalogs.mjs';
 
-const copy='Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today.';
+const copy='Use Loadgistic in your browser to manage vehicles, share available space, plan dispatch and track shipments.';
 const metadataCopy={'@/lib/i18n/marketing-metadata':{marketingMetadataCopy:async(title,description)=>({locale:'en',title,description})}};
 const node=(type,props)=>({type,props:props||{}});
 const nodes=value=>value==null||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(typeof value.type==='function'?value.type(value.props):value.props?.children)];
@@ -28,7 +28,7 @@ test('Android beta always offers a browser route without changing the testing or
   else{assert.equal(form.props.action,'/api/android-testing/request');assert.equal(form.props.method,'post');const input=all.find(row=>row.type==='input');assert.equal(input.props.name,'email');assert.equal(input.props.pattern,testing.androidTestingEmailPattern);assert.ok(message(form,'Request a beta invitation'));}
   assert.equal(JSON.stringify(tree).includes('background GPS'),false);assert.equal(JSON.stringify(tree).includes('native push'),false);
  }
- const metadata=await page.generateMetadata({searchParams:Promise.resolve({view:testing.androidTestingView})});assert.match(metadata.description,/Android beta.*browser.*discover transporters.*dispatch.*shipments/);
+ const metadata=await page.generateMetadata({searchParams:Promise.resolve({view:testing.androidTestingView})});assert.match(metadata.description,/Android beta.*browser.*manage vehicles.*share capacity.*dispatch.*shipments/);
 });
 test('browser availability and beta application copy are localized in all supported shared catalogs',async()=>{
  const catalogs=await loadEffectiveWebCatalogs();
@@ -37,12 +37,13 @@ test('browser availability and beta application copy are localized in all suppor
 
 test('About keeps installation in shared navigation and presents only its audience and policy workspace',async()=>{
  const code=ts.transpileModule(readFileSync('src/app/about/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,exports={};
- const ports={...metadataCopy,'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'@/lib/seo.js':{publicPageMetadata:args=>args},'@/lib/platform-copy.js':{platformAbout},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/about-audiences':{AboutAudiences:'AboutAudiences'}};
+ const ports={...metadataCopy,'@/lib/auth':{getCurrentUser:async()=>null},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'@/lib/seo.js':{publicPageMetadata:args=>args},'@/lib/platform-copy.js':{platformAbout},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/about-audiences':{AboutAudiences:'AboutAudiences'}};
  new Function('require','exports',code)(path=>{assert.ok(path in ports,'Unexpected About dependency '+path);return ports[path];},exports);
- const all=nodes(exports.default()),main=all.find(row=>row.type==='main');assert.ok(main);assert.deepEqual(nodes(main).slice(1).map(row=>row.type),['AboutAudiences']);
+ const all=nodes(await exports.default()),main=all.find(row=>row.type==='main');assert.ok(main);assert.deepEqual(nodes(main).slice(1).map(row=>row.type),['AboutAudiences']);
+ assert.equal(all.find(row=>row.type==='AboutAudiences').props.signedIn,false);
  assert.equal(all.filter(row=>row.type==='PublicHeader').length,1,'The ordinary navigation remains available');
  const metadata=await exports.generateMetadata({searchParams:Promise.resolve({})});
- assert.equal(metadata.title,platformAbout.title);
+ assert.equal(metadata.title.absolute,platformAbout.title);
  assert.equal(metadata.description,platformAbout.searchDescription);
  assert.doesNotMatch(readFileSync('apps/mobile/src/screens/about.tsx','utf8'),/GooglePlayLink|AppInstallLink|android-testing|Get it on Google Play|Install to desktop/);
 });

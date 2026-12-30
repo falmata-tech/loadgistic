@@ -24,7 +24,10 @@ export function BusinessWorkspaceChoice({actorId,workspaces,invitations,provider
  const [unconfirmed,setUnconfirmed]=React.useState(null as CreateAttempt|null),[reviewed,setReviewed]=React.useState(false);
  const createLock=React.useRef(false);
  const createHeading=React.useRef(null as HTMLHeadingElement|null),createAction=React.useRef(null as HTMLButtonElement|null),returnFocus=React.useRef(false);
- const returning=returnTo?networkReturnIntent(returnTo):'';
+ const task=returnTo?networkReturnIntent(returnTo):'';
+ // A guest demo has no live account target. Resume Discovery directly,
+ // without chaining the old network and workspace redirects.
+ const returning=task==='/?view=private&partners=find'?'/?view=directory':task;
  React.useEffect(()=>{
   if(creating)createHeading.current?.focus();
   else if(returnFocus.current){returnFocus.current=false;createAction.current?.focus();}
@@ -83,26 +86,27 @@ export function BusinessWorkspaceChoice({actorId,workspaces,invitations,provider
  async function checkCreate(){if(busy||!unconfirmed)return;setBusy(true);try{await recoverCreate(unconfirmed);}finally{setBusy(false);}}
  const errorNotice=error?<p className="alert error" role="alert"><FeedbackText message={error} fallback="The change could not be saved. Please try again."/></p>:null;
  if(creating)return <div className={styles.choice}><form onSubmit={event=>void create(event)} className={styles.createForm}>
-    <div className={styles.sectionHeading}><h2 ref={createHeading} tabIndex={-1}><Text message="Create a logistics workspace"/></h2><button className="button secondary small" type="button" disabled={busy} onClick={()=>{returnFocus.current=true;setError('');setCreating(false);}}><X aria-hidden="true"/><Text message="Cancel"/></button></div>
+    <div className={styles.sectionHeading}><h2 ref={createHeading} tabIndex={-1}><Text message="Create a logistics workspace"/></h2><button className="button secondary small" type="button" disabled={busy} onClick={()=>{returnFocus.current=true;setError('');setCreating(false);}}><X aria-hidden="true"/><span className={styles.cancelLabel}><Text message="Cancel"/></span></button></div>
     {errorNotice}
     {unconfirmed?<div className={styles.accountLinks}><button className="button secondary" type="button" disabled={busy} onClick={()=>void checkCreate()}><Text message="Refresh"/></button>{reviewed?<button className="button secondary" type="button" disabled={busy} onClick={()=>{setUnconfirmed(null);setReviewed(false);setError('');}}><Text message="Resume draft"/></button>:null}</div>:null}
     <fieldset disabled={busy||Boolean(unconfirmed)} style={{display:'contents'}}>
     <label><Text message="Business name"/><input name="name" required minLength={2} maxLength={100} autoComplete="organization"/></label>
     <div><label htmlFor="business-create-handle"><Text message="Business username"/></label><input id="business-create-handle" name="handle" required onInput={event=>normalizeUsernameInput(event.currentTarget)} onPaste={pasteUsername} pattern={'[a-z0-9][a-z0-9_\\-]{2,59}'} minLength={3} maxLength={60} autoCapitalize="none" autoCorrect="off" aria-describedby="business-handle-help"/><small id="business-handle-help"><Text message="Use 3–60 English letters, numbers, underscores or hyphens. Start with a letter or number."/></small></div>
-    <p className="meta"><Text message="Business workspaces need three reviewed documents to activate their network."/></p>
     <BusinessOfficeCityInput id="business-create-city"/>
-    </fieldset><button className="button" disabled={busy||Boolean(unconfirmed)}><Plus aria-hidden="true"/><Text message={busy?'Creating…':'Create workspace'}/></button>
+    </fieldset>
+    <p className="meta"><Text message="To connect with transporters, verify the owner’s national ID, business licence and business address."/></p>
+    <button className="button" disabled={busy||Boolean(unconfirmed)}><Plus aria-hidden="true"/><Text message={busy?'Creating…':'Create workspace'}/></button>
   </form></div>;
  return <div className={styles.choice}>
   {errorNotice}
-  {invitations.length?<section><h2><Text message="You have been invited"/></h2><div className={styles.workspaceList}>{invitations.map(invitation=><article key={invitation.id}><Users aria-hidden="true"/><div><strong>{invitation.businessName}</strong><small>@{invitation.handle} · <Text message={invitation.role==='ADMIN'?'Workspace admin':'Team member'}/></small></div><button className="button small" disabled={busy} onClick={()=>void accept(invitation)}><Check aria-hidden="true"/><Text message="Join"/></button></article>)}</div></section>:null}
+  {invitations.length?<section><h2><Text message="You have been invited"/></h2><div className={styles.workspaceList}>{invitations.map(invitation=><article key={invitation.id}><Users aria-hidden="true"/><div><strong>{invitation.businessName}</strong><small>@{invitation.handle} · <Text message={invitation.role==='ADMIN'?'Workspace admin':'Team member'}/></small></div><button className="button small" disabled={busy} onClick={()=>void accept(invitation)}><Check aria-hidden="true"/><Text message="Join"/><span className="sr-only"> {invitation.businessName}</span></button></article>)}</div></section>:null}
   {providerAvailable||workspaces.length?<Localized as="section" copy={['aria-label']} aria-label="Your workspaces"><div className={styles.workspaceList}>
    {providerAvailable?<article><Truck aria-hidden="true"/><div><strong><Text message={providerLabel}/></strong><small><Text message="Your vehicles, drivers and capacity"/></small></div><button className="button secondary small" disabled={busy} onClick={()=>void select(null)}><Text message="Open"/><ArrowRight aria-hidden="true"/></button></article>:null}
-   {workspaces.map(workspace=><article key={workspace.id}><Building2 aria-hidden="true"/><div><strong>{workspace.name}</strong><small>@{workspace.handle} · <Text message={workspace.membershipRole==='OWNER'?'Owner':workspace.membershipRole==='ADMIN'?'Workspace admin':'Team member'}/></small></div><button className="button secondary small" disabled={busy} onClick={()=>void select(workspace.id)}><Text message="Open"/><ArrowRight aria-hidden="true"/></button></article>)}
+   {workspaces.map(workspace=><article key={workspace.id}><Building2 aria-hidden="true"/><div><strong>{workspace.name}</strong><small>@{workspace.handle} · <Text message={workspace.membershipRole==='OWNER'?'Owner':workspace.membershipRole==='ADMIN'?'Workspace admin':'Team member'}/></small></div><button className="button secondary small" disabled={busy} onClick={()=>void select(workspace.id)}><Text message="Open"/><span className="sr-only"> {workspace.name}</span><ArrowRight aria-hidden="true"/></button></article>)}
   </div></Localized>:null}
   <section><h2><Text message={providerAvailable||workspaces.length?'Add a workspace':'How will you use Loadgistic?'}/></h2><div className={styles.choiceCards}>
     {!providerAvailable&&canCreateProvider?<form action="/api/workspaces/provider/start" method="post"><button type="submit" className={styles.choiceCard} disabled={busy}><Truck aria-hidden="true"/><h3><Text message="Transporter"/></h3><p><Text message="Manage your vehicles and share their capacity with customers."/></p><span><Text message="Set up your vehicles"/><ArrowRight aria-hidden="true"/></span></button></form>:null}
-    <button ref={createAction} type="button" onClick={()=>{setError('');setCreating(true);}} className={styles.choiceCard} disabled={busy}><Building2 aria-hidden="true"/><h3><Text message="Logistics provider"/></h3><p><Text message="Find transporters and coordinate shipments for your clients."/></p><span><Text message="Set up this workspace"/><ArrowRight aria-hidden="true"/></span></button>
+    <button ref={createAction} type="button" onClick={()=>{setError('');setCreating(true);}} className={styles.choiceCard} disabled={busy}><Building2 aria-hidden="true"/><h3><Text message="Logistics team"/></h3><p><Text message="Find transporters and coordinate shipments for your clients."/></p><span><Text message="Set up this workspace"/><ArrowRight aria-hidden="true"/></span></button>
   </div></section>
  </div>;
 }

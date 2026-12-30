@@ -8,6 +8,18 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+On December 27, restarting a managed preview by hand raced the automatic
+macOS restart. Both processes ran the local example refresh. One hit a lock
+timeout and the extra listener competed for the same port. Before touching
+a slow local preview, check for active work and match the listening process
+and its parent to the project and the local service manager. On this Mac
+the managed jobs are `com.loadgistic.local.preview.web` and
+`com.loadgistic.local.preview.mobile`. Use a single owner for each preview.
+When a managed preview restarts, wait for its own listener, check the local
+fixture readback and time cold compilation separately from a repeat visit.
+Repeat the complete signed-in action with its original timeout. An anonymous
+redirect can't establish authenticated performance.
+
 December 12 local SQL transport: the example refresh reached its final summary
 but remained `idle in transaction / ClientRead` before COMMIT, with no database
 blocker. Its stdin ended at `commit;` without a newline. Terminate only the

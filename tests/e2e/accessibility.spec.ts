@@ -80,7 +80,7 @@ async function expectAccessible(page: Page, label: string) {
   });
 }
 
-for(const route of ['/', '/shared-capacity', '/featured', '/about', '/privacy', '/terms', '/track', '/login', '/apply', '/@blueline-transport']){
+for(const route of ['/', '/shared-capacity', '/about', '/privacy', '/terms', '/track', '/login', '/apply', '/@blueline-transport']){
   test(`public route ${route} has no serious accessibility violations`, async ({ page }: { page: Page }) => {
     await visitPublicRoute(page,route);
     await expectAccessible(page, route);
@@ -176,7 +176,9 @@ test.describe('server-rendered Capacity actions before hydration',()=>{
         const rail=page.getByRole('navigation',{name:'Capacity signals'});
         await expect(rail).toBeVisible();
         const actions=rail.getByRole('button');
-        await expect(actions).toHaveCount(5);
+        await expect(actions).toHaveCount(6);
+        expect(await actions.evaluateAll(elements=>elements.map(element=>element.getAttribute('data-tool'))))
+          .toEqual(['CAPACITY','PLANNED','LOCATION','RECURRING','PHOTO','SHARING']);
         for(const action of await actions.all())await expect(action).toBeDisabled();
 
         let reachedByTab=false;
@@ -201,7 +203,14 @@ test.describe('server-rendered Capacity actions before hydration',()=>{
         expect(scan.violations.map(violation=>({id:violation.id,targets:violation.nodes.map(node=>node.target)})))
           .toEqual([]);
 
-        const dimensions=await rail.evaluate(element=>({client:element.clientHeight,scroll:element.scrollHeight}));
+        const dimensions=await rail.evaluate(element=>({client:element.clientHeight,scroll:element.scrollHeight,
+          clientWidth:element.clientWidth,scrollWidth:element.scrollWidth}));
+        if(dimensions.scrollWidth>dimensions.clientWidth+1){
+          await page.keyboard.press('ArrowRight');
+          await expect.poll(()=>rail.evaluate(element=>element.scrollLeft)).toBeGreaterThan(0);
+          await page.keyboard.press('ArrowLeft');
+          await expect.poll(()=>rail.evaluate(element=>element.scrollLeft)).toBe(0);
+        }
         if(dimensions.scroll>dimensions.client+1){
           await page.keyboard.press('Home');
           await expect.poll(()=>rail.evaluate(element=>element.scrollTop)).toBe(0);
@@ -215,7 +224,7 @@ test.describe('server-rendered Capacity actions before hydration',()=>{
 
 test('administration and support workspaces have no serious accessibility violations', async ({ page }: { page: Page }) => {
   await login(page, 'admin@loadgistic.local', '/admin');
-  for (const route of ['/admin/operations', '/admin/featured', '/admin/reviews?tab=documents', '/admin/reviews?tab=ratings', '/admin/support']) {
+  for (const route of ['/admin/operations', '/admin/reviews?tab=documents', '/admin/reviews?tab=ratings', '/admin/support']) {
     await page.goto(route);
     await expectAccessible(page, `administrator ${route}`);
   }
@@ -253,21 +262,6 @@ test('public preview filters support keyboard entry, Escape, and trigger focus r
   await expect(trigger).toBeFocused();
 });
 
-test('featured truck details support keyboard entry, Escape, and focus restoration', async ({ page }: { page: Page }) => {
-  await page.goto('/featured');
-  await waitForPage(page);
-  const featured = page.locator('.featured-truck-tile').first();
-  await featured.focus();
-  await expect(featured).toBeFocused();
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Close featured account details' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(featured).toBeFocused();
-});
-
 test('public and Driver mobile shells reflow without page-level horizontal scrolling', async ({ page }: { page: Page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/');
@@ -277,10 +271,6 @@ test('public and Driver mobile shells reflow without page-level horizontal scrol
   expect(publicMetrics.scroll).toBeLessThanOrEqual(publicMetrics.client + 1);
   const marketGutters=await page.locator('.home-market-shell').evaluate((section:any)=>{const box=section.getBoundingClientRect();return {left:box.left,right:document.documentElement.clientWidth-box.right};});
   expect(Math.abs(marketGutters.left-marketGutters.right)).toBeLessThanOrEqual(1);
-  await page.goto('/featured');
-  await waitForPage(page);
-  const featuredGutters=await page.locator('.regional-expo-shell').evaluate((section:any)=>{const box=section.getBoundingClientRect();return {left:box.left,right:document.documentElement.clientWidth-box.right};});
-  expect(Math.abs(featuredGutters.left-featuredGutters.right)).toBeLessThanOrEqual(1);
 
   await login(page, 'driver@loadgistic.local');
   await waitForPage(page);

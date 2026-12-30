@@ -3,21 +3,36 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import ts from 'typescript';
 import {inspectFixturePreflightResult} from '../scripts/ci-fixture-preflight.mjs';
-import {inspectFeaturedPrepareResult,featuredFailureLocations} from '../scripts/ci-featured-prepare.mjs';
 import {inspectBrowserShard,failedBrowserFiles,browserShardFailureSummary,failedBrowserCaseDiagnostics,reportBrowserShardFailure} from '../scripts/ci-browser-shard.mjs';
 const reviewedSkips=JSON.parse(readFileSync('tests/e2e/ci-allowed-skips.json','utf8')).allowed;
 const workflow=readFileSync('.github/workflows/ci.yml','utf8');
 const preflightRunner=readFileSync('scripts/ci-fixture-preflight.mjs','utf8');
-const featuredRunner=readFileSync('scripts/ci-featured-prepare.mjs','utf8');
-test('required database validation executes every current capacity parity and private-photo suite',()=>{
+test('required database validation covers every current SQL suite, including isolated runners',()=>{
  const validation=workflow.slice(workflow.indexOf('  validate:\n'),workflow.indexOf('  e2e-shards:\n'));
  const registered=new Set([...validation.matchAll(/for suite in ([\s\S]*?); do/g)]
   .flatMap(match=>match[1].replace(/\\/g,' ').split(/\s+/).filter(Boolean)));
- for(const name of ['capacity-discovery-reuse','capacity-discovery-noop-guards','capacity-discovery-input-projection','capacity-reported-space','cargo-space-photos','cargo-space-photo-filter']){
+ for(const name of ['capacity-discovery-reuse','capacity-discovery-noop-guards','capacity-discovery-input-projection','capacity-reported-space','cargo-space-photos','cargo-space-photo-filter',
+  'account-connection-pages','driver-tracking-summary','pending-partner-task','personal-tracking-support-push','provider-cover-video','vehicle-telematics-workspace']){
   assert.ok(registered.has(name),`${name} must execute in the required validation job`);
-  assert.ok(readFileSync(`tests/sql/${name}.sql`,'utf8').includes('rollback;'));
+  const sql=readFileSync(`tests/sql/${name}.sql`,'utf8');
+  assert.match(sql,/^rollback;/mi,name);
+  assert.doesNotMatch(sql,/^commit;/mi,name);
  }
  assert.match(validation,/psql[^\n]+< "tests\/sql\/\$suite\.sql"/);
+ // Also count single-file psql calls and the dedicated isolation/negative runners.
+ for(const source of [validation,...['verify-data-api-guard','verify-provider-authority-rollback-local','verify-retired-guest-workload-local'].map(name=>{
+  const path=`scripts/${name}.mjs`;
+  assert.ok(validation.includes(`run: node ${path}`),path);
+  return readFileSync(path,'utf8');
+ })]){
+  for(const [,name] of source.matchAll(/tests\/sql\/([a-z0-9-]+)\.sql/g))registered.add(name);
+ }
+ const inventory=readdirSync('tests/sql').filter(file=>file.endsWith('.sql')).map(file=>file.slice(0,-4));
+ for(const name of registered)assert.ok(inventory.includes(name),`CI references missing SQL suite ${name}`);
+ assert.deepEqual(inventory.filter(name=>!registered.has(name)).sort(),[
+  'demo-gps-admin-spare', // Superseded by demo-gps-admin-spare-provenance on the CI clone.
+  'demo-world-provider-profile-v2-history', // Requires historical profile cycle receipts.
+ ],'Wire every new SQL suite into the appropriate CI database before release');
 });
 test('every intentional browser skip is reviewed before CI starts',()=>{
  const expected=[];
@@ -32,8 +47,7 @@ test('every intentional browser skip is reviewed before CI starts',()=>{
   }
   function visit(node){
    if(ts.isCallExpression(node)&&ts.isIdentifier(node.expression)&&node.expression.text==='test'
-     &&ts.isStringLiteral(node.arguments[0])&&node.arguments[1]){
-    const title=node.arguments[0].text;
+     &&node.arguments.length>=2){
     const skips=[...moduleSkips];
     function findSkip(child){
      if(ts.isCallExpression(child)&&ts.isPropertyAccessExpression(child.expression)
@@ -41,8 +55,12 @@ test('every intentional browser skip is reviewed before CI starts',()=>{
        &&child.expression.name.text==='skip')skips.push(child.arguments[0]?.getText(source)||'');
      ts.forEachChild(child,findSkip);
     }
-    findSkip(node.arguments[1]);
+    findSkip(node.arguments.at(-1));
     if(skips.length){
+     // A generated title cannot be matched to a specific reviewed project skip.
+     assert.ok(ts.isStringLiteralLike(node.arguments[0]),
+      `Use a literal title for a skipped test in ${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line+1}`);
+     const title=node.arguments[0].text;
      const conditions=skips.join(' ');
      const projects=conditions.includes('process.env')?['desktop-chromium','mobile-chromium']
       :conditions.includes('desktop-chromium')?['mobile-chromium']
@@ -63,64 +81,11 @@ test('all eight isolated browser shards remain required by the e2e release gate'
  assert.match(workflow,/shard: \[1, 2, 3, 4, 5, 6, 7, 8\]/);
  assert.match(workflow,/run: node scripts\/ci-browser-shard\.mjs '\$\{\{ matrix.shard \}\}'/);
  const gate=workflow.slice(workflow.indexOf('  e2e:\n'),workflow.indexOf('  container:\n'));
- assert.match(gate,/needs: \[e2e-shards, featured-prepare\]/);
+ assert.match(gate,/needs: \[e2e-shards\]/);
  assert.match(gate,/if: always\(\)/);
  assert.match(gate,/test '\$\{\{ needs.e2e-shards.result \}\}' = 'success'/);
- assert.match(gate,/test '\$\{\{ needs.featured-prepare.result \}\}' = 'success'/);
 });
 
-test('each persistent Featured Prepare workflow runs in its own required database job on desktop and phone',()=>{
- const isolated=workflow.slice(workflow.indexOf('  featured-prepare:\n'),workflow.indexOf('  e2e:\n'));
- assert.match(isolated,/needs: \[validate, mobile-internal\]/);
- assert.match(isolated,/fail-fast: false/);
- assert.match(isolated,/featured_case: \[platform-controls, featured-operations-review, featured-team-permission\]/);
- assert.match(isolated,/run: node scripts\/ci-start-local-supabase\.mjs/);
- assert.match(isolated,/run: npm run supabase:local:configure/);
- assert.match(isolated,/run: node scripts\/ci-fixture-preflight\.mjs/);
- assert.match(isolated,/run: node scripts\/ci-featured-prepare\.mjs '\$\{\{ matrix.featured_case \}\}'/);
- assert.match(isolated,/if: always\(\)\n\s+run: supabase stop --no-backup/);
- assert.doesNotMatch(isolated,/continue-on-error:/);
- const taggedCases={
-  'platform-controls':'Featured automatic selection',
-  'featured-operations-review':'Featured explains automatic operation',
-  'featured-team-permission':'admin grants Featured alone'
- };
- for(const [filename,title] of Object.entries(taggedCases)){
-  const source=readFileSync(`tests/e2e/${filename}.spec.ts`,'utf8');
-  assert.equal(source.match(/@featured-prepare/g)?.length,1);
-  assert.match(source,new RegExp(`test\\('${title}[^']* @featured-prepare'`));
-  assert.ok(featuredRunner.includes(`'${filename}':'tests/e2e/${filename}.spec.ts'`));
- }
- const taggedFiles=readdirSync('tests/e2e').filter(name=>name.endsWith('.spec.ts')
-  &&readFileSync(`tests/e2e/${name}`,'utf8').includes('@featured-prepare')).sort();
- assert.deepEqual(taggedFiles,['featured-operations-review.spec.ts','featured-team-permission.spec.ts','platform-controls.spec.ts']);
-});
-
-test('Featured Prepare runner rejects skipped, absent, flaky and failed desktop or phone evidence',()=>{
- assert.match(featuredRunner,/--grep','@featured-prepare','--project=desktop-chromium','--project=mobile-chromium','--reporter=json','--retries=0','--workers=1'/);
- const file='tests/e2e/platform-controls.spec.ts';
- const report=()=>({suites:[{file}],errors:[],stats:{expected:2,skipped:0,unexpected:0,flaky:0}});
- assert.equal(inspectFeaturedPrepareResult({status:0,signal:null},report(),file),null);
- const skipped=report();skipped.stats.expected=1;skipped.stats.skipped=1;
- assert.equal(inspectFeaturedPrepareResult({status:0,signal:null},skipped,file),'TWO_PROJECT_PASSES_ZERO_SKIPS_REQUIRED');
- const absent=report();absent.stats.expected=0;
- assert.equal(inspectFeaturedPrepareResult({status:0,signal:null},absent,file),'TWO_PROJECT_PASSES_ZERO_SKIPS_REQUIRED');
- const flaky=report();flaky.stats.expected=1;flaky.stats.flaky=1;
- assert.equal(inspectFeaturedPrepareResult({status:0,signal:null},flaky,file),'TWO_PROJECT_PASSES_ZERO_SKIPS_REQUIRED');
- const wrongFile=report();wrongFile.suites[0].file='tests/e2e/other.spec.ts';
- assert.equal(inspectFeaturedPrepareResult({status:0,signal:null},wrongFile,file),'REPORT_MISSING_OR_UNEXPECTED');
- assert.equal(inspectFeaturedPrepareResult({status:0,signal:null},null,file),'REPORT_MISSING_OR_UNEXPECTED');
- assert.equal(inspectFeaturedPrepareResult({status:1,signal:null},report(),file),'PLAYWRIGHT_FAILED');
-});
-
-test('Featured failure reports only the expected spec, project, category and assertion line',()=>{
- const file='featured-team-permission.spec.ts';
- const result={status:'failed',error:{message:'Private fixture failure',location:{file:'tests/e2e/'+file,line:42}},stdout:[{text:'Private fixture output'}]};
- const report={suites:[{specs:[{file,title:'Private test title',tests:[{projectName:'mobile-chromium',status:'unexpected',results:[result]}]}]}]};
- assert.deepEqual(featuredFailureLocations(report,file),['CI_FEATURED_CASE file=featured-team-permission.spec.ts project=mobile-chromium category=FAILED line=42']);
- assert.deepEqual(featuredFailureLocations(report,'platform-controls.spec.ts'),[]);
- assert.deepEqual(featuredFailureLocations(null,file),[]);
-});
 
 test('each isolated browser shard checks current synthetic fixture behavior before long workflows',()=>{
  const shard=workflow.slice(workflow.indexOf('  e2e-shards:\n'),workflow.indexOf('  e2e:\n'));
@@ -134,7 +99,7 @@ test('each isolated browser shard checks current synthetic fixture behavior befo
 
 test('CI fixture imports never restore retired email Capacity access',()=>{
  const imports=[...workflow.matchAll(/- name: Import and verify managed fixtures\n\s+run: npm run supabase:local:configure/g)];
- assert.equal(imports.length,3,'validate, browser shards and Featured prepare must use the same fixture');
+ assert.equal(imports.length,2,'validate and browser shards must use the same fixture');
  const simulator=workflow.indexOf('run: npm run supabase:local:configure -- --prepare-simulator-baseline');
  const clone=workflow.indexOf('run: node scripts/ci-disposable-gps-database.mjs create');
  const cleanup=workflow.indexOf('run: node scripts/ci-disposable-gps-database.mjs remove');
@@ -167,11 +132,11 @@ test('ordinary browser shard rejects missing tests, unreviewed skips, retries an
 
 test('failed browser report names only bounded source test files for diagnosis',()=>{
  const report={suites:[
-  {file:'tests/e2e/featured-operations-review.spec.ts',specs:[{tests:[{projectName:'desktop-chromium',status:'unexpected'},{projectName:'mobile-chromium',status:'unexpected'}]}]},
+  {file:'tests/e2e/workspace-copy-review.spec.ts',specs:[{tests:[{projectName:'desktop-chromium',status:'unexpected'},{projectName:'mobile-chromium',status:'unexpected'}]}]},
   {file:'tests/e2e/ordinary.spec.ts',specs:[{tests:[{projectName:'desktop-chromium',status:'expected'}]}]},
   {file:'tests/e2e/unsafe name.spec.ts',specs:[{tests:[{projectName:'desktop-chromium',status:'unexpected'}]}]}
  ]};
- assert.deepEqual(failedBrowserFiles(report),['featured-operations-review.spec.ts']);
+ assert.deepEqual(failedBrowserFiles(report),['workspace-copy-review.spec.ts']);
  assert.deepEqual(failedBrowserFiles(null),[]);
  const many={suites:Array.from({length:12},(_,index)=>({file:`tests/e2e/case-${String(index).padStart(2,'0')}.spec.ts`,specs:[{tests:[{status:'unexpected'}]}]}))};
  many.suites.push({file:`${'x'.repeat(121)}.spec.ts`,specs:[{tests:[{status:'unexpected'}]}]});
@@ -434,14 +399,14 @@ test('case annotations discard sentinel contact, credential and request context 
 
 test('public accessibility failures expose only reviewed route and axe rule IDs',()=>{
  const report=diagnosticReport({file:'accessibility.spec.ts',project:'desktop-chromium',results:[{status:'failed',error:{
-  message:'/featured serious/critical accessibility violations:\ncolor-contrast: Elements must have sufficient color contrast\n  PRIVATE_CONTACT@example.test — PRIVATE_TOKEN\ntarget-size: Targets must have sufficient size\nPRIVATE_RULE: PRIVATE_SECRET',
+  message:'/about serious/critical accessibility violations:\ncolor-contrast: Elements must have sufficient color contrast\n  PRIVATE_CONTACT@example.test — PRIVATE_TOKEN\ntarget-size: Targets must have sufficient size\nPRIVATE_RULE: PRIVATE_SECRET',
   stack:'Error\n    at source (/repo/tests/e2e/accessibility.spec.ts:70:7)'
  }}]});
- report.suites[0].specs[0].title='public route /featured has no serious accessibility violations';
+ report.suites[0].specs[0].title='public route /about has no serious accessibility violations';
  const diagnostic=failedBrowserCaseDiagnostics(report)[0];
- assert.deepEqual(diagnostic.a11y,{route:'/featured',rules:['color-contrast','target-size']});
+ assert.deepEqual(diagnostic.a11y,{route:'/about',rules:['color-contrast','target-size']});
  const output=[];reportBrowserShardFailure('PLAYWRIGHT_FAILED',1,report,value=>output.push(value));
- assert.match(output.at(-1),/^::error file=tests\/e2e\/accessibility.spec.ts,line=70::CI_BROWSER_A11Y route=\/featured rules=color-contrast,target-size\n$/);
+ assert.match(output.at(-1),/^::error file=tests\/e2e\/accessibility.spec.ts,line=70::CI_BROWSER_A11Y route=\/about rules=color-contrast,target-size\n$/);
  assert.doesNotMatch(output.join(''),/PRIVATE|example\.test|TOKEN|SECRET/);
  for(const title of ['public route /PRIVATE has no serious accessibility violations','PRIVATE contact@example.test']){
   report.suites[0].specs[0].title=title;
@@ -507,8 +472,8 @@ test('authenticated accessibility diagnosis rejects unreviewed cases and private
 
 test('portrait replacement diagnosis emits only fixed case kind and bounded HTTP statuses',()=>{
  const titles=new Map([
-  ["independent Driver controls their public portrait while Featured keeps the provider's separate identity",'SELF_MANAGED'],
-  ["company Driver controls their public portrait while Featured keeps the provider's separate identity",'COMPANY']
+  ["independent Driver controls their public portrait separately from the transporter profile",'SELF_MANAGED'],
+  ["company Driver controls their public portrait separately from the transporter profile",'COMPANY']
  ]);
  for(const [title,kind] of titles){
   const report=diagnosticReport({file:'driver-portraits.spec.ts',project:'desktop-chromium',results:[{
@@ -524,7 +489,7 @@ test('portrait replacement diagnosis emits only fixed case kind and bounded HTTP
 });
 
 test('portrait replacement diagnosis rejects other cases, incomplete stages and unbounded values',()=>{
- const title="company Driver controls their public portrait while Featured keeps the provider's separate identity";
+ const title="company Driver controls their public portrait separately from the transporter profile";
  const make=(step,options={})=>{
   const report=diagnosticReport({file:options.file||'driver-portraits.spec.ts',results:[{status:'failed',steps:step===null?[]:[step],error:{message:'PRIVATE_TOKEN contact@example.test'}}]});
   report.suites[0].specs[0].title=options.title||title;
@@ -593,7 +558,7 @@ test('release branches start CI automatically and other branches keep PR or disp
 });
 
 test('expensive browser and container jobs require the independent mobile boundary too',()=>{
- for(const name of ['e2e-shards','featured-prepare','container']){
+ for(const name of ['e2e-shards','container']){
   const block=workflow.slice(workflow.indexOf(`  ${name}:\n`)).split(/\n  [a-z][a-z0-9-]*:\n/)[0];
   assert.match(block,/needs: \[validate, mobile-internal\]/);
   assert.doesNotMatch(block,/^    if: (?:always\(\)|\$\{\{ always\(\))/m);
@@ -602,9 +567,9 @@ test('expensive browser and container jobs require the independent mobile bounda
 
 test('one release-ready job requires every same-commit boundary',()=>{
  const gate=workflow.slice(workflow.indexOf('  release-ready:\n'));
- assert.match(gate,/needs: \[validate, e2e, featured-prepare, mobile-internal, container\]/);
+ assert.match(gate,/needs: \[validate, e2e, mobile-internal, container\]/);
  assert.match(gate,/if: always\(\)/);
- for(const job of ['validate','e2e','featured-prepare','mobile-internal','container']){
+ for(const job of ['validate','e2e','mobile-internal','container']){
   assert.match(gate,new RegExp(`test '\\\$\\{\\{ needs\\.${job}\\.result \\}\\}' = 'success'`));
  }
  const proposal=JSON.parse(readFileSync('docs/operations/repository-protection-plan.json','utf8'));

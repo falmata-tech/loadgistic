@@ -40,12 +40,28 @@ test('saved lanes retain reusable criteria and drop the default distances of an 
  assert.deepEqual(savedLaneFilters(applied),expected);
  assert.deepEqual(savedLaneMapParams(applied,'workspace-id'),{...expected,view:'private',workspace:'workspace-id'});
  assert.deepEqual(savedLaneFilters({routeScope:'CURRENT',originRadiusKm:'50',directionMode:'EITHER'}),{routeScope:'CURRENT'});
- assert.deepEqual(savedLaneFilters({originPlaceRef:'builtin:adama',originRadiusKm:'2'}),{originPlaceRef:'builtin:adama'});
  assert.deepEqual(savedLaneFilters({departAfter:'2026-12-01T10:00:00Z',nearLat:'9.03',directionMode:'EITHER'}),{});
  assert.throws(()=>savedLaneFilters({status:'EMPTY',nearLat:'9.03'},{strict:true}),/INVALID_BUSINESS_INPUT/);
  assert.throws(()=>savedLaneFilters({status:[],minAvailablePercent:'25'},{strict:true}),/INVALID_BUSINESS_INPUT/);
  assert.throws(()=>savedLaneFilters({ownerDocs:'ADMIN_ONLY'}),/INVALID_BUSINESS_INPUT/);
  assert.throws(()=>savedLaneFilters({photoMaxAgeHours:'5'}),/INVALID_BUSINESS_INPUT/);
+});
+
+test('saved lanes use the Dispatch radius limits on save and reopen',()=>{
+ for(const [place,key] of [['origin','originRadiusKm'],['destination','destinationRadiusKm'],
+   ['currentArea','currentAreaRadiusKm'],['truckCity','truckLocationRadiusKm']]){
+  const selected={[`${place}PlaceRef`]:'builtin:adama'};
+  for(const km of ['5','300']){
+   const lane={...selected,[key]:km};
+   assert.deepEqual(savedLaneFilters(lane,{strict:true}),lane);
+   assert.equal(savedLaneMapParams(lane,'workspace-id')[key],km);
+  }
+  for(const km of ['0','1','2','3','4','301','5.1','10km']){
+   const lane={...selected,[key]:km};
+   assert.throws(()=>savedLaneFilters(lane,{strict:true}),/INVALID_BUSINESS_INPUT/);
+   assert.throws(()=>savedLaneMapParams(lane,'workspace-id'),/INVALID_BUSINESS_INPUT/);
+  }
+ }
 });
 
 test('the first Phone report names the person who can send it',()=>{
@@ -74,6 +90,6 @@ test('example truck artwork cannot override a real private load-owner assessment
  assert.equal(partialLoadOwnerMessage(null,false),'');
  assert.equal(partialLoadOwnerSummary(null,true),'Other loads not verified in Tracking');
  assert.equal(partialLoadOwnerSummary(null,false),'');
- assert.equal(partialLoadOwnerSummary('VERIFIED'),'Other tracked load owners verified');
+ assert.equal(partialLoadOwnerSummary('VERIFIED'),'Other loads · business licenses verified');
  assert.equal(partialLoadOwnerSummary('UNVERIFIED'),'Other loads include unverified owners');
 });

@@ -58,8 +58,9 @@ async function showVehicleDetails(page:any){
   await page.getByRole('navigation',{name:'Vehicle',exact:true}).getByRole('link',{name:'Vehicle details',exact:true}).click();
 }
 
-fleetTest('fleet assigns an unverified driver, then email-code login unlocks the same assignment',async({page,browser,registerFleetCleanup},info)=>{
-  fleetTest.setTimeout(info.project.name==='mobile-chromium'?540_000:420_000);
+fleetTest('fleet assigns an unverified driver, then email-code sign-in unlocks the same assignment',async({page,browser,registerFleetCleanup},info)=>{
+  // Both viewports exercise the full two-vehicle workflow across two sessions.
+  fleetTest.setTimeout(540_000);
   const started=Date.now();
   page.setDefaultNavigationTimeout(45_000);
   nextEnv.loadEnvConfig(process.cwd(),true,{info(){},error(){}});
@@ -126,7 +127,8 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await expect(page.getByRole('checkbox',{name:/^I drive a vehicle/})).not.toBeChecked();
     await page.getByLabel('Account phone',{exact:true}).fill('+251900000011');
     await page.getByRole('button',{name:'Create transporter workspace'}).click();
-    await expect(page).toHaveURL(/\/app\/home\/vehicles$/);
+    // Signup lands on Home before the role-specific redirect to Vehicles.
+    await page.waitForURL(/\/app\/home\/vehicles$/,{waitUntil:'domcontentloaded'});
     await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','vehicles');
     await expect(page.getByRole('heading',{name:'No vehicles added yet.',exact:true})).toBeVisible({timeout:15000});
     const workspace=await service.from('organizations').select('id,type').eq('handle',fleetHandle).single();
@@ -189,7 +191,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await page.getByLabel('Contact phone',{exact:true}).fill('+251900000022');
     await page.screenshot({path:info.outputPath('add-driver-form.png')});
     await page.getByRole('button',{name:'Add driver',exact:true}).click();
-    await expect(page.getByText('Driver added. You can assign a vehicle now; email verification happens when they log in.')).toBeVisible();
+    await expect(page.getByText('Driver added. You can assign a vehicle now; email verification happens when they sign in.')).toBeVisible();
     await expect(page.locator('.fleet-invitation-row')).toHaveCount(0);
     const identity=await service.from('profiles').select('id').eq('email',driverEmail).single();
     expect(identity.error).toBeNull();owned.employeeId=identity.data!.id;checkpoint('EMPLOYEE_ASSIGNMENT');
@@ -231,7 +233,6 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     }));
 
     async function permissions(capacityAllowed:boolean,trackingAllowed:boolean){
-      await page.goto('/app/fleet');
       const row=await openFleetDriver(page,{name:driverName},true);
       await row.getByLabel('Capacity updates',{exact:true}).setChecked(capacityAllowed);
       await row.getByLabel('Tracking updates',{exact:true}).setChecked(trackingAllowed);
@@ -462,7 +463,20 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await driverPage.reload();
     const dutyAction=driverPage.getByRole('button',{name:'Duty status',exact:true});
     const dutyDialog=driverPage.getByRole('dialog',{name:'Duty status',exact:true});
-    const offDuty=dutyDialog.getByRole('button',{name:'Go Off Duty',exact:true});
+    // A native duty POST redirects to a streamed driver home. Wait for the
+    // specific saved state before checking the controls on the new page.
+    async function changeDuty(state:'On'|'Off'){
+      const [home]=await Promise.all([
+        driverPage.waitForResponse(response=>{
+          const url=new URL(response.url());
+          return response.request().isNavigationRequest()&&url.pathname==='/app/home'
+            &&url.searchParams.get('success')===`Vehicle is ${state} Duty.`;
+        },{timeout:45_000}),
+        dutyDialog.getByRole('button',{name:`Go ${state} Duty`,exact:true}).click()
+      ]);
+      expect(home.status()).toBe(200);
+      await home.finished();
+    }
     await dutyAction.scrollIntoViewIfNeeded();
     if(info.project.name.includes('mobile')){
       const action=await dutyAction.boundingBox(),navigation=await driverPage.getByRole('navigation',{name:'Mobile navigation'}).boundingBox();
@@ -471,7 +485,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
       expect(action!.height).toBeGreaterThanOrEqual(44);
     }
     await dutyAction.click();
-    await offDuty.click();
+    await changeDuty('Off');
     await expect(driverPage.locator('.capacity-summary-map-header')).toContainText('Off Duty');
     await dutyAction.click();
     await expect(dutyDialog.getByRole('button',{name:'Go On Duty',exact:true})).toBeDisabled();
@@ -485,12 +499,14 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     expect((await renewedSave).status()).toBe(200);await expect(renewedLocation).toHaveCount(0);
     await dutyAction.click();
     await expect(dutyDialog.getByRole('button',{name:'Go On Duty',exact:true})).toBeEnabled();
-    await dutyDialog.getByRole('button',{name:'Go On Duty',exact:true}).click();
+    await changeDuty('On');
     await expect(dutyAction).toBeEnabled();
-    await expect(driverPage.locator('.capacity-summary-map-header')).toContainText('Available space');
+    const restored=driverPage.getByTestId('capacity-summary').locator('.capacity-setting-truck-marker');
+    await expect(restored).toBeVisible();
+    await expect(restored).toHaveAccessibleName(/Available space: \d+%/);
     await driverPage.screenshot({path:info.outputPath('owner-managed-duty-restored.png'),fullPage:true});
 
-    checkpoint('DRIVER_OFFBOARD');await page.goto('/app/fleet');
+    checkpoint('DRIVER_OFFBOARD');
     const managed=await openFleetDriver(page,{name:driverName});await managed.getByRole('link',{name:'Contact',exact:true}).click();
     await page.getByRole('button',{name:'Edit contact',exact:true}).click();
     await managed.getByLabel('Driver name',{exact:true}).fill(`Updated Driver ${suffix}`);
@@ -608,15 +624,14 @@ for(const useBasis of ['OWNED','PERMISSION']){
    workflowStage='ADD_VEHICLE';
    await expect(page).toHaveURL(/\/app\/home$/);
    await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','capacity');
-   await expect(page.getByText('Choose the vehicle you drive under Manage vehicles.',{exact:true})).toBeVisible();
+   await expect(page.getByText('Add your vehicle to start reporting available space.',{exact:true})).toBeVisible();
    const identity=await service.from('profiles').select('id,role').eq('email',email).single();
    expect(identity.error).toBeNull();userId=identity.data!.id;expect(identity.data!.role).toBe('DRIVER');
    const provider=await service.from('provider_profiles').select('id').eq('user_id',userId).single();expect(provider.error).toBeNull();providerId=provider.data!.id;
    const independentSubscriptions=await service.from('subscriptions').select('id',{count:'exact',head:true}).eq('provider_profile_id',providerId);
    expect(independentSubscriptions.error).toBeNull();expect(independentSubscriptions.count).toBe(0);
-   await page.locator('.driver-empty-fleet').getByRole('link',{name:'Manage vehicles',exact:true}).click();
-   await page.getByRole('navigation',{name:'Manage vehicles',exact:true}).getByRole('link',{name:/^Vehicles/}).click();
-   await page.getByRole('link',{name:'Add vehicle',exact:true}).first().click();
+   await page.locator('.driver-empty-fleet').getByRole('link',{name:'Add vehicle',exact:true}).click();
+   await expect(page).toHaveURL(/\/app\/fleet\/new$/);
    await page.getByRole('radio',{name:useBasis==='OWNED'?'I own this vehicle':'I rent it or have permission to use it',exact:true}).check();
    await page.getByLabel('Make',{exact:true}).fill('Isuzu');await page.getByLabel('Model',{exact:true}).fill('Independent mini');
    await page.getByLabel('Vehicle configuration',{exact:true}).selectOption('Mini Box Truck');await page.getByLabel('Plate number',{exact:true}).fill(`IND-${suffix}`);
@@ -653,7 +668,9 @@ for(const useBasis of ['OWNED','PERMISSION']){
    await dialog.getByRole('button',{name:'Use my location',exact:true}).click();await expect(dialog.getByText(/Location ready/)).toBeVisible();
    await dialog.getByRole('button',{name:'Save',exact:true}).click();await expect(dialog).toHaveCount(0);
    await expect(page.getByRole('button',{name:'Current capacity',exact:true})).toBeEnabled();
-   await expect(page.locator('.capacity-summary-map-header')).toContainText('Available space: 100%');
+   const publishedMarker=page.getByTestId('capacity-summary').locator('.capacity-setting-truck-marker');
+   await expect(publishedMarker).toHaveAccessibleName(/Available space: 100%/);
+   await expect(publishedMarker.getByText('100%',{exact:true})).toBeVisible();
    const published=await service.from('capacities').select('updated_by,visibility,location_lat,location_precision_km').eq('vehicle_id',vehicleId).order('updated_at',{ascending:false}).limit(1).single();
    expect(published.error).toBeNull();expect(published.data).toMatchObject({updated_by:userId,visibility:'PRIVATE',location_precision_km:10});expect(published.data!.location_lat).not.toBe(9.03);
    await expect(page.getByTestId('capacity-summary').locator('.leaflet-container')).toBeVisible();

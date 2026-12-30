@@ -77,17 +77,16 @@ exclusive recipient and several ordinary shares are distinct saved states.
 
 Preview assets are a public illustration and use no production accounts,
 contacts, grants or location history. Important actions enter the existing
-sign-in flow or open the signed-in transporter's workspace. Account creation
-starts on the transporter choice. The preview makes no fleet, capacity or
-connection requests. **For Logistics Providers** remains the entry to real
-public transporter Discovery and example Dispatch. Existing customer
+sign-in flow or open the signed-in transporter's workspace. The preview opens on the fleet map, with one roster beside it on desktop
+and a chooser on request on phones. It makes no fleet, capacity or connection
+requests. **For Logistics Providers** opens demo Discovery and Dispatch. Existing customer
 Tracking links and manual ID and code entry are available independently.
 
 **Find logistics providers** is a list and search under **For Transporters**.
-A visitor can look up a published Logistics provider by business name,
+A visitor can look up a managed demo logistics provider by business name,
 @username or public business phone. The profile has a stable public URL and
 displays the business city and owner-published information. The protected
 Add to Network action retains the exact intended provider through sign-in
-for an eligible transporter. Published example accounts can be hidden
+for an eligible transporter. Signed-in members see eligible published accounts and can hide examples
 without changing saved connections. See FEAT-CON-001 for the publication
 and relationship boundaries.

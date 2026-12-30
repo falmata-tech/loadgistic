@@ -47,18 +47,19 @@ export function createAccountController(port: Port) {
      if (transient && previous && session === previous && previous.expiresAt * 1000 > port.now()) {
       feedback = {message:caught.message}; emit(); return previous;
      }
-     clear();
      const authRejected=caught instanceof ApiError&&[401,403].includes(caught.status);
-     if (authRejected) {
-      restoreBlocked = true;
-      try { await save(remove); } catch { cleanupRequired = true; }
-     }
+     if(authRejected)restoreBlocked=true;
+     // Notify consumers of the lost session and its cause together. An
+     // intermediate anonymous state would start the visitor demo request.
      feedback = {
       message:caught instanceof Error ? caught.message : 'Could not reconnect. Please try again.',
       restoreRequiresSignIn:caught instanceof ApiError && caught.status===401 && caught.code==='SIGN_IN_REQUIRED',
       restoreRetryable:!authRejected
      };
-     emit();
+     clear();
+     if(authRejected){
+      try { await save(remove); } catch { cleanupRequired = true; emit(); }
+     }
     }
     return null;
    } finally { if (flight?.epoch === generation) flight = null; if (generation === epoch) { busy = false; emit(); } }
@@ -104,7 +105,10 @@ export function createAccountController(port: Port) {
     return result;
    } catch (caught) {
     if (generation === epoch && caught instanceof ApiError && [401, 403].includes(caught.status) && ['SIGN_IN_REQUIRED', 'WEB_ONLY', 'ACCOUNT_UNAVAILABLE'].includes(caught.code)) {
-     restoreBlocked = true; clear(); try { await save(remove); } catch { cleanupRequired = true; feedback = {message:'Saved sign-in could not be cleared. Retry sign-out.'}; emit(); }
+     restoreBlocked = true;
+     feedback={message:caught.message,restoreRequiresSignIn:caught.code==='SIGN_IN_REQUIRED'};
+     clear();
+     try { await save(remove); } catch { cleanupRequired = true; feedback = {message:'Saved sign-in could not be cleared. Retry sign-out.'}; emit(); }
     }
     throw caught;
    }

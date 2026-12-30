@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
-import {registeredTrackingOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
+import {registeredLogisticsOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {chooseDate} from './date-picker-helper';
 import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
@@ -53,7 +53,7 @@ test('a forged verified signup URL does not reveal account continuation',async({
  await page.goto('/signup?verified=1');
  await expect(page.getByRole('heading',{name:'Create an account',exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Continue as a transporter',exact:true})).toHaveCount(0);
- await expect(page.getByRole('link',{name:'Continue as a logistics provider',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Continue as a logistics team',exact:true})).toHaveCount(0);
  await expect(page.getByLabel('Email',{exact:true})).toBeVisible();
 });
 
@@ -83,7 +83,7 @@ test('a verified business signup keeps the selected transporter through the emai
 });
 
 test('uncertain Tracking creation preserves the draft and prevents another save',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
- test.setTimeout(90000);const service=localAuditService(),ownerEmail=`held-${randomUUID()}@example.test`;await registeredTrackingOwner(service,ownerEmail);
+ test.setTimeout(90000);const service=localAuditService(),ownerEmail=`held-${randomUUID()}@example.test`;await registeredLogisticsOwner(service,ownerEmail);
  const provider=await auditIdentity(service,'transporter@loadgistic.local');
  const logout=await localSupportLogin(page,provider.id);
  let calls=0,release=()=>{};const held=new Promise<void>(r=>{release=r});
@@ -91,7 +91,7 @@ test('uncertain Tracking creation preserves the draft and prevents another save'
   await page.goto('/app/provider-shipments/new');await expect(page.locator('.language-picker select:visible')).toBeEnabled();
   await page.getByLabel('Vehicle',{exact:true}).selectOption({index:1});await page.getByLabel('Cargo summary').fill('Retain this cargo draft');
   for(const [label,query] of [['Origin','Adama'],['Passing through city (optional)','Sebeta'],['Destination','Addis Ababa']]){await page.getByRole('combobox',{name:label,exact:true}).fill(query);await page.getByRole('option',{name:new RegExp(query)}).first().click();}
-  await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));await page.getByLabel('Shipment owner email').fill(ownerEmail);
+  await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));await page.getByLabel('Logistics team email').fill(ownerEmail);
   // Let date-field validation settle before replacing browser timers. Otherwise
   // the fake clock can freeze the prior required-date validity and prevent submit.
   await expect.poll(()=>page.locator('form.form-card').evaluate(form=>form.matches(':valid')),{timeout:15000}).toBe(true);

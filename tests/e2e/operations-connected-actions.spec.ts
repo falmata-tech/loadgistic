@@ -42,7 +42,7 @@ function fixture(db:SupabaseClient,info:TestInfo){
  async function staff(operations:boolean){
   const id=checked(await createAuditUser(db,{email:`operations-controls-${randomUUID()}@example.test`,email_confirm:true})).user.id;identities.push(id);remember();
   checked(await db.from('profiles').update({role:'SUPPORT',active:true,full_name:'Synthetic Operations reviewer'}).eq('id',id));
-  checked(await db.from('support_agent_profiles').insert({user_id:id,active:true,available:false,can_manage_customers:false,can_manage_trust:false,can_manage_billing:false,can_manage_support:false,can_manage_brokerage:false,can_manage_featured:false,can_manage_operations:operations}));return id;
+  checked(await db.from('support_agent_profiles').insert({user_id:id,active:true,available:false,can_manage_customers:false,can_manage_trust:false,can_manage_billing:false,can_manage_support:false,can_manage_brokerage:false,can_manage_operations:operations}));return id;
  }
  async function pair(label:string){
   if(!owner)throw Error('SYNTHETIC_OWNER_REQUIRED');

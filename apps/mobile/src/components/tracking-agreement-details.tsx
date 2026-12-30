@@ -1,3 +1,4 @@
+import {RouteStops} from './route-stops';
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { TrackingSessionView } from '../../../../src/lib/tracking-sessions/contracts';
@@ -40,7 +41,7 @@ export function TrackingAgreementDetails({ session, disabled, onChange }: {
   return <Card>
     <Title message="Tracking agreement" />
     {(accepted || proposed || editing) && <View style={{ gap: 6 }}>
-      <Copy>{session.cargoSummary} · {session.route.map(point => point.label).join(' → ')}</Copy>
+      <Copy>{session.cargoSummary}</Copy><RouteStops compact kind="current" stops={session.route.map(point=>point.label)}/>
       {!!session.pickupDate && <Copy>{t('Pickup')} · {formatDeviceDate(session.pickupDate, locale, false)}</Copy>}
       {!!session.deliveryDate && <Copy>{t('Delivery')} · {formatDeviceDate(session.deliveryDate, locale, false)}</Copy>}
       <Copy>{t('Status and approximate location')} · {t('Photos required at loading and unloading')}</Copy>

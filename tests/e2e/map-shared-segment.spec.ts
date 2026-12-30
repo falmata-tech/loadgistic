@@ -1,6 +1,7 @@
 import {writeFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
 import {capacityMapColors} from '../../src/lib/capacity-status-presentation.js';
+import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {capacityDetails,closeCapacityFilters} from './capacity-drawer-helper';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProvider,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
@@ -10,25 +11,33 @@ import {mapInspectionMetrics,mapInspectionStable} from '../../scripts/lib/map-in
 test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes separately tappable',async({page}:{page:any},info:any)=>{
   test.setTimeout(120000);
   const service=localAuditService(),actor=await auditProvider(service,'shared-route');let vehicleId='';
+  let viewer:Awaited<ReturnType<typeof privateCapacityViewer>>|undefined;
   try{
-  checked(await service.auth.admin.updateUserById(actor.id,{app_metadata:{fixture_source:'loadgistic'}}));
   const rows=checked(await service.from('place_catalog').select('id,name,latitude,longitude').in('normalized_name',['dire dawa','shinile','melka jebdu','dengego']));
   const place=(name:string)=>{const found=rows.find((row:{name:string})=>row.name===name);expect(found,`local ${name} place fixture`).toBeTruthy();return found;};
   const city=[place('Dire Dawa'),place('Shinile'),place('Melka Jebdu'),place('Dengego')];
   checked(await service.from('company_pages').update({published:true,headline:'Regional freight from Dire Dawa',about:'Independent driver serving Dire Dawa, Shinile, Melka Jebdu and Dengego.'}).eq('provider_profile_id',actor.provider_profile_id));
   vehicleId=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'JAC',model:'X200',plate:`SHARED-${actor.suffix}`,cargoConfiguration:'Mini Box Truck',trailerInterchangeable:false})).id;
   await auditAssignAndPublishSelfDrivenVehicle(service,actor,vehicleId);
-  checked(await service.rpc('set_provider_capacity_sharing',{actor_user_id:actor.id,target_vehicle_id:vehicleId,sharing_mode:'PUBLIC'}));
   await publishProviderCapacity(actor,{vehicleId,status:'PARTIAL',availablePercent:45,acceptedLoads:'PTL',availabilityGeometry:'ROUTE',locationSource:'DEVICE_OBSCURED',approximateLat:city[0].latitude+.005,approximateLng:city[0].longitude+.005,locationPrecisionKm:3,currentRoutePlaces:city.slice(0,2).map(row=>({placeRef:row.id}))});
   const regularId=await addProviderRegularCapacity(actor,{vehicleId,expectedDriverId:actor.id,geometry:'ROUTE',routePlaces:city.map(row=>({placeRef:row.id})),areaCenterPlaceRef:'',areaBoundaryPlaces:[]});
-  const response=await page.request.get(`/api/public/capacity?provider=${encodeURIComponent(`shared-route-${actor.suffix}`)}&status=PARTIAL&routeScope=CURRENT`);expect(response.ok()).toBe(true);const data=await response.json();
+  // The visitor map has a fixed demo roster. Exercise the real private
+  // projection using a reviewed logistics team with an accepted connection.
+  const guest=await page.request.get(`/api/public/capacity?provider=shared-route-${actor.suffix}`);
+  expect(guest.ok()).toBe(true);
+  expect((await guest.json()).items).toEqual([]);
+  viewer=await privateCapacityViewer(page,vehicleId);
+  const endpoint=`/api/business-workspaces/${viewer.workspaceId}/capacity`;
+  const response=await page.request.get(endpoint+'?status=PARTIAL&routeScope=CURRENT');
+  expect(response.ok()).toBe(true);
+  const data=await response.json();
   const truck=data.items.find((item:{vehicle_id:string})=>item.vehicle_id===vehicleId);
   expect(truck,'disposable current truck has real published geometry').toBeTruthy();expect(truck.current_route_points[1].label).toMatch(/^Shinile,/);expect(truck.recurring_corridors).toHaveLength(1);expect(truck.recurring_corridors[0].id).toBe(regularId);
   const saved=checked(await service.from('profile_routes').select('assigned_vehicle_id,assigned_driver_user_id').eq('id',regularId).single());expect(saved).toEqual({assigned_vehicle_id:vehicleId,assigned_driver_user_id:actor.id});
-  const loaded=page.waitForResponse((r:any)=>r.url().includes('/api/public/capacity?'));
-  await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(truck.id)}`);await loaded;
+  const loaded=page.waitForResponse((r:any)=>new URL(r.url()).pathname===endpoint);
+  await page.goto(`/?view=private&status=PARTIAL&truck=${encodeURIComponent(truck.id)}`);await loaded;
   await closeCapacityFilters(page);
-  await expect(page.locator('.map-current-route')).toHaveAttribute('stroke',capacityMapColors.planned);
+  await expect(page.locator('.map-current-route')).toHaveAttribute('stroke',capacityMapColors.current);
   await expect(page.locator('.map-regular-corridor')).toHaveAttribute('stroke',capacityMapColors.selectedPreferred);
   // Selection now fits the complete regular route too. Inspect the shared leg
   // at street scale, where both strokes have room beside the info bubbles.
@@ -55,7 +64,10 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
     {
       // Keep the shared leg in the open map after fitting the complete service.
       const map=await page.locator('.public-capacity-map .leaflet-container').boundingBox(),line=await page.locator('.map-current-route').boundingBox();
-      const dx=map.x+map.width*.5-line.x-line.width/2,dy=map.y+map.height*.65-line.y-line.height/2;
+      // Finish the test drag on whole CSS pixels. A fractional drag combined
+      // with a zoom reset rounds both the pane and the SVG viewport.
+      const dx=Math.round(map.x+map.width*.5-line.x-line.width/2);
+      const dy=Math.round(map.y+map.height*.65-line.y-line.height/2);
       const start=await page.evaluate(()=>{
         const box=document.querySelector('.public-capacity-map .leaflet-container')!.getBoundingClientRect();
         for(const fx of [.2,.3,.4])for(const fy of [.5,.6,.4]){
@@ -76,12 +88,14 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
         const touch=await page.context().newCDPSession(page);
         await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
         for(let i=1;i<=8;i++){
-          await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x+dx*i/8,y:start.y+dy*i/8}]});
+          await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x+Math.round(dx*i/8),y:start.y+Math.round(dy*i/8)}]});
           await page.evaluate(()=>new Promise(requestAnimationFrame));
         }
+        await page.waitForTimeout(180); // Hold at the target so inertia does not move the next tap.
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();
       }else{
-        await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(start.x+dx,start.y+dy,{steps:8});await page.mouse.up();
+        await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(start.x+dx,start.y+dy,{steps:8});
+        await page.waitForTimeout(180);await page.mouse.up();
       }
       await expect.poll(async()=>{
         const after=await routePoint();return Math.hypot(after.x-before.x,after.y-before.y);
@@ -111,28 +125,36 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
     // SVG rounding may consume a pixel of the 12px model clearance.
     expect(geometry.minimum,'separation along the shared leg, not an unrelated exposed segment').toBeGreaterThanOrEqual(10);
     expect(geometry.target,'both shared strokes need an unobscured test point').toBeTruthy();
-    const cameraSnapshot=()=>page.evaluate(()=>{
-      const proxy=document.querySelector<HTMLElement>('.leaflet-proxy'),route=document.querySelector<SVGPathElement>('.map-current-route'),pane=document.querySelector<HTMLElement>('.leaflet-map-pane'),map=document.querySelector('.public-capacity-map .leaflet-container');
+    const cameraSnapshot=(selector:string)=>page.evaluate((currentSignal:string)=>{
+      const proxy=document.querySelector<HTMLElement>('.leaflet-proxy'),route=document.querySelector<SVGPathElement>(currentSignal),pane=document.querySelector<HTMLElement>('.leaflet-map-pane'),map=document.querySelector('.public-capacity-map .leaflet-container');
       if(!proxy||!route||!pane||!map)return null;
       const matrixOf=(element:Element)=>{const value=getComputedStyle(element).transform;return new DOMMatrixReadOnly(value==='none'?'matrix(1,0,0,1,0,0)':value);};
       const transform=matrixOf(proxy),position=matrixOf(pane),matrix=route.getScreenCTM();if(!matrix)return null;
+      // A temporary zoom resets Leaflet's internal pixel origin. Measure
+      // the pane at a fixed geographic anchor (the selected vehicle), not
+      // its offset from that disposable origin. Focus hides the vehicle
+      // until dismissal, when it must be back at the same screen position.
+      const vehicle=map.querySelector('.capacity-truck-map-marker.selected');
+      const pin=vehicle?matrixOf(vehicle):null;
       const point=route.getPointAtLength(route.getTotalLength()*.4).matrixTransform(matrix),end=route.getPointAtLength(route.getTotalLength()*.8).matrixTransform(matrix),box=route.getBoundingClientRect(),mapBox=map.getBoundingClientRect();
-      return {proxy:[transform.a,transform.e,transform.f],anchor:[point.x,point.y],endAnchor:[end.x,end.y],routeBox:[box.x,box.y,box.width,box.height],pane:[position.e,position.f],mapSize:[mapBox.width,mapBox.height]};
-    });
+      return {proxy:[transform.a,transform.e,transform.f],anchor:[point.x,point.y],endAnchor:[end.x,end.y],routeBox:[box.x,box.y,box.width,box.height],pane:pin?[position.e+pin.e,position.f+pin.f]:null,mapSize:[mapBox.width,mapBox.height]};
+    },selector);
     for(const [selector,key,label] of [['.map-current-route','planned','Current route'],['.map-regular-corridor','preferred','Preferred route']]){
-      const before=await cameraSnapshot().catch(()=>null);let opened:Awaited<ReturnType<typeof cameraSnapshot>>=null;
+      const before=await cameraSnapshot(selector).catch(()=>null);let opened:Awaited<ReturnType<typeof cameraSnapshot>>=null;
       try{
       expect(mapInspectionStable(before,before),'finite visible map geometry is required before signal inspection').toBe(true);
       const point=geometry.target[key];
       if(info.project.name.includes('mobile'))await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
       const panel=capacityDetails(page);
       await expect(panel.getByRole('heading',{level:3})).toHaveText(label);
-      opened=await cameraSnapshot();
+      await expect(page.locator(selector)).toHaveCount(1);
+      await expect(page.locator(key==='planned'?'.map-regular-corridor':'.map-current-route')).toHaveCount(0);
+      opened=await cameraSnapshot(selector);
       await panel.getByRole('button',{name:'Close map signal details'}).click();
-      await expect.poll(async()=>mapInspectionStable(before,await cameraSnapshot()),{message:'signal inspection preserves visible map geometry and must not become a double-tap zoom'}).toBe(true);
+      await expect.poll(async()=>mapInspectionStable(before,await cameraSnapshot(selector)),{message:'signal inspection preserves visible map geometry and must not become a double-tap zoom'}).toBe(true);
       await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
       }finally{
-        const closed=await cameraSnapshot().catch(()=>null);
+        const closed=await cameraSnapshot(selector).catch(()=>null);
         console.log('CI_MAP_INSPECTION_METRICS '+JSON.stringify(mapInspectionMetrics(zoom,key==='planned'?'CURRENT':'PREFERRED',before,opened,closed)));
       }
     }
@@ -190,6 +212,7 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
     await info.attach('background-touch-diagnostic',{path:diagnostic,contentType:'application/json'});
   }
   }finally{
+    await viewer?.cleanup();
     const routes=checked(await service.from('profile_routes').select('id').eq('provider_profile_id',actor.provider_profile_id));
     const capacities=vehicleId?checked(await service.from('capacities').select('id').eq('vehicle_id',vehicleId)):[];
     const ids=[vehicleId,...routes.map((row:{id:string})=>row.id),...capacities.map((row:{id:string})=>row.id)].filter(Boolean);

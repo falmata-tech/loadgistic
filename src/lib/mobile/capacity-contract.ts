@@ -63,11 +63,11 @@ const planTime = (value: unknown): string | null => {
   }
   return value;
 };
-const approximateLocation = (value: Record<string, unknown>, legacy = false) => {
-  const lat = Number(legacy ? value.location_lat : value.lat), lng = Number(legacy ? value.location_lng : value.lng);
-  const radius = Number(legacy ? value.location_precision_km : value.radius);
-  const present = legacy ? value.location_lat != null && value.location_lng != null : value.lat != null && value.lng != null;
-  return { area: text(legacy ? value.location_area : value.area), radius, updatedAt: text(legacy ? value.location_updated_at : value.updatedAt),
+const approximateLocation = (value: Record<string, unknown>, publishedReport = false) => {
+  const lat = Number(publishedReport ? value.location_lat : value.lat), lng = Number(publishedReport ? value.location_lng : value.lng);
+  const radius = Number(publishedReport ? value.location_precision_km : value.radius);
+  const present = publishedReport ? value.location_lat != null && value.location_lng != null : value.lat != null && value.lng != null;
+  return { area: text(publishedReport ? value.location_area : value.area), radius, updatedAt: text(publishedReport ? value.location_updated_at : value.updatedAt),
     coordinate: present && isValidCoordinate(lat,lng) && [1,3,5,10,20,40].includes(radius) ? [lng,lat] : null };
 };
 // This projection accepts only an already caller-authorized workspace, never raw tables.
@@ -82,7 +82,11 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
       const availablePercent=currentStatus==='FULL'?0:currentStatus==='EMPTY'?100:currentStatus==='PARTIAL'&&reportedAt
         &&Number.isFinite(Date.parse(reportedAt))&&Number.isInteger(storedPercent)
         &&storedPercent>=1&&storedPercent<=99?storedPercent:null;
-      const selection=object(row.location_selection),published=current?.location_updated_at&&locationSourceKind(current.location_source)
+      const reportedSource=locationSourceKind(current?.location_source);
+      const exampleSource=current?.example_location_source;
+      const publishedSource=reportedSource==='EXAMPLE'&&(exampleSource==='MOBILE'||exampleSource==='GPS')
+        ?exampleSource:reportedSource;
+      const selection=object(row.location_selection),published=current?.location_updated_at&&reportedSource
         ?approximateLocation(current,true):null;
       const phone=location.updatedAt?approximateLocation(location):null;
       const chosen=selectedCapacityLocation({selection,published,phone});
@@ -94,7 +98,7 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
         ...(typeof row.external_sharing_permitted==='boolean'?{externallyShareable:row.external_sharing_permitted}:{}),
         selectedLocationSource:source,
         selectedLocationPrecisionKm:source==='MOBILE'&&isCurrentDriver?selectedPrecision:undefined,
-        publishedLocationSource:chosen===phone&&phone?'MOBILE':chosen===published&&published?locationSourceKind(current?.location_source):null,
+        publishedLocationSource:chosen===phone&&phone?'MOBILE':chosen===published&&published?publishedSource:null,
         locationIsDemo:chosen===phone&&phone?location.location_is_demo===true:chosen===published&&published?current?.location_is_demo===true||current?.location_source==='EXAMPLE':false,
         configuration:text(row.cargo_configuration),
         id: text(row.id), label: [row.make, row.model].filter(Boolean).join(' '), platformNumber:profileVehicleNumber(row.platform_number), plate: text(row.plate),
@@ -110,7 +114,7 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
           availabilityGeometry: current.availability_geometry === 'ROUTE' ? 'ROUTE' : null,
           journeyStartAt:text(current.journey_start_at),journeyEndAt:text(current.journey_end_at),
           mapRoutes:[
-            ...list(current.planned_legs).map(object).map(leg=>({
+            ...list(current.planned_legs).slice(0,1).map(object).map(leg=>({
               id:text(leg.route_id)||undefined,kind:'leg',geometry:'ROUTE',places:points(leg.route_points),
               starts:planTime(leg.starts),ends:planTime(leg.ends),
               reserved:typeof leg.reserved==='number'&&Number.isInteger(leg.reserved)&&leg.reserved>=0&&leg.reserved<=100?leg.reserved:null,

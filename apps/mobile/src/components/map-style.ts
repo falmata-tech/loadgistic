@@ -4,5 +4,9 @@ TransformRequestManager.addHeader({ id: 'loadgistic-osm', name: 'User-Agent', va
 export const mapStyle: StyleSpecification = {
   version: 8,
   sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap contributors', maxzoom: 19 } },
-  layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
+  layers: [
+    // Keep marker outlines and route lines visible while raster tiles are offline.
+    { id: 'canvas', type: 'background', paint: { 'background-color': '#eaf0f6' } },
+    { id: 'osm', type: 'raster', source: 'osm' },
+  ],
 };

@@ -24,9 +24,11 @@ import {TrackingLocationMap} from '@/components/tracking-location-map';
 import {trackingMapData} from '@/components/tracking-map-data';
 import {providerWorkspaceCapabilities} from '@/lib/provider-workspace.js';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
+import {customerLinkGuide} from '@/lib/tracking-sessions/customer-links';
 import {TrackingPartnerForm} from '@/components/tracking-partner-form';
 import {TrackingShipmentLinks} from '@/components/tracking-session-manager';
 import {ProviderShipmentRefresh} from '@/components/provider-shipment-refresh';
+import {CustomerTrackingAccess} from '@/components/customer-tracking-access';
 import {TrackingActivity} from '@/components/tracking-activity';
 import {supportForTrackingHref} from '@/lib/support/tracking-context';
 import {RecordTaskDialog} from '@/components/record-task-dialog';
@@ -43,29 +45,39 @@ export default async function ProviderShipmentPage({params,searchParams}:{params
   const recovery=await getTrackingRecovery(user,shipment.id);
   const mapShipment=trackingMapData(shipment);
   const driver=providerWorkspaceCapabilities(user);
+  const direct=driver.ownsProviderAccount&&shipment.can_add_partner&&!closed;
+  const fleet=user.provider_operating_model==='FLEET_TRANSPORTER';
   const selfAssigned=driver.drivesTruck&&shipment.assigned_driver_user_id===user.id;
-  const canCaptureProof=selfAssigned&&driver.currentDrivenVehicleId===shipment.assigned_vehicle_id;
+  const assignedToMe=selfAssigned&&driver.currentDrivenVehicleId===shipment.assigned_vehicle_id;
+  const canCaptureProof=assignedToMe;
   const recordedStatuses=shipment.events.map((event:{status:string})=>event.status);
   const nextRegular=next.filter((status:string)=>status!=='ISSUE');
   const eligibleRecovery=nextRegular.filter((status:string)=>!(!selfAssigned&&shipment.tracking_mode==='LOCATION_AND_STATUS'&&['TO_PICKUP','IN_TRANSIT'].includes(status))&&(canCaptureProof||!['LOADING','UNLOADING'].includes(status)));
   const issueRecovery=shipment.operational_status==='ISSUE'?trackingIssueRecovery(recordedStatuses,eligibleRecovery):null;
-  const nextLabel=shipment.operational_status==='UNLOADING'?<Text message="Waiting for shipment owner approval"/>:issueRecovery?<Text message={issueRecovery.recommended?displayStatus(issueRecovery.recommended):'Choose where the shipment resumes.'}/>:nextRegular.length?<>{nextRegular.map((status:string,index:number)=><span key={status}>{index?' · ':null}<Text message={displayStatus(status)}/></span>)}</>:<Text message="No further status update is needed."/>;
-  const historyHref=query.page||query.reference?`/app/provider-shipments?${providerShipmentHistoryParams(query)}`:'/app/provider-shipments';
+  const nextLabel=shipment.operational_status==='UNLOADING'?<Text message={shipment.can_add_partner?'Ask the team to review':'Waiting for shipment owner approval'}/>:issueRecovery?<Text message={issueRecovery.recommended?displayStatus(issueRecovery.recommended):'Choose where the shipment resumes.'}/>:nextRegular.length?<>{nextRegular.map((status:string,index:number)=><span key={status}>{index?' · ':null}<Text message={displayStatus(status)}/></span>)}</>:<Text message="No further status update is needed."/>;
+  const fromHome=query.from==='driver-home'&&assignedToMe;
+  const historyHref=fromHome?'/app/home':query.page||query.reference?`/app/provider-shipments?${providerShipmentHistoryParams(query)}`:'/app/provider-shipments';
   return <div data-provider-shipment={shipment.id} className={`page tracking-detail-page ${styles.page}`}>
-    <Localized as="nav" copy={['aria-label']} className={styles.breadcrumb} aria-label="Breadcrumb"><Link href={historyHref}><ArrowLeft size={15} aria-hidden="true"/><Text message="Tracking"/></Link><span aria-hidden="true">/</span><span><Text message="Overview"/></span></Localized>
+    <Localized as="nav" copy={['aria-label']} className={styles.breadcrumb} aria-label="Breadcrumb"><Link href={historyHref}><ArrowLeft size={15} aria-hidden="true"/><Text message={fromHome?'Home':'Tracking'}/></Link><span aria-hidden="true">/</span><span><Text message="Overview"/></span></Localized>
     <PageHeader icon={PackageCheck} title={shipment.code} subtitle={shipment.cargo_summary}/>{demo?<DemoTrackingLabel/>:null}<Flash error={query.error} success={query.success}/>
     <div className={styles.layout}>
      <section className={styles.console}>
       <Localized as="section" copy={['aria-label']} className={styles.statusStrip} aria-label="Shipment progress"><div><small><Text message="Current"/></small><StatusPill status={shipment.operational_status}/>{issueRecovery?.last?<small><Text message="Last confirmed"/> · <Text message={displayStatus(issueRecovery.last)}/></small>:null}</div><div><small><Text message="Next"/></small><strong>{nextLabel}</strong></div></Localized>
       <div className={styles.vehicle}><div><strong>{shipment.platform_number}</strong><span>{shipment.driver_name}</span></div><ProviderShipmentRefresh actorId={user.id} shipmentId={shipment.id} compact/></div>
       {!closed?<RecordTaskDialog key={`progress:${shipment.id}`} title="Tracking update" reference={shipment.code} icon={<Route aria-hidden="true"/>} triggerClassName="button"><ProviderTrackingControls key={shipment.id} trackingId={shipment.id} trackingMode={shipment.tracking_mode} trackingSource={shipment.tracking_location_source??(shipment.latest_location?.location_source==='TELEMATICS'?'GPS':null)} operationalStatus={shipment.operational_status} nextStatuses={next} recordedStatuses={recordedStatuses} allowDeviceLocation={selfAssigned} canCaptureProof={canCaptureProof} defaultPrecisionKm={Number(shipment.latest_location?.location_precision_km)||undefined} focused task trackingReference={shipment.code}/></RecordTaskDialog>:null}
-      {shipment.operational_status==='UNLOADING'&&(selfAssigned||shipment.appeals?.length)?<RecordTaskDialog key={`appeal:${shipment.id}`} title="Ask the team to review" reference={shipment.code} icon={<ShieldAlert aria-hidden="true"/>}><p className="meta"><Text message="The shipment owner can approve unloading in Tracking. Ask Support to review a delay or dispute."/></p>{selfAssigned?<form action={`/api/provider-shipments/${id}/appeal`} method="post" className="stack"><label><Text message="Explain the approval problem"/><textarea name="reason" minLength={5} maxLength={1000} required/></label><button className="button secondary"><Text message="Ask the team to review"/></button></form>:null}{shipment.appeals?.map((appeal:any)=><article className={styles.note} key={appeal.id}><p>{appeal.reason}</p><strong><Text message={appeal.status}/></strong>{appeal.resolution_note?<p>{appeal.resolution_note}</p>:null}</article>)}</RecordTaskDialog>:null}
+      {shipment.operational_status==='UNLOADING'&&(selfAssigned||shipment.appeals?.length)?<RecordTaskDialog key={`appeal:${shipment.id}`} title="Ask the team to review" reference={shipment.code} icon={<ShieldAlert aria-hidden="true"/>}><p className="meta"><Text message={shipment.can_add_partner?customerLinkGuide.unloading:'The shipment owner can approve unloading in Tracking. Ask Support to review a delay or dispute.'}/></p>{selfAssigned?<form action={`/api/provider-shipments/${id}/appeal`} method="post" className="stack"><label><Text message="Explain the approval problem"/><textarea name="reason" minLength={5} maxLength={1000} required/></label><button className="button secondary"><Text message="Ask the team to review"/></button></form>:null}{shipment.appeals?.map((appeal:any)=><article className={styles.note} key={appeal.id}><p>{appeal.reason}</p><strong><Text message={appeal.status}/></strong>{appeal.resolution_note?<p>{appeal.resolution_note}</p>:null}</article>)}</RecordTaskDialog>:null}
       <div className={styles.tasks}>
+       {direct&&(fleet?<TrackingShipmentLinks shipmentId={id} directCustomer/>:
+        <RecordTaskDialog title="Customer links" reference={shipment.code} icon={<MailCheck aria-hidden="true"/>}>
+         <p><Text message={customerLinkGuide.individual}/></p>
+         <p className="meta"><Text message={customerLinkGuide.requirements}/></p>
+         <TrackingPartnerForm shipmentId={id}/>
+        </RecordTaskDialog>)}
        <RecordTaskDialog key={`details:${shipment.id}`} title="Shipment details" reference={shipment.code} icon={<FileText aria-hidden="true"/>}>
         <section className={styles.details}><h3><Text message="Cargo"/></h3><p>{shipment.cargo_summary}</p><dl className={styles.facts}><div><dt><Text message="Vehicle"/></dt><dd>{shipment.platform_number}</dd></div><div><dt><Text message="Driver"/></dt><dd>{shipment.driver_name}</dd></div><div><dt><Text message="Pickup"/></dt><dd>{shipment.expected_pickup_date?<DisplayDate value={shipment.expected_pickup_date}/>:<Text message="Not set"/>}</dd></div><div><dt><Text message="Delivery"/></dt><dd>{shipment.expected_delivery_date?<DisplayDate value={shipment.expected_delivery_date}/>:<Text message="Not set"/>}</dd></div></dl></section>
         {shipment.can_add_partner?<TrackingPartnerForm shipmentId={id}/>:<TrackingPartyCard shipment={shipment}/>}
         {!closed&&shipment.email_deliveries?.length?<TrackingEmailCard deliveries={shipment.email_deliveries}/>:null}
-        <div className={styles.detailActions}><TrackingShipmentLinks shipmentId={id} providerOnly/><TrackingActivity shipmentId={id}/><Link className="button secondary small" href={supportForTrackingHref({shipmentId:shipment.id})}><Text message="Ask Support about this shipment"/></Link></div>
+        <div className={styles.detailActions}><TrackingShipmentLinks shipmentId={id} providerOnly/><TrackingActivity shipmentId={id}/>{driver.canManageFleet&&!closed&&!direct?<CustomerTrackingAccess key={id} shipmentId={id}/>:null}<Link className="button secondary small" href={supportForTrackingHref({shipmentId:shipment.id})}><Text message="Ask Support about this shipment"/></Link></div>
         <TrackingRecoveryControls context={recovery}/>
        </RecordTaskDialog>
        <RecordTaskDialog key={`history:${shipment.id}`} title="Shipment progress" reference={shipment.code} icon={<CalendarClock aria-hidden="true"/>}>

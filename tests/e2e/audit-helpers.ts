@@ -56,9 +56,10 @@ export async function auditLogin(page:any,email:string,requestedDestination?:str
  if(!requestedDestination)await expect(page).toHaveURL((url:URL)=>url.pathname===(provider?workHome:destination),{timeout:30000});
  await expect(page.locator('.app-main')).toBeVisible({timeout:30000});
 }
-export async function auditProvider(service:any,prefix:string,{contentPolicyAccepted=true}={}){
+export async function auditProvider(service:any,prefix:string,{contentPolicyAccepted=true,managedExample=false}={}){
  const suffix=randomUUID().slice(0,8);const email=`${prefix}-${suffix}@loadgistic.local`;
- const auth=checked(await createAuditUser(service,{email,password:'Loadgistic123!',email_confirm:true}));const id=auth.user.id;
+ const auth=checked(await createAuditUser(service,{email,password:'Loadgistic123!',email_confirm:true,
+  ...(managedExample?{app_metadata:{fixture_source:'loadgistic'}}:{})}));const id=auth.user.id;
  try{
   checked(await service.from('profiles').update({active:true,role:'DRIVER',full_name:`Audit Driver ${suffix}`}).eq('id',id));
   const base=checked(await service.from('provider_profiles').select('city,city_place_ref').not('city_place_ref','is',null).limit(1).single());
@@ -83,9 +84,10 @@ export async function auditAssignAndPublishSelfDrivenVehicle(service:any,actor:{
  }))).toMatchObject({vehicleId,state:'LIVE'});
 }
 
-export async function auditFleetProvider(service:any,prefix:string){
+export async function auditFleetProvider(service:any,prefix:string,{managedExample=false}={}){
  const suffix=randomUUID().slice(0,8),email=`${prefix}-${suffix}@loadgistic.local`;
- const id=checked(await createAuditUser(service,{email,email_confirm:true})).user.id;
+ const id=checked(await createAuditUser(service,{email,email_confirm:true,
+  ...(managedExample?{app_metadata:{fixture_source:'loadgistic'}}:{})})).user.id;
  checked(await service.from('profiles').update({role:'TRANSPORTER',active:true,full_name:`Audit fleet ${suffix}`}).eq('id',id));
  const organization=checked(await service.from('organizations').insert({name:`Audit fleet ${suffix}`,handle:`${prefix}-${suffix}`,type:'TRANSPORT_COMPANY'}).select('id').single());
  checked(await service.from('organization_members').insert({organization_id:organization.id,user_id:id,membership_role:'OWNER'}));
@@ -112,8 +114,15 @@ export async function auditProof(service:any,shipmentId:string){
 export async function auditTrackingOwnerLogin(page:any,email:string,shipmentId?:string){
  // Registered account ownership is independent of a guest link/code. Use the
  // ordinary local account helper, then bind the returned session to one load.
- await auditLogin(page,email,'/app/tracking');
- const response=await page.request.get('/api/tracking/sessions?page=1');expect(response.status()).toBe(200);
+ // The unqualified route redirects team members to their business list,
+ // which can interrupt navigation to the specific shipment below.
+ await auditLogin(page,email,'/app/tracking?view=personal');
+ return auditOpenTrackingOwnerShipment(page,shipmentId);
+}
+export async function auditOpenTrackingOwnerShipment(page:any,shipmentId?:string){
+ const owned=shipmentId?checked(await localAuditService().from('tracking_sharing_controls').select('business_workspace_id').eq('shipment_id',shipmentId).maybeSingle()):null;
+ const path='/api/tracking/sessions?page=1'+(owned?.business_workspace_id?'&workspaceId='+owned.business_workspace_id:'');
+ const response=await page.request.get(path);expect(response.status()).toBe(200);
  const result=await response.json();expect(result.ok).toBe(true);
  const sessions=(result.data?.sessions||[]).filter((session:{shipmentId:string})=>!shipmentId||session.shipmentId===shipmentId);
  if(sessions.length!==1||!sessions[0].id)throw Error('EXACT_TRACKING_OWNER_SESSION_REQUIRED');

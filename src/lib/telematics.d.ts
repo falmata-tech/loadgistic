@@ -5,7 +5,7 @@ export type TelemetryAttributes={ignition?:boolean;battery?:number;power?:number
 export type NormalizedTelemetry={eventKey:string;gatewayDeviceId:number;protocol:'gt06'|'teltonika'|'h02'|'jt808';protocolDeviceId:string;
  observedAt:string;receivedAt:string;valid:boolean;latitude:number;longitude:number;speedKph:number;course:number|null;attributes:TelemetryAttributes};
 export interface TelematicsDevicePort{
- workspace(actor:ProviderActor,options?:{page?:number}):Promise<FleetDeviceWorkspace>;
+ workspace(actor:ProviderActor,options?:{page?:number;vehicleId?:string}):Promise<FleetDeviceWorkspace>;
  provision(actor:ProviderActor,command:unknown):Promise<unknown>;
  assign(actor:ProviderActor,command:unknown):Promise<unknown>;
  selectSource(actor:ProviderActor,command:unknown):Promise<unknown>;
@@ -17,7 +17,7 @@ export interface TelemetryIngestPort{
  claim(gatewayDigest:string):Promise<unknown>;
  result(gatewayDigest:string,command:unknown):Promise<unknown>;
 }
-export function getTelematicsWorkspace(user:ProviderActor,options?:{page?:number}):Promise<unknown>;
+export function getTelematicsWorkspace(user:ProviderActor,options?:{page?:number;vehicleId?:string}):Promise<unknown>;
 export function getCapacityLocationEditor(user:ProviderActor,vehicleId:string):Promise<unknown>;
 export function adminProvisionDevice(user:ProviderActor,input:unknown):Promise<unknown>;
 export function assertPhysicalGatewayAvailable(user:ProviderActor&{role:string;active:boolean},gatewayId:string):Promise<void>;

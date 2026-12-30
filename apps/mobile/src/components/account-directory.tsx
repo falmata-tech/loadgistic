@@ -1,6 +1,6 @@
 import {useCallback,useRef,useState} from 'react';
-import {StyleSheet,Text,View} from 'react-native';
-import {useFocusEffect} from 'expo-router';
+import {Pressable,StyleSheet,Text,View} from 'react-native';
+import {Link,useFocusEffect} from 'expo-router';
 import {transporterKindLabel} from '../../../../src/lib/transporter-kind.js';
 import type {AccountDirectoryPage} from '../../../../src/lib/account-directory';
 import {networkTrackingHref} from '../../../../src/lib/tracking-sessions/network-origin.js';
@@ -16,12 +16,12 @@ import {Button,Card,Copy,ErrorText,Field,LoadingSkeleton,palette} from './ui';
 
 type ViewKind='FIND'|'CONNECTIONS';
 function partnerKindLabel(account:{kind:string;operatingModel?:unknown}){
- if(account.kind==='BUSINESS')return 'Business account';
+ if(account.kind==='BUSINESS')return 'Logistics team';
  if(account.kind==='UNAVAILABLE')return '';
  return transporterKindLabel(account.operatingModel??account.kind);
 }
 function errorMessage(problem:unknown){return problem instanceof Error?problem.message:'Could not load connections. Try again.';}
-export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQuery='',fromPartnersSheet=false,active:visible=true}:{initialQuery?:string;workspace?:PartnerWorkspace;view:ViewKind;onShareVehicles?:()=>void;fromPartnersSheet?:boolean;active?:boolean}){
+export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQuery='',fromPartnersSheet=false,active:visible=true}:{initialQuery?:string;workspace?:PartnerWorkspace;view:ViewKind;onShareVehicles?:(target:{id:string;name:string})=>void;fromPartnersSheet?:boolean;active?:boolean}){
  const account=useAccount(),{t}=useLanguage(),request=account.request;
  const [query,setQuery]=useState(initialQuery),[page,setPage]=useState(1),[result,setResult]=useState<AccountDirectoryPage|null>(null),
   [connectionPage,setConnectionPage]=useState<ReturnType<typeof parseConnectionsPage>|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),
@@ -84,17 +84,58 @@ export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQu
    {result?.items.map(item=><Card key={`${item.kind}:${item.id}`}><View style={styles.head}><View style={styles.mark}><AppIcon name={item.kind==='BUSINESS'?'profile':item.kind==='DRIVER'?'user':'truck'} size={21} color={palette.blue}/></View><View style={styles.identity}><Text style={styles.kind}>{t(partnerKindLabel(item))}</Text><Text style={styles.name}>{item.name}</Text>{!!item.handle&&<Text style={styles.handle}>@{item.handle}</Text>}</View></View>{!!item.managerName&&<Copy>{t('Account manager')} · {item.managerName}</Copy>}{!!item.city&&<Copy>{item.city}</Copy>}{item.networkSize!==null&&<Copy>{t('Vehicles in network')} · {item.networkSize}</Copy>}{item.connectionStatus?<Copy message={item.connectionStatus==='ACCEPTED'?'Connected':'Request pending'}/>:workspace?.permissions.team===false?null:<Button message="Request connection" disabled={locked} onPress={()=>{void save({kind:item.kind,targetId:item.id});}}/>}</Card>)}
   </>:<>
    {busy&&<LoadingSkeleton layout="list"/>}{!busy&&!error&&connectionPage?.total===0&&<Copy message="No connections"/>}
-   {active.map(item=><Card key={item.id}><View style={styles.head}><AppIcon name={item.account.kind==='BUSINESS'?'users':'truck'} size={23} color={palette.blue}/><View style={styles.identity}><Text style={styles.kind}>{t(item.status==='ACCEPTED'?'Connected':item.direction==='INCOMING'?'Incoming request':'Request sent')}</Text><Text style={styles.name}>{item.account.name}</Text>{item.account.kind!=='UNAVAILABLE'&&<Text style={styles.handle}>{[item.account.handle?'@'+item.account.handle:'',t(partnerKindLabel(item.account))].filter(Boolean).join(' · ')}</Text>}</View></View>
-    {item.canManage&&item.status==='PENDING'&&item.direction==='INCOMING'&&<><Button message="Accept" disabled={locked} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'ACCEPT'});}}/><Button secondary message="Decline" disabled={locked} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'DECLINE'});}}/></>}
-    {item.canManage&&item.status==='PENDING'&&item.direction==='OUTGOING'&&<Button secondary message="Cancel request" disabled={locked} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'CANCEL'});}}/>}
-    {item.status==='ACCEPTED'&&account.session?.user.selectedBusinessWorkspace?.permissions.capacity&&item.account.handle&&['ORGANIZATION','PROVIDER_PROFILE'].includes(item.account.kind)?<ActionLink href={{pathname:'/',params:{view:'private',provider:item.account.handle,...(workspace?{workspace:workspace.id}:{}),...(fromPartnersSheet?{from:'partners'}:{})}}} push={fromPartnersSheet} message="Shared vehicles" icon="map"/>:null}
-    {workspace?.permissions.tracking&&item.status==='ACCEPTED'&&['ORGANIZATION','PROVIDER_PROFILE'].includes(item.account.kind)?<ActionLink href={networkTrackingHref(true,{workspace:workspace.id,connection:item.id})} push={fromPartnersSheet} message="Open Tracking" icon="tracking"/>:null}
-    {item.status==='ACCEPTED'&&onShareVehicles&&<Button secondary message="Share vehicles" onPress={onShareVehicles}/>}
-    {item.status==='ACCEPTED'&&item.canManage&&<ConfirmationButton message="Disconnect" disabled={locked} title="Disconnect?" detail="Vehicle access shared through this connection will stop." cancel="Keep connection" confirm="Disconnect" onConfirm={()=>{void save({action:'DECIDE',id:item.id,decision:'REVOKE'});}}/>}
-   </Card>)}
-   {!!history.length&&<><Button secondary message={historyOpen?'Hide past requests':'Past requests'} onPress={()=>setHistoryOpen(!historyOpen)}/>{historyOpen&&history.map(item=><Card key={item.id}><View style={styles.head}><AppIcon name={item.account.kind==='BUSINESS'?'users':'truck'} size={23} color={palette.blue}/><View style={styles.identity}><Text style={styles.kind}>{t(item.status==='REVOKED'?'Disconnected':item.status==='DECLINED'?'Declined':'Cancelled')}</Text><Text style={styles.name}>{item.account.name}</Text>{item.account.kind!=='UNAVAILABLE'&&<Text style={styles.handle}>{[item.account.handle?'@'+item.account.handle:'',t(partnerKindLabel(item.account))].filter(Boolean).join(' · ')}</Text>}</View></View></Card>)}</>}
+   {!!active.length&&<View style={styles.connections}>{active.map((item,index)=>{
+    const {account:partner}=item;
+    const accepted=item.status==='ACCEPTED';
+    const transporter=['ORGANIZATION','PROVIDER_PROFILE'].includes(partner.kind);
+    const profile=workspace&&accepted&&transporter&&partner.handle;
+    const shared=accepted&&transporter&&partner.handle&&account.session?.user.selectedBusinessWorkspace?.permissions.capacity;
+    const tracking=workspace?.permissions.tracking&&accepted&&transporter;
+    const share=accepted&&partner.kind==='BUSINESS'&&onShareVehicles;
+    const identity=<View style={styles.head}>
+     <View style={styles.partnerIcon}><AppIcon name={partner.kind==='BUSINESS'?'users':'truck'} size={20} color={palette.blue}/></View>
+     <View style={styles.identity}>
+      <Text style={styles.kind}>{t(accepted?'Connected':item.direction==='INCOMING'?'Incoming request':'Request sent')}</Text>
+      <View style={styles.nameRow}>
+       <Text style={styles.partnerName}>{partner.kind==='UNAVAILABLE'?t('Account unavailable'):partner.name}</Text>
+       {!!profile&&<AppIcon name="external" size={14} color={palette.blue}/>}
+      </View>
+      {partner.kind!=='UNAVAILABLE'&&<Text style={styles.handle}>{[partner.handle?'@'+partner.handle:'',t(partnerKindLabel(partner))].filter(Boolean).join(' · ')}</Text>}
+     </View>
+    </View>;
+    return <View key={item.id} style={[styles.connection,index>0&&styles.divider]}>
+     {profile?<Link href={{pathname:'/transporter',params:{handle:profile,origin:'partners'}}} push asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel={t('Transporter profile')+' · '+partner.name+' · '+t('Connected')}>{identity}</Pressable>
+     </Link>:identity}
+     {(shared||tracking||share||item.canManage)&&<View style={styles.actions}>
+      {item.canManage&&item.status==='PENDING'&&item.direction==='INCOMING'&&<>
+       <Button compact message="Accept" disabled={locked} onPress={()=>void save({action:'DECIDE',id:item.id,decision:'ACCEPT'})}/>
+       <Button compact secondary message="Decline" disabled={locked} onPress={()=>void save({action:'DECIDE',id:item.id,decision:'DECLINE'})}/>
+      </>}
+      {item.canManage&&item.status==='PENDING'&&item.direction==='OUTGOING'&&<Button compact secondary message="Cancel request" disabled={locked} onPress={()=>void save({action:'DECIDE',id:item.id,decision:'CANCEL'})}/>}
+      {shared&&partner.handle?<ActionLink inline href={{pathname:'/',params:{view:'private',provider:partner.handle,...(workspace?{workspace:workspace.id}:{}),...(fromPartnersSheet?{from:'partners'}:{})}}} push={fromPartnersSheet} message="Shared vehicles" icon="map"/>:null}
+      {tracking&&workspace?<ActionLink inline href={networkTrackingHref(true,{workspace:workspace.id,connection:item.id})} push={fromPartnersSheet} message="Open Tracking" icon="tracking"/>:null}
+      {share&&<Pressable accessibilityRole="button" style={styles.share} disabled={locked} onPress={()=>share({id:item.id,name:partner.name})}>
+       <Text style={[styles.shareText,locked&&styles.disabled]}>{t('Share vehicles')}</Text>
+      </Pressable>}
+      {accepted&&item.canManage&&<ConfirmationButton inline message="Disconnect" disabled={locked} title="Disconnect?" detail="Vehicle access shared through this connection will stop." cancel="Keep connection" confirm="Disconnect" onConfirm={()=>{void save({action:'DECIDE',id:item.id,decision:'REVOKE'});}}/>}
+     </View>}
+    </View>;
+   })}</View>}
+   {!!history.length&&<><Button compact secondary message={historyOpen?'Hide past requests':'Past requests'} onPress={()=>setHistoryOpen(!historyOpen)}/>{historyOpen&&history.map(item=><Card key={item.id}><View style={styles.head}><AppIcon name={item.account.kind==='BUSINESS'?'users':'truck'} size={23} color={palette.blue}/><View style={styles.identity}><Text style={styles.kind}>{t(item.status==='REVOKED'?'Disconnected':item.status==='DECLINED'?'Declined':'Cancelled')}</Text><Text style={styles.name}>{item.account.kind==='UNAVAILABLE'?t('Account unavailable'):item.account.name}</Text>{item.account.kind!=='UNAVAILABLE'&&<Text style={styles.handle}>{[item.account.handle?'@'+item.account.handle:'',t(partnerKindLabel(item.account))].filter(Boolean).join(' · ')}</Text>}</View></View></Card>)}</>}
   </>}
   {!!pagination&&pagination.pageCount>1&&<View style={styles.pager}><Button secondary message="Previous" disabled={locked||pagination.page===1} onPress={()=>changePage(pagination.page-1)}/><Text>{pagination.page} / {pagination.pageCount}</Text><Button secondary message="Next" disabled={locked||pagination.page>=pagination.pageCount} onPress={()=>changePage(pagination.page+1)}/></View>}
  </View>;
 }
-const styles=StyleSheet.create({body:{gap:14},head:{flexDirection:'row',gap:10,alignItems:'center'},mark:{width:42,height:42,borderRadius:10,backgroundColor:palette.blueSoft,alignItems:'center',justifyContent:'center'},identity:{flex:1,minWidth:0,gap:3},kind:{fontSize:12,fontWeight:'700',color:palette.blue},name:{fontSize:18,fontWeight:'700',color:palette.ink},handle:{fontSize:13,color:palette.muted},pager:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}});
+const styles=StyleSheet.create({
+ connections:{backgroundColor:palette.surface,borderColor:palette.border,borderWidth:1,borderRadius:11},
+ connection:{paddingHorizontal:11,paddingTop:10,paddingBottom:4},
+ divider:{borderTopColor:palette.borderSoft,borderTopWidth:1},
+ partnerIcon:{width:36,height:36,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:palette.blueSoft},
+ nameRow:{flexDirection:'row',gap:5,alignItems:'center'},
+ partnerName:{fontSize:16,lineHeight:21,fontWeight:'700',color:palette.ink,flexShrink:1},
+ actions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:6,minHeight:44},
+ share:{minHeight:44,minWidth:44,flexShrink:1,justifyContent:'center'},
+ shareText:{fontWeight:'700',fontSize:13,lineHeight:17,color:palette.bluePressed},
+ disabled:{opacity:.55},
+ body:{gap:14},head:{flexDirection:'row',gap:10,alignItems:'center'},mark:{width:42,height:42,borderRadius:10,backgroundColor:palette.blueSoft,alignItems:'center',justifyContent:'center'},identity:{flex:1,minWidth:0,gap:3},kind:{fontSize:12,fontWeight:'700',color:palette.blue},name:{fontSize:18,fontWeight:'700',color:palette.ink},handle:{fontSize:13,color:palette.muted},pager:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}});

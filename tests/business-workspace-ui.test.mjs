@@ -16,6 +16,7 @@ function harness(file,name,props,{respond,respondCommand}={}){
  const element=(type,props,key)=>({type,key,props:props||{}});
  const react={useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>state[index]=typeof value==='function'?value(state[index]):value]},useRef(value){const index=cursor++;if(!(index in state))state[index]={current:value};return state[index]},useEffect(effect){effects.push(effect)}};
  const imports={'@/lib/username-input.js':usernameInput,'@/lib/browser-request':{browserRequest},'@/lib/network-return-intent.js':networkReturn,'react/jsx-runtime':{jsx:element,jsxs:element},react:{__esModule:true,default:react},'next/link':{__esModule:true,default:'a'},'next/navigation':{useRouter:()=>({push:path=>destinations.push(path),replace:path=>destinations.push(path),refresh:()=>destinations.push('REFRESH')})},'./localization':{Text:'Text',useTranslation:()=>({t:message=>message})},'./example-visibility-setting':{ExampleVisibilitySetting:'ExampleVisibilitySetting'},'./account-details-form':{AccountDetailsForm:'AccountDetailsForm'},'./business-documents':{BusinessDocuments:'BusinessDocuments'},'./record-task-dialog':{RecordTaskDialog:'RecordTaskDialog'},'./business-workspace.module.css':{__esModule:true,default:{}},'./business-workspace-choice':{businessRequest:async(path,body)=>{requests.push({path,body});return respondCommand?respondCommand(path,body):{workspaceId:workspace.id,action:body.action,version:workspace.version+1,delivery:'SENT'};}}};
+ imports['@/components/example-badge']={ExampleBadge:'ExampleBadge'};
  imports['lucide-react']=new Proxy({},{get:(_,key)=>key});
  imports['@/lib/privacy/content-policy-intent.js']={contentConsentForActor};
  imports['./content-policy-consent.module.css']={__esModule:true,default:{dialog:'dialog'}};
@@ -319,7 +320,7 @@ test('shipper/broker document tasks preserve private review and expose history a
  assert.match(native,/canManage/);assert.match(native,/data\.subjects\[0\]\?\.allowedTypes/);assert.match(native,/<PrivateFile /);
 });
 
-test('business account labels use Logistics provider for new accounts and retain distinct recipient records',()=>{
+test('business account labels use Logistics team for new accounts and retain distinct recipient records',()=>{
  const choice=readFileSync('src/components/business-workspace-choice.tsx','utf8');
  const navigation=readFileSync('src/components/site-navigation.ts','utf8');
  const account=readFileSync('src/components/business-account.tsx','utf8');
@@ -332,7 +333,7 @@ test('business account labels use Logistics provider for new accounts and retain
  assert.doesNotMatch(choice,/value:'RECEIVER'/);
  assert.match(navigation,/href:'\/app\/network',label:'Manage partners'/);
  assert.match(account,/message="Workspace details"/);
- assert.match(admin,/label:'Workspaces'/);
+ assert.match(admin,/id:'WORKSPACES',label:'Organizations and transporter profiles'/);
  assert.match(admin,/type==='ENTERPRISE_SHIPPER'\)return 'Business workspace'/);
  assert.match(admin,/type==='ENTERPRISE_RECEIVER'\)return 'Receiver workspace'/);
  assert.match(adminDetail,/record\.type==='ENTERPRISE_SHIPPER'\?'Business workspace'/);
@@ -403,5 +404,51 @@ test('business username input matches the canonical 3–60 limit without restric
   for(const value of ['_ab','አበበ'])assert.equal(allowed.test(value),false);
   assert.ok(tree.some(node=>message(node,'Use 3–60 English letters, numbers, underscores or hyphens. Start with a letter or number.')));
   assert.equal(tree.find(node=>node.type==='input'&&node.props.name==='name').props.pattern,undefined);
+ }finally{h.restore();}
+});
+
+test('removing staff needs an explicit confirmation and targets only the selected member',async()=>{
+ const h=harness('src/components/business-account.tsx','BusinessAccount',{initial:directory,name:'Owner',email:'owner@example.test'});
+ const button=label=>h.render().find(node=>node.type==='button'&&message(node,label));
+ try{
+  for (const cancel of [true,false]){
+   button('Edit access').props.onClick();
+   button('Remove from team').props.onClick();
+   const form=h.render().find(node=>node.type==='form'&&node.props.onSubmit);
+   assert.ok(message(form,'This member will lose access to this workspace.'));
+   assert.ok(nodes(form).some(node=>node.type==='small'&&node.props.children===directory.members[1].email));
+   assert.equal(h.requests.length,0);
+   if(cancel)button('Cancel').props.onClick();
+   else form.props.onSubmit({preventDefault(){},currentTarget:{}});
+  }
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(h.requests[0],{path:`/api/business-workspaces/${workspace.id}`,body:{action:'REMOVE_MEMBER',expectedVersion:3,userId:directory.members[1].userId}});
+  assert.equal(h.requests.filter(request=>request.body).length,1);
+ }finally{h.restore();}
+});
+
+test('suspended team members can be reactivated but cannot be removed again or take ownership',()=>{
+ const initial={...directory,members:[directory.members[0],{...directory.members[1],active:false}]};
+ const h=harness('src/components/business-account.tsx','BusinessAccount',{initial,name:'Owner',email:'owner@example.test'});
+ try{
+  h.render().find(node=>node.type==='button'&&message(node,'Edit access')).props.onClick();
+  const form=h.render().find(node=>node.type==='form'&&node.props.onSubmit);
+  assert.equal(nodes(form).find(node=>node.props?.name==='active').props.defaultChecked,false);
+  for(const label of ['Remove from team','Transfer ownership'])assert.equal(message(form,label),false);
+ }finally{h.restore();}
+});
+
+test('a roster update while confirming removal cannot apply the stale decision to the newer member revision',()=>{
+ const props={initial:directory,name:'Owner',email:'owner@example.test'};
+ const h=harness('src/components/business-account.tsx','BusinessAccount',props);
+ const button=label=>h.render().find(node=>node.type==='button'&&message(node,label));
+ try{
+  button('Edit access').props.onClick();
+  button('Remove from team').props.onClick();
+  props.initial={...directory,workspace:{...workspace,version:4},members:[directory.members[0],{...directory.members[1],revision:2,role:'ADMIN'}]};
+  h.render();h.effects[0]();
+  h.render().find(node=>node.type==='form'&&node.props.onSubmit).props.onSubmit({preventDefault(){},currentTarget:{}});
+  assert.equal(h.requests.length,0);
+  assert.ok(h.render().some(node=>node.props.role==='status'&&message(node,'This workspace changed. Refresh before saving.')));
  }finally{h.restore();}
 });

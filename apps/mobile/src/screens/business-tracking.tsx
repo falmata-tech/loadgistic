@@ -8,6 +8,7 @@ import {Redirect,router,useLocalSearchParams} from 'expo-router';
 import {useAccount} from '../session/provider';
 import {useAccountQuery} from '../hooks/account-query';
 import {ApiError} from '../api/response';
+import {parseConnectionsPage} from '../api/connections';
 import {useForegroundRefresh} from '../hooks/foreground-refresh';
 import {useLanguage} from '../localization/provider';
 import { Page, Title, Copy, Field, Button, ErrorText, palette, LoadingSkeleton } from '../components/ui';
@@ -37,12 +38,13 @@ export default function BusinessTracking(){
  if(!account.session)return <Redirect href="/account"/>;
  if(account.session.user.role!=='CUSTOMER'&&!hasPersonalTrackingAccount(account.session))return <Redirect href="/workspaces"/>;
  if(origin){
+  const partnerWorkspace=origin.kind==='partner'&&workspace?.id===origin.workspace&&workspace.kind!=='RECEIVER'&&(workspace.permissions.team||workspace.permissions.capacity)?workspace.id:undefined;
   if(!workspace||origin.kind==='invalid'||workspace.id!==origin.workspace||!workspace.permissions.tracking||origin.kind!=='partner'&&!workspace.permissions.capacity){
-   const partnerWorkspace=origin.kind==='partner'&&workspace?.id===origin.workspace&&workspace.permissions.team?workspace.id:undefined;
-   const switchWorkspace=origin.kind!=='invalid'&&Boolean(workspace&&workspace.id!==origin.workspace);
-   return <UnavailableOrigin partnerWorkspace={partnerWorkspace} switchWorkspace={switchWorkspace}/>;
+   const switchWorkspace=!workspace||(origin.kind!=='invalid'&&workspace.id!==origin.workspace)
+    ||(!partnerWorkspace&&!workspace.permissions.tracking&&!workspace.permissions.capacity);
+   return <UnavailableOrigin partnerWorkspace={partnerWorkspace} switchWorkspace={switchWorkspace} canDispatch={workspace?.permissions.capacity}/>;
   }
-  return <NetworkTracking key={`${JSON.stringify(origin)}:${initialPage}`} origin={origin} workspace={workspace} initialPage={initialPage} initialShared={initialShared}/>;
+  return <NetworkTracking key={JSON.stringify([account.session.user.id,workspace.membershipRevision,origin,initialPage])} origin={origin} workspace={workspace} partnerWorkspace={partnerWorkspace} initialPage={initialPage} initialShared={initialShared}/>;
  }
  if(!workspace||view==='personal')return <Page><Title message="Tracking"/><BusinessTrackingSessions onOpen={id=>router.push(trackingTaskHref({id}))}/></Page>;
  if(!workspace.permissions.tracking)return <Page><Copy message="Your team access does not include that page. Contact your workspace admin."/></Page>;
@@ -53,29 +55,49 @@ function trackingTaskHref({id,workspace,vehicle,search}:{id?:string;workspace?:s
  return {pathname:'/business-tracking-task' as const,params:{...id?{id}:{},...workspace?{workspace}:{},...vehicle?{vehicle}:{},...search?{search}:{}}};
 }
 
-function UnavailableOrigin({partnerWorkspace,switchWorkspace=false}:{partnerWorkspace?:string;switchWorkspace?:boolean}){
+function UnavailableOrigin({partnerWorkspace,switchWorkspace=false,canDispatch=false}:{partnerWorkspace?:string;switchWorkspace?:boolean;canDispatch?:boolean}){
  return <Page><Title message="Tracking"/><Copy message="This selection is no longer available in this workspace."/>
   {switchWorkspace?<AppLink href="/workspaces" message="Switch workspace"/>:partnerWorkspace?
-   <AppLink href={nativePartnersHref('connections','',partnerWorkspace)} message="Manage partners"/>:<AppLink href="/?view=private" message="Dispatch Vehicles"/>}
+   <AppLink href={nativePartnersHref('connections','',partnerWorkspace)} message="Manage partners"/>:canDispatch?
+   <AppLink href="/?view=private" message="Dispatch Vehicles"/>:<AppLink href="/business-tracking" message="Tracking"/>}
  </Page>;
 }
 
-function NetworkTracking({origin,workspace,initialPage,initialShared}:{origin:Exclude<NetworkTrackingOrigin,{kind:'invalid'}>;workspace:PartnerWorkspace;initialPage:number;initialShared:boolean}){
+function NetworkTracking({origin,workspace,partnerWorkspace,initialPage,initialShared}:{origin:Exclude<NetworkTrackingOrigin,{kind:'invalid'}>;workspace:PartnerWorkspace;partnerWorkspace?:string;initialPage:number;initialShared:boolean}){
  const {t}=useLanguage();
- const partnerBack=origin.kind==='partner'?<Button compact secondary label={t('Back')+' · '+t('Manage partners')} onPress={()=>{if(router.canGoBack())router.back();else router.replace(nativePartnersHref('connections','',workspace.id));}}/>:null;
- const path=origin.kind==='partner'?partnerApiPath('/api/account-connections',workspace):'/api/business-workspaces/'+workspace.id+'/capacity?'+(origin.vehicle?'vehicle='+encodeURIComponent(origin.vehicle):'truck='+('report' in origin?origin.report:''));
+ const [partnerPage,setPartnerPage]=useState(1);
+ const partnerBack=partnerWorkspace?<Button compact secondary label={t('Back')+' · '+t('Manage partners')} onPress={()=>{if(router.canGoBack())router.back();else router.replace(nativePartnersHref('connections','',partnerWorkspace));}}/>:null;
+ const path=origin.kind==='partner'?partnerApiPath('/api/account-connections?view=accepted&page='+partnerPage,workspace):'/api/business-workspaces/'+workspace.id+'/capacity?'+(origin.vehicle?'vehicle='+encodeURIComponent(origin.vehicle):'truck='+('report' in origin?origin.report:''));
  const query=useAccountQuery(path);
- if(query.loading)return <Page>{partnerBack}<LoadingSkeleton layout="list"/></Page>;
- if(query.error)return <Page>{partnerBack}<ErrorText message={query.error}/><Button compact secondary message="Retry" onPress={()=>void query.reload()}/></Page>;
- const suggestion=resolveNetworkTracking(origin,workspace,query.data);
- if(!suggestion)return <UnavailableOrigin partnerWorkspace={origin.kind==='partner'&&workspace.permissions.team?workspace.id:undefined}/>;
+ const retry=<Button compact secondary message="Retry" onPress={()=>void query.reload()}/>;
+ if(query.loading||query.error)return <Page>{partnerBack}<Title message="Tracking"/>
+  {query.loading?<LoadingSkeleton layout="list"/>:<><ErrorText message={query.error}/>{retry}</>}
+ </Page>;
+ // The unpaged connections endpoint only returns the newest 100 records,
+ // including declined requests. Stop as soon as this exact active partner is found.
+ let connections:ReturnType<typeof parseConnectionsPage>|undefined;
+ if(origin.kind==='partner'){
+  try{connections=parseConnectionsPage(query.data,partnerPage,100);}
+  catch{return <Page>{partnerBack}<ErrorText message="Could not load connections. Try again."/>{retry}</Page>;}
+ }
+ const suggestion=resolveNetworkTracking(origin,workspace,connections??query.data);
+ if(!suggestion&&connections&&connections.page===partnerPage&&partnerPage<connections.pageCount&&partnerPage<10000){
+  // Don't let a stale link walk an entire large roster in the background.
+  if(partnerPage%3===0)return <Page>{partnerBack}<Title message="Manage partners"/>
+   <Copy>{t('Page {page} of {pages}',{page:partnerPage,pages:connections.pageCount})}</Copy>
+   <Button message="Next page" onPress={()=>setPartnerPage(partnerPage+1)}/>
+  </Page>;
+  setPartnerPage(partnerPage+1);
+  return <Page><LoadingSkeleton layout="list"/></Page>;
+ }
+ if(!suggestion)return <UnavailableOrigin partnerWorkspace={partnerWorkspace} canDispatch={workspace.permissions.capacity}/>;
  if(suggestion.trip&&workspace.permissions.team)return <TrackingCreation workspaceId={workspace.id} trip={suggestion.trip}/>;
  return <Shipments workspaceId={workspace.id} canCreate={workspace.permissions.tracking&&workspace.permissions.team} initialVehicleSearch={suggestion.query} partnerBack={partnerBack} initialPage={initialPage} initialShared={initialShared}/>;
 }
 
 const trackingTabs:WorkspaceTab[]=[
  {id:'sessions',message:'Tracking sessions'},
- {id:'shared',message:'Shared with your workspace'},
+ {id:'shared',message:'Shared shipments'},
 ];
 
 function Shipments({workspaceId,canCreate,initialVehicleSearch,partnerBack,initialPage,initialShared}:{workspaceId:string;canCreate:boolean;initialVehicleSearch?:string;partnerBack?:React.ReactNode;initialPage:number;initialShared:boolean}){
@@ -84,11 +106,11 @@ function Shipments({workspaceId,canCreate,initialVehicleSearch,partnerBack,initi
   <WorkspaceTabs balanced value={pane} items={trackingTabs} onChange={setPane}/>
   <WorkspaceTaskPane active={pane==='sessions'}>
    <BusinessTrackingSessions workspaceId={workspaceId} onCreate={canCreate?()=>router.push(trackingTaskHref({workspace:workspaceId,search:initialVehicleSearch})):undefined}
-    onOpen={id=>router.push(trackingTaskHref({id,workspace:workspaceId,search:initialVehicleSearch}))}/>
-   <AppLink href={{pathname:'/business-tracking',params:{view:'personal'}}} message="Shipments shared with my account"/>
+    onOpen={id=>router.push(trackingTaskHref({id,workspace:workspaceId}))}/>
   </WorkspaceTaskPane>
   <WorkspaceTaskPane active={pane==='shared'}>
    <SharedShipments workspaceId={workspaceId} initialPage={initialPage}/>
+   <AppLink href={{pathname:'/business-tracking',params:{view:'personal'}}} message="Shipments shared with my account"/>
   </WorkspaceTaskPane>
  </Page>;
 }
@@ -106,7 +128,9 @@ function SharedShipments({workspaceId,initialPage}:{workspaceId:string;initialPa
 
 function TrackingCreation({workspaceId,trip,search}:{workspaceId:string;trip?:TrackingTripDraft;search?:string}){
  function dismiss(){if(router.canGoBack())router.back();else router.replace('/business-tracking');}
- return <Page><View testID="tracking-create-task"><CreateTrackingSession workspaceId={workspaceId} trip={trip} onCancel={dismiss} onCreated={session=>router.replace(trackingTaskHref({id:session.id,workspace:workspaceId,vehicle:trip?.vehicleId,search:trip?.vehicleNumber||search}))}/></View></Page>;
+ return <Page><View testID="tracking-create-task"><CreateTrackingSession workspaceId={workspaceId} trip={trip}
+  onCancel={dismiss} onCheckSaved={()=>router.replace('/business-tracking')}
+  onCreated={session=>router.replace(trackingTaskHref({id:session.id,workspace:workspaceId,vehicle:trip?.vehicleId,search:trip?.vehicleNumber||search}))}/></View></Page>;
 }
 
 export function BusinessTrackingTask(){

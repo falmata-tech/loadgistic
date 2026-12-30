@@ -5,6 +5,7 @@ import {TrackingRequests} from './connect-tracking';
 import {trackingStatusLabels} from './tracking-progress-panel';
 import React from 'react';
 import {trackingSessionViewSchema,trackingSessionIssueSchema,trackingSessionListSchema,trackingSessionCreate,type TrackingSessionView,type TrackingSessionIssue} from '@/lib/tracking-sessions/contracts';
+import {customerLinkChecklist,customerLinkGuide} from '@/lib/tracking-sessions/customer-links';
 import {trackingLinkToken} from '@/lib/tracking-sessions/client';
 import {browserRequest} from '@/lib/browser-request';
 import {DatePicker} from './date-picker';
@@ -19,18 +20,20 @@ import {TrackingAgreementDetails,type TrackingAgreementCommand} from './tracking
 import {TrackingContinuityStatus} from './tracking-continuity-status';
 import {normalizeHandlingNote,reportingWindowFromInput} from '@/lib/tracking-sessions/agreement-draft';
 import {canManageTrackingRequest,canKeepIssuedTrackingLink,trackingRefreshDelay,trackingSessionIsActive,trackingSessionRefreshDelay} from '@/lib/tracking-refresh-policy.js';
-import {newestTrackingSession,trackingSessionStatusMessage} from '@/lib/tracking-sessions/status';
+import {newestTrackingSession,trackingManagerStatusMessage,type TrackingRequestStatus} from '@/lib/tracking-sessions/status';
 import {supportForTrackingHref} from '@/lib/support/tracking-context';
 import type {TrackingTripDraft} from '@/lib/tracking-sessions/network-origin.js';
-import {ArrowLeft,ArrowRight,FileText,Link2,ListChecks,MessageSquare,RefreshCw,Star} from 'lucide-react';
+import {ArrowLeft,ArrowRight,FileText,Link2,ListChecks,MessageSquare,RefreshCw,Search,Star} from 'lucide-react';
 import {TrackingDetailDialog} from './tracking-detail-dialog';
 import {RecordTaskDialog} from './record-task-dialog';
+import {CustomerTrackingAccess} from './customer-tracking-access';
 import {TrackingActivity} from './tracking-activity';
 import styles from './tracking-record.module.css';
 type Business={id:string;name:string;handle:string};
 
-type Reply={ok?:boolean;data?:unknown};
-export function TrackingSessionManager({sessionId,workspaceId,businesses=[],initialVehicleSearch='',initialVehicleId,onSessionRead,sharingOnly=false,providerOnly=false,active=true,onTaskBusyChange}:{initialVehicleSearch?:string;initialVehicleId?:string;sessionId:string;workspaceId?:string;businesses?:Business[];onSessionRead?:(session:TrackingSessionView)=>void;sharingOnly?:boolean;providerOnly?:boolean;active?:boolean;onTaskBusyChange?:(busy:boolean)=>void}){
+type Reply={ok?:boolean;data?:unknown;error?:{code?:string}};
+export function TrackingSessionManager({sessionId,workspaceId,businesses=[],initialVehicleSearch='',initialVehicleId,onSessionRead,sharingOnly=false,providerOnly=false,directCustomer=false,active=true,onTaskBusyChange}:{initialVehicleSearch?:string;initialVehicleId?:string;sessionId:string;workspaceId?:string;businesses?:Business[];onSessionRead?:(session:TrackingSessionView)=>void;sharingOnly?:boolean;providerOnly?:boolean;directCustomer?:boolean;active?:boolean;onTaskBusyChange?:(busy:boolean)=>void}){
+ const [requestStatus,setRequestStatus]:[TrackingRequestStatus|null,(value:TrackingRequestStatus|null)=>void]=React.useState(null);
  const [task,setTask]=React.useState(null as 'progress'|'links'|'review'|null);
  const expirySelectId=React.useId(),ratingSelectId=React.useId();
  const {t}=useTranslation(),lock=React.useRef(false);
@@ -38,13 +41,13 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
  const [issued,setIssued]:[TrackingSessionIssue|null,(value:TrackingSessionIssue|null|((current:TrackingSessionIssue|null)=>TrackingSessionIssue|null))=>void]=React.useState(null);
  const [days,setDays]=React.useState(7),[allowLocation,setAllowLocation]=React.useState(false),[busy,setBusy]=React.useState(false),[refreshing,setRefreshing]=React.useState(false),[uncertain,setUncertain]=React.useState(false),[error,setError]=React.useState(''),[copied,setCopied]=React.useState(''),[loadedScope,setLoadedScope]=React.useState('');
  const [rating,setRating]=React.useState(5),[reviewNote,setReviewNote]=React.useState(''),[reviewTerms,setReviewTerms]=React.useState(false);
- const scopeKey=`${sessionId}:${workspaceId||''}`,scopeRef=React.useRef(scopeKey),loadSequence=React.useRef(0);scopeRef.current=scopeKey;
+ const scopeKey=`${sessionId}:${workspaceId||''}:${directCustomer}`,scopeRef=React.useRef(scopeKey),loadSequence=React.useRef(0);scopeRef.current=scopeKey;
  const data:TrackingSessionView|null=loadedScope===scopeKey&&saved?.id===sessionId?saved:null,path=`/api/tracking/sessions/${encodeURIComponent(sessionId)}`;
  const load=React.useCallback(async(signal?:AbortSignal,quiet=false)=>{
   const version=++loadSequence.current;if(!quiet)setRefreshing(true);
   const current=()=>!signal?.aborted&&version===loadSequence.current&&scopeRef.current===scopeKey;
   try{
-   const {response,data:body}=await browserRequest<Reply>(path+`?view=manager&terms=1&proofCapture=1&activity=1${workspaceId?`&workspaceId=${encodeURIComponent(workspaceId)}`:''}`,{headers:{accept:'application/json'},cache:'no-store',signal});
+   const {response,data:body}=await browserRequest<Reply>(path+`?view=manager&terms=1&proofCapture=1&activity=1${directCustomer?'&directLinks=1':'&teamLinks=1'}${workspaceId?`&workspaceId=${encodeURIComponent(workspaceId)}`:''}`,{headers:{accept:'application/json'},cache:'no-store',signal});
    if(!response.ok||body.ok!==true){
     if(current()&&[401,403,404,410].includes(response.status)){
      setIssued(null);setSaved(null);setLoadedScope('');setUncertain(true);
@@ -61,7 +64,7 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
    return true;
   }catch{if(current()&&!quiet){setUncertain(true);setError('Could not load Tracking. Please refresh and try again.');}return false;}
   finally{if(current())setRefreshing(false);}
- },[path,workspaceId,sessionId,scopeKey,onSessionRead]);
+ },[path,workspaceId,sessionId,scopeKey,onSessionRead,directCustomer]);
  React.useEffect(()=>{const abort=new AbortController();setSaved(null);setIssued(null);setTask(null);setReviewNote('');setReviewTerms(false);setRating(5);setDays(7);setAllowLocation(false);setCopied('');setBusy(false);setUncertain(false);lock.current=false;void load(abort.signal);return()=>{abort.abort();loadSequence.current++;};},[load]);
  const activeBefore=React.useRef(active);
  React.useEffect(()=>{onTaskBusyChange?.(busy||refreshing);},[busy,refreshing,onTaskBusyChange]);
@@ -76,12 +79,23 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
   schedule();document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);
   return()=>{abort.abort();if(timer)clearTimeout(timer);document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible);};
  },[load,hasData,poll,active]);
+ // A team may request location before the transporter accepts a shipment.
+ // A status-only agreement never offers or submits that request.
+ const offerLocation=data?.tracking?.trackingMode==='LOCATION_AND_STATUS'||(!directCustomer&&data?.state==='PENDING_PROVIDER'&&!data.tracking);
+ const locationLabel=directCustomer?customerLinkGuide.location:'Include approximate location if the transporter shares it.';
  async function change(action:'ISSUE'|'REVOKE'|'APPROVE'|'REVIEW',linkId?:string){
   if(!active||refreshing||lock.current||uncertain||!data||action==='REVIEW'&&(!reviewTerms||!Number.isInteger(rating)||rating<1||rating>5))return;const operationScope=scopeKey;lock.current=true;setBusy(true);setError('');if(action==='REVOKE'&&issued?.link.id===linkId)setIssued(null);
   try{
    const suffix=action==='APPROVE'?'/approve':action==='REVIEW'?'/review':`/links${action==='REVOKE'?`?linkId=${encodeURIComponent(linkId||'')}`:''}`;
-   const bodyInput=action==='REVIEW'?{rating,note:reviewNote.trim(),termsAccepted:true}:{...workspaceId?{workspaceId}:{},...action==='ISSUE'?{expiresInDays:days,allowLocation}:{}};
+   const bodyInput=action==='REVIEW'?{rating,note:reviewNote.trim(),termsAccepted:true}:{...workspaceId?{workspaceId}:{},...action==='ISSUE'?{expiresInDays:days,allowLocation:offerLocation&&allowLocation}:{}};
    const {response,data:body}=await browserRequest<Reply>(path+suffix,{method:action==='REVOKE'?'DELETE':'POST',headers:{'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify(bodyInput)});
+   if(action==='ISSUE'&&response.status===403&&body?.error?.code==='TRACKING_TEAM_VERIFICATION_REQUIRED'){
+    if(scopeRef.current===operationScope){
+     setIssued(null);setCopied('');
+     await load();
+    }
+    return;
+   }
    if(!response.ok||body.ok!==true){if(scopeRef.current===operationScope&&[401,403,404,410].includes(response.status)){setSaved(null);setIssued(null);setLoadedScope('');}throw Error();}
    if(scopeRef.current!==operationScope)return;
    if(action==='ISSUE'){const value=trackingSessionIssueSchema.parse(body.data);if(!trackingLinkToken(value.link.url,process.env.NODE_ENV==='development'||process.env.NODE_ENV==='test'))throw Error();setIssued(value);}
@@ -116,15 +130,51 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
   try{const {response,data:reply}=await browserRequest<Reply>('/api/tracking/activity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'SHARE',sessionId,linkId:issued.link.id,openId:crypto.randomUUID()})});if(!response.ok||reply.ok!==true)throw Error();}
   catch{setCopied('Copied. Sharing activity could not be recorded.');}
  }
- const canManageLinks=Boolean(!providerOnly&&data&&(data.capabilities.canIssueLink||data.capabilities.canRevokeLink||issued
+ const [accessEnded,setAccessEnded]=React.useState('');
+ function ended(){
+  if(scopeRef.current!==scopeKey)return;
+  setIssued(null);setCopied('');setAccessEnded(scopeKey);setTask(null);
+  void load();
+ }
+ const needsTeamReview=!directCustomer&&accessEnded!==scopeKey&&data?.capabilities.teamLinkVerificationRequired;
+ const canManageLinks=Boolean(!providerOnly&&data&&(needsTeamReview||data.capabilities.canIssueLink||data.capabilities.canRevokeLink||issued
   ||data.workspaceId===null&&data.shipmentId&&data.capabilities.canManageTeam&&businesses.length));
  const reviewTitle=data?.tracking?.review?'Your review':'Review transporter';
  const unloadingProof=data?.tracking?.events.slice().reverse().find(event=>event.status==='UNLOADING'&&event.hasProof);
  const refresh=<button type="button" className="button secondary small" disabled={busy||refreshing} onClick={()=>void load()}><Text message="Refresh Tracking"/></button>;
- const linkDetails=data?<div className="stack">
-   {issued?<section className="stack permission-note"><h4><Text message="Save this link and code"/></h4><p><Text message="They are shown once. Share both privately with the intended person."/></p><label><Text message="Tracking link"/><input readOnly value={issued.link.url}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.url)}><Text message="Copy link"/></button><button type="button" className="button secondary" onClick={()=>{const id=trackingLinkToken(issued.link.url,process.env.NODE_ENV==='development'||process.env.NODE_ENV==='test');if(id)void copy(id);}}><Text message="Copy tracking ID"/></button><label><Text message="Tracking code"/><input readOnly value={issued.link.code}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.code,false)}><Text message="Copy code"/></button><p><Text message="Expires"/>: <DisplayDate value={issued.link.expiresAt} time/></p>{copied?<p role="status">{t(copied)}</p>:null}</section>:null}
-   {data.capabilities.canIssueLink?<form method="post" action={`${path}/links`} className="stack" onSubmit={event=>{event.preventDefault();void change('ISSUE');}}><label htmlFor={expirySelectId}><Text message="Link expiry"/></label><select id={expirySelectId} value={days} disabled={busy||uncertain} onChange={event=>setDays(Number(event.target.value))}>{[1,7,14,30].map(day=><option key={day} value={day}>{day} {t(day===1?'day':'days')}</option>)}</select><label className="checkbox-control"><input type="checkbox" checked={allowLocation} disabled={busy||uncertain} onChange={event=>setAllowLocation(event.target.checked)}/><span><Text message="Include approximate location if the transporter shares it."/></span></label><button className="button" disabled={busy||uncertain}><Text message="Create customer link"/></button></form>:null}
-   <section className="stack"><h3><Text message="Shared links"/></h3>{!data.links.length?<p className="meta"><Text message="No links created yet."/></p>:data.links.map(link=><div key={link.id}><p><Text message={link.revokedAt?'Revoked':'Expires'}/>: <DisplayDate value={link.revokedAt||link.expiresAt} time/></p>{data.capabilities.canRevokeLink&&!link.revokedAt?<button type="button" className="button secondary" disabled={busy||uncertain} onClick={()=>void change('REVOKE',link.id)}><Text message="Revoke link"/></button>:null}</div>)}</section>
+ const needed=directCustomer?data?.capabilities.directLinkRequirements:undefined;
+ const linkDetails=data?directCustomer&&!needed?<p role="status"><Text message={customerLinkGuide.unavailable}/></p>:<div className="stack">
+   {needsTeamReview?<section className={styles.linkPanel}>
+    <p role="status"><Text message={data.workspaceId?customerLinkGuide.team:customerLinkGuide.partner}/></p>
+    {workspaceId&&data.workspaceId===workspaceId?
+     <a className="button secondary small" href="/app/business/account#business-documents"><Text message="Business documents"/></a>:null}
+   </section>:null}
+   {needed?.length?<section className={styles.linkPanel}>
+    <h3><Text message={customerLinkGuide.missing}/></h3>
+    <ul>{needed.map(key=><li key={key}><Text message={customerLinkChecklist[key]}/></li>)}</ul>
+    <a className="button secondary small" href="/app/verification"><Text message="Your documents"/></a>
+   </section>:null}
+   {issued&&data.capabilities.canIssueLink?<section className={styles.linkPanel}><h4><Text message="Save this link and code"/></h4><p><Text message="They are shown once. Share both privately with the intended person."/></p><label><Text message="Tracking link"/><input readOnly value={issued.link.url}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.url)}><Text message="Copy link"/></button><label><Text message="Tracking code"/><input readOnly value={issued.link.code}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.code,false)}><Text message="Copy code"/></button><p><Text message="Expires"/>: <DisplayDate value={issued.link.expiresAt} time/></p>{copied?<p role="status">{t(copied)}</p>:null}</section>:null}
+   {data.capabilities.canIssueLink&&accessEnded!==scopeKey?<form method="post" action={`${path}/links`} className="stack" onSubmit={event=>{event.preventDefault();void change('ISSUE');}}><label htmlFor={expirySelectId}><Text message="Link expiry"/></label><select id={expirySelectId} value={days} disabled={busy||uncertain} onChange={event=>setDays(Number(event.target.value))}>{[1,7,14,30].map(day=><option key={day} value={day}>{day} {t(day===1?'day':'days')}</option>)}</select>{offerLocation&&<label className="checkbox-control"><input type="checkbox" checked={allowLocation} disabled={busy||uncertain} onChange={event=>setAllowLocation(event.target.checked)}/><span><Text message={locationLabel}/></span></label>}<button className="button" disabled={busy||uncertain}><Text message="Create customer link"/></button></form>:null}
+   {(!needed?.length&&!needsTeamReview)||data.links.length?<section className="stack">
+    <h3><Text message="Shared links"/></h3>
+    {!data.links.length?<p className="meta"><Text message="No links created yet."/></p>:data.links.map(link=>{
+     const expired=Date.parse(link.expiresAt)<=Date.now();
+     return <div key={link.id}>
+      <p><Text message={link.revokedAt?'Revoked':expired?'Expired':'Expires'}/>: <DisplayDate value={link.revokedAt||link.expiresAt} time/></p>
+      {data.capabilities.canRevokeLink&&!link.revokedAt&&!expired?
+       <button type="button" className="button secondary" disabled={busy||uncertain} onClick={()=>void change('REVOKE',link.id)}><Text message="Revoke link"/></button>:null}
+     </div>;
+    })}
+   </section>:null}
+   {active&&data.capabilities.canRevokeLink&&data.links.some(link=>!link.revokedAt&&Date.parse(link.expiresAt)>Date.now())&&accessEnded!==scopeKey?
+    <CustomerTrackingAccess key={scopeKey} sessionId={data.id} disabled={refreshing||busy||uncertain}
+     onPending={pending=>{
+      if(scopeRef.current!==scopeKey)return;
+      lock.current=pending;
+      setBusy(pending);
+      if(pending){setIssued(null);setCopied('');}
+     }} onEnded={ended}/>:null}
    {data.workspaceId===null&&data.shipmentId&&data.capabilities.canManageTeam===true&&businesses.length?<TrackingSharing shipmentId={data.shipmentId} businesses={businesses} endpoint={`${path}/sharing`}/>:null}
  </div>:null;
  const reviewDetails=data?(data.tracking?.review?<section className="stack"><p>{data.tracking.review.rating} / 5</p>{data.tracking.review.note?<p>{data.tracking.review.note}</p>:null}</section>:data.capabilities.canReview?<form method="post" action={`${path}/review`} className="stack" onSubmit={event=>{event.preventDefault();void change('REVIEW');}}><label htmlFor={ratingSelectId}><Text message="Rating"/></label><select id={ratingSelectId} value={rating} disabled={busy||uncertain} onChange={event=>setRating(Number(event.target.value))}>{[5,4,3,2,1].map(value=><option key={value} value={value}>{value}</option>)}</select><label><Text message="Comment (optional)"/><textarea maxLength={1000} value={reviewNote} disabled={busy||uncertain} onChange={event=>setReviewNote(event.target.value)}/></label><label className="checkbox-control"><input type="checkbox" required checked={reviewTerms} disabled={busy||uncertain} onChange={event=>setReviewTerms(event.target.checked)}/><span><Text message="I agree to the Terms and content rules."/></span></label><button className="button" disabled={busy||uncertain||!reviewTerms}><Text message="Publish review"/></button></form>:null):null;
@@ -138,10 +188,11 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
   {!sharingOnly&&!data?<h1 className={styles.emptyTitle}><Text message="Tracking"/></h1>:null}
   {sharingOnly||!data?<div className={styles.actions}>{refresh}</div>:null}
   {error?<p role="alert" className="alert error">{t(error)}</p>:null}
+  {accessEnded===scopeKey?<p role="status"><Text message="Customer access ended"/></p>:null}
   {!data&&!error?<SurfaceSkeleton kind={sharingOnly?'records':'map'} label="Loading Tracking"/>:null}
   {data?sharingOnly?<>
    {!providerOnly?linkDetails:null}
-   <TrackingAgreementDetails key={`agreement:${data.id}`} session={data} disabled={busy||uncertain} onChange={changeAgreement}/>
+   {!directCustomer&&<TrackingAgreementDetails key={`agreement:${data.id}`} session={data} disabled={busy||uncertain} onChange={changeAgreement}/>}
    {providerOnly&&(!data.continuityTerms||!data.continuityTerms.accepted&&!data.continuityTerms.proposed&&!data.continuityTerms.canPropose)?<p className="meta"><Text message="No GPS reporting agreement yet."/></p>:null}
   </>:<>
    <header className={styles.sessionHeader}>
@@ -151,7 +202,7 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
      <p className={styles.cargoPreview} title={data.cargoSummary}>{data.cargoSummary}</p>
     </div>
     <div className={styles.sessionStatus}>
-     <span className="status" role="status"><Text message={trackingSessionStatusMessage(data)}/></span>
+     <span className="status" role="status"><Text message={trackingManagerStatusMessage(data,canManageTrackingRequest(data)?requestStatus:null)}/></span>
      <button type="button" className="button secondary icon-button" aria-label={t('Refresh Tracking')} title={t('Refresh Tracking')} disabled={busy||refreshing} onClick={()=>void load()}><RefreshCw size={17} aria-hidden="true"/></button>
     </div>
    </header>
@@ -177,12 +228,12 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
     </RecordTaskDialog>
     {data.tracking?<button type="button" className="button secondary small" aria-haspopup="dialog" onClick={()=>setTask('progress')}><ListChecks size={17} aria-hidden="true"/><Text message="Shipment progress"/></button>:null}
     {canManageLinks?<button type="button" className="button secondary small" aria-haspopup="dialog" onClick={()=>setTask('links')}><Link2 size={17} aria-hidden="true"/><Text message="Customer links"/></button>:null}
+    {data.tracking?.review||data.capabilities.canReview?<button type="button" className="button secondary small" aria-haspopup="dialog" onClick={()=>setTask('review')}><Star size={16} aria-hidden="true"/><Text message={reviewTitle}/></button>:null}
    </div>
-   {data.tracking?.review||data.capabilities.canReview?<div className={styles.ownerPrimary}><button type="button" className="button secondary small" aria-haspopup="dialog" onClick={()=>setTask('review')}><Star size={16} aria-hidden="true"/><Text message={reviewTitle}/></button></div>:null}
    {refreshing?<p role="status" className="sr-only"><Text message="Refreshing…"/></p>:null}
    {data.continuityTerms?.accepted?<div className={styles.ownerContinuity}><TrackingContinuityStatus key={`continuity:${data.id}`} session={data} compact/></div>:null}
    {data.capabilities.canApprove?<section className={styles.approvalPrompt} aria-label={t('Approve unloading')}><p><Text message="Check the unloading proof before approving. Your approval completes the shipment."/></p><div className={styles.actions}>{data.capabilities.canReadProof&&unloadingProof?<TrackingProofLink shipmentId={data.shipmentId||data.id} eventId={unloadingProof.id} endpoint={`${path}/proof/${unloadingProof.id}`} captureVerification={unloadingProof.proofCaptureVerification}/>:null}<button className="button" disabled={busy||uncertain} onClick={()=>void change('APPROVE')}><Text message="Approve unloading"/></button></div></section>:null}
-   {canManageTrackingRequest(data)?<TrackingRequests key={`request:${data.id}`} sessionId={data.id} initialQuery={initialVehicleSearch} initialVehicleId={initialVehicleId}/>:null}
+   {canManageTrackingRequest(data)?<TrackingRequests key={`request:${data.id}`} sessionId={data.id} initialQuery={initialVehicleSearch} initialVehicleId={initialVehicleId} onRequestStatusChange={setRequestStatus}/>:null}
    <div className={styles.sessionMap}><TrackingLocationMap compact showProgress={false} shipment={{route:data.route,location:data.tracking?.location||null,truck:null,status:data.tracking?.status||'CREATED',trackingMode:data.tracking?.trackingMode||'STATUS_ONLY',recordedStatuses:data.tracking?.events.map(event=>event.status)||[]}}/></div>
    {visibleTask?<TrackingDetailDialog title={task==='links'?'Customer links':task==='progress'?'Shipment progress':reviewTitle} closeLabel="Close" onClose={()=>setTask(null)} className={styles.taskDialog} closeOnBackground={false} busy={busy||refreshing}>
     {error?<p role="alert" className="alert error">{t(error)}</p>:null}
@@ -221,14 +272,17 @@ export function CreateTrackingSession({workspaceId,trip,onCreated,onCancel}:{wor
   try{
    const {response,data}=await browserRequest<Reply>('/api/tracking/sessions',{method:'POST',headers:{'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify(parsed.data)});
    if(!response.ok||data.ok!==true)throw Error();
-   onCreated?.(trackingSessionViewSchema.parse(data.data));
+   const created=trackingSessionViewSchema.parse(data.data);
+   if(created.workspaceId!==workspaceId||created.state!=='PENDING_PROVIDER')throw Error();
+   onCreated?.(created);
   }catch{
    setUncertain(true);setError('We could not confirm the result. Check saved Tracking sessions before creating another.');
   }finally{lock.current=false;setBusy(false);}
  }
  return <form method="post" action="/api/tracking/sessions" className="stack" onSubmit={create} aria-busy={busy}>
-  {trip?<h2 className="tracking-request-title"><Text message="Start Tracking request"/></h2>:<h3><Text message="Create Tracking session"/></h3>}
+  {trip?<h2 className="tracking-request-title"><Text message="Assign shipment"/></h2>:<h3><Text message="Create Tracking session"/></h3>}
   {trip?<div className="permission-note stack"><strong><Text message="Vehicle"/> · {trip.vehicleNumber}</strong>
+   <p className="meta"><Text message="Tracking starts when the transporter accepts your request."/></p>
    {trip.extraStops?<p><Text message="Choose one passing-through city for this shipment."/></p>:null}
   </div>:<p className="meta"><Text message="Save the route, then choose a vehicle to invite."/></p>}
   <fieldset disabled={busy||uncertain} className="stack">
@@ -246,7 +300,7 @@ export function CreateTrackingSession({workspaceId,trip,onCreated,onCancel}:{wor
  </form>;
 }
 
-export function TrackingShipmentLinks({shipmentId,workspaceId,businesses=[],providerOnly=false}:{shipmentId:string;workspaceId?:string;businesses?:Business[];providerOnly?:boolean}){
+export function TrackingShipmentLinks({shipmentId,workspaceId,businesses=[],providerOnly=false,directCustomer=false}:{shipmentId:string;workspaceId?:string;businesses?:Business[];providerOnly?:boolean;directCustomer?:boolean}){
  const trigger=React.useRef(null as HTMLButtonElement|null);
  const [saved,setSaved]:[{scope:string;session:TrackingSessionView}|null,(value:{scope:string;session:TrackingSessionView}|null)=>void]=React.useState(null);
  const [busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[sharing,setSharing]=React.useState(false),lock=React.useRef(false);
@@ -271,25 +325,31 @@ export function TrackingShipmentLinks({shipmentId,workspaceId,businesses=[],prov
   }catch{if(currentScope.current===requestedScope)setError('Could not open Tracking.');}
   finally{if(currentScope.current===requestedScope){lock.current=false;setBusy(false);}}
  }
- return <section className="stack" aria-busy={busy}><button ref={trigger} type="button" className="button secondary" disabled={busy} onClick={()=>void open()}><Text message={busy?'Loading…':error?'Try again':providerOnly?'Tracking agreement':'Customer links'}/></button>{error?<p role="alert"><Text message={error}/></p>:null}
+ return <section className="stack" aria-busy={busy}><button ref={trigger} type="button" className="button secondary" disabled={busy} onClick={()=>void open()}>{directCustomer&&<Link2 size={17} aria-hidden="true"/>}<Text message={busy?'Loading…':error?'Try again':providerOnly?'Tracking agreement':'Customer links'}/></button>{error?<p role="alert"><Text message={error}/></p>:null}
   {session?<TrackingDetailDialog open={sharing} busy={managerBusy} title={providerOnly?'Tracking agreement':'Customer links'} closeLabel="Close" onClose={()=>{if(!managerBusy)setSharing(false);}} className={styles.taskDialog} closeOnBackground={false} returnFocusRef={trigger}>
-   <TrackingSessionManager key={session.id} sessionId={session.id} workspaceId={workspaceId} businesses={businesses} sharingOnly providerOnly={providerOnly} active={sharing} onTaskBusyChange={taskBusy}/>
+   <TrackingSessionManager key={session.id} sessionId={session.id} workspaceId={workspaceId} businesses={businesses} sharingOnly providerOnly={providerOnly} directCustomer={directCustomer} active={sharing} onTaskBusyChange={taskBusy}/>
   </TrackingDetailDialog>:null}
  </section>;
 }
 
-type SessionListProps={initialVehicleSearch?:string;initialTrip?:TrackingTripDraft;workspaceId?:string;canCreate?:boolean;businesses?:Business[];sharedShipments?:React.ReactNode;listActions?:React.ReactNode;initialShared?:boolean;};
+type SessionListProps={initialVehicleSearch?:string;initialTrip?:TrackingTripDraft;workspaceId?:string;canCreate?:boolean;businesses?:Business[];sharedShipments?:React.ReactNode;initialShared?:boolean;};
 type SessionRows=TrackingSessionView[]|null;
 
 export function BusinessTrackingSessions(props:SessionListProps){
  return <SessionList key={props.workspaceId||'personal'} {...props}/>;
 }
 
-export function SessionList({workspaceId,canCreate=false,businesses=[],initialVehicleSearch='',initialTrip,sharedShipments,listActions,initialShared=false}:SessionListProps){
+export function SessionList({workspaceId,canCreate=false,businesses=[],initialVehicleSearch='',initialTrip,sharedShipments,initialShared=false}:SessionListProps){
  const {t:tForList}=useTranslation();
  const [sessions,setSessions]:[SessionRows,(update:SessionRows|((previous:SessionRows)=>SessionRows))=>void]=React.useState(null);
- const [selected,setSelected]=React.useState(''),[creating,setCreating]=React.useState(Boolean(initialTrip&&!initialShared));
- const [tripSession,setTripSession]=React.useState('');
+ const [selected,setSelected]=React.useState('');
+ // A Dispatch handoff is for one shipment. Cancel or completion returns
+ // to a neutral list where a new shipment starts without the old trip.
+ type CreationMode='trip'|'new'|null;
+ const [creating,setCreating]:[CreationMode,(mode:CreationMode)=>void]=React.useState((workspaceId&&canCreate&&initialTrip&&!initialShared?'trip':null) as CreationMode);
+ // A partner suggests a vehicle search for a new request. The two shipment
+ // lists and records opened from them are always workspace-wide.
+ const [handoffSession,setHandoffSession]=React.useState('');
  const [interactive,setInteractive]=React.useState(false);
  const [error,setError]=React.useState(''),[loading,setLoading]=React.useState(true);
  const [page,setPage]=React.useState(1),[pageCount,setPageCount]=React.useState(1);
@@ -339,8 +399,14 @@ export function SessionList({workspaceId,canCreate=false,businesses=[],initialVe
  React.useEffect(()=>{setInteractive(true);},[]);
  React.useEffect(()=>{void load();return()=>{requestSequence.current++;};},[load]);
  React.useEffect(()=>{
-  if(selected){backControl.current?.focus();return;}
-  if(creating){createHeading.current?.focus();return;}
+  if(selected||creating){
+   const start=selected?backControl.current:createHeading.current;
+   // Focusing the entire form can center its middle behind the site header.
+   // Move to the start only when entering a task, never while editing it.
+   start?.focus({preventScroll:true});
+   if(start)window.scrollTo({top:0,behavior:'instant'});
+   return;
+  }
   if(!returnFocus.current)return;
   const key=returnFocus.current;
   returnFocus.current='';
@@ -368,6 +434,7 @@ export function SessionList({workspaceId,canCreate=false,businesses=[],initialVe
  },[activeRows,creating,load,selected,collection]);
  function closeDetails(){
   returnFocus.current=selected;
+  setHandoffSession('');
   setSelected('');
   void load(true);
  }
@@ -381,40 +448,42 @@ export function SessionList({workspaceId,canCreate=false,businesses=[],initialVe
  }
  if(selected)return <section className={styles.taskView} data-testid="tracking-record-view">
   <div className={styles.actions}><button ref={backControl} type="button" className="button secondary small" onClick={closeDetails}><ArrowLeft size={16} aria-hidden="true"/><Text message="Back"/></button></div>
-  <TrackingSessionManager key={selected} sessionId={selected} workspaceId={workspaceId} businesses={businesses} initialVehicleSearch={!initialTrip||selected===tripSession?initialVehicleSearch:undefined} initialVehicleId={selected===tripSession?initialTrip?.vehicleId:undefined} onSessionRead={readSelectedSession}/>
+  <TrackingSessionManager key={selected} sessionId={selected} workspaceId={workspaceId} businesses={businesses} initialVehicleSearch={selected===handoffSession?initialVehicleSearch:undefined} initialVehicleId={selected===handoffSession?initialTrip?.vehicleId:undefined} onSessionRead={readSelectedSession}/>
  </section>;
  if(creating&&workspaceId&&canCreate)return <section className={styles.taskView} data-testid="tracking-create-view">
   <div ref={createHeading} tabIndex={-1} className={styles.taskFocus}>
-   <CreateTrackingSession workspaceId={workspaceId} trip={initialTrip}
-    onCancel={()=>{returnFocus.current='create';setCreating(false);void load();}}
-    onCreated={session=>{if(initialTrip)setTripSession(session.id);setCreating(false);setSelected(session.id);void load();}}/>
+   <CreateTrackingSession workspaceId={workspaceId} trip={creating==='trip'?initialTrip:undefined}
+    onCancel={()=>{returnFocus.current='create';setCreating(null);void load();}}
+    onCreated={session=>{
+     setHandoffSession(creating==='trip'||(!initialTrip&&initialVehicleSearch)?session.id:'');
+     setCreating(null);setSelected(session.id);void load();
+    }}/>
   </div>
  </section>;
  return <section className={styles.taskView} data-testid="tracking-list-view">
   <div className={styles.listToolbar}>
    {sharedShipments?<div className={styles.collectionChoice} role="group" aria-label={tForList('Tracking')}>
     <button type="button" aria-pressed={collection==='sessions'} onClick={()=>setCollection('sessions')}><Text message="Tracking sessions"/></button>
-    <button type="button" aria-pressed={collection==='shared'} onClick={()=>setCollection('shared')}><Text message="Shipments shared with this workspace"/></button>
+    <button type="button" aria-pressed={collection==='shared'} onClick={()=>setCollection('shared')}><Text message="Shared shipments"/></button>
    </div>:<h2 ref={listHeading} tabIndex={-1}><Text message="Tracking sessions"/></h2>}
-   {collection==='sessions'&&workspaceId&&canCreate?<button ref={createButton} type="button" className="button" disabled={!interactive} onClick={()=>setCreating(true)}><Text message="Create Tracking session"/></button>:null}
+   {collection==='sessions'&&workspaceId&&canCreate?<button ref={createButton} type="button" className="button" disabled={!interactive} onClick={()=>setCreating('new')}><Text message="Create Tracking session"/></button>:null}
   </div>
-  {listActions}
   {collection==='shared'?sharedShipments:<>
    {sharedShipments?<h2 ref={listHeading} className="sr-only" tabIndex={-1}><Text message="Tracking sessions"/></h2>:null}
-   {error?<p role="alert"><Text message={error}/></p>:null}
    <div className={styles.listControls}>
     {workspaceId?<form className={styles.referenceSearch} onSubmit={event=>{event.preventDefault();search(draftReference);}}>
      <label><Text message="Search by your shipment reference"/><input type="search" maxLength={80} value={draftReference} onChange={event=>setDraftReference(event.target.value)}/></label>
-     <button className="button secondary"><Text message="Search"/></button>
+     <button type="submit" className="button secondary" aria-label={tForList('Search')} title={tForList('Search')}><Search size={18} aria-hidden="true"/><span><Text message="Search"/></span></button>
      {reference?<button type="button" className="button secondary" onClick={()=>{setDraftReference('');search('');}}><Text message="Clear"/></button>:null}
     </form>:null}
-    <button className="button secondary" disabled={loading} onClick={()=>void load()}><Text message="Refresh Tracking"/></button>
+    {error?<p className={styles.retryMessage} role="alert"><Text message={error}/></p>:null}
+    <button type="button" className={error?'button secondary small':'button secondary icon-button'} aria-label={tForList('Refresh Tracking')} title={tForList('Refresh Tracking')} disabled={loading} onClick={()=>void load()}><RefreshCw size={17} aria-hidden="true"/>{error?<Text message="Refresh Tracking"/>:null}</button>
    </div>
    {sessions===null&&loading?<SurfaceSkeleton label="Loading Tracking"/>:null}
    {sessions?.length===0&&!error?<p><Text message={reference?"No shipments match that reference.":"No Tracking sessions yet."}/></p>:null}
    <div ref={sessionRows} className={styles.sessionRows}>{sessions?.map(session=><button key={session.id} data-tracking-session={session.id} type="button" className={`card ${styles.sessionRow}`} onClick={()=>setSelected(session.id)}>
     <span className={styles.sessionIdentity}><strong>{session.brokerReference||session.reference}</strong>{session.brokerReference?<small>{session.reference}</small>:null}<span>{session.cargoSummary}</span></span>
-    <span className={styles.rowEnd}><span className="status"><Text message={trackingSessionStatusMessage(session)}/></span><ArrowRight size={17} aria-hidden="true"/></span>
+    <span className={styles.rowEnd}><span className="status"><Text message={trackingManagerStatusMessage(session)}/></span><ArrowRight size={17} aria-hidden="true"/></span>
    </button>)}</div>
    {pageCount>1?<div className={styles.actions}>
     <button className="button secondary" disabled={loading||page===1} onClick={()=>changePage(page-1)}><Text message="Previous"/></button>

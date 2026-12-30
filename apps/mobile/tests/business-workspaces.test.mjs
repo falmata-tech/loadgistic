@@ -39,6 +39,9 @@ test('native transport and local proxy share bounded authenticated business path
  const profile=`/api/business-workspaces/${workspace}/public-profile`;
  assert.equal(businessApiPathAllowed(profile),true);
  assert.equal(allowedPath(profile),true);
+ assert.equal(businessApiPathAllowed(profile+'?structured=1'),true);
+ assert.equal(allowedPath(profile+'?structured=1'),true);
+ assert.equal(allowedPath(profile+'?structured=1&actor=other'),false);
  assert.equal(businessApiArrayResponse(profile),false);
  for(const denied of [`${providers}?actor=other`,`${providers}/${foreign}`,`${visibility}?actor=other`,`${visibility}/extra`,`${profile}?actor=other`,`${profile}/extra`]){
   assert.equal(businessApiPathAllowed(denied),false);
@@ -58,6 +61,8 @@ test('native broker photo paths stay within one authenticated workspace and boun
 });
 test('native context and directory reject foreign identities, invalid selected context and private colleague email leaks',()=>{
  const context={actorId:actor,selectedWorkspaceId:workspace,workspaces:[summary],invitations:[]};assert.equal(parseBusinessContext(context,actor).selectedWorkspaceId,workspace);
+ for(const example of [true,false])assert.equal(parseBusinessContext({...context,workspaces:[{...summary,example}]},actor).workspaces[0].example,example);
+ assert.throws(()=>parseBusinessContext({...context,workspaces:[{...summary,example:'true'}]},actor));
  for(const value of [{...context,actorId:foreign},{...context,selectedWorkspaceId:foreign},{...context,workspaces:[{...summary,actorId:foreign}]},{...context,workspaces:[summary,summary]}])assert.throws(()=>parseBusinessContext(value,actor));
  const directory={workspace:summary,members:[{userId:foreign,firstName:'Synthetic',role:'STAFF',active:true,revision:1,capacity:true,tracking:false}],invitations:[]};
  assert.equal(parseBusinessDirectory(directory,actor,workspace).members.length,1);
@@ -69,10 +74,10 @@ test('native context and directory reject foreign identities, invalid selected c
 });
 test('customer tabs follow current explicit permissions without fleet/driver authority',()=>{
  const session={state:'ACTIVE',user:{id:actor,role:'CUSTOMER',selectedBusinessWorkspace:summary},access:{granted:true}};
- assert.deepEqual(workspaceDestinations(session).map(item=>item.href),['/network','/business-tracking','/business-account']);assert.equal(workspaceHome(session),'/business-capacity');
+ assert.deepEqual(workspaceDestinations(session).map(item=>item.href),['/network','/business-tracking','/support','/business-account']);assert.equal(workspaceHome(session),'/business-capacity');
  assert.equal(activeDestination('/network',true,session),'/network');
  const trackingOnly={...session,user:{...session.user,selectedBusinessWorkspace:{...summary,permissions:{...summary.permissions,capacity:false}}}};
- assert.deepEqual(workspaceDestinations(trackingOnly).map(item=>item.href),['/business-tracking','/business-account']);assert.equal(workspaceHome(trackingOnly),'/business-tracking');
+ assert.deepEqual(workspaceDestinations(trackingOnly).map(item=>item.href),['/business-tracking','/support','/business-account']);assert.equal(workspaceHome(trackingOnly),'/business-tracking');
  assert.equal(activeDestination('/business-shipment',true,session),'/business-tracking');assert.equal(workspaceCapabilities(session).canManageFleet,false);assert.equal(workspaceCapabilities(session).drivesTruck,false);
 });
 test('business Account groups workspace and personal work without widening role actions',()=>{

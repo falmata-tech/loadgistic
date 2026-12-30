@@ -17,6 +17,19 @@ export function fleetReturnPath(value,fallback='/app/fleet'){
   return url.pathname+(params.size?`?${params}`:'')+(url.hash==='#driver-access'?'#driver-access':'');
 }
 
+// Once removed, the driver's record is no longer accessible. Return to the
+// originating roster (including a vehicle being assigned), never the editor.
+export function fleetDriverRemovalReturnPath(value,driverId){
+  const fallback='/app/home/vehicles?view=drivers';
+  const safe=fleetReturnPath(value,'');
+  if(!safe||!driverId)return fallback;
+  const {pathname,searchParams}=new URL(safe,'https://fleet.invalid');
+  if(!['/app/fleet','/app/home/vehicles'].includes(pathname)||searchParams.get('driver')!==driverId)return fallback;
+  for(const key of ['driver','task','scope','retiredPage'])searchParams.delete(key);
+  searchParams.set('view','drivers');
+  return pathname+'?'+searchParams;
+}
+
 export function fleetLifecycleReturnPath(value,id,action,success=false){
   const fallback='/app/fleet';
   if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return fallback;
@@ -35,4 +48,29 @@ export function fleetLifecycleReturnPath(value,id,action,success=false){
   }
   if(restore)params.set('view','details');
   return (restore?vehiclePath:'/app/home/vehicles')+(params.size?'?'+params:'');
+}
+
+// Sharing is managed by Partners. Only restore the map or capacity editor
+// that opened it, and never carry one vehicle's selection into another.
+export function vehicleSharingReturnPath(value,vehicleId){
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(vehicleId))return '';
+  if(value==='/app/home')return value;
+  const safe=fleetReturnPath(value,'');
+  if(!safe)return '';
+  const {pathname,searchParams:params}=new URL(safe,'https://fleet.invalid');
+  const pin=params.get('mapVehicle');
+  if(pin&&pin!==vehicleId)return '';
+  if(params.has('scope')||params.has('task')||params.has('vehicle')||params.has('driver'))return '';
+  // A fleet vehicle's default tab is Capacity signals.
+  if(pathname==='/app/fleet/'+vehicleId&&(!params.has('view')||params.get('view')==='signals'))return safe;
+  const fleet=pathname==='/app/home/vehicles'||pathname==='/app/fleet';
+  return fleet&&pin===vehicleId&&params.get('layout')==='map'&&!params.has('view')?safe:'';
+}
+
+export function vehicleSharingHref(vehicleId,origin='',success=''){
+  const params=new URLSearchParams({view:'vehicles',vehicle:vehicleId});
+  const returnTo=vehicleSharingReturnPath(origin,vehicleId);
+  if(returnTo)params.set('returnTo',returnTo);
+  if(success)params.set('success',success);
+  return '/app/network?'+params;
 }

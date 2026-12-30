@@ -49,7 +49,8 @@ export function resolveNetworkTracking(origin,workspace,payload){
  if(!vehicle||!number)return null;
  if(origin.kind==='vehicle')return {label:number,query:number,stops:[],trip:{vehicleId:origin.vehicleId,vehicleNumber:number,extraStops:false}};
  if(vehicle.current_signal_geometry_visible===false)return null;
- const points=vehicle.current_route_id===origin.route?vehicle.current_route_points:vehicle.planned_legs?.find(leg=>leg.route_id===origin.route)?.route_points;
+ const planned=vehicle.planned_legs?.[0];
+ const points=vehicle.current_route_id===origin.route?vehicle.current_route_points:planned?.route_id===origin.route?planned?.route_points:null;
  const stops=Array.isArray(points)?points.map(point=>point?.label):[];
  if(stops.length<2||stops.some(label=>typeof label!=='string'||!label.trim()))return null;
  const places=points.map(({label,place_ref})=>({label,placeRef:typeof place_ref==='string'&&place_ref.length<=150?place_ref.trim():''}));

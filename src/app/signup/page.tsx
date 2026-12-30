@@ -1,4 +1,4 @@
-export const metadata={"title":"Create your account","description":"Join Loadgistic as a logistics provider or transporter. Find partners, share available space and follow agreed shipments.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+export const metadata={"title":"Create your account","description":"Join Loadgistic as a logistics team or transporter. Find partners, share available space and follow agreed shipments.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
 import Link from 'next/link';
 import {cookies} from 'next/headers';
@@ -14,11 +14,11 @@ import {MANAGED_SIGNUP_COOKIE,managedProviderSignupEligible,maskedProviderSignup
 import {getManagedCurrentUser} from '@/lib/identity/supabase';
 import {createSupabaseServerClient} from '@/lib/supabase/server';
 import {signupAudience} from '@/lib/signup-audience.js';
-import {platformAbout,signupBenefits} from '@/lib/platform-copy.js';
+import {platformAbout,publicWorkspaceIntro,signupBenefits} from '@/lib/platform-copy.js';
 import {networkAuthContinuation,networkBusinessSignupHref,networkLoginHref,networkPostLoginTarget,networkWorkspaceHref} from '@/lib/network-return-intent.js';
 
 const audienceOptions=[
- {value:'BUSINESS',title:'Plan freight with your transporters',workspace:'Logistics provider',benefit:signupBenefits.business[0],icon:Network},
+ {value:'BUSINESS',title:'Plan freight with your transporters',workspace:'Logistics team',benefit:signupBenefits.business[0],icon:Network},
  {value:'PROVIDER',title:'Manage vehicles and share capacity',workspace:'Transporter',benefit:signupBenefits.provider[2],icon:Truck},
 ] as const;
 
@@ -45,13 +45,13 @@ export default async function SignupPage({searchParams}:{searchParams:Promise<Re
   }
  }
  const localInbox=localAuthInboxUrl();
- return <><PublicHeader/><PublicAuthShell variant="signup" illustrated taskKicker="New account" title={verified?'Choose your account':codeStep?'Enter your code':'Create an account'}
+ return <><PublicHeader user={null} hideSignInAction/><PublicAuthShell variant="signup" illustrated taskKicker="New account" title={verified?'Choose your account':codeStep?'Enter your code':'Create an account'}
   description={verified?'Your email is verified. Choose how you will use Loadgistic.':codeStep?<Text message="We sent a six-digit code to {email}." values={{email:maskedProviderSignupEmail(handoff?.email||'')}}/>:'Choose your account type, then verify your email.'}
-  feedback={<Flash error={query.error} success={query.success}/>}
-  contextTitle={platformAbout.title} contextDescription={platformAbout.body}>
+  feedback={<Flash error={query.error} success={codeStep?undefined:query.success}/>}
+  contextTitle={publicWorkspaceIntro.title} contextDescription={platformAbout.body}>
   {verified?<div className="signup-verified-actions">
    <div><Truck className="signup-choice-icon" aria-hidden="true"/><div><strong><Text message="Transporter"/></strong><p><Text message={signupBenefits.provider[1]}/></p></div><Link className="button" href="/apply"><Text message="Continue as a transporter"/></Link></div>
-   <div><Network className="signup-choice-icon" aria-hidden="true"/><div><strong><Text message="Logistics provider"/></strong><p><Text message={signupBenefits.business[0]}/></p></div><Link className="button secondary" href="/workspaces?start=business"><Text message="Continue as a logistics provider"/></Link></div>
+   <div><Network className="signup-choice-icon" aria-hidden="true"/><div><strong><Text message="Logistics team"/></strong><p><Text message={signupBenefits.business[0]}/></p></div><Link className="button secondary" href="/workspaces?start=business"><Text message="Continue as a logistics team"/></Link></div>
    </div>
    :<form action={codeStep?'/api/applications/email-otp/verify':'/api/applications/email-otp/request'} method="post" className="stack auth-primary-form">
     {continuation?<><input type="hidden" name="from" value="shared-capacity"/><input type="hidden" name="continue" value={continuation}/></>:null}
@@ -64,9 +64,10 @@ export default async function SignupPage({searchParams}:{searchParams:Promise<Re
         <span className="signup-choice-copy"><strong id={id+'-title'}><Text message={title}/></strong><small id={id+'-workspace'}><Text message={workspace}/></small><small className="signup-choice-benefit"><Text message={benefit}/></small></span>
        </label>;
       })}
-     </fieldset><div className="form-group"><label htmlFor="signup-email"><Mail aria-hidden="true"/><Text message="Email"/></label><input id="signup-email" name="email" type="email" autoComplete="email" required/></div><button className="button auth-primary-action" type="submit"><Send aria-hidden="true"/><Text message="Email me a code"/></button><Link className="auth-inline-link" href="/about"><Text message="See how Loadgistic works"/></Link></>}
+     </fieldset><div className="form-group"><label htmlFor="signup-email"><Mail aria-hidden="true"/><Text message="Email"/></label><input id="signup-email" name="email" type="email" autoComplete="email" required/></div><button className="button auth-primary-action" type="submit"><Send aria-hidden="true"/><Text message="Email me a code"/></button></>}
+    <p className="auth-switch-link"><Text message="Already have an account? "/><Link href={continuation?networkLoginHref(continuation):'/login'}><Text message="Sign in"/></Link></p>
+    {!codeStep&&<Link className="auth-inline-link" href="/about"><Text message="See how Loadgistic works"/></Link>}
     {localInbox?<a className="auth-inline-link auth-local-inbox" href={localInbox} target="_blank" rel="noreferrer"><Text message="Local testing: open the email inbox "/>↗</a>:null}
    </form>}
-  <p className="auth-switch-link"><Text message="Already have an account? "/><Link href={continuation?networkLoginHref(continuation):'/login'}><Text message="Sign in"/></Link></p>
  </PublicAuthShell></>;
 }

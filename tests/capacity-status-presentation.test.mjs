@@ -17,11 +17,19 @@ function contrast(foreground, background) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
+test('driver and fleet map keys use the same availability palette and route marks as Dispatch',()=>{
+ const editor=readFileSync(new URL('../src/components/capacity-location-map-leaflet.tsx',import.meta.url),'utf8');
+ assert.ok(editor.includes('availability.toLowerCase()}-status'));
+ assert.match(editor,/public-map-legend .*legendPalette/);
+ assert.match(editor,/<CapacityRouteKey kind="current"/);
+ assert.doesNotMatch(css,/\.capacity-map-key\b/);
+});
+
 test('status and map colors have distinct meanings and readable foregrounds', () => {
-  const {selection, planned, selectedLocation, selectedPreferred}=capacityMapColors;
+  const {selection, current, planned, selectedLocation, selectedPreferred}=capacityMapColors;
   assert.equal(new Set([
-    selection, planned, selectedLocation, selectedPreferred,
-  ]).size, 4);
+    selection, current, planned, selectedLocation, selectedPreferred,
+  ]).size, 5);
   for (const {color,soft,text} of Object.values(capacityStatusPresentation)) {
     assert.ok(contrast('#ffffff', color) >= 4.5, `White marker text on ${color}`);
     assert.ok(contrast(text,soft) >= 4.5, `Status text on ${soft}`);
@@ -29,7 +37,7 @@ test('status and map colors have distinct meanings and readable foregrounds', ()
   for (const [name,color] of Object.entries(capacityMapColors)) {
     assert.ok(contrast('#ffffff',color)>=3, `${name} outline against light surfaces`);
   }
-  for (const color of [selection,planned,selectedLocation,selectedPreferred]) {
+  for (const color of [selection,current,planned,selectedLocation,selectedPreferred]) {
     assert.ok(contrast('#e5e5e5',color)>=3, `Selected outline ${color} against a typical light map tile`);
   }
   assert.match(mobileTokens,/export \{capacityMapColors,capacityStatusPresentation,capacityMarkerLabel,capacityClusterLabel\} from .*capacity-status-presentation\.js/);
@@ -43,7 +51,7 @@ test('web maps, filters, cards and map keys use the shared theme colors', () => 
     '--capacity-location': capacityMapColors.location,
     '--capacity-preferred': capacityMapColors.preferred,
     '--capacity-selection': capacityMapColors.selection,
-    '--capacity-planned': capacityMapColors.planned,
+    '--capacity-current': capacityMapColors.current,
     '--capacity-selected-location': capacityMapColors.selectedLocation,
     '--capacity-selected-preferred': capacityMapColors.selectedPreferred,
     '--capacity-full': capacityStatusPresentation.FULL.color,
@@ -59,7 +67,6 @@ test('web maps, filters, cards and map keys use the shared theme colors', () => 
     '.capacity-truck-map-marker.vehicle-image-marker.partial::after',
     '.capacity-truck-map-marker.vehicle-image-marker.partial .vehicle-marker-image',
     '.capacity-map-cluster.partial',
-    '.capacity-map-key i.partial-route',
     '.capacity-choice-symbol.partial',
     '.capacity-marker-tooltip.partial',
     '.capacity-signal-inspector article.partial',
@@ -74,26 +81,45 @@ test('selection preserves availability and all on-duty markers keep one vehicle 
   assert.doesNotMatch(css,/\.vehicle-image-marker\.(?:empty|partial) \.vehicle-marker-image\{[^}]*border-radius/);
   assert.doesNotMatch(mobileMap,/borderRadius:status===/);
   assert.match(css,/\.public-map-legend \.privacy::before\{border:1px solid var\(--capacity-selected-location\)/);
-  assert.match(css,/\.public-map-legend \.current-route::before\{border-top:3px solid var\(--capacity-planned\)/);
-  assert.match(css,/\.public-map-legend \.corridor::before\{border-top:3px dotted var\(--capacity-selected-preferred\)/);
 });
 
-test('the four route appearances remain recognizable without color and the two trip numbers stay apart',async()=>{
- const {capacityRouteStyle,capacityLeafletPaint,routeBadgePoint}=await import('../src/lib/capacity-route-style.js');
- const kinds=[['current',0],['leg',0],['leg',1],['regular',0]],styles=kinds.map(args=>capacityRouteStyle(...args));
+test('current, planned, preferred route and area remain recognizable without color or numbering',async()=>{
+ const {capacityRouteStyle,capacityLeafletPaint}=await import('../src/lib/capacity-route-style.js');
+ const kinds=[['current',0],['leg',0],['area',0],['regular',0]],styles=kinds.map(args=>capacityRouteStyle(...args));
+ assert.equal(styles[0].color,capacityMapColors.current);
+ assert.equal(styles[1].color,capacityMapColors.planned);
+ assert.equal(styles[3].color,capacityMapColors.selectedPreferred);
  assert.equal(new Set(styles.map(s=>s.dash.join(','))).size,4);
  assert.equal(new Set(styles.map(s=>s.color)).size,4);
- assert.deepEqual(styles.map(s=>s.number),[0,1,2,0]);
- assert.equal(capacityRouteStyle('leg',2).number,3);assert.equal(capacityRouteStyle('leg',3).number,4);
+ assert.ok(styles.every(style=>!('number' in style)));
+ assert.deepEqual(capacityRouteStyle('leg',2),capacityRouteStyle('leg'));
  for(const [i,s] of styles.entries()){
-  assert.ok(contrast('#fffFFF',s.color)>=4.5,'number or control color reads against white');
+  assert.ok(contrast('#fffFFF',s.color)>=4.5,'route or control color reads against white');
   const normal=capacityLeafletPaint(...kinds[i]),matched=capacityLeafletPaint(...kinds[i],true);
   assert.equal(normal.color,s.color);assert.equal(matched.weight,s.width+2);
   if(s.dash.length)assert.deepEqual(normal.dashArray.split(' ').map(Number),s.dash.map(n=>n*s.width));
  }
- const road=[[0,0],[0,0],[40,0],[100,0]],reverse=[...road].reverse();
- assert.deepEqual(routeBadgePoint(road,0).map(Math.round),[28,0]);
- assert.deepEqual(routeBadgePoint(road,1).map(Math.round),[54,0]);
- assert.deepEqual(routeBadgePoint(reverse,1).map(Math.round),[46,0]);
- assert.equal(routeBadgePoint([[0,0],[0,0]],1),null);
+});
+
+test('preferred routes use substantial, more frequent strokes than the planned trip at both weights',async()=>{
+ const {capacityLeafletPaint}=await import('../src/lib/capacity-route-style.js');
+ const averagePeriod=parts=>2*parts.reduce((sum,value)=>sum+value,0)/parts.length;
+ for(const selected of [false,true]){
+  const plan=capacityLeafletPaint('leg',0,selected);
+  for(const index of [0,1,2]){
+   const preference=capacityLeafletPaint('regular',index,selected);
+   assert.ok(preference.weight>plan.weight);
+   const parts=preference.dashArray.split(' ').map(Number);
+   assert.ok(parts.every(px=>px>preference.weight),'rounded dashes stay distinct without turning into dots');
+   assert.ok(averagePeriod(parts)<averagePeriod(plan.dashArray.split(' ').map(Number)));
+  }
+ }
+});
+
+test('area, route and sibling coverage have distinct palette inks and dash patterns',async()=>{
+ const {capacityRouteStyle}=await import('../src/lib/capacity-route-style.js');
+ const styles=[capacityRouteStyle('current'),capacityRouteStyle('leg'),...['regular','area'].flatMap(kind=>[0,1,2].map(index=>capacityRouteStyle(kind,index)))];
+ assert.equal(new Set(styles.map(s=>s.color)).size,styles.length);
+ assert.equal(new Set(styles.map(s=>s.dash.join(','))).size,styles.length);
+ for(const style of styles)assert.ok(contrast('#ffffff',style.color)>=4.5);
 });

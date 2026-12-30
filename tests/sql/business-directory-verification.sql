@@ -14,7 +14,7 @@ create function pg_temp.business_document_command(workspace uuid,kind text,suffi
   'original_name','fictional-business.pdf','mime_type','application/pdf','expires_on',current_date+30)
 $$;
 create function pg_temp.business_directory_item(actor uuid,workspace uuid) returns jsonb language sql as $$
- select d.payload from public.provider_business_directory(actor,(select handle from public.business_workspaces where id=workspace),0,30)d where d.payload->>'id'=workspace::text
+ select d.payload from public.provider_business_directory_v3(actor,(select handle from public.business_workspaces where id=workspace),0,30)d where d.payload->>'id'=workspace::text
 $$;
 create function pg_temp.business_badge(workspace uuid,kind text) returns boolean language sql as $$
  select coalesce((select (d->>'verified')::boolean from jsonb_array_elements(public.business_document_badges(workspace))d where d->>'type'=kind),false)
@@ -73,12 +73,12 @@ begin
  perform pg_temp.business_verification_denied(format('select * from public.provider_business_directory(%L,%L,0,12)',provider_id,repeat('x',121)),'INVALID_BUSINESS_INPUT');
  perform pg_temp.business_verification_denied(format('select * from public.provider_business_directory(%L,'''',0,31)',provider_id),'INVALID_BUSINESS_INPUT');
  item:=pg_temp.business_directory_item(provider_id,workspace);
- perform pg_temp.assert_business_verification(item->>'name'=business_name and item->>'managerName'=manager_first,'DIRECTORY_NAME_OR_FIRST_NAME_WRONG');
- perform pg_temp.assert_business_verification(jsonb_array_length(item->'documents')=3
-  and not exists(select 1 from jsonb_array_elements(item->'documents')d where (d->>'verified')::boolean),'UNREVIEWED_DIRECTORY_BADGES_DEFAULT_VERIFIED');
+ perform pg_temp.assert_business_verification(item->>'name'=business_name and not item ?| array['managerName','city','documents'],'UNPUBLISHED_BUSINESS_DETAILS_VISIBLE');
+ perform pg_temp.assert_business_verification(jsonb_array_length(public.business_document_badges(workspace))=3
+  and not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace))d where (d->>'verified')::boolean),'UNREVIEWED_DIRECTORY_BADGES_DEFAULT_VERIFIED');
  perform pg_temp.assert_business_verification(item::text not like '%'||private_last||'%'
   and item::text not like '%'||owner_id::text||'%' and item::text !~ 'email|storage_path|identity_digest|submitted_by|review_note|last_name|full_name','DIRECTORY_PRIVATE_DATA_LEAK');
- perform pg_temp.assert_business_verification(exists(select 1 from public.provider_business_directory(provider_id,manager_first,0,30)d where d.payload->>'id'=workspace::text),'MANAGER_FIRST_NAME_NOT_SEARCHABLE');
+ perform pg_temp.assert_business_verification(not exists(select 1 from public.provider_business_directory_v3(provider_id,manager_first,0,30)d where d.payload->>'id'=workspace::text),'PRIVATE_MANAGER_FIRST_NAME_SEARCHABLE');
  perform pg_temp.assert_business_verification(not exists(select 1 from public.provider_business_directory(provider_id,private_last,0,30)d where d.payload->>'id'=workspace::text),'PRIVATE_FATHER_NAME_SEARCHABLE');
  update public.profiles set active=false where id=provider_id;
  perform pg_temp.business_verification_denied(format('select * from public.provider_business_directory(%L,'''',0,12)',provider_id),'FORBIDDEN');
@@ -135,6 +135,10 @@ begin
   select 1 from jsonb_array_elements(public.business_workspace_search(provider_id,business_name,10)) as d(item)
   where d.item->>'id'=workspace::text
  ),'APPROVED_BUSINESS_RECIPIENT_SEARCH_MISSING');
+ perform public.save_logistics_public_profile(owner_id,workspace,
+  (public.logistics_public_profile_settings(owner_id,workspace)->>'version')::bigint,true,'Synthetic freight service.','',null);
+ perform pg_temp.assert_business_verification(exists(select 1 from public.provider_business_directory(provider_id,manager_first,0,30)d
+  where d.payload->>'id'=workspace::text),'PUBLISHED_MANAGER_FIRST_NAME_NOT_SEARCHABLE');
  item:=pg_temp.business_directory_item(provider_id,workspace);
  perform pg_temp.assert_business_verification(item->>'name'=business_name and item->>'managerName'=manager_first,'DIRECTORY_NAME_OR_FIRST_NAME_WRONG');
  select count(*) into badge_count from jsonb_array_elements(item->'documents')d where (d->>'verified')::boolean;

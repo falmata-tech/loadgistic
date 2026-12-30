@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
 import {normalizePrivateContactEmail} from '../domain.js';
 import {readPrivateUpload} from '../private-storage.js';
+import {trackingLogisticsContact} from '../tracking-sessions/logistics-contact.js';
 import {
   hashProviderTrackingCode,
   hashTrackingAccessCode,
@@ -70,12 +71,19 @@ export async function createSupabaseProviderShipment(user,input){
   const code=randomCode('LGX');
   const ownerCode=trackingAccessCode(id);
   const reviewCode=reviewAccessCode(id);
-  const ownerEmail=String(input.customerEmail??'').trim()?normalizePrivateContactEmail(input.customerEmail):null;
+  const contactEmail=String(input.customerEmail??'').trim()?normalizePrivateContactEmail(input.customerEmail):null;
   const additionalEmails=[...new Set((Array.isArray(input.additionalRecipientEmails)?input.additionalRecipientEmails:[])
-    .map(normalizePrivateContactEmail))].filter(email=>email!==ownerEmail);
+    .map(normalizePrivateContactEmail))].filter(email=>email!==contactEmail);
   if(additionalEmails.length)throw new Error('TRACKING_OWNER_SHARES_ACCESS');
   const client=createSupabaseAdminClient();
-  const {data,error}=await client.rpc(ownerEmail?'create_provider_tracking_with_recipients':'start_tracking_without_partner',{
+  let team=null;
+  if(contactEmail){
+    const contact=await client.rpc('resolve_tracking_logistics_partner',{actor_user_id:user.id,contact_email:contactEmail});
+    if(contact.error)throw trackingError('SUPABASE_PROVIDER_TRACKING_CREATE_FAILED',contact.error);
+    team=trackingLogisticsContact(contact.data);
+    if(!team)throw new Error('SUPABASE_PROVIDER_TRACKING_CREATE_FAILED');
+  }
+  const {data,error}=await client.rpc(team?'create_provider_tracking_with_recipients':'start_tracking_without_partner',{
     actor_user_id:user.id,
     command:{
       id,code,vehicle_id:String(input.vehicleId||''),
@@ -87,7 +95,8 @@ export async function createSupabaseProviderShipment(user,input){
       expected_pickup_date:String(input.expectedPickupDate||''),
       expected_delivery_date:String(input.expectedDeliveryDate||''),
       tracking_mode:String(input.trackingMode||'STATUS_ONLY'),
-      ...(ownerEmail?{customer_email:ownerEmail,customer_email_digest:providerTrackingRecipientDigest(ownerEmail),
+      ...(team?{customer_email:team.ownerEmail,customer_email_digest:team.digest,
+        contact_email:contactEmail,recipient_workspace_id:team.workspaceId,
         tracking_code_hash:hashProviderTrackingCode(ownerCode),review_code_hash:hashProviderTrackingCode(reviewCode)}:{})
     }
   });

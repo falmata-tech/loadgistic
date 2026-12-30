@@ -109,6 +109,11 @@ test('fleet breadcrumbs carry bounded roster filters and page context',()=>{
  const filters=fleetRosterFilters({query:'  Isuzu   Saron  ',publication:'LIVE',space:'REPORTED'});
  const params=fleetRosterParams(filters,2);
  assert.equal(String(params),'truckPage=2&vehicleQuery=Isuzu+Saron&publication=LIVE&space=REPORTED');
+ for(const layout of ['list','map']){
+  const explicit=fleetRosterParams(filters,1,{layout});
+  assert.equal(fleetReturnPath(`/app/home/vehicles?${explicit}`),`/app/home/vehicles?vehicleQuery=Isuzu+Saron&publication=LIVE&space=REPORTED&layout=${layout}`);
+ }
+ assert.equal(fleetRosterParams(filters,1,{layout:'other'}).has('layout'),false);
  assert.equal(fleetReturnPath(`/app/home/vehicles?${params}&unknown=1`),`/app/home/vehicles?${params}`);
  assert.equal(fleetReturnPath('/app/fleet?truckPage=-2&publication=FULL'),'/app/fleet');
  assert.equal(fleetReturnPath('//external.example/fleet'),'/app/fleet');

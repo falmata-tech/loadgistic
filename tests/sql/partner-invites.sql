@@ -57,6 +57,10 @@ begin
  perform pg_temp.invite_assert(result->>'status'='PENDING' and public.preview_partner_invite(a)->>'audience'='PROVIDER','INVITE_CREATION');
  perform pg_temp.invite_assert(not(public.preview_partner_invite(a)?'recipientHint') and not(public.preview_partner_invite(a)?'senderName'),'INVITE_PUBLIC_PREVIEW_MINIMAL');
  perform pg_temp.invite_denied(format('select public.claim_partner_invite(%L,null,null,%L,true)',driver,a),'PARTNER_INVITE_RECIPIENT');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=hauler;
+ perform pg_temp.invite_denied(format('select public.claim_partner_invite(%L,null,null,%L,false)',hauler,a),'PARTNER_INVITE_ACCOUNT_REQUIRED');
+ perform pg_temp.invite_denied(format('select public.claim_partner_invite(%L,null,null,%L,true)',hauler,a),'PARTNER_INVITE_ACCOUNT_REQUIRED');
+ update auth.users set raw_app_meta_data='{}' where id=hauler;
  perform pg_temp.invite_assert(public.claim_partner_invite(hauler,null,null,a,false)->>'senderName'='Example buyer','VERIFIED_PREVIEW');
  perform pg_temp.invite_assert(not exists(select from public.account_connections where requester_id=workspace),'PREVIEW_CLAIMED_INVITE');
  perform pg_temp.invite_assert(public.claim_partner_invite(hauler,null,null,a,true)->>'status'='ACCEPTED','BUSINESS_INVITE_ACCEPTED');
@@ -64,7 +68,14 @@ begin
 
  perform public.manage_partner_invite(hauler,null,null,pg_temp.invite_create(b,buyer_email));
  perform pg_temp.invite_denied(format('select public.claim_partner_invite(%L,%L,1,%L,true)',colleague,other_workspace,b),'PARTNER_INVITE_RECIPIENT');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=hauler;
+ perform pg_temp.invite_denied(format('select public.claim_partner_invite(%L,%L,1,%L,true)',buyer,other_workspace,b),'PARTNER_INVITE_UNAVAILABLE');
+ update auth.users set raw_app_meta_data='{}' where id=hauler;
  perform pg_temp.invite_assert(public.claim_partner_invite(buyer,other_workspace,1,b,true)->>'status'='PENDING','PROVIDER_INVITE_REQUESTED');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=hauler;
+ perform pg_temp.invite_denied(format('select public.decide_account_connection(%L,%L,%L)',hauler,
+  (select id from public.account_connections where requester_id=other_workspace and recipient_id=carrier and status='PENDING'),'ACCEPT'),'DIRECTORY_FORBIDDEN');
+ update auth.users set raw_app_meta_data='{}' where id=hauler;
  perform pg_temp.invite_assert(exists(select from public.account_connections where requester_id=other_workspace and recipient_id=carrier and status='PENDING')
   and exists(select from public.account_connections where requester_id=workspace and recipient_id=carrier and status='ACCEPTED'),'CLAIM_WORKSPACE_SCOPE');
  perform pg_temp.invite_assert(not exists(select from public.account_capacity_grants g join public.account_connections x on x.id=g.connection_id where x.recipient_id=carrier),'INVITE_CREATED_CAPACITY_GRANT');
@@ -79,6 +90,7 @@ begin
  perform pg_temp.invite_denied(format('select public.claim_partner_invite(%L,%L,1,%L,true)',buyer,workspace,e),'PARTNER_INVITE_UNAVAILABLE');
  perform pg_temp.invite_assert(not has_function_privilege('anon','public.preview_partner_invite(text)','EXECUTE')
   and not has_function_privilege('authenticated','public.claim_partner_invite(uuid,uuid,bigint,text,boolean)','EXECUTE')
+  and not has_function_privilege('authenticated','loadgistic_identity.partner_same_scope(text,uuid,text,uuid)','EXECUTE')
   and not has_table_privilege('service_role','loadgistic_identity.partner_invites','SELECT'),'INVITE_SERVICE_PRIVILEGES');
  raise notice 'PASS: verified recipient, both invitation directions, explicit claim, scoped workspaces, no grants, revocation, replay, expiry and privileges';
 end $test$;

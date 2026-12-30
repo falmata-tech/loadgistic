@@ -64,7 +64,7 @@ export function BoardFilterSheet({
         :<span className="applied-filter" key={`${filter.label}-${index}`}>{filter.label}</span>)}
       <a className="clear-filter-link" href={clearHref}><X aria-hidden="true"/><Text message="Clear all"/></a>
     </Localized>:null}
-    <dialog className="board-filter-dialog" id={dialogId} ref={dialogRef} onClick={event=>{
+    <dialog className="board-filter-dialog task-surface" id={dialogId} ref={dialogRef} onClick={event=>{
       if(event.target===dialogRef.current) close();
     }}>
       <form className="board-filter-form" method="get">

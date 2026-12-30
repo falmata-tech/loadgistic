@@ -7,7 +7,7 @@ export const runtime='nodejs';
 
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
   const user=await getCurrentUser({allowLimited:true});
-  if(!user)return NextResponse.json({error:'Log in to update Tracking.'},{status:401});
+  if(!user)return NextResponse.json({error:'Sign in to update Tracking.'},{status:401});
   try{
     const {id}=await params;
     const contentType=request.headers.get('content-type')||'';

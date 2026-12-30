@@ -12,6 +12,11 @@ export function publicTruckAuthority(value){
   const operatingLicence={...fact(licence),holderBasis:licence.verified===true?holderBasis:null};
   return {ownership,permission,operatingLicence,qualifiesProvider:ownership.verified||operatingLicence.verified&&holderBasis!==null};
 }
+// Reporting eligibility and transporter documents do not prove vehicle authority.
+export function vehicleAuthorityUnverified(authority){
+  const {ownership,permission,operatingLicence}=publicTruckAuthority(authority);
+  return !ownership.verified&&!permission.verified&&!(operatingLicence.verified&&operatingLicence.holderBasis);
+}
 export function publicProviderAuthoritySummary(value){
   const row=object(value),keys=['total','ownershipVerified','operatingLicenceVerified','financedVerified','permissionVerified','notYetVerified'];
   if(keys.some(key=>!Number.isSafeInteger(row[key])||row[key]<0)

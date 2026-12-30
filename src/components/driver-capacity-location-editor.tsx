@@ -13,9 +13,19 @@ import {Text,useTranslation} from './localization';
 type SourceSnapshot=DriverLocationSelection;
 type Choice='MOBILE';
 
+function locationRequestFailure(reason:unknown,write:boolean){
+ const timedOut=reason instanceof Error&&(reason.name==='TimeoutError'||reason.name==='AbortError');
+ if(write&&timedOut)return 'Saving took too long. Refresh to check whether it saved before trying again.';
+ if(timedOut)return 'The connection took too long. Try again.';
+ if(reason instanceof TypeError||reason instanceof SyntaxError||!(reason instanceof Error)){
+  return write?'Could not confirm this change. Refresh before retrying.':'Could not complete this request. Please try again.';
+ }
+ return reason.message;
+}
+
 async function responseBody(response:Response):Promise<Record<string,unknown>>{
- const value=await response.json().catch(()=>null);
- if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Could not read the location response. Refresh and try again.');
+ const value=await response.json();
+ if(!value||typeof value!=='object'||Array.isArray(value))throw new SyntaxError();
  return value as Record<string,unknown>;
 }
 function serverError(body:Record<string,unknown>,fallback:string){
@@ -25,9 +35,9 @@ function serverError(body:Record<string,unknown>,fallback:string){
 async function switchSource(snapshot:SourceSnapshot,mode:Choice,radius:number){
  const response=await fetch('/api/fleet/devices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'SOURCE',input:{vehicleId:snapshot.vehicleId,source:mode,precisionKm:radius,expectedRevision:snapshot.revision}}),signal:AbortSignal.timeout(15000)});
  const body=await responseBody(response);
- if(!response.ok||body.ok!==true)throw Error(serverError(body,'Could not save this location choice. Refresh before retrying.'));
+ if(!response.ok||body.ok!==true)throw Error(serverError(body,'Could not confirm this change. Refresh before retrying.'));
  const result=body.result;
- if(!result||typeof result!=='object'||typeof (result as {revision?:unknown}).revision!=='string')throw Error('Location choice saved, but the confirmation was incomplete. Close and reopen this editor.');
+ if(!result||typeof result!=='object'||typeof (result as {revision?:unknown}).revision!=='string')throw Error('Could not confirm this change. Refresh before retrying.');
  return (result as {revision:string}).revision;
 }
 
@@ -44,10 +54,10 @@ export function DriverCapacityLocationEditor({vehicleId,location,publishedSource
   void (async()=>{try{
    const response=await fetch(`/api/capacity/manual-location?vehicleId=${encodeURIComponent(vehicleId)}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
    const body=await responseBody(response);
-   if(!response.ok)throw Error(serverError(body,'Could not load this vehicle’s location choice.'));
+   if(!response.ok)throw Error(serverError(body,'Could not complete this request. Please try again.'));
    const saved=parseDriverLocationSelection(body,vehicleId);if(controller.signal.aborted)return;
    setSnapshot(saved);setMode(saved.source);setRadius(nextCapacityPrivacyRadius(saved.precisionKm));
-  }catch(reason){if(!controller.signal.aborted)setError(reason instanceof Error?reason.message:'Could not load this vehicle’s location choice.');}
+  }catch(reason){if(!controller.signal.aborted)setError(locationRequestFailure(reason,false));}
   finally{if(!controller.signal.aborted)setLoading(false);}})();
   return()=>controller.abort();
  },[vehicleId,loadAttempt]);
@@ -65,18 +75,19 @@ export function DriverCapacityLocationEditor({vehicleId,location,publishedSource
    }
    const saved=await saveDriverLocation(vehicleId,captured);
    onSaved(mode,saved);
-  }catch(reason){setError(reason instanceof Error?reason.message:'Could not save this vehicle’s location. Refresh before retrying.');}
+  }catch(reason){setError(locationRequestFailure(reason,true));}
   finally{submitting.current=false;setBusy(false);onBusyChange(false);}
  }
  const current=snapshot?.source==='GPS'?'GPS device':snapshot?.source==='MOBILE'?'Driver’s phone':'Choose GPS or Phone';
  const mapSource=locationSourceLabel(publishedSource);
  const visibleLocation=mapSource?location:null;
  return <form className="capacity-signal-form" onSubmit={save} data-testid="driver-location-editor">
-  <div className="capacity-signal-dialog-body" style={{minHeight:280}} aria-busy={loading}>
+  <div className="capacity-signal-dialog-body" style={{minHeight:loading?'min(280px, 40dvh)':undefined,alignContent:'start'}} aria-busy={loading}>
    {loading?<SurfaceSkeleton kind="form" compact label="Loading location choice…"/>:null}
    {snapshot?<>
     <p className="meta"><Text message="Selected source"/>: <strong><Text message={current}/></strong></p>
-    <p className="meta">{visibleLocation?<><Text message={mapSource}/> · {localizedSavedUpdate(visibleLocation.updatedAt,t,'location')}</>:<Text message="No driver location shared yet"/>}</p>
+    <p className="meta">{visibleLocation?<><Text message={mapSource}/> · {localizedSavedUpdate(visibleLocation.updatedAt,t,'location')}
+     {visibleLocation.radius!==radius&&<><br/><Text message="Last saved radius: {radius} km." values={{radius:visibleLocation.radius}}/></>}</>:<Text message="No driver location shared yet"/>}</p>
     <fieldset disabled={busy||!snapshot.canSetPhoneLocation||!snapshot.canChangeLocationSource} className="capacity-signal-group"><legend><Text message="Capacity map location"/></legend>
      <div className="segmented-control capacity-visibility-choices">
       {snapshot.canSetPhoneLocation&&snapshot.canChangeLocationSource?<button type="button" aria-pressed={mode==='MOBILE'} onClick={()=>setMode('MOBILE')}><Smartphone aria-hidden="true"/><strong><Text message="Use my phone"/></strong></button>:null}

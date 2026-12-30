@@ -1,14 +1,17 @@
 export const metadata={"title":"Platform records","description":"Find and manage accounts, vehicles and operational records within your permissions.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
+import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
+import {WorkspaceFilterForm} from '@/components/workspace-filter-form';
 import {adminUsernames} from '@/lib/platform-admin/account';
 import styles from '@/app/admin/admin-presentation.module.css';
 
 import {listProviderTrackingAppeals} from '@/lib/provider-tracking.js';
 import {Text,Localized} from '@/components/localization';
 import Link from 'next/link';
+import {NavigationLink} from '@/components/navigation-link';
 import {transporterKind,transporterKindLabel} from '@/lib/transporter-kind.js';
 import { redirect } from 'next/navigation';
-import { Activity, ArrowLeft, Building2, Eye, Gauge, PackageSearch, Route, Search, Trash2, Truck, UserRoundCog, Users } from 'lucide-react';
+import { Activity, Ellipsis, ArrowLeft, Building2, Eye, Gauge, PackageSearch, Route, Search, Trash2, Truck, UserRoundCog, Users } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { getAdminOperations, hasPlatformPermission, PLATFORM_PERMISSIONS } from '@/lib/platform-admin.js';
 import { PageHeader } from '@/components/page-header';
@@ -20,14 +23,27 @@ import { Pagination } from '@/components/pagination';
 import {adminOperationReturnPath} from '@/lib/admin-account-navigation.js';
 
 const views=[
-  {id:'USERS',label:'Accounts',searchLabel:'Search Accounts',icon:Users,permission:'CUSTOMERS'},
-  {id:'WORKSPACES',label:'Workspaces',searchLabel:'Search Workspaces',icon:Building2,permission:'CUSTOMERS'},
-  {id:'TRUCKS',label:'Vehicles',searchLabel:'Search Vehicles',icon:Truck,permission:'OPERATIONS'},
-  {id:'DRIVERS',label:'Driver Access',searchLabel:'Search Driver Access',icon:UserRoundCog,permission:'OPERATIONS'},
-  {id:'TRACKING',label:'Tracking',searchLabel:'Search Tracking',icon:PackageSearch,permission:'OPERATIONS'},
-  {id:'CAPACITY',label:'Capacity',searchLabel:'Search Capacity',icon:Gauge,permission:'OPERATIONS'},
-  {id:'ROUTES',label:'Preferred route',searchLabel:'Search preferred routes',icon:Route,permission:'OPERATIONS'},
+  {id:'USERS',label:'Accounts',searchLabel:'Search Accounts',placeholder:'Name, email or @username',count:'users',icon:Users,permission:'CUSTOMERS'},
+  {id:'WORKSPACES',label:'Organizations and transporter profiles',searchLabel:'Search organizations and profiles',placeholder:'Name or city',count:'workspaces',icon:Building2,permission:'CUSTOMERS'},
+  {id:'TRUCKS',label:'Vehicles',searchLabel:'Search Vehicles',placeholder:'Vehicle number or plate',count:'trucks',icon:Truck,permission:'OPERATIONS'},
+  {id:'DRIVERS',label:'Driver Access',searchLabel:'Search Driver Access',placeholder:'Driver or vehicle number',count:'drivers',icon:UserRoundCog,permission:'OPERATIONS'},
+  {id:'TRACKING',label:'Tracking',searchLabel:'Search Tracking',placeholder:'Shipment code or route',count:'tracking',icon:PackageSearch,permission:'OPERATIONS'},
+  {id:'CAPACITY',label:'Capacity',searchLabel:'Search Capacity',placeholder:'Vehicle or transporter',count:'board_capacity',icon:Gauge,permission:'OPERATIONS'},
+  {id:'ROUTES',label:'Preferred route',searchLabel:'Search preferred routes',placeholder:'City or transporter',count:'routes',icon:Route,permission:'OPERATIONS'},
 ] as const;
+
+function isBusinessAccount(role:string) {
+  return ['CUSTOMER','SHIPPER','RECEIVER'].includes(role);
+}
+
+function accountRoleLabel(role:string) {
+  if(isBusinessAccount(role))return 'Business account';
+  if(role==='TRANSPORTER')return 'Transporter';
+  if(role==='DRIVER')return 'Driver';
+  if(role==='SUPPORT')return 'Team member';
+  if(role==='ADMIN')return 'Administrator';
+  return 'Account';
+}
 
 function workspaceTypeLabel(type:string){
   if(type==='ENTERPRISE_SHIPPER')return 'Business workspace';
@@ -50,7 +66,8 @@ export default async function AdminOperationsPage({searchParams}:{searchParams:P
   const allowedViews=views.filter(item=>hasPlatformPermission(user,PLATFORM_PERMISSIONS[item.permission]));
   if(!allowedViews.length)redirect('/support');
   const requested=String(query.view||'USERS').toUpperCase();
-  const view=allowedViews.some(item=>item.id===requested)?requested:allowedViews[0].id;
+  const activeView=allowedViews.find(item=>item.id===requested)??allowedViews[0];
+  const view=activeView.id;
   const trackingQuery=new URLSearchParams({view:'TRACKING',...(query.q?{q:query.q}:{}),...(query.page?{page:query.page}:{})});
   const trackingReturn=adminOperationReturnPath(`/admin/operations?${trackingQuery}`)||'/admin/operations?view=TRACKING';
   if(view==='TRACKING'&&query.panel==='appeals'){
@@ -67,39 +84,73 @@ export default async function AdminOperationsPage({searchParams}:{searchParams:P
   if(view==='USERS'){
     const aliases=await adminUsernames(user.id,{ids:records.map(record=>record.id)});
     const byId=new Map(aliases.map(row=>[row.user_id,row]));
-    records=records.map(record=>({...record,username:!['CUSTOMER','SHIPPER','RECEIVER'].includes(record.role)&&byId.get(record.id)?.username_chosen?byId.get(record.id)?.username:undefined}));
+    records=records.map(record=>({...record,username:!isBusinessAccount(record.role)&&byId.get(record.id)?.username_chosen?byId.get(record.id)?.username:undefined}));
   }
   const returnTo=adminOperationReturnPath(`/admin/operations?${new URLSearchParams({view,...(query.q?{q:query.q}:{}),page:String(data.pagination.page)})}`)||`/admin/operations?view=${view}`;
 
+  const navigation=<Localized as="nav" copy={["aria-label"]} className="admin-view-tabs" aria-label="Platform record type">
+    {allowedViews.map(item=>{
+      const Icon=item.icon;
+      return <NavigationLink key={item.id} className={view===item.id?'active':''}
+        aria-current={view===item.id?'page':undefined}
+        href={`/admin/operations?view=${item.id}${query.q?`&q=${encodeURIComponent(query.q)}`:''}`}>
+        <Icon aria-hidden="true"/><span className={styles.tabLabel}><Text message={item.id==='WORKSPACES'?'Workspaces':item.label}/></span>
+      </NavigationLink>;
+    })}
+  </Localized>;
   return <div className={"page admin-operations "+styles.workspace}>
-    <PageHeader title={<Text message={view==='USERS'?'Accounts':view==='WORKSPACES'?'Workspaces':'Platform Records'}/>}/>
-    {hasPlatformPermission(user,'OPERATIONS')?<Link href="/admin/attention" className="button secondary small"><Text message="Needs attention"/></Link>:null}
-    {user.role==='ADMIN'&&view==='TRUCKS'?<Link href="/admin/devices" className="button secondary small"><Text message="GPS devices"/></Link>:null}
+    <PageHeader
+      title={<Text message={view==='USERS'||view==='WORKSPACES'||requested===view?activeView.label:'Platform Records'}/>}
+      action={<WorkspaceTaskDialog key={view} title="Platform Records" triggerLabel="More" variant="overview" icon={<Ellipsis aria-hidden="true"/>}>
+        <div className={styles.mobileRecords}>{navigation}</div>
+        <div className={styles.recordActions}>
+          {view==='TRACKING'?<Link className="button secondary small" href={returnTo+'&panel=appeals'}><Text message="Unloading appeals"/></Link>:null}
+          {hasPlatformPermission(user,'OPERATIONS')?<Link href="/admin/attention" className="button secondary small"><Text message="Needs attention"/></Link>:null}
+          {user.role==='ADMIN'&&view==='TRUCKS'?<Link href="/admin/devices" className="button secondary small"><Text message="GPS devices"/></Link>:null}
+          {user.role==='ADMIN'&&view==='USERS'?<Link href="/admin/privacy" className="button secondary small"><Text message="Account deletion requests"/></Link>:null}
+        </div>
+        <section className={"stats compact-admin-stats "+styles.compactCounts}>
+          {allowedViews.map(({id,label,count})=><div className="stat" key={id}>
+            <span className="meta"><Text message={id==='USERS'?'Users':id==='CAPACITY'?'Empty or Partial vehicles':label}/></span>
+            <strong>{data.counts[count]}</strong>
+          </div>)}
+        </section>
+      </WorkspaceTaskDialog>}
+    />
     <Flash error={query.error} success={query.success}/>
-    {user.role==='ADMIN'&&view==='USERS'?<Link href="/admin/privacy" className="button secondary"><Text message="Account deletion requests"/></Link>:null}
-    <section className={"stats compact-admin-stats "+styles.compactCounts}>
-      <div className="stat"><span className="meta"><Text message="Workspaces"/></span><strong>{data.counts.workspaces}</strong></div>
-      <div className="stat"><span className="meta"><Text message="Users"/></span><strong>{data.counts.users}</strong></div>
-      <div className="stat"><span className="meta"><Text message="Vehicles"/></span><strong>{data.counts.trucks}</strong></div>
-      <div className="stat"><span className="meta"><Text message="Tracking"/></span><strong>{data.counts.tracking}</strong></div>
-      <div className="stat"><span className="meta"><Text message="Empty or Partial vehicles"/></span><strong>{data.counts.board_capacity}</strong></div>
-    </section>
-    <Localized as="nav" copy={["aria-label"]} className="admin-view-tabs" aria-label="Platform record type">
-      {allowedViews.filter(item=>item.id!=='WORKSPACES').map(item=>{const Icon=item.icon;return <Link key={item.id} className={view===item.id?'active':''} aria-current={view===item.id?'page':undefined} href={`/admin/operations?view=${item.id}${query.q?`&q=${encodeURIComponent(query.q)}`:''}`}><Icon aria-hidden="true"/><span className={styles.tabLabel}><Text message={item.label}/></span></Link>;})}
-    </Localized>
-
-    {view==='TRACKING'?<Link className="button secondary small" href={returnTo+'&panel=appeals'}><Text message="Unloading appeals"/></Link>:null}
-    <form className="board-filter-bar" method="get">
+    <div className={styles.desktopRecords} data-navigation-tabs="">{navigation}</div>
+    <WorkspaceFilterForm key={JSON.stringify([view,query.q])} action="/admin/operations" className={`board-filter-bar ${styles.recordSearch}`}>
       <input type="hidden" name="view" value={view}/>
-      <div className="form-group"><label htmlFor="operations-search"><Search aria-hidden="true"/><Text message={views.find(item=>item.id===view)?.searchLabel||'Search'}/></label><Localized as="input" copy={["placeholder"]} id="operations-search" name="q" defaultValue={query.q||''} placeholder="Name, account, vehicle number, or shipment code"/></div>
-      <button className="button icon-button-label"><Search aria-hidden="true"/><Text message="Search"/></button>
+      <div className="form-group"><label htmlFor="operations-search"><Search aria-hidden="true"/><Text message={activeView.searchLabel}/></label><Localized as="input" copy={["placeholder"]} id="operations-search" name="q" defaultValue={query.q||''} placeholder={activeView.placeholder}/></div>
+      <button className="button icon-button-label"><Search aria-hidden="true"/><span><Text message="Search"/></span></button>
       {data.query?<Link href={`/admin/operations?view=${view}`} className="button secondary"><Text message="Clear"/></Link>:null}
-    </form>
+    </WorkspaceFilterForm>
 
     <section className="admin-record-section">
       <div className="admin-record-list">
-        {view==='USERS'?records.map(record=><article key={record.id}><div><strong>{record.name}</strong>{record.username?<small>@{record.username}</small>:null}{record.matched_business_handle?<small><Text message="Workspace username"/> · {record.matched_business_name} · @{record.matched_business_handle}</small>:null}<span>{record.email} · {record.phone||<Text message="Phone not added"/>}</span><small>{record.workspace_name} · {<Text message={record.role==='TRANSPORTER'?'Transporter':record.role==='DRIVER'?'Driver':record.role==='SUPPORT'?'Team member':record.role==='ADMIN'?'Administrator':'Account'}/>}</small></div><StatusPill status={record.active?'ACTIVE':'SUSPENDED'}/><div className={styles.rowActions}><Link className="button secondary small" href={recordHref(view,record,returnTo)}><Eye aria-hidden="true"/><Text message="Open"/></Link></div></article>):null}
-        {view==='WORKSPACES'?records.map(record=><article key={`${record.record_kind}-${record.id}`}><div><strong>{record.name}</strong><span><Text message={workspaceTypeLabel(record.type)}/> · {record.city||<Text message="Location unavailable"/>}</span><small>{record.user_count}<Text message=" users · "/>{record.truck_count}<Text message=" active vehicles · "/>{record.tracking_count}<Text message=" Tracking sessions"/></small></div><div className={styles.rowActions}><Link className="button secondary small" href={recordHref(view,record,returnTo)}><Eye aria-hidden="true"/><Text message="Open"/></Link></div></article>):null}
+        {view==='USERS'?records.map(record=><article key={record.id}>
+          <div>
+            <strong>{record.name}</strong>
+            {record.username?<small>@{record.username}</small>:null}
+            {record.matched_business_handle?<small><Text message="Workspace username"/> · {record.matched_business_name} · @{record.matched_business_handle}</small>:null}
+            <span>{record.email} · {record.phone||<Text message="Phone not added"/>}</span>
+            <small>
+              {record.workspace_name&&record.workspace_name!=='Loadgistic'&&record.workspace_name!==record.matched_business_name?<>{record.workspace_name} · </>:null}
+              <Text message={accountRoleLabel(record.role)}/>
+              {record.matched_business_handle?<> · <Text message="Owner"/></>:null}
+            </small>
+          </div>
+          <StatusPill status={record.active?'ACTIVE':'SUSPENDED'}/>
+          <div className={styles.rowActions}><Link className="button secondary small" href={recordHref(view,record,returnTo)}><Eye aria-hidden="true"/><Text message="Open"/></Link></div>
+        </article>):null}
+        {view==='WORKSPACES'?records.map(record=><article key={`${record.record_kind}-${record.id}`}>
+          <div>
+            <strong>{record.name}</strong>
+            <span><Text message={workspaceTypeLabel(record.type)}/> · {record.city||<Text message="Location unavailable"/>}</span>
+            <small><Text message="Users"/> {record.user_count} · <Text message="Active vehicles"/> {record.truck_count} · <Text message="Tracking"/> {record.tracking_count}</small>
+          </div>
+          <div className={styles.rowActions}><Link className="button secondary small" href={recordHref(view,record,returnTo)}><Eye aria-hidden="true"/><Text message="Open"/></Link></div>
+        </article>):null}
         {view==='TRUCKS'?records.map(record=><article key={record.id}><div><strong>{record.platform_number} · {record.make} {record.model}</strong><span>{record.owner_name} · {record.cargo_configuration}<Text message=" · plate "/>{record.plate||<Text message="Not recorded"/>}</span><small>{record.capacity_status?<><Text message={displayStatus(record.capacity_status)}/> · {record.location_area||<Text message="Location unavailable"/>}{record.capacity_updated_at?<> · <DisplayDate value={record.capacity_updated_at} time/></>:null}</>:<Text message="No capacity update"/>}</small></div><StatusPill status={record.active?'ACTIVE':'INACTIVE'}/><div className={styles.rowActions}><Link className="button secondary small" href={recordHref(view,record,returnTo)}><Eye aria-hidden="true"/><Text message="Open"/></Link></div></article>):null}
         {view==='DRIVERS'?records.map(record=><article key={record.id}><div><strong>{record.name}</strong><span>{record.owner_name} · {record.platform_number||<Text message="No assigned vehicle"/>}</span><small>{record.can_manage_capacity?<Text message="Capacity updates"/>:null}{record.can_manage_capacity&&record.can_manage_tracking?' · ':null}{record.can_manage_tracking?<Text message="Tracking updates"/>:null}{!record.can_manage_capacity&&!record.can_manage_tracking?<Text message="Duty control only"/>:null}</small></div><StatusPill status={record.active?'ACTIVE':'SUSPENDED'}/><div className={styles.rowActions}><Link className="button secondary small" href={recordHref(view,record,returnTo)}><Eye aria-hidden="true"/><Text message="Open"/></Link></div></article>):null}
         {view==='TRACKING'?records.map(record=><article key={record.id}><div><strong>{record.code} · {record.cargo_summary}</strong><span>{record.origin} → {record.destination}</span><small>{record.provider_name} · {record.platform_number}<Text message=" · Driver "/>{record.driver_name}<Text message=" · updated "/><DisplayDate value={record.updated_at} time/></small></div><StatusPill status={record.operational_status}/><div className={styles.rowActions}><Link className="button secondary small" href={recordHref(view,record,returnTo)}><PackageSearch aria-hidden="true"/><Text message="Open Tracking"/></Link>{record.provider_handle?<a className="button secondary small" href={`/@${record.provider_handle}`}><Building2 aria-hidden="true"/><Text message="Transporter"/></a>:null}</div></article>):null}

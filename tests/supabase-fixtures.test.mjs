@@ -6,34 +6,34 @@ import test from 'node:test';
 import {
   applyManagedFixtureMarketPolicy,applyManagedFixtureVehicleCatalog,ensureIndependentVehicleAssignments,MANAGED_COURIER_FIXTURE_VEHICLES,
   selectSharedFixtureVehicleIds,managedFixtureSharingPolicies,HANDOVER_FIXTURE_VEHICLE_IDS,
-  managedFixtureFeaturedSchedule
 } from '../scripts/fixture-market-policy.mjs';
 import {assignFixtureDriverPortraits} from '../scripts/fixture-driver-portraits.mjs';
-import {FEATURED_TRUCK_DAYS} from '../src/lib/featured-trucks.js';
-import {buildFeaturedDaySchedule,validateFeaturedScheduleConfig} from '../src/lib/expo-broadcast.js';
+import {offDutyFixture} from '../scripts/fixture-off-duty-capacity.mjs';
 
 const root=path.resolve(import.meta.dirname,'..');
 const importer=path.join(root,'scripts','import-supabase-fixtures.mjs');
 
-test('fresh Featured fixtures use the actual evening contract for every supported account count',()=>{
-  for(let count=1;count<=8;count++){
-    const fields=managedFixtureFeaturedSchedule(count),config=fields.schedule_config_json;
-    assert.equal(fields.broadcast_start_time,'22:30');assert.equal(fields.broadcast_end_time,'23:59');
-    assert.equal(fields.schedule_mode,'AUTO');assert.doesNotThrow(()=>validateFeaturedScheduleConfig(config));
-    const schedule=buildFeaturedDaySchedule('2035-01-01',count,{config});
-    assert.equal(schedule.walkthroughs.length,count);
-    assert.equal(schedule.entries[0].starts_at,'2035-01-01T19:30:00.000Z');
-    assert.equal(schedule.entries.at(-1).ends_at,'2035-01-01T20:59:00.000Z');
-    assert.ok(schedule.walkthroughs.every(turn=>Date.parse(turn.ends_at)-Date.parse(turn.starts_at)>=10*60_000));
-  }
-  for(const count of [0,9,NaN])assert.throws(()=>managedFixtureFeaturedSchedule(count),/FEATURED_TARGET_COUNT_INVALID/);
-});
-
-test('every current Featured fixture producer shares the validated schedule instead of copying retired hours',()=>{
-  for(const file of ['scripts/import-supabase-fixtures.mjs','scripts/import-production-pilot.mjs','scripts/verify-supabase-platform-admin.mjs']){
-    const source=fs.readFileSync(path.join(root,file),'utf8');
-    assert.match(source,/managedFixtureFeaturedSchedule\((?:featured\.length|1)\)/,file);
-    assert.doesNotMatch(source,/(?:dayStart|broadcast_start_time):\s*['"](?:07:30|08:30)['"]/,file);
+test('off-duty reports cannot inherit an attributed partial-space estimate or generated geography',()=>{
+  const time='2026-12-27T20:00:00.000Z';
+  const generated=['origin_geog','destination_geog','current_origin_geog','current_destination_geog','location_geog','map_envelope'];
+  for(const status of ['PARTIAL','EMPTY']){
+    const source=Object.freeze({
+      id:'original',vehicle_id:'vehicle',market_status:status,status,available_percent:status==='PARTIAL'?45:100,
+      available_percent_reported_at:status==='PARTIAL'?time:null,
+      available_percent_reported_by:status==='PARTIAL'?'actor':null,
+      available_percent_reported_driver_id:status==='PARTIAL'?'driver':null,
+      ...Object.fromEntries(generated.map(key=>[key,'generated']))
+    });
+    const row=offDutyFixture(source,'new',time);
+    assert.equal(row.id,'new');
+    assert.equal(row.vehicle_id,source.vehicle_id);
+    assert.equal(row.status,'OFF_DUTY');
+    assert.equal(row.market_status,'OFF_DUTY');
+    assert.equal(row.available_percent,0);
+    for(const field of ['available_percent_reported_at','available_percent_reported_by','available_percent_reported_driver_id']){
+      assert.equal(row[field],null);
+    }
+    for(const key of generated)assert.equal(Object.hasOwn(row,key),false);
   }
 });
 
@@ -69,20 +69,16 @@ test('local managed signup verification uses only the isolated mail sink and num
   assert.match(verifier,/verifyOtp\(\{email:otpEmail,token:code,type:'email'\}\)/);
 });
 
-test('fixture importer uses a credential-free managed source and creates the current Ethiopia Featured day',()=>{
+test('fixture importer uses a credential-free managed source',()=>{
   const source=fs.readFileSync(importer,'utf8');
   const verifier=fs.readFileSync(path.join(root,'scripts','verify-supabase-fixtures.mjs'),'utf8');
   const fixturePath=path.join(root,'resources','fixtures','managed-market.json');
   const fixtureText=fs.readFileSync(fixturePath,'utf8');
   const fixture=JSON.parse(fixtureText);
   assert.match(source,/managed-market\.json/);
-  assert.match(source,/regionalExpoGroupForDate\(today\)/);
   assert.match(source,/ensureIndependentVehicleAssignments\(/);
-  assert.match(source,/buildFeaturedFixtureTables\(\)/);
   assert.match(source,/provider_shipments: 1/);
   assert.match(source,/timeZone:'Africa\/Addis_Ababa'/);
-  assert.match(source,/public_headline:'Daily Featured Transporters'/);
-  assert.match(source,/vehicle_id:candidate\.vehicle\.id,driver_user_id:candidate\.assignment\.driver_user_id/);
   assert.doesNotMatch(source,/find their current trucks in the Truck Market/);
   assert.doesNotMatch(source,/node:sqlite|DATABASE_PATH|db\.js|repository\.js/);
   assert.doesNotMatch(source,/capacity_access_grants.*\.insert\(|DEMO_SHARED_EMAILS/);
@@ -102,7 +98,7 @@ test('fixture importer uses a credential-free managed source and creates the cur
   }
 });
 
-test('managed import assigns every independent truck to its owning Driver and supports every Featured theme',()=>{
+test('managed import assigns every independent truck to its owning Driver',()=>{
   const fixture=JSON.parse(fs.readFileSync(path.join(root,'resources','fixtures','managed-market.json'),'utf8'));
   const users=assignFixtureDriverPortraits(fixture.tables.users);
   const {vehicles:sourceVehicles,provider_profiles:profiles,driver_vehicle_assignments:existing}=fixture.tables;
@@ -119,10 +115,6 @@ test('managed import assigns every independent truck to its owning Driver and su
     const assignment=activeByVehicle.get(vehicle.id);
     assert.equal(assignment?.driver_user_id,profileById.get(vehicle.provider_profile_id)?.user_id,vehicle.id);
     assert.equal(assignment?.assigned_at,assignedAt,vehicle.id);
-  }
-  for(const theme of FEATURED_TRUCK_DAYS){
-    assert.ok(vehicles.filter(vehicle=>Number(vehicle.active)!==0
-      &&theme.configurations.includes(vehicle.cargo_configuration)&&activeByVehicle.has(vehicle.id)).length>=8,theme.key);
   }
 });
 
@@ -193,12 +185,6 @@ test('individual fixture Account names are first-name only without changing priv
   assert.equal(tables.company_pages.filter(page=>page.organization_id).every(page=>!Object.hasOwn(page,'account_name')),true);
 });
 
-test('existing Featured programme copy adopts current capacity language without replacing custom text',()=>{
-  const migration=fs.readFileSync(path.join(root,'supabase','migrations','064_current_capacity_language.sql'),'utf8');
-  assert.match(migration,/replace\(public_introduction,'Truck Market','Open capacity'\)/i);
-  assert.match(migration,/where public_introduction like '%Truck Market%'/i);
-  assert.doesNotMatch(migration,/delete|truncate|drop\s/i);
-});
 
 test('managed import keeps Open capacity larger than each explicitly shared demo map',()=>{
   const fixture=JSON.parse(fs.readFileSync(path.join(root,'resources','fixtures','managed-market.json'),'utf8'));
@@ -350,17 +336,6 @@ test('public provider review summary is aggregate-only and server-only',()=>{
   assert.doesNotMatch(provider,/shipper|receiver|email|phone|note/i);
 });
 
-test('Daily Featured candidate projection rechecks eligibility and is server-only',()=>{
-  const featured=fs.readFileSync(path.join(root,'supabase','migrations','040_public_featured_candidates.sql'),'utf8');
-  assert.match(featured,/page\.base_region_code=any/i);
-  assert.match(featured,/candidate\.base_place_ref is not null/i);
-  assert.match(featured,/count\(distinct vehicle\.id\)/i);
-  assert.match(featured,/request\.verification_type='BUSINESS_ADDRESS'/i);
-  assert.match(featured,/request\.verification_type='VEHICLE_AUTHORIZATION'/i);
-  assert.match(featured,/revoke all on function public\.public_featured_provider_candidates\(text\[\]\) from public,anon,authenticated/i);
-  assert.match(featured,/grant execute on function public\.public_featured_provider_candidates\(text\[\]\) to service_role/i);
-  assert.doesNotMatch(featured,/storage_path|original_name|mime_type|review_note|dispute_reason/i);
-});
 
 test('Shared capacity runtime is server-only, actor-scoped, and never projects recipient secrets',()=>{
   const shared=fs.readFileSync(path.join(root,'supabase','migrations','042_shared_capacity_runtime.sql'),'utf8');

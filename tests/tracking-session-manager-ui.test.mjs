@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import * as customerLinks from '../src/lib/tracking-sessions/customer-links.ts';
 import * as contracts from '../src/lib/tracking-sessions/contracts.ts';
 import {trackingLinkToken} from '../src/lib/tracking-sessions/client.ts';
 import * as agreementDraft from '../src/lib/tracking-sessions/agreement-draft.ts';
@@ -25,7 +26,7 @@ function harness(component='TrackingSessionManager'){
  const React={...hooks,createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}})};
  const path='src/components/tracking-session-manager.tsx',parsed=ts.createSourceFile(path,readFileSync(path,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};
  const agreementViews={TrackingAgreementDetails:'TrackingAgreementDetails',TrackingAgreementFields:'TrackingAgreementFields',TrackingContinuityStatus:'TrackingContinuityStatus'};
- const ports={React,navigator:{clipboard:{writeText:async()=>{}}},...agreementViews,ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',FileText:'FileText',RecordTaskDialog:'RecordTaskDialog',Link2:'Link2',ListChecks:'ListChecks',MessageSquare:'MessageSquare',RefreshCw:'RefreshCw',Star:'Star',TrackingDetailDialog:'TrackingDetailDialog',TrackingActivity:'TrackingActivity',DisplayDate:'DisplayDate',...contracts,...agreementDraft,...refreshPolicy,...sessionStatus,supportForTrackingHref,styles:{sessionRow:'tracking-session-row',sessionIdentity:'tracking-session-identity'},trackingLinkToken,trackingStatusLabels:{},Text:'Text',SurfaceSkeleton:'SurfaceSkeleton',TrackingProofLink:'TrackingProofLink',TrackingRequests:'TrackingRequests',PartialLoadWarning:'PartialLoadWarning',TrackingLocationMap:'TrackingLocationMap',TrackingSharing:'TrackingSharing',DatePicker:'DatePicker',EthiopiaPlaceInput:'EthiopiaPlaceInput',useTranslation:()=>({t:value=>value}),browserRequest:async(path,options)=>{calls.push({path,options});return port.request(path,options);},document:{visibilityState:'visible',addEventListener:(event,fn)=>listeners.set(event,fn),removeEventListener:(event,fn)=>{if(listeners.get(event)===fn)listeners.delete(event);}},window:{addEventListener:(event,fn)=>listeners.set(event,fn),removeEventListener:(event,fn)=>{if(listeners.get(event)===fn)listeners.delete(event);}},setTimeout:(fn,delay)=>{const timer={fn:()=>{timer.fired=true;return fn();},delay,cleared:false,fired:false};timers.push(timer);return timer;},clearTimeout:timer=>{if(timer)timer.cleared=true;}};
+ const ports={React,...customerLinks,navigator:{clipboard:{writeText:async()=>{}}},...agreementViews,ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Search:'Search',FileText:'FileText',RecordTaskDialog:'RecordTaskDialog',Link2:'Link2',ListChecks:'ListChecks',MessageSquare:'MessageSquare',RefreshCw:'RefreshCw',Star:'Star',TrackingDetailDialog:'TrackingDetailDialog',TrackingActivity:'TrackingActivity',CustomerTrackingAccess:'CustomerTrackingAccess',DisplayDate:'DisplayDate',...contracts,...agreementDraft,...refreshPolicy,...sessionStatus,supportForTrackingHref,styles:{sessionRow:'tracking-session-row',sessionIdentity:'tracking-session-identity'},trackingLinkToken,trackingStatusLabels:{},Text:'Text',SurfaceSkeleton:'SurfaceSkeleton',TrackingProofLink:'TrackingProofLink',TrackingRequests:'TrackingRequests',PartialLoadWarning:'PartialLoadWarning',TrackingLocationMap:'TrackingLocationMap',TrackingSharing:'TrackingSharing',DatePicker:'DatePicker',EthiopiaPlaceInput:'EthiopiaPlaceInput',useTranslation:()=>({t:value=>value}),browserRequest:async(path,options)=>{calls.push({path,options});return port.request(path,options);},document:{visibilityState:'visible',addEventListener:(event,fn)=>listeners.set(event,fn),removeEventListener:(event,fn)=>{if(listeners.get(event)===fn)listeners.delete(event);}},window:{addEventListener:(event,fn)=>listeners.set(event,fn),removeEventListener:(event,fn)=>{if(listeners.get(event)===fn)listeners.delete(event);}},setTimeout:(fn,delay)=>{const timer={fn:()=>{timer.fired=true;return fn();},delay,cleared:false,fired:false};timers.push(timer);return timer;},clearTimeout:timer=>{if(timer)timer.cleared=true;}};
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
  return {calls,port,timers,listeners,render(next=props){props=next;cursor=0;const tree=exports[component](props);queued.splice(0).forEach(fn=>fn());return tree;},unmount(){for(const slot of slots)slot?.cleanup?.();}};
 }
@@ -42,10 +43,13 @@ function openTask(h,tree,message){
  return h.render();
 }
 test('held refresh and a failed issue readback retain saved map, drafts and once-shown credentials until recovery',async()=>{
- const h=harness();let tree=openTask(h,await ready(h),'Customer links');const form=labelled(tree,'form','Create customer link');find(form,'select').props.onChange({target:{value:'14'}});find(form,'input').props.onChange({target:{checked:true}});tree=h.render();
+ const h=harness();
+ const sharing=view();sharing.tracking.trackingMode='LOCATION_AND_STATUS';
+ h.port.request=async()=>reply(sharing);
+ let tree=openTask(h,await ready(h),'Customer links');const form=labelled(tree,'form','Create customer link');find(form,'select').props.onChange({target:{value:'14'}});find(form,'input').props.onChange({target:{checked:true}});tree=h.render();
  const held=deferred();h.port.request=async(path,options)=>options?.method?reply(issue):held.promise;labelled(tree,'form','Create customer link').props.onSubmit({preventDefault(){}});await settle();tree=h.render();assert.ok(map(tree));assert.ok(secret(tree));assert.equal(find(labelled(tree,'form','Create customer link'),'select').props.value,14);assert.equal(h.calls.filter(call=>call.options?.method==='POST').length,1);
  held.resolve(reply(null,503));await settle();tree=h.render();assert.ok(map(tree));assert.ok(secret(tree));assert.ok(find(tree,'p',node=>node.props.role==='alert'));assert.equal(find(labelled(tree,'form','Create customer link'),'button').props.disabled,true);
- h.port.request=async()=>reply({...view(),links:[savedLink]});labelled(tree,'button','Refresh Tracking').props.onClick();await settle();tree=h.render();assert.ok(map(tree));assert.ok(secret(tree));assert.equal(find(labelled(tree,'form','Create customer link'),'select').props.value,14);assert.equal(find(labelled(tree,'form','Create customer link'),'input').props.checked,true);assert.equal(find(labelled(tree,'form','Create customer link'),'button').props.disabled,false);assert.equal(h.calls.filter(call=>call.options?.method==='POST').length,1);h.unmount();
+ h.port.request=async()=>reply({...sharing,links:[savedLink]});labelled(tree,'button','Refresh Tracking').props.onClick();await settle();tree=h.render();assert.ok(map(tree));assert.ok(secret(tree));assert.equal(find(labelled(tree,'form','Create customer link'),'select').props.value,14);assert.equal(find(labelled(tree,'form','Create customer link'),'input').props.checked,true);assert.equal(find(labelled(tree,'form','Create customer link'),'button').props.disabled,false);assert.equal(h.calls.filter(call=>call.options?.method==='POST').length,1);h.unmount();
 });
 test('automatic per-load refresh checks every 20 seconds without resetting drafts, credentials or adding writes',async()=>{
  const h=harness();h.port.request=async(path,options)=>reply(options?.method?issue:{...view(),links:[savedLink],tracking:{...view().tracking,status:'IN_TRANSIT'}});let tree=openTask(h,await ready(h),'Review transporter');find(labelled(tree,'form','Publish review'),'textarea').props.onChange({target:{value:'Unsaved review'}});tree=openTask(h,tree,'Customer links');labelled(tree,'form','Create customer link').props.onSubmit({preventDefault(){}});await settle();tree=h.render();assert.ok(secret(tree));const timer=h.timers.find(timer=>!timer.cleared);assert.ok(timer);assert.equal(timer.delay,20000);const reads=h.calls.length;timer.fn();await settle();tree=h.render();assert.equal(h.calls.length,reads+1);assert.equal(h.calls.at(-1).options.method,undefined);assert.ok(secret(tree));tree=openTask(h,tree,'Review transporter');assert.equal(find(labelled(tree,'form','Publish review'),'textarea').props.value,'Unsaved review');assert.equal(h.calls.filter(call=>call.options.method==='POST').length,1);h.unmount();assert.ok(h.timers.every(timer=>timer.cleared||timer.fired));
@@ -129,6 +133,26 @@ test('the authorized create button waits for hydration and can open while the se
  h.unmount();
 });
 
+test('a partner handoff suggests a vehicle search only on the newly created request',async()=>{
+ const h=harness('SessionList'),props={workspaceId:linkId,canCreate:true,initialVehicleSearch:'northstar'};
+ const existing={...view(),workspaceId:linkId};
+ h.port.request=async()=>reply({workspaceId:linkId,total:1,page:1,pageCount:1,sessions:[existing]});
+ const child=name=>nodes(h.render()).find(node=>node.type?.name===name);
+ const openExisting=()=>find(h.render(),'button',node=>node.props['data-tracking-session']===id).props.onClick();
+ const back=()=>labelled(h.render(),'button','Back').props.onClick();
+ h.render(props);await settle();
+ openExisting();
+ assert.equal(child('TrackingSessionManager').props.initialVehicleSearch,undefined);
+ back();await settle();
+ labelled(h.render(),'button','Create Tracking session').props.onClick();
+ child('CreateTrackingSession').props.onCreated({id:shipmentId});
+ assert.equal(child('TrackingSessionManager').props.initialVehicleSearch,'northstar');
+ assert.equal(child('TrackingSessionManager').props.initialVehicleId,undefined);
+ await settle();back();await settle();openExisting();
+ assert.equal(child('TrackingSessionManager').props.initialVehicleSearch,undefined);
+ h.unmount();
+});
+
 test('explicit shared collection return takes precedence over preserved route creation context',()=>{
  const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',pickup:{placeRef:'A',label:'A'},delivery:{placeRef:'B',label:'B'},extraStops:false};
  const sharedShipments={type:'SharedShipments',props:{children:[]}};
@@ -138,7 +162,7 @@ test('explicit shared collection return takes precedence over preserved route cr
  assert.equal(find(tree,'section',node=>node.props['data-testid']==='tracking-create-view'),undefined);
  assert.ok(find(tree,'section',node=>node.props['data-testid']==='tracking-list-view'));
  assert.ok(find(tree,'SharedShipments'),'Back returns to the actual shared collection');
- assert.equal(labelled(tree,'button','Shipments shared with this workspace').props['aria-pressed'],true);
+ assert.equal(labelled(tree,'button','Shared shipments').props['aria-pressed'],true);
  assert.equal(labelled(tree,'button','Tracking sessions').props['aria-pressed'],false);
  shared.unmount();
  const fresh=harness('SessionList');fresh.port.request=()=>deferred().promise;
@@ -148,9 +172,53 @@ test('explicit shared collection return takes precedence over preserved route cr
  fresh.unmount();
 });
 
+test('Dispatch prepares a shipment request while ordinary Tracking creation starts without a transporter',()=>{
+ const h=harness('CreateTrackingSession');
+ const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false};
+ const dispatch=h.render({workspaceId:id,trip});
+ const notice='Tracking starts when the transporter accepts your request.';
+ assert.ok(labelled(dispatch,'h2','Assign shipment'));
+ assert.ok(labelled(dispatch,'p',notice));
+ assert.ok(labelled(dispatch,'button','Continue to request'));
+ assert.equal(labelled(dispatch,'button','Assign shipment'),undefined);
+ const ordinary=h.render({workspaceId:id});
+ assert.ok(labelled(ordinary,'button','Create Tracking session'));
+ assert.equal(labelled(ordinary,'h2','Assign shipment'),undefined);
+ assert.equal(labelled(ordinary,'p',notice),undefined);
+ assert.equal(h.calls.length,0);
+ h.unmount();
+});
+
+test('cancelled Dispatch creation cannot prefill the next unrelated load',()=>{
+ const h=harness('SessionList'),props={workspaceId:id,canCreate:true,initialTrip:{vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false}};
+ h.port.request=()=>deferred().promise;
+ const task=()=>nodes(h.render(props)).find(node=>node.type?.name==='CreateTrackingSession');
+ task().props.onCancel();
+ labelled(h.render(props),'button','Create Tracking session').props.onClick();
+ assert.equal(task().props.trip,undefined);
+ h.unmount();
+});
+
 test('provider agreement never renders customer sharing, even with stale issue capability',async()=>{
  const h=harness();h.render({sessionId:id,sharingOnly:true,providerOnly:true});await settle();const tree=h.render();assert.equal(labelled(tree,'form','Create customer link'),undefined);assert.equal(labelled(tree,'button','Copy link'),undefined);assert.ok(labelled(tree,'p','No GPS reporting agreement yet.'));h.unmount();
 });
+test('a pending shipment shows a sent request only after the request service confirms it',async()=>{
+ const h=harness(),pending={...view(),state:'PENDING_PROVIDER',shipmentId:null,tracking:null,capabilities:{canIssueLink:false,canRevokeLink:false,canAcceptProvider:false,canManageRequest:true}};
+ h.port.request=async()=>reply(pending);
+ let tree=await ready(h);
+ const status=()=>find(tree,'span',node=>node.props.role==='status'&&node.props.className==='status').props.children[0].props.message;
+ assert.equal(status(),'Pending');
+ const requests=find(tree,'TrackingRequests');
+ for(const [state,label] of [['NOT_REQUESTED','Not assigned to a vehicle'],['REQUESTED','Request sent'],['DECLINED','Declined'],['WITHDRAWN','Withdrawn']]){
+  requests.props.onRequestStatusChange({sessionId:id,revision:pending.revision,status:state});
+  tree=h.render();assert.equal(status(),label);
+ }
+ h.unmount();
+ const expired=harness();expired.port.request=async()=>reply({...pending,requestExpired:true});
+ tree=await ready(expired);assert.equal(status(),'This tracking request has expired.');
+ assert.equal(find(tree,'TrackingRequests'),undefined);expired.unmount();
+});
+
 test('pending assignment uses its own capability when customer sharing is unavailable',async()=>{
  const h=harness();h.port.request=async()=>reply({...view(),state:'PENDING_PROVIDER',shipmentId:null,tracking:null,capabilities:{canIssueLink:false,canRevokeLink:false,canAcceptProvider:false,canManageRequest:true}});const tree=await ready(h);assert.ok(find(tree,'TrackingRequests'));assert.equal(labelled(tree,'button','Customer links'),undefined);h.unmount();
 });
@@ -200,4 +268,78 @@ test('overview keeps facts/agreement in a record task and direct authorized unlo
  h.port.request=async()=>reply({...view(),capabilities:{...view().capabilities,canApprove:true,canReadProof:true},tracking:{...view().tracking,status:'UNLOADING',events:[event]}});
  const tree=await ready(h);assert.ok(find(tree,'RecordTaskDialog',node=>node.props.title==='Shipment details'));
  const approvalSection=nodes(tree).find(node=>node.type==='section'&&node.props['aria-label']==='Approve unloading');assert.ok(approvalSection);const proof=find(approvalSection,'TrackingProofLink');assert.equal(proof.props.eventId,linkId);assert.equal(proof.props.endpoint,`/api/tracking/sessions/${id}/proof/${linkId}`);assert.ok(labelled(approvalSection,'button','Approve unloading'));assert.equal(labelled(tree,'button','Shipment progress').props['aria-haspopup'],'dialog');h.unmount();
+});
+
+test('expired links are history without an available revoke or cutoff action',async()=>{
+ const h=harness();
+ const old={...savedLink,createdAt:'2020-01-01T00:00:00Z',expiresAt:'2020-01-02T00:00:00Z'};
+ h.port.request=async()=>reply({...view(),links:[old]});
+ const tree=openTask(h,await ready(h),'Customer links');
+ assert.ok(find(tree,'Text',node=>node.props.message==='Expired'));
+ assert.equal(labelled(tree,'button','Revoke link'),undefined);
+ assert.equal(find(tree,'CustomerTrackingAccess'),undefined);
+ h.unmount();
+});
+
+test('team verification appears only inside Customer links and keeps revocation available',async()=>{
+ for(const team of [id,null]){
+  const h=harness(),data=view();
+  data.workspaceId=team;data.tracking.status='IN_TRANSIT';
+  data.capabilities.canIssueLink=false;data.capabilities.teamLinkVerificationRequired=true;
+  data.links=[{...savedLink,expiresAt:new Date(Date.now()+60000).toISOString()}];
+  h.port.request=async()=>reply(data);
+  h.render({sessionId:id,workspaceId:team});await settle();
+  const message=team?customerLinks.customerLinkGuide.team:customerLinks.customerLinkGuide.partner;
+  const overview=h.render();
+  assert.equal(labelled(overview,'p',message),undefined);
+  const tree=openTask(h,overview,'Customer links');
+  assert.ok(labelled(tree,'p',message));
+  assert.equal(labelled(tree,'form','Create customer link'),undefined);
+  assert.ok(labelled(tree,'button','Revoke link'));
+  assert.equal(labelled(tree,'a','Business documents')?.props.href,team?'/app/business/account#business-documents':undefined);
+  assert.match(h.calls[0].path,/teamLinks=1/);
+  h.unmount();
+ }
+});
+test('an approval change refreshes link capabilities without retrying issue',async()=>{
+ const h=harness(),data=view();
+ data.workspaceId=id;data.tracking.status='IN_TRANSIT';
+ h.port.request=async()=>reply(data);
+ const tree=openTask(h,await ready(h),'Customer links');
+ data.capabilities.canIssueLink=false;data.capabilities.teamLinkVerificationRequired=true;
+ h.port.request=async(_,options)=>options?.method==='POST'
+  ?{response:{ok:false,status:403},data:{ok:false,error:{code:'TRACKING_TEAM_VERIFICATION_REQUIRED'}}}:reply(data);
+ labelled(tree,'form','Create customer link').props.onSubmit({preventDefault(){}});await settle();
+ const refreshed=h.render();
+ assert.ok(labelled(refreshed,'p',customerLinks.customerLinkGuide.team));
+ assert.equal(labelled(refreshed,'form','Create customer link'),undefined);
+ assert.equal(h.calls.filter(call=>call.options.method==='POST').length,1);
+ h.unmount();
+});
+test('direct customer links need a fresh fleet capability, including when the previous server reported link rights',async()=>{
+ for(const needs of [undefined,['FLEET_MINIMUM','VEHICLE_AUTHORITY'],[]]){
+  const h=harness(),data=view();data.capabilities.directLinkRequirements=needs;
+  data.capabilities.canIssueLink=!needs?.length;
+  h.port.request=async()=>reply(data);
+  h.render({sessionId:id,sharingOnly:true,directCustomer:true});await settle();
+  const tree=h.render();
+  assert.equal(Boolean(labelled(tree,'form','Create customer link')),needs?.length===0);
+  assert.equal(Boolean(labelled(tree,'li',customerLinks.customerLinkChecklist.FLEET_MINIMUM)),Boolean(needs?.length));
+  assert.equal(Boolean(labelled(tree,'a','Your documents')),Boolean(needs?.length));
+  assert.equal(find(tree,'TrackingAgreementDetails'),undefined);
+  h.unmount();
+ }
+});
+
+test('fleet links offer approximate location only for a location-enabled shipment',async()=>{
+ for(const enabled of [false,true]){
+  const h=harness(),data=view();
+  data.capabilities.directLinkRequirements=[];
+  data.tracking.trackingMode=enabled?'LOCATION_AND_STATUS':'STATUS_ONLY';
+  h.port.request=async()=>reply(data);
+  h.render({sessionId:id,sharingOnly:true,directCustomer:true});await settle();
+  const tree=h.render();
+  assert.equal(Boolean(labelled(tree,'label',customerLinks.customerLinkGuide.location)),enabled);
+  h.unmount();
+ }
 });

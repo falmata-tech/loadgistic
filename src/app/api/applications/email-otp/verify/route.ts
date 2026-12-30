@@ -17,6 +17,7 @@ export const runtime='nodejs';
 
 type VerificationFailure={status?:number;code?:string;name?:string;message?:string};
 const waitBeforeRetry='Please wait before trying another code.';
+const invalidCode='The code is incorrect or expired. Request a fresh code if needed.';
 function verificationFeedback(error:VerificationFailure){
   if(error.status===429||error.code==='over_request_rate_limit')return waitBeforeRetry;
   if(error.status===0||error.status===408||(error.status??0)>=500||error.code==='request_timeout'||
@@ -60,9 +61,17 @@ export async function POST(request:NextRequest){
   const from=signupEntry(text(form,'from'));
   const businessEntry=audience==='BUSINESS'||(audience==='EXISTING'&&from==='shared-capacity');
   const continuation=networkAuthContinuation(audience,from,text(form,'continue'));
-  if(!handoff?.email||!isNumericEmailOtp(code))return responseFor(request,'code',MANAGED_AUTH_ERROR,audience,from,continuation);
-  const clientRate=await checkRateLimit(requestKey(request,'managed-account-email-verify'),10,10*60_000);
-  const accountRate=await checkRateLimit(`managed-account-email-verify:${handoff.email}`,6,10*60_000);
+  if(!handoff?.email){
+    const restart=responseFor(request,'',invalidCode,audience,from,continuation);
+    clearSignupCookie(restart);
+    clearOAuthCookie(restart);
+    return restart;
+  }
+  if(!isNumericEmailOtp(code))return responseFor(request,'code',invalidCode,audience,from,continuation);
+  const [clientRate,accountRate]=await Promise.all([
+    checkRateLimit(requestKey(request,'managed-account-email-verify'),10,10*60_000),
+    checkRateLimit(`managed-account-email-verify:${handoff.email}`,6,10*60_000)
+  ]);
   if(!clientRate.allowed||!accountRate.allowed)return responseFor(request,'code',waitBeforeRetry,audience,from,continuation);
 
   const response=responseFor(request,'code',MANAGED_AUTH_ERROR,audience,from,continuation);
@@ -76,11 +85,11 @@ export async function POST(request:NextRequest){
     const {data,error}=verification;
     if(error){
       const feedback=verificationFeedback(error);
-      if(feedback){
+      if(feedback||canTryEmailVerifier(error)){
         const location=new URL(response.headers.get('Location')!);
-        location.searchParams.set('error',feedback);
+        location.searchParams.set('error',feedback||invalidCode);
         response.headers.set('Location',location.toString());
-        return response;
+        if(feedback)return response;
       }
     }
     const projection=!error&&data.user?await getManagedCurrentUser(client,data.user):null;
@@ -107,12 +116,13 @@ export async function POST(request:NextRequest){
       clearOAuthCookie(response);
       return response;
     }
-    await client.auth.signOut();
+    await client.auth.signOut({scope:'local'});
     clearSignupCookie(response);
     clearOAuthCookie(response);
     return response;
   }catch{
-    if(client)await client.auth.signOut().catch(()=>undefined);
+    // A failed sign-in on this device must not revoke other devices.
+    if(client)await client.auth.signOut({scope:'local'}).catch(()=>undefined);
     return response;
   }
 }

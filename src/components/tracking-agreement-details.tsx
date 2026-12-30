@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { RouteStops } from './route-stops';
 import { DisplayDate } from './display-date';
 import { Text } from './localization';
 import { TrackingAgreementFields } from './tracking-agreement-fields';
@@ -39,7 +40,8 @@ export function TrackingAgreementDetails({ session, disabled, onChange }: {
   return <section className="card stack">
     <h4><Text message="Tracking agreement" /></h4>
     {(accepted || proposed || editing) && <div className="stack">
-      <p>{session.cargoSummary} · {session.route.map(point => point.label).join(' → ')}</p>
+      <p>{session.cargoSummary}</p>
+      <RouteStops compact kind="current" labels={session.route.map(point => point.label)} />
       <dl className="tracking-agreement-dates">
         {session.pickupDate && <div><dt><Text message="Pickup" /></dt><dd><DisplayDate value={session.pickupDate} /></dd></div>}
         {session.deliveryDate && <div><dt><Text message="Delivery" /></dt><dd><DisplayDate value={session.deliveryDate} /></dd></div>}

@@ -3,8 +3,15 @@ create temporary table example_workspaces (kind text primary key, actor uuid, wo
 create temporary table example_assets (key text primary key, value jsonb) on commit drop;
 insert into example_assets select key,value from jsonb_each(current_setting('loadgistic.example_assets')::jsonb);
 
+-- New businesses start with an opt-in profile and no grants, shipments or
+-- vehicle access. Only the original two exercise the authored private network.
+create temporary table example_logistics_directory (kind text primary key, profile jsonb not null) on commit drop;
+insert into example_logistics_directory select key,value from jsonb_each(current_setting('loadgistic.example_logistics_directory')::jsonb);
+
 do $workspaces$
 declare k text; actor uuid; workspace uuid; reviewer uuid; fixture_handle text; verification uuid; document_type text; asset_key text;
+  listing jsonb; offering jsonb; saved jsonb;
+  structured boolean:=to_regprocedure('public.logistics_public_profile_settings(uuid,uuid,boolean)') is not null;
   logistics_registration boolean:=to_regprocedure('public.logistics_workspace_create(uuid,jsonb)') is not null;
   logistics_directory boolean:=to_regprocedure('public.save_logistics_public_profile(uuid,uuid,bigint,boolean,text,text,text)') is not null;
 begin
@@ -12,17 +19,26 @@ begin
     then raise exception 'LOCAL_EXAMPLE_LOGISTICS_SCHEMA_INCOMPLETE';end if;
   select id into strict reviewer from auth.users where raw_app_meta_data->>'fixture_source'='loadgistic'
     and raw_user_meta_data->>'fixture_key'='user-admin' and email='admin@loadgistic.local' and deleted_at is null;
-  foreach k in array array['broker','enterprise'] loop
+  foreach k in array array['broker','enterprise'] || array(select kind from example_logistics_directory order by kind) loop
+    select d.profile into listing from example_logistics_directory d where d.kind=k;
+    if listing is not null and (not logistics_registration or not logistics_directory or
+        k is distinct from 'directory-'||(listing->>'handle')) then raise exception 'LOCAL_LOGISTICS_FIXTURE_INVALID';end if;
     select id into strict actor from auth.users where email='network-'||k||'@loadgistic.local' and deleted_at is null
       and email_confirmed_at is not null and (banned_until is null or banned_until<=now())
       and raw_app_meta_data->>'fixture_source'='loadgistic' and raw_app_meta_data->>'local_example_role'=k;
-    update public.profiles set role='SHIPPER',active=true,first_name='Network',last_name=initcap(k)
+    update public.profiles set role='SHIPPER',active=true,first_name=coalesce(split_part(listing->>'owner',' ',1),'Network'),
+      last_name=coalesce(split_part(listing->>'owner',' ',2),initcap(k))
       where id=actor and (role::text='SHIPPER' or not active) and (not active or first_name is null or role::text<>'SHIPPER');
     perform public.accept_content_policy(actor,'2026-10-09');
-    fixture_handle:='example-network-'||k;
+    fixture_handle:=coalesce(listing->>'handle','example-network-'||k);
     select w.id into workspace from public.business_workspaces w where w.handle=fixture_handle for update;
     if workspace is null then
-      if k='enterprise' and logistics_registration then
+      if listing is not null then
+        if exists(select 1 from public.business_workspace_members m where m.user_id=actor) then
+          raise exception 'LOCAL_LOGISTICS_FIXTURE_OWNER_CHANGED %',k;end if;
+        workspace:=(public.logistics_workspace_create(actor,jsonb_build_object('name',listing->>'name',
+          'kind','LOGISTICS_PROVIDER','handle',fixture_handle,'cityPlaceRef',listing->>'city'))->>'id')::uuid;
+      elsif k='enterprise' and logistics_registration then
         workspace:=(public.logistics_workspace_create(actor,jsonb_build_object('name','Regional Logistics Services',
           'kind','LOGISTICS_PROVIDER','handle',fixture_handle))->>'id')::uuid;
       else
@@ -35,6 +51,13 @@ begin
       or not exists(select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.user_id=actor and m.active and m.role='OWNER') or exists(
       select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.active and m.user_id<>actor)
       then raise exception 'LOCAL_EXAMPLE_WORKSPACE_MISMATCH %',k;end if;
+    if listing is not null then
+      if not public.business_logistics_provider_registration(workspace)
+        or not loadgistic_identity.is_example_subject('BUSINESS',workspace)
+        or not exists(select 1 from public.business_workspaces w where w.id=workspace
+          and w.kind='BROKER' and not w.review_workspace and w.city_place_ref=listing->>'city' and w.name=listing->>'name')
+        then raise exception 'LOCAL_LOGISTICS_FIXTURE_SCOPE_CHANGED %',k;end if;
+    end if;
     if k='enterprise' and logistics_registration then
       -- This stable fixture key/email is retained for local testers, not a new
       -- enterprise acquisition persona. Only its exact trusted local workspace
@@ -51,7 +74,7 @@ begin
         where w.id=workspace and w.kind='BROKER' and w.handle='example-network-enterprise')
         then raise exception 'LOCAL_EXAMPLE_LOGISTICS_REGISTRATION_MISMATCH';end if;
     end if;
-    if logistics_directory then
+    if logistics_directory and listing is null then
       perform public.business_workspace_command(actor,workspace,jsonb_build_object('action','UPDATE_DETAILS','expectedVersion',w.version,
         'name',w.name,'cityPlaceRef',case k when 'broker' then 'builtin:addis ababa' else 'builtin:dire dawa' end))
       from public.business_workspaces w where w.id=workspace and w.city_place_ref is null;
@@ -73,15 +96,44 @@ begin
     if logistics_directory and not exists(select 1 from public.business_workspace_audit a
       where a.workspace_id=workspace and a.action='PUBLIC_LOGISTICS_PROFILE_CHANGED') then
       perform public.save_logistics_public_profile(actor,workspace,w.version,true,
-        case k when 'broker' then 'Coordinates general freight and repeat deliveries for regional distributors.'
+        case when listing is not null then listing->>'bio' when k='broker' then 'Coordinates general freight and repeat deliveries for regional distributors.'
          else 'Arranges consolidated freight and scheduled deliveries for businesses along the eastern corridor.' end,
-        case k when 'broker' then 'Addis Ababa, Adama and central routes' else 'Dire Dawa, Awash and eastern routes' end,null)
+        case when listing is not null then listing->>'coverage' when k='broker' then 'Addis Ababa, Adama and central routes' else 'Dire Dawa, Awash and eastern routes' end,null)
        from public.business_workspaces w where w.id=workspace;
+    end if;
+    -- Enrich only the untouched, already published local examples. Never
+    -- undo a withdrawal, override an owner edit or infer lanes from loads.
+    if structured and loadgistic_identity.is_example_subject('BUSINESS',workspace)
+      and (select count(*) from public.business_workspace_audit a where a.workspace_id=workspace
+          and a.action='PUBLIC_LOGISTICS_PROFILE_CHANGED')=1
+      and exists(select from public.business_workspaces w where w.id=workspace and w.public_profile_published
+         and w.kind='BROKER' and not w.review_workspace and w.public_profile_phone is null) then
+      offering:=coalesce(listing,case when k='broker' then
+       '{"service":"brokerage","vehicles":["Medium Box Truck","Medium Stake Body Truck"],"areas":["builtin:addis ababa"],"lanes":[{"from":"builtin:addis ababa","to":"builtin:adama"}]}'::jsonb
+       else '{"service":"3pl","vehicles":["Light Box Truck","Cargo van"],"areas":["builtin:dire dawa"],"lanes":[{"from":"builtin:dire dawa","to":"builtin:awash"}]}'::jsonb end);
+      select public.save_logistics_public_profile(actor,workspace,w.version,true,w.public_profile_bio,w.public_profile_coverage,null,
+        array[case offering->>'service' when 'brokerage' then 'Freight brokerage' when 'forwarding' then 'Freight forwarding'
+          when '3pl' then 'Third-party logistics' end],
+        array(select jsonb_array_elements_text(offering->'vehicles')),
+        array(select jsonb_array_elements_text(offering->'areas')),
+        array(select lane->>'from' from jsonb_array_elements(offering->'lanes') lane),
+        array(select lane->>'to' from jsonb_array_elements(offering->'lanes') lane))
+      into strict saved from public.business_workspaces w where w.id=workspace;
+      if not exists(select from public.logistics_directory_page('','',fixture_handle,false,null,false,'{}','{}',null,null,null) p
+        where p->'services'=saved->'services' and p->'vehicles'=saved->'vehicles' and p->'lanes'=saved->'lanes'
+          and p->'areas'=saved->'areas' and p->'example'='true'::jsonb and p->'phone'='null'::jsonb)
+      then raise exception 'LOCAL_LOGISTICS_OFFER_MISSING %',k;end if;
     end if;
     if not exists(select 1 from public.business_workspace_selections s where s.actor_user_id=actor and s.workspace_id=workspace) then
       perform public.business_workspace_select(actor,workspace);
     end if;
-    insert into example_workspaces values(k,actor,workspace);
+    if listing is null then
+      insert into example_workspaces values(k,actor,workspace);
+    elsif exists(select from public.business_workspaces w where w.id=workspace and w.public_profile_published)
+       and not exists(select from public.logistics_directory_page('','',fixture_handle,false,null) p
+         where p->>'handle'=fixture_handle and (p->>'example')::boolean and p->'phone'='null'::jsonb) then
+      raise exception 'LOCAL_LOGISTICS_DIRECTORY_PROJECTION_MISSING %',k;
+    end if;
   end loop;
 end $workspaces$;
 

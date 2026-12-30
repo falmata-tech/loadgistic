@@ -16,7 +16,7 @@ begin
   (foreign_id,foreign_id||'@example.invalid',now(),'{}');
  update profiles set role='DRIVER',active=true,drives_truck=true,full_name='Synthetic source provider' where id=provider_id;
  update profiles set role='SHIPPER',active=true where id in(viewer_id,foreign_id);
- update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=provider_id;
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(provider_id,viewer_id);
  insert into provider_profiles(id,user_id,business_name,handle)
   values(profile_id,provider_id,'Synthetic source provider','source171-'||substr(provider_id::text,1,12));
  insert into company_pages(provider_profile_id,published) values(profile_id,true);

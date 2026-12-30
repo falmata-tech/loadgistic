@@ -51,8 +51,9 @@ export async function deliverPendingShipmentEmails(limit=10,{
   const configuration=deliveryStatus();
   if(!configuration.configured)return {configured:false,provider:'none',attempted:0,sent:0,failed:0,skipped:0};
   const deliveries=await listDeliveries(limit);
-  let sent=0;
+  let sent=0,recordFailed=false;
   for(const delivery of deliveries){
+    let outcome;
     try{
       const payload={
         template:delivery.delivery_kind==='TRACKING_ACCESS'?'tracking-started':'tracking-completed',
@@ -71,12 +72,18 @@ export async function deliverPendingShipmentEmails(limit=10,{
       // committed revocation must not expose the cargo summary through email.
       if(delivery.delivery_kind==='TRACKING_ACCESS'&&!await readTracking(delivery.shipment_id,providerTrackingRecipientDigest(delivery.recipient_email)))throw Error('TRACKING_ACCESS_REVOKED');
       await send(buildEmailMessage(payload),idempotencyKey('tracking',delivery.id));
-      await recordAttempt(delivery.id,{sent:true});
-      sent+=1;
+      outcome={sent:true};
     }catch(error){
-      await recordAttempt(delivery.id,{sent:false,error:safeFailure(error)});
+      outcome={sent:false,error:safeFailure(error)};
     }
+    // A lost acknowledgement can follow a successful send. Never write the
+    // opposite result or repeat the send here. Finish other leased recipients.
+    try{
+      await recordAttempt(delivery.id,outcome);
+      if(outcome.sent)sent++;
+    }catch{recordFailed=true;}
   }
+  if(recordFailed)throw Error('SHIPMENT_EMAIL_RECORD_FAILED');
   return {configured:true,provider:configuration.provider,attempted:deliveries.length,sent,failed:deliveries.length-sent,skipped:0};
 }
 

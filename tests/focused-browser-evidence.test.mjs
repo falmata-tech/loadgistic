@@ -95,7 +95,7 @@ test('failed Capacity artifacts retain sanitized observations only for the match
 const diagnosticCases=[
  {title:'a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',file:'restricted-driver-location-refresh.spec.ts',stage:'HOME_LOADED',scenario:'RESTRICTED_PHONE_OBSERVER',observations:{choiceReads:2,locationWrites:1,capacityWrites:0,dutyWrites:0,homeReads:3,locationStatus:200,lastEndpoint:'LOCATION',lastResponseMs:590}},
  {title:'Operations keeps the selected shipment map while details and proof history open as focused tasks',file:'admin-tracking-layout.spec.ts',stage:'BASEMAP',scenario:'ADMIN_TRACKING_LAYOUT',observations:{overviewHeight:190,mapWidth:392,stageHeight:340,canvasHeight:340,routeCount:1,loadedTiles:0,osmResponses:2,osmErrors:2,otherTileResponses:0,fonts:'LOADED'}},
- {title:"independent Driver controls their public portrait while Featured keeps the provider's separate identity",file:'driver-portraits.spec.ts',stage:'READ_REPLACEMENT',scenario:'PORTRAIT_REPLACEMENT',observations:{retiredStatus:404,readMs:1500}},
+ {title:"independent Driver controls their public portrait separately from the transporter profile",file:'driver-portraits.spec.ts',stage:'READ_REPLACEMENT',scenario:'PORTRAIT_REPLACEMENT',observations:{retiredStatus:404,readMs:1500}},
 ];
 test('diagnostic checkpoints retain only source-bound statuses counts geometry and duration',()=>{
  for(const item of diagnosticCases){

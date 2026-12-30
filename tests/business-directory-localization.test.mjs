@@ -4,7 +4,11 @@ import {readFileSync} from 'node:fs';
 import {businessDocumentLabel,businessDocumentTypes} from '../src/lib/business-directory/client-contract.js';
 
 const newMessages=[
- 'Share with a logistics provider in Manage partners.','Business result pages','Searching…','Business license','Business address',
+ 'Renew','Renew document','Renewal','Previous expiry date','New expiry date','Expires {date}.',
+ 'Current approval ends on {date} unless the renewal is approved sooner.',
+ 'Renewal awaiting review','Renewal declined','Choose a later expiry date.',
+ 'Refresh documents and choose a later expiry date.',
+ 'Share with a logistics team in Manage partners.','Business result pages','Searching…','Business license','Business address',
  'Refresh documents','Document submitted for review.',
  'Activate your dispatch network','Submit business licence','Check review status','Loading documents…',
  'Capacity, routes and reported locations are shared privately with selected partners.',

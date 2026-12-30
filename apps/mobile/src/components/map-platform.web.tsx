@@ -58,11 +58,12 @@ export const Camera=forwardRef<CameraRef,CameraProps>(function BrowserCamera({in
 
 type SourceProps=PropsWithChildren<{id:string;data:GeoJSON;cluster?:boolean;clusterRadius?:number;clusterMaxZoom?:number;maxzoom?:number;hitbox?:Partial<Record<'top'|'right'|'bottom'|'left',number>>;onPress?:(event:PressEvent)=>void}>;
 export const GeoJSONSource=forwardRef<GeoJSONSourceRef,SourceProps>(function BrowserGeoJSON(props,ref){
- const map=useContext(Context),[ready,setReady]=useState(false),initial=useRef(props),latest=useRef(props);
+ const map=useContext(Context),[ready,setReady]=useState(false),latest=useRef(props);
+ const submitted=useRef<GeoJSON|null>(null);
  useLayoutEffect(()=>{latest.current=props;},[props]);
  useImperativeHandle(ref,()=>({getClusterExpansionZoom:async id=>{const source=map?.getSource(props.id) as BrowserSource|undefined;if(!source)throw Error('Map not ready');return source.getClusterExpansionZoom(id);},getClusterLeaves:async(id,limit,offset)=>{const source=map?.getSource(props.id) as BrowserSource|undefined;if(!source)throw Error('Map not ready');return source.getClusterLeaves(id,limit,offset);}}),[map,props.id]);
  useEffect(()=>{
-  if(!map)return;const p=initial.current;
+  if(!map)return;const p=latest.current;submitted.current=p.data;
   map.addSource(props.id,{type:'geojson',data:p.data,cluster:p.cluster,clusterRadius:p.clusterRadius,clusterMaxZoom:p.clusterMaxZoom,maxzoom:p.maxzoom??Math.max(18,(p.clusterMaxZoom??17)+1)});let active=true;queueMicrotask(()=>{if(active)setReady(true);});
   const click=(event:maplibre.MapMouseEvent)=>{
    const {hitbox,onPress}=latest.current;
@@ -79,7 +80,12 @@ export const GeoJSONSource=forwardRef<GeoJSONSourceRef,SourceProps>(function Bro
   map.on('click',click);
   return()=>{active=false;map.off('click',click);if(map.getStyle()){for(const layer of map.getStyle().layers)if('source' in layer&&layer.source===props.id)map.removeLayer(layer.id);if(map.getSource(props.id))map.removeSource(props.id);}};
  },[map,props.id]);
- useEffect(()=>{if(ready)(map?.getSource(props.id) as BrowserSource|undefined)?.setData(props.data);},[map,ready,props.id,props.data]);
+ useEffect(()=>{
+  // addSource already submitted the first geometry to the worker.
+  if(!ready||submitted.current===props.data)return;
+  const source=map?.getSource(props.id) as BrowserSource|undefined;
+  if(source){source.setData(props.data);submitted.current=props.data;}
+ },[map,ready,props.id,props.data]);
  return ready?<SourceContext.Provider value={props.id}>{props.children}</SourceContext.Provider>:null;
 });
 
@@ -96,19 +102,28 @@ export function Marker({id,lngLat,offset=[0,0],onPress,children}:PropsWithChildr
  const map=useContext(Context);
  const [element]=useState(()=>{
   if(typeof document==='undefined')return null;
-  const node=document.createElement('div');node.style.cursor='pointer';return node;
+  return document.createElement('div');
  });
  const marker=useRef<maplibre.Marker|null>(null),latest=useRef(onPress);
  const initial=useRef({lngLat,offset});
- useLayoutEffect(()=>{latest.current=onPress;},[onPress]);
+ useLayoutEffect(()=>{latest.current=onPress;element?.style.setProperty('cursor',onPress?'pointer':'default');},[element,onPress]);
  useEffect(()=>{
   if(!map||!element)return;
   element.setAttribute('data-marker-id',id);
   const click=(event:MouseEvent)=>{event.stopPropagation();latest.current?.();};
+  // MapLibre marker portals contain native-web Views, not HTML buttons.
+  // Activate focused button semantics without also panning the map on Space.
+  const keydown=(event:KeyboardEvent)=>{
+   if(!latest.current||event.defaultPrevented||!['Enter',' '].includes(event.key))return;
+   if(!(event.target instanceof HTMLElement)||event.target.getAttribute('role')!=='button'||event.target.tagName==='BUTTON')return;
+   event.stopPropagation();event.preventDefault();
+   if(!event.repeat)latest.current();
+  };
+  element.addEventListener('keydown',keydown);
   element.addEventListener('click',click);
   const instance=new maplibre.Marker({element,offset:initial.current.offset}).setLngLat(initial.current.lngLat).addTo(map);
   marker.current=instance;
-  return()=>{element.removeEventListener('click',click);instance.remove();marker.current=null;};
+  return()=>{element.removeEventListener('click',click);element.removeEventListener('keydown',keydown);instance.remove();marker.current=null;};
  },[map,element,id]);
  const [longitude,latitude]=lngLat,[offsetX,offsetY]=offset;
  useEffect(()=>{marker.current?.setLngLat([longitude,latitude]).setOffset([offsetX,offsetY]);},[longitude,latitude,offsetX,offsetY]);

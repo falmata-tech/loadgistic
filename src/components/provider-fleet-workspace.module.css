@@ -1,43 +1,71 @@
-.page{display:grid;gap:20px;align-content:start}.headerActions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px}.page>:global(.page-header){margin-bottom:0}.tabs{display:flex;gap:24px;border-bottom:1px solid #d7dfeb;min-width:0;overflow-x:auto}.tabs>a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:8px 2px;border-bottom:3px solid transparent;white-space:nowrap;text-decoration:none;font-size:.9rem;font-weight:650;color:#526875}.tabs>a[aria-current=page]{color:#155eef;border-color:#155eef}.tabs svg{width:18px;height:18px}.tabs a>span{padding:1px 7px;border-radius:6px;background:#f3f5f7;font-size:.75rem;color:#526875}.surface{background:#fff;border:1px solid #d7dfeb;border-radius:12px;padding:22px;display:grid;gap:20px;min-width:0;box-shadow:0 2px 4px #0b1d3a03}.rows{display:grid;min-width:0}.truckRow{display:grid;grid-template-columns:88px minmax(170px,1.3fr) minmax(130px,1fr) auto auto;gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid #e5eaf1;min-width:0}.truckRow:first-child{padding-top:0}.truckRow:last-child{padding-bottom:0;border-bottom:0}.thumbnail{object-fit:contain;max-width:100%;height:72px;background:#f3f5f7;border-radius:8px}.identity,.location{display:grid;gap:5px;min-width:0}.identity>strong{font-size:1rem;line-height:1.35}.identity>span,.location>span,.phone{font-size:.8rem;color:#526875;line-height:1.45;overflow-wrap:anywhere}.identity small{font-weight:500}.driver{display:flex;align-items:center;gap:5px}.driver svg{width:14px;height:14px}.location>strong{font-weight:550;font-size:.85rem;line-height:1.4}.states{display:flex;gap:6px;flex-wrap:wrap;max-width:150px}.driverRow{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:18px 0;border-bottom:1px solid #e5eaf1}.driverRow:first-child{padding-top:0}.driverRow:last-child{padding-bottom:0;border-bottom:0}.entityIcon{display:grid;place-content:center;width:42px;height:42px;background:#eaf1ff;border-radius:10px;color:#155eef}.entityIcon>svg{width:21px;height:21px}.entityHeading{display:flex;gap:14px;align-items:center}.entityHeading h2{font-size:1.25rem;margin:0 0 4px}.entityHeading small{font-size:.8rem;font-weight:500}.entityHeading p{margin:0;color:#526875;font-size:.85rem}.sectionHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}.sectionHeading h3,.surface>h3{margin:0;font-size:.95rem}.assignment{display:flex;align-items:center;gap:12px;background:#f3f5f7;border-radius:8px;padding:18px}.assignment>svg{width:22px;color:#155eef;flex:none}.assignment>strong{flex:1;font-size:.95rem}.access{display:flex;flex-wrap:wrap;gap:12px}.access>span{display:flex;align-items:center;gap:6px;font-size:.85rem;color:#65737e;padding:8px 12px;background:#f3f5f7;border-radius:7px}.access>span.allowed{color:#155eef;background:#eaf1ff}.access svg{width:16px;height:16px}.permissions{display:grid;gap:12px;border:1px solid #d7dfeb;border-radius:8px;padding:16px}.permissions>label{display:flex;align-items:center;gap:8px}.permissions input{width:18px;height:18px}.back{display:inline-flex;gap:8px;align-items:center;font-size:.85rem;font-weight:600;color:#526875;justify-self:start;text-decoration:none}.back svg{width:18px}.scope{display:flex;gap:8px}.scope>a{padding:8px 12px;color:#526875;text-decoration:none;font-size:.85rem;border-radius:7px}.scope>a[aria-current=page]{background:#f3f5f7;color:#155eef;font-weight:650}.archiveRow{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;border-bottom:1px solid #e5eaf1;padding:14px 0}.archiveRow>div{display:grid;gap:5px}.archiveRow>:global(.card){margin:0;box-shadow:none;padding:0;border:0}.empty{display:grid;justify-items:center;text-align:center;gap:12px;padding:44px 20px}.empty>svg{width:32px;height:32px;color:#155eef}.empty h2{font-size:1.15rem;margin:0}.empty p{max-width:420px;font-size:.9rem;line-height:1.6;color:#526875;margin:0}
+.page{display:grid;gap:20px;align-content:start}.headerActions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px}.page>:global(.page-header){margin-bottom:0}.tabs{display:flex;gap:24px;border-bottom:1px solid #d7dfeb;min-width:0}.tabs>a{display:flex;min-width:0;text-align:center;overflow-wrap:anywhere;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:8px 2px;border-bottom:3px solid transparent;white-space:normal;text-decoration:none;font-size:.9rem;font-weight:650;color:#526875}.tabs>a[aria-current=page]{color:#155eef;border-color:#155eef}.tabs svg{width:18px;height:18px}.tabs a>span{padding:1px 7px;border-radius:6px;background:#f3f5f7;font-size:.75rem;color:#526875}.surface{background:#fff;border:1px solid #d7dfeb;border-radius:12px;padding:22px;display:grid;gap:20px;min-width:0;box-shadow:0 2px 4px #0b1d3a03}.rows{display:grid;min-width:0}.truckRow{display:grid;grid-template-columns:88px minmax(170px,1.3fr) minmax(130px,1fr) auto auto;gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid #e5eaf1;min-width:0}.truckRow:first-child{padding-top:0}.truckRow:last-child{padding-bottom:0;border-bottom:0}.thumbnail{object-fit:contain;max-width:100%;height:72px;background:#f3f5f7;border-radius:8px}.identity,.location{display:grid;gap:5px;min-width:0}.identity>strong{font-size:1rem;line-height:1.35}.identity>span,.location>span,.phone{font-size:.8rem;color:#526875;line-height:1.45;overflow-wrap:anywhere}.identity small{font-weight:500}.driver{display:flex;align-items:center;gap:5px}.driver svg{width:14px;height:14px}.location>strong{font-weight:550;font-size:.85rem;line-height:1.4}.states{display:flex;gap:6px;flex-wrap:wrap;max-width:150px}.driverRow{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:18px 0;border-bottom:1px solid #e5eaf1}.driverRow:first-child{padding-top:0}.driverRow:last-child{padding-bottom:0;border-bottom:0}.entityIcon{display:grid;place-content:center;width:42px;height:42px;background:#eaf1ff;border-radius:10px;color:#155eef}.entityIcon>svg{width:21px;height:21px}.entityHeading{display:flex;gap:14px;align-items:center}.entityHeading h2{font-size:1.25rem;margin:0 0 4px}.entityHeading small{font-size:.8rem;font-weight:500}.entityHeading p{margin:0;color:#526875;font-size:.85rem}.sectionHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}.sectionHeading h3,.surface>h3{margin:0;font-size:.95rem}.assignment{display:flex;align-items:center;gap:12px;background:#f3f5f7;border-radius:8px;padding:18px}.assignment>svg{width:22px;color:#155eef;flex:none}.assignment>strong{flex:1;font-size:.95rem}.access{display:flex;flex-wrap:wrap;gap:12px}.access>span{display:flex;align-items:center;gap:6px;font-size:.85rem;color:#65737e;padding:8px 12px;background:#f3f5f7;border-radius:7px}.access>span.allowed{color:#155eef;background:#eaf1ff}.access svg{width:16px;height:16px}.permissions{display:grid;gap:12px;border:1px solid #d7dfeb;border-radius:8px;padding:16px}.permissions>label{display:flex;align-items:center;gap:8px}.permissions input{width:18px;height:18px}.back{display:inline-flex;gap:8px;align-items:center;font-size:.85rem;font-weight:600;color:#526875;justify-self:start;text-decoration:none}.back svg{width:18px}.scope{display:flex;gap:8px}.scope>a{padding:8px 12px;color:#526875;text-decoration:none;font-size:.85rem;border-radius:7px}.scope>a[aria-current=page]{background:#f3f5f7;color:#155eef;font-weight:650}.archiveRow{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;border-bottom:1px solid #e5eaf1;padding:14px 0}.archiveRow>div{display:grid;gap:5px}.archiveRow>:global(.card){margin:0;box-shadow:none;padding:0;border:0}.empty{display:grid;justify-items:center;text-align:center;gap:12px;padding:44px 20px}.empty>svg{width:32px;height:32px;color:#155eef}.empty h2{font-size:1.15rem;margin:0}.empty p{max-width:420px;font-size:.9rem;line-height:1.6;color:#526875;margin:0}
 @media(max-width:1100px){.truckRow{grid-template-columns:72px minmax(0,1fr) auto}.thumbnail{height:64px}.location{grid-column:2;grid-row:2}.states{grid-column:3;grid-row:1}.truckRow>a{grid-column:3;grid-row:2}.truckRow{gap:12px}}
 @media(max-width:600px){.page{gap:16px}.tabs{gap:18px}.tabs>a{font-size:.82rem;min-height:48px;gap:6px}.surface{padding:16px;border-radius:10px}.truckRow{grid-template-columns:64px minmax(0,1fr);gap:10px}.identity>strong{font-size:.95rem}.states{grid-column:1/-1;grid-row:2;max-width:none;align-items:center}.location{grid-column:1/-1;grid-row:3;min-height:44px;align-content:center}.truckRow>a{grid-column:1/-1;grid-row:4;justify-self:stretch;min-height:44px;text-align:center;white-space:normal}.driverRow{grid-template-columns:36px minmax(0,1fr) auto;gap:10px}.entityIcon{width:36px;height:36px}.phone{grid-column:2;grid-row:2}.driverRow>a{grid-column:3;grid-row:1/3}.assignment{flex-wrap:wrap;padding:14px}.assignment>strong{min-width:calc(100% - 40px)}.assignment>a{margin-left:34px}.archiveRow{grid-template-columns:1fr}.access{display:grid;gap:8px}.empty{padding:30px 8px}}
-.truckHeading{display:flex;align-items:center;gap:18px;min-width:0}.truckHeading>img{object-fit:contain;background:#f3f5f7;border-radius:10px;flex:none}.truckHeading>:global(.page-header){margin:0;flex:1;min-width:0}.truckHeading :global(.page-title){font-size:1.4rem}.truckHeading>:global(.status){flex:none}.driverStrip{display:flex;align-items:center;gap:8px;font-size:.85rem;color:#526875}.driverStrip>svg{width:18px;height:18px;color:#155eef}.driverStrip>a{margin-left:auto;color:#155eef;font-weight:650}.signalMap:global(.capacity-home-page){margin-top:0!important;height:clamp(510px,calc(100dvh - 290px),780px)!important}.detailFacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 32px;margin:0;padding:4px 0}.detailFacts>div{display:grid;gap:6px;min-width:0}.detailFacts dt{font-size:.78rem;color:#526875}.detailFacts dd{font-size:.95rem;color:#0b1d3a;font-weight:600;margin:0;overflow-wrap:anywhere}.lifecycle{display:flex;justify-content:space-between;align-items:center;gap:20px;border-top:1px solid #d7dfeb;padding-top:22px}.lifecycle h3{font-size:.95rem;margin:0 0 5px}.lifecycle p{font-size:.8rem;max-width:600px;color:#526875;line-height:1.5;margin:0}.lifecycle>:global(.card){margin:0;padding:0;border:0;box-shadow:none}.surface h2{font-size:1.1rem;margin:0}
-@media(max-width:600px){.truckHeading{gap:12px;flex-wrap:wrap}.truckHeading>img{width:76px;height:62px}.truckHeading :global(.page-title){font-size:1.05rem}.truckHeading :global(.page-subtitle){font-size:.75rem}.truckHeading>:global(.status){margin-left:88px;margin-top:-8px}.detailFacts{gap:20px;grid-template-columns:1fr}.lifecycle{align-items:flex-start;flex-direction:column;gap:12px}.signalMap:global(.capacity-home-page){height:max(490px,calc(100dvh - 290px))!important}.driverStrip{flex-wrap:wrap}.driverStrip>a{margin-left:auto}}
+.truckHeading{display:flex;align-items:center;gap:18px;min-width:0}.truckHeading>img{object-fit:contain;background:#f3f5f7;border-radius:10px;flex:none}.truckHeading>:global(.page-header){margin:0;flex:1;min-width:0}.truckHeading :global(.page-title){font-size:1.4rem}.truckHeading>:global(.status){flex:none}.signalMap:global(.capacity-home-page){margin-top:0!important;height:clamp(510px,calc(100dvh - 290px),780px)!important}.detailFacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 32px;margin:0;padding:4px 0}.detailFacts>div{display:grid;gap:6px;min-width:0}.detailFacts dt{font-size:.78rem;color:#526875}.detailFacts dd{font-size:.95rem;color:#0b1d3a;font-weight:600;margin:0;overflow-wrap:anywhere}.lifecycle{display:flex;justify-content:space-between;align-items:center;gap:20px;border-top:1px solid #d7dfeb;padding-top:22px}.lifecycle h3{font-size:.95rem;margin:0 0 5px}.lifecycle p{font-size:.8rem;max-width:600px;color:#526875;line-height:1.5;margin:0}.lifecycle>:global(.card){margin:0;padding:0;border:0;box-shadow:none}.surface h2{font-size:1.1rem;margin:0}
+@media(max-width:600px){.truckHeading{gap:12px;flex-wrap:wrap}.truckHeading>img{width:76px;height:62px}.truckHeading :global(.page-title){font-size:1.05rem}.truckHeading :global(.page-subtitle){font-size:.75rem}.truckHeading>:global(.status){margin-left:88px;margin-top:-8px}.detailFacts{gap:20px;grid-template-columns:1fr}.lifecycle{align-items:flex-start;flex-direction:column;gap:12px}.signalMap:global(.capacity-home-page){height:max(490px,calc(100dvh - 290px))!important}}
 .truckHeading>form{flex:none}.truckHeading>form .button{white-space:nowrap}
 @media(max-width:600px){.truckHeading>form{margin-left:auto}}
 
-.rosterFilters{display:grid;grid-template-columns:minmax(10rem,1fr) minmax(7rem,auto) auto auto;align-items:end;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.rosterFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px}
+.rosterFilters>label:first-of-type,.rosterActions{grid-column:1/-1}
+.rosterFilters>label{min-width:0;overflow-wrap:anywhere}
+.rosterActions>*{flex:1 1 auto}
+.rosterSpace{padding-inline:4px}
 .rosterFilters input,.rosterFilters select,.rosterActions>*{min-height:44px}
 .rosterActions{display:flex;flex-wrap:wrap;gap:8px}
 .rosterSpace{display:flex;align-items:center;gap:6px;font-size:.78rem;font-weight:650;min-height:44px}
 .rosterSpace input{width:18px;height:18px;min-height:0;flex:none}
 .vehicleTabs a>.tabLabel{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;min-width:0;padding:0;background:none;color:inherit;font-size:inherit}
 .tabCount{padding:1px 4px;border-radius:6px;background:#f3f5f7;font-size:.7rem;color:#526875}
-@media(max-width:1050px){
- .rosterFilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .rosterFilters>label:first-of-type,.rosterActions{grid-column:1/-1}
- .rosterActions>*{flex:1 1 auto}
- .rosterSpace{padding-inline:4px}
+@media(max-width:420px){
+ .rosterFilters{grid-template-columns:minmax(0,1fr);gap:8px}
+ .rosterActions>*{white-space:normal}
 }
 
 @media(max-width:600px){
+ .driverTabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;overflow:visible}
+ .driverTabs>a{min-width:0;white-space:normal;text-align:center;overflow-wrap:anywhere;line-height:1.3}
+ .back svg{flex:none}
  .vehicleTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
  .vehicleTabs>a{display:flex;flex-direction:column;min-width:0;gap:3px;padding:4px 2px;font-size:.75rem;line-height:1.25;white-space:normal;text-align:center}
  .vehicleTabs a>.tabLabel{display:block;max-inline-size:100%;overflow-wrap:anywhere}
  .vehicleTabs .tabCount{display:inline-block;margin-inline-start:4px}
  .vehicleTabs svg{width:15px;height:15px;flex:none}
- .detailTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;overflow:visible}
- .detailTabs>a{display:grid;min-width:0;min-height:52px;gap:3px;place-content:center;place-items:center;padding:5px 2px;font-size:.75rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:center}
- .detailTabs svg{width:15px;height:15px}
 }
-@media(max-width:380px){
- .detailTabs{grid-template-columns:repeat(2,minmax(0,1fr))}
- .detailTabs>a{overflow-wrap:normal;word-break:normal}
+
+/* Keep the vehicle and its way back in one row above the task switcher. */
+.vehicleTop{display:grid;gap:12px}
+@media(max-width:760px){
+ .page:global(.fleet-truck-detail-page){gap:8px;grid-template-columns:minmax(0,1fr)}
+ .vehicleTop{display:flex;align-items:center;gap:8px}
+ .vehicleTop .back{
+   display:grid;place-content:center;min-height:44px;flex:0 0 44px;
+   background:var(--surface);border:1px solid var(--control-line);border-radius:9px;color:var(--ink)
+ }
+ .vehicleTop .back span{display:none}
+ .vehicleTop .truckHeading{flex:1;display:flex;align-items:center;flex-wrap:nowrap;min-width:0;gap:8px}
+ .vehicleTop .truckHeading>img{width:50px;height:44px}
+ .vehicleTop .truckHeading>:global(.status){align-self:center;margin:0;max-width:35%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ .detailTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;overflow:visible}
+ .detailTabs>a{
+   display:flex;flex-direction:column;justify-content:flex-start;min-width:0;min-height:48px;
+   gap:3px;padding:5px 1px;font-size:.75rem;line-height:1.2;overflow-wrap:anywhere;text-wrap:balance
+ }
+ .detailTabs svg{width:16px;height:16px;flex:none}
+}
+@media(max-width:480px){
+ .vehicleTop .truckHeading>img{display:none}
+}
+@media(max-width:360px){
+ .detailTabs{grid-template-columns:1fr 1fr 1.14fr 1fr}
+ .detailTabs:lang(om),.detailTabs:lang(so){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .detailTabs:is(:lang(om),:lang(so))>a{flex-direction:row;justify-content:center;min-height:44px}
 }
 
 /* Keep saved facts compact and leave the remaining height to the desktop map. */
 @media(min-width:761px){
   .signalMap:global(.capacity-home-page)>:global(.capacity-summary-console){display:flex;flex-direction:column;gap:0}
+  .signalMap :global(.capacity-vehicle-space){display:none}
   .signalMap :global(.capacity-vehicle-summary-row){flex:none;padding:9px 12px;border-bottom:1px solid var(--line);background:#fff}
   .signalMap:global(.capacity-home-page) :global(.driver-map-summary){flex:1;height:auto}
 
@@ -53,7 +81,7 @@
   .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail strong){
     font-size:.85rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere
   }
-  .signalMap:global(.capacity-home-page) :global(.capacity-console:has(>.cargo-photo-panel) .capacity-location-map .capacity-map-key){
+  .signalMap:global(.capacity-home-page) :global(.capacity-console:has(>.cargo-photo-panel) .capacity-location-map [data-map-key]){
     bottom:68px
   }
 }
@@ -73,24 +101,18 @@
 @media(max-width:760px){
   .signalMap:global(.capacity-home-page){height:auto!important;overflow:visible;background:#fff}
   .signalMap:global(.capacity-home-page)>:global(.capacity-summary-console){height:auto;gap:0}
-  .signalMap :global(.capacity-vehicle-summary-row){padding:8px 12px;border-bottom:1px solid var(--line)}
+  .signalMap :global(.capacity-vehicle-summary-row){padding:8px 12px;border-bottom:1px solid var(--line);gap:4px 12px}
+  .signalMap :global(.capacity-vehicle-space){font-size:.84rem}
+  .signalMap :global(.capacity-vehicle-summary-row:has(.capacity-vehicle-space) .capacity-coverage-indicators){display:none}
 
   .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map)){
     display:grid;height:auto;gap:8px;grid-template-columns:minmax(0,1fr)
   }
   .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-layout){
-    position:relative;inset:auto;height:clamp(212px,32dvh,300px)
+    position:relative;inset:auto;height:clamp(242px,calc(100dvh - 442px),64dvh);grid-area:1 / 1;isolation:isolate
   }
-  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail){
-    position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:auto;max-height:none;min-width:0;
-    align-items:stretch;gap:5px;padding:0 8px;overflow:visible
-  }
-  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail > :is(button,a)){
-    width:100%;min-width:0;min-height:50px;grid-template-columns:1fr;place-items:center;align-content:center;
-    padding:4px;gap:3px;text-align:center;box-shadow:none
-  }
-  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail small){
-    font-size:.68rem;line-height:1.2;white-space:normal;overflow-wrap:anywhere
+  .signalMap :global(.driver-map-summary:not(.has-no-map)) > [data-floating="true"]{
+    grid-area:1 / 1
   }
   .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-location-dock){
     position:static;grid-template-columns:18px minmax(0,1fr) auto auto;width:auto;min-width:0;margin:0 8px 8px;
@@ -113,18 +135,136 @@
   }
 }
 
-.layoutToolbar { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+.fleetNavigation { display:flex; align-items:center; gap:8px; min-width:0; }
+.fleetNavigation .vehicleTabs { flex:1; }
+.gpsShort { display:none; }
+@media (max-width:420px) {
+ .fleetNavigation .vehicleTabs { grid-template-columns:repeat(2,minmax(0,1fr)) 44px; gap:0; }
+ .fleetNavigation .vehicleTabs:lang(om) { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 44px; gap:3px; }
+ .vehicleTabs>a { padding-inline:0; }
+ .gpsFull { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap; }
+ .gpsShort { display:inline; }
+}
+@media (max-width:350px) {
+ .fleetNavigation:lang(om) { gap:4px; }
+ .vehicleTabs:lang(om)>a { font-size:.6875rem; }
+}
 .layoutToolbar nav { display:flex; gap:6px; }
-.layoutToolbar [aria-current="page"] { color:#175af1; border-color:#175af1; background:#eaf1ff; }
+.layoutToolbar [aria-current="page"] { color:var(--blue); border-color:var(--blue); background:var(--blue-soft); }
+.mapPage { gap:10px; }
+.mapSurface { padding:0; background:transparent; border:0; box-shadow:none; }
+.mapPage .scope { gap:4px; }
+.mapPage .scope > a { padding:6px 10px; }
 
 @media(max-width:760px) {
- .mapSurface { padding:12px; }
- .layoutToolbar { flex-wrap:nowrap; gap:6px; }
- .layoutToolbar :global(.button) { padding-inline:10px; font-size:.8rem; }
+ .fleetNavigation .addVehicle { width:44px; min-height:44px; padding:0; }
+ .fleetNavigation .addVehicle span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap; }
+ .fleetNavigation .addVehicle svg { width:20px; height:20px; }
+ .mapPage { gap:8px; }
 }
 
-@media(max-width:760px) {
- .layoutToolbar { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-items:stretch; }
- .layoutToolbar nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
- .layoutToolbar :global(.button) { flex-direction:column; justify-content:center; gap:4px; padding:6px; font-size:.75rem; min-height:58px; overflow-wrap:normal; word-break:normal; text-align:center; }
+
+/* Keep personal vehicle work focused. Fleet-wide inventory stays available on demand. */
+.personalNavigation,.layoutToolbar,.personalTools a,.personalNavigation h2 { display:flex; align-items:center; gap:8px; }
+.personalNavigation { flex:1; min-width:0; justify-content:space-between; }
+.personalNavigation h2 { font-size:1rem; min-width:0; margin:0; overflow-wrap:anywhere; }
+.personalNavigation h2 svg,.personalTools svg { flex:none; width:18px; color:var(--blue); }
+.personalNavigation :global(.button),.layoutToolbar :global(.button) { min-height:44px; white-space:normal; text-align:center; }
+.personalTools { display:grid; gap:8px; }
+.personalTools a { min-height:48px; padding:12px; border:1px solid var(--line); border-radius:var(--radius); font-size:.92rem; text-decoration:none; font-weight:650; }
+.personalTools a svg:last-child { margin-inline-start:auto; }
+.personalTools a:hover,.personalTools a:focus-visible { background:var(--blue-soft); }
+.layoutToolbar { flex-wrap:wrap; }
+.layoutToolbar > button { margin-inline-start:auto; }
+.layoutToolbar + .rows .truckRow:first-child { padding-top:5px; }
+.truckRow { position:relative; }
+.truckRow > a:global(.button) {
+ /* A transform or filter on the link would make the stretched hit area shrink
+    back to the button as soon as the pointer enters the row. */
+ position:static; transform:none; filter:none; transition:background-color .18s ease;
+}
+.truckRow > a::after { content:''; position:absolute; inset:0; z-index:1; }
+.truckRow:hover > a:global(.button) { background:var(--blue-soft); }
+.truckRow:hover .identity > strong,.truckRow:focus-within .identity > strong { color:var(--blue); }
+.location > .stale { display:flex; align-items:center; gap:4px; font-weight:650; color:var(--red); }
+.stale svg { flex:none; width:15px; height:15px; }
+@media(max-width:600px){
+ .personalNavigation h2 { font-size:.9rem; flex:none; overflow-wrap:normal; }
+ .fleetNavigation[data-personal] .headerActions { max-inline-size:48%; }
+ .fleetNavigation[data-personal] .addVehicle { width:auto; padding-inline:8px; white-space:normal; font-size:.77rem; gap:4px; }
+ .fleetNavigation[data-personal] .addVehicle span { position:static; clip-path:none; width:auto; height:auto; overflow:visible; }
+ .fleetNavigation[data-personal] .addVehicle svg { width:16px; flex:none; }
+ .personalNavigation :global(.button) { min-width:0; }
+
+ .personalNavigation :global(.button),.layoutToolbar :global(.button) { font-size:.77rem; gap:4px; padding-inline:8px; }
+ .personalNavigation :global(.button) svg,.layoutToolbar :global(.button) svg { flex:none; width:16px; }
+ .layoutToolbar nav { max-width:100%; }
+ .layoutToolbar > a { flex:1 0 100%; }
+ .identity .driver svg { flex:none; }
+}
+
+.assignments { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.assignments > section { position:relative; display:flex; align-items:flex-start; gap:10px; min-width:0; padding:12px; background:var(--canvas); border-radius:10px; }
+.assignments > section:hover,.assignments > section:focus-within { background:var(--blue-soft); }
+.assignments > section > svg { width:20px; height:20px; color:var(--blue); flex:none; }
+.assignments > section > div { display:grid; gap:4px; min-width:0; overflow-wrap:anywhere; font-size:.88rem; }
+.assignments a,.assignments .stale { display:flex; align-items:center; gap:5px; font-size:.8rem; font-weight:650; }
+.assignments .stale { color:var(--red); }
+.assignments a { color:var(--blue); text-decoration:none; }
+.assignments a::after { content:''; position:absolute; inset:0; }
+.assignments a > svg { width:15px; height:15px; flex:none; }
+@media(max-width:640px){
+ .assignments { grid-template-columns:1fr; gap:6px; }
+ .assignments > section { padding:10px; }
+ .detailFacts { gap:12px; }
+}
+
+.detailAction { display:flex; align-items:center; justify-content:flex-end; }
+.detailAction :global(.button) { min-height:44px; white-space:normal; text-align:start; }
+.detailAction :global(.button) svg { flex:none; }
+.driver > svg { flex:none; }
+
+@media(max-width:420px){
+ .driverRow { grid-template-columns:minmax(0,1fr) minmax(0,max-content); gap:6px 8px; }
+ .driverRow .entityIcon { display:none; }
+ .driverRow .phone { grid-column:1; }
+ .driverRow > a { grid-column:2; max-inline-size:112px; white-space:normal; overflow-wrap:anywhere; }
+ .driverRow > a svg { flex:none; }
+}
+
+/* Preserve every fleet tab and the vehicle actions above the phone nav.
+   The translated labels and counts are enough on the shortest screens. */
+@media(max-width:430px) and (max-height:640px){
+ .mapPage:has([data-fleet-selection]) { gap:4px; }
+ .mapPage:has([data-fleet-selection]) .vehicleTabs > a { min-height:44px; padding-block:1px; }
+ .mapPage:has([data-fleet-selection]) .vehicleTabs > a > svg { display:none; }
+}
+
+/* On the shortest phones the entire row of edits should be reachable
+   without scrolling past the map. The key stays clear of the route. */
+@media(max-width:430px){
+ .signalMap :global(.capacity-location-map [data-map-key]){width:44px;justify-content:center;padding:0}
+ .signalMap :global(.capacity-location-map [data-map-key] > span){display:none}
+}
+@media(max-width:430px) and (max-height:640px){
+ .page:global(.fleet-truck-detail-page){gap:5px}
+ .detailTabs > a { min-height:44px; padding-block:2px; justify-content:center }
+ .detailTabs > a > svg {display:none}
+ .signalMap :global(.capacity-vehicle-summary-row){padding-block:5px}
+ .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-layout){
+   height:clamp(158px,calc(100dvh - 410px),206px)
+ }
+ .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail > button){
+   min-height:44px;padding:2px
+ }
+ .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail > button > svg){display:none}
+}
+
+/* The enclosing shell already reserves the bottom navigation inset. */
+.mapPage:global(.page) { padding-block-end: 0; }
+@media (max-width:760px) {
+ :global(.unified-app-main) .mapPage:global(.page):has([data-fleet-map]) { padding: 5px clamp(5px, 1.8vw, 12px) 0; gap: 5px; }
+}
+@media (max-width:760px) and (max-height:700px) {
+ .mapPage:has([data-fleet-selection]) .fleetNavigation { display:none; }
 }

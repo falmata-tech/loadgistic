@@ -4,7 +4,7 @@ import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProof,au
 import {attachFixtureGps,elapseFixtureWindow,removeFixtureGps,requireContinuityBrowser} from './tracking-continuity-fixture';
 import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {cleanupBroker} from './tracking-local-database';
-import {registeredTrackingOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
+import {connectTrackingVehicle,registeredTrackingOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 
 type Service=ReturnType<typeof localAuditService>;
@@ -22,10 +22,11 @@ export async function withConnectedAgreement(service:Service,inspect:(agreement:
   workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:'Tracking link '+suffix,handle,kind:'BROKER'}})).id;
   checked(await service.from('profiles').update({first_name:'Continuity test owner'}).eq('id',ownerId));
   await approveLocalBusinessDocuments(service,ownerId,workspaceId);
-  provider=await auditProvider(service,'continuity');
+  provider=await auditProvider(service,'continuity',{managedExample:true});
   vehicleId=(await createProviderVehicle(provider,{useBasis:'OWNED',make:'Test',model:'Freight van',plate:'TRUST-'+suffix,cargoConfiguration:'Mini Box Truck',trailerInterchangeable:false})).id;
   checked(await service.from('company_pages').update({published:true}).eq('provider_profile_id',provider.provider_profile_id));
   await auditAssignAndPublishSelfDrivenVehicle(service,provider,vehicleId);
+  await connectTrackingVehicle(service,ownerId,provider,vehicleId);
   attachFixtureGps(provider.id,vehicleId,gate);hardwareReady=true;
   const vehicleNumber=checked(await service.from('vehicles').select('platform_number').eq('id',vehicleId).single()).platform_number;
   const today=new Date(),delivery=new Date(today.getTime()+2*86_400_000);

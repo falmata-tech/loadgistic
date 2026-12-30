@@ -41,7 +41,7 @@ export function LoadingSkeleton({accessibilityLabel='Loading…',layout='detail'
   </View>;
 }
 
-export function Page({ children,embedded=false,...scroll }: PropsWithChildren<{embedded?:boolean}&Pick<ScrollViewProps,'onLayout'|'onScroll'|'scrollEventThrottle'>>) { return embedded?<View style={{gap:16}}>{children}</View>:<ScrollView {...scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>{children}</ScrollView>; }
+export function Page({ children,embedded=false,compact=false,...scroll }: PropsWithChildren<{embedded?:boolean;compact?:boolean}&Pick<ScrollViewProps,'onLayout'|'onScroll'|'scrollEventThrottle'>>) { return embedded?<View style={{gap:16}}>{children}</View>:<ScrollView {...scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page,compact&&styles.compactPage]}>{children}</ScrollView>; }
 export function Title({ children,message }: AppCopy) { const {t}=useLanguage();return <Text accessibilityRole="header" style={styles.title}>{message===undefined?children:t(message)}</Text>; }
 export function Copy({ children,message }: AppCopy) { const {t}=useLanguage();return <Text style={styles.copy}>{message===undefined?children:t(message)}</Text>; }
 export function Card({ children }: PropsWithChildren) { return <View style={styles.card}>{children}</View>; }
@@ -51,7 +51,7 @@ export function Field({label,message,onFocus,onBlur,style,...props}:TextInputPro
   const text=message===undefined?label:t(message);
   return <View style={styles.field}>
     <Text style={styles.label}>{text}</Text>
-    <TextInput placeholderTextColor={palette.muted} {...props} accessibilityLabel={text}
+    <TextInput placeholderTextColor={palette.muted} {...props} accessibilityLabel={props.accessibilityLabel??text}
       onFocus={event=>{setFocused(true);onFocus?.(event);}}
       onBlur={event=>{setFocused(false);onBlur?.(event);}}
       style={[styles.input,style,focused&&styles.inputFocused]} />
@@ -77,6 +77,7 @@ const styles = StyleSheet.create({
   skeletonLine:{height:10,borderRadius:4,backgroundColor:'#e1e7ef'},
   skeletonTitleLine:{width:'64%',height:14},
   skeletonShortLine:{width:'46%'},
+  compactPage:{padding:6,paddingBottom:4,gap:6},
   page:{padding:20,gap:16,paddingBottom:40,flexGrow:1,backgroundColor:palette.canvas},
   title:{fontSize:26,lineHeight:32,fontWeight:'800',color:palette.ink},
   copy:{fontSize:15,lineHeight:23,color:palette.muted},

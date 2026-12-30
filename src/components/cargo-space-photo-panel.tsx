@@ -5,6 +5,7 @@ import React from 'react';
 import {Camera,ChevronDown} from 'lucide-react';
 import {Text,useTranslation} from './localization';
 import {ProofCamera} from './proof-camera';
+import {CapacityEditDialog} from './capacity-edit-dialog';
 import {SurfaceSkeleton} from './loading-state';
 
 type Photo={id:string;vehicleId:string;receivedAt:string;source:'CAMERA'|'UPLOAD';contentPath:string;captureVerification?:'NEAR_REPORTED_LOCATION'|'CAMERA_ONLY'|null};
@@ -66,28 +67,55 @@ function PrivatePhoto({photo}:{photo:Photo}){
  </div>;
 }
 
-export function ProviderCargoSpacePhoto({vehicleId,canUpload,canRemove,expectedRouteId}:{vehicleId:string;canUpload:boolean;canRemove:boolean;expectedRouteId?:string}){
- return <ProviderCurrentPhoto key={`${vehicleId}:${expectedRouteId||''}`} {...{vehicleId,canUpload,canRemove,expectedRouteId}}/>;
+type ProviderPhotoProps = {
+ vehicleId:string;
+ canUpload:boolean;
+ canRemove:boolean;
+ expectedRouteId?:string;
+ driverVehicleLabel?:string;
+ disabled?:boolean;
+};
+
+export function ProviderCargoSpacePhoto(props:ProviderPhotoProps){
+ return <ProviderCurrentPhoto key={`${props.vehicleId}:${props.expectedRouteId||''}`} {...props}/>;
 }
 
-function ProviderCurrentPhoto({vehicleId,canUpload,canRemove,expectedRouteId}:{vehicleId:string;canUpload:boolean;canRemove:boolean;expectedRouteId?:string}){
+function ProviderCurrentPhoto({vehicleId,canUpload,canRemove,expectedRouteId,driverVehicleLabel,disabled}:ProviderPhotoProps){
+ const {t}=useTranslation();
+ const [open,setOpen]=React.useState(false);
+ const [changing,setChanging]=React.useState(false);
  const summary=usePhotoSummary<ProviderState>(`/api/capacity/cargo-space-photos?vehicleId=${encodeURIComponent(vehicleId)}${expectedRouteId?'&routeId='+encodeURIComponent(expectedRouteId):''}`);
  const route=summary.state?.currentRoute;
  const matches=Boolean(route&&(!expectedRouteId||route.id===expectedRouteId));
- return <details className="cargo-photo-panel">
-  <summary><Camera aria-hidden="true"/><strong><Text message="Cargo space photo"/></strong>{matches&&summary.state?.requests.length?<span className="status yellow"><Text message="New photo requested"/></span>:null}<ChevronDown className="cargo-photo-chevron" aria-hidden="true"/></summary>
-  <div className="cargo-photo-panel-body">
+ const requested=Boolean(matches&&summary.state?.requests.length);
+ const content=<div className="cargo-photo-panel-body">
    {matches&&route&&summary.state?
-    <ProviderPhotoControls key={route.id} {...{vehicleId,canUpload,canRemove,route}} photo={summary.state.photo} refresh={summary.refresh}/>:
+    <ProviderPhotoControls key={route.id} {...{vehicleId,canUpload,canRemove,route}} photo={summary.state.photo} refresh={summary.refresh} onChangeBusy={setChanging}/>:
     summary.loading?<SurfaceSkeleton compact label="Loading photo"/>:
     summary.failure!==null||expectedRouteId?
      <div className="cargo-photo-retry"><p role="alert" className="meta"><Text message={summary.failure===409||summary.failure===null?'The current route changed. Refresh the vehicle and try again.':'Cargo space photo is unavailable.'}/></p><button type="button" className="button secondary" onClick={()=>void summary.refresh()}><Text message="Try again"/></button></div>:
      <p className="meta"><Text message="Cargo space photos are available on the current route."/></p>}
-  </div>
+  </div>;
+ if(driverVehicleLabel){
+  const title=requested?'New photo requested':'Current trip photo';
+  return <>
+   <button type="button" data-tool="PHOTO" disabled={disabled} data-attention={requested?'':undefined}
+    aria-label={t('Current trip photo')} aria-description={requested?t(title):undefined}
+    title={t(title)} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
+    <Camera aria-hidden="true"/><span data-caption="" aria-hidden="true"><Text message="Photo"/></span>
+   </button>
+   {open&&<CapacityEditDialog title={title} truck={driverVehicleLabel} busy={changing} onClose={()=>setOpen(false)} focusKey="photo">
+    <section className="capacity-signal-dialog-body">{content}</section>
+   </CapacityEditDialog>}
+  </>;
+ }
+ return <details className="cargo-photo-panel">
+  <summary><Camera aria-hidden="true"/><strong><Text message="Cargo space photo"/></strong>{requested?<span className="status yellow"><Text message="New photo requested"/></span>:null}<ChevronDown className="cargo-photo-chevron" aria-hidden="true"/></summary>
+  {content}
  </details>;
 }
 
-function ProviderPhotoControls({vehicleId,route,photo,canUpload,canRemove,refresh}:{vehicleId:string;route:PhotoRoute;photo:Photo|null;canUpload:boolean;canRemove:boolean;refresh:()=>Promise<void>}){
+function ProviderPhotoControls({vehicleId,route,photo,canUpload,canRemove,refresh,onChangeBusy}:{onChangeBusy:(busy:boolean)=>void;vehicleId:string;route:PhotoRoute;photo:Photo|null;canUpload:boolean;canRemove:boolean;refresh:()=>Promise<void>}){
  const {t}=useTranslation();
  const [error,setError]=React.useState(''),[notice,setNotice]=React.useState(''),[busy,setBusy]=React.useState(false);
  const [cameraOpen,setCameraOpen]=React.useState(false),locked=React.useRef(false);
@@ -97,12 +125,12 @@ function ProviderPhotoControls({vehicleId,route,photo,canUpload,canRemove,refres
  function photoSaved(){closeCamera();setNotice('Photo saved.');void refresh();}
  async function remove(){
   if(!canRemove||!photo||locked.current)return;
-  locked.current=true;setBusy(true);setError('');setNotice('');
+  locked.current=true;setBusy(true);onChangeBusy(true);setError('');setNotice('');
   try{
    await photoJson(await fetch(photo.contentPath,{method:'DELETE',signal:AbortSignal.timeout(20000)}));
    setNotice('Photo removed.');await refresh();
   }catch{setError('Could not remove the photo. Please try again.');}
-  finally{locked.current=false;setBusy(false);}
+  finally{locked.current=false;setBusy(false);onChangeBusy(false);}
  }
  return <div className="stack" aria-busy={busy}>
    {route.label?<p className="meta">{route.label}</p>:null}
@@ -144,7 +172,7 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId}:{workspa
  return <section className="cargo-photo-panel cargo-photo-inline" aria-label={t('Current trip photo')}>
   <h4><Camera aria-hidden="true"/><Text message="Current trip photo"/></h4>
   <div className="cargo-photo-panel-body" aria-busy={loading||busy}>
-   {!state&&loading?<SurfaceSkeleton compact label="Loading photo"/>:null}
+   {!state&&loading?<span className="cargo-photo-loading" role="status"><Camera size={16} aria-hidden="true"/><Text message="Loading photo"/></span>:null}
    {failure!==null?<div className="cargo-photo-retry"><p role="alert" className="meta"><Text message={failure===409?'The current route changed. Refresh the vehicle and try again.':'Cargo space photo is unavailable.'}/></p><button type="button" className="button secondary" onClick={()=>void refresh()}><Text message="Try again"/></button></div>:null}
    {currentRoute&&state?.photo?<PrivatePhoto key={state.photo.id} photo={state.photo}/>:currentRoute?<p className="meta"><Text message="No photo yet"/></p>:null}
    {currentRoute?<div className="cargo-photo-actions">{pending?<><span className="status yellow" role="status"><Text message="Photo requested"/></span><button type="button" className="button secondary" disabled={loading} onClick={()=>void refresh()}><Text message="Refresh"/></button></>:<button type="button" className="button secondary" disabled={busy||loading} onClick={()=>void requestPhoto()}><Text message={state?.photo?'Request new photo':'Request photo'}/></button>}</div>:null}

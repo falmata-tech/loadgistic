@@ -146,6 +146,13 @@ node scripts/configure-managed-dev-supabase.mjs --manifest .local/managed-dev/ma
 npm run dev
 ```
 
+Use the default Next.js 15 development compiler for workspace walkthroughs.
+Switching between public and signed-in routes under Turbopack intermittently
+left the workspace loading module unavailable during server rendering. To
+compare compilers for a focused developer check, use
+`npm run dev -- --turbopack` with the regular preview stopped. Keep the
+same port and local database settings.
+
 The bootstrap checks exact parent/ref/name/UUID/default/data-copy metadata,
 refuses known production projects and mismatched legacy key claims, and verifies
 both keys through two bounded GETs to the exact development Auth and Data API.

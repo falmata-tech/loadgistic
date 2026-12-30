@@ -138,7 +138,7 @@ test('the shipment owner shares a customer link and both shipment parties see ac
   expect((await managerRead.json()).data.links.find((saved:any)=>saved.id===link.id).revokedAt).not.toBeNull();
   const refreshed=viewer.waitForResponse((response:any)=>new URL(response.url()).pathname===`/api/tracking/sessions/${session.id}`);
   await viewer.getByRole('button',{name:'Refresh updates',exact:true}).click();expect((await refreshed).status()).toBe(401);
-  const ended=viewer.getByRole('status').filter({hasText:'Tracking access ended. Open the link and enter its code again.'});
+  const ended=viewer.getByRole('status').filter({hasText:'This tracking view has closed. If the link no longer works, contact the sender.'});
   await expect(ended).toBeVisible();
   await expect(ended.getByRole('button',{name:'Enter code again',exact:true})).toBeVisible();
   await expect(viewer.locator('.tracking-truck-marker')).toHaveCount(0);

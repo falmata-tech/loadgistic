@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addTransporterToNetworkHref,dispatchDirectoryVehicleHref,nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {addTransporterToNetworkHref,nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
 import {networkVehicleIntent,networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
 const workspace='7c2cc023-fec4-418b-a594-9537ccffc34f';
 const actor={state:'ACTIVE',user:{id:'broker',role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:{id:workspace,permissions:{capacity:true}}}};
@@ -29,18 +29,29 @@ test('native network return binds a bounded destination, never session credentia
  assert.equal(checkCarried(nativeNetworkDestination({state:'ACTIVE',user:{role:'SHIPPER'}},partners),partners).pathname,'/workspaces');
 });
 
-test('provider and vehicle buttons carry their exact real task, while examples use the generic entry',()=>{
- const name='test-fleet',number='LG-VEH-F0103';
- const manager={...actor,user:{...actor.user,selectedBusinessWorkspace:{id:workspace,permissions:{capacity:true,team:true}}}};
+test('discovery isolates example and real partnerships and drops a guest demo handle at sign-in',()=>{
+ const name='test-fleet',manager={...actor,user:{...actor.user,selectedBusinessWorkspace:{id:workspace,example:false,permissions:{capacity:true,team:true}}}};
  assert.equal(checkCarried(addTransporterToNetworkHref(null,name),networkPartnersIntent('private','find','@'+name)).pathname,'/account');
- assert.equal(checkCarried(dispatchDirectoryVehicleHref(null,name,number),vehicle).pathname,'/account');
- assert.equal(addTransporterToNetworkHref(manager,name),`/network?partners=find&workspace=${workspace}&partnerQuery=%40test-fleet`);
- assert.equal(dispatchDirectoryVehicleHref(manager,name,number),'/transporter?handle=test-fleet&vehicle=LG-VEH-F0103&origin=directory');
- for(const readOnly of [actor,{state:'ACTIVE',user:{role:'TRANSPORTER'}},{...manager,state:'ONBOARDING'}]){
-  assert.equal(addTransporterToNetworkHref(readOnly,name),'');
-  assert.equal(dispatchDirectoryVehicleHref(readOnly,name,number),'');
+ const request=`/network?partners=find&workspace=${workspace}&partnerQuery=%40test-fleet`;
+ for(const source of [true,false,undefined]){
+  const managerSession={...manager,user:{...manager.user,selectedBusinessWorkspace:{...manager.user.selectedBusinessWorkspace,example:source}}};
+  for(const target of [true,false,undefined]){
+   const expected=typeof source==='boolean'&&source===target?request:'';
+   assert.equal(addTransporterToNetworkHref(managerSession,name,target),expected);
+   assert.equal(addTransporterToNetworkHref({...managerSession,user:{...managerSession.user,hideExamples:true}},name,target),target?'':expected);
+  }
  }
- for(const action of [addTransporterToNetworkHref(null,name,true),dispatchDirectoryVehicleHref(null,name,number,true)])assert.equal(action,'/account?from=capacity');
- for(const action of [addTransporterToNetworkHref(manager,name,true),dispatchDirectoryVehicleHref(manager,name,number,true)])assert.equal(action,'/?view=private');
- assert.equal(dispatchDirectoryVehicleHref(null,name,'malformed'),'');
+ const receiver={...manager,user:{...manager.user,selectedBusinessWorkspace:{...manager.user.selectedBusinessWorkspace,kind:'RECEIVER'}}};
+ for(const readOnly of [actor,receiver,{state:'ACTIVE',user:{role:'TRANSPORTER'}},{...manager,state:'ONBOARDING'}]){
+  assert.equal(addTransporterToNetworkHref(readOnly,name,false),'');
+ }
+ const discover=networkPartnersIntent('private','find','');
+ assert.equal(checkCarried(addTransporterToNetworkHref(null,name,true),discover).pathname,'/account');
+ assert.equal(addTransporterToNetworkHref(null,null),addTransporterToNetworkHref(null,name,true));
+ assert.equal(nativeNetworkDestination(manager,discover),'/network?partners=find');
+ assert.equal(addTransporterToNetworkHref(manager,name,true),'');
+ for(const bad of ['','@test-fleet','test-fleet&vehicle=test','never a username','https://other.test']){
+  assert.equal(addTransporterToNetworkHref(null,bad),'');
+  assert.equal(addTransporterToNetworkHref(manager,bad,false),'');
+ }
 });

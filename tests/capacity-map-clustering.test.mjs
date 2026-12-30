@@ -230,6 +230,17 @@ test('nearby counted statuses retain their true points and separated labels afte
  }
  assert.deepEqual(rows,input);
 });
+test('padded results beyond either edge do not leave half a tap target on screen',async()=>{
+ const {capacityClusterCallouts}=await import('../src/lib/capacity-cluster-callouts.js');
+ const rows=[
+  {key:'left',point:[-37,152],spread:[32,0],diameter:50,status:'EMPTY'},
+  {key:'right',point:[344,188],spread:[-32,0],diameter:48,status:'PARTIAL'}
+ ];
+ const offsets=capacityClusterCallouts(rows,[310,397]);
+ assert.ok(-37+offsets.get('left')[0]+25<=0);
+ assert.ok(344+offsets.get('right')[0]-24>=310);
+});
+
 test('a capacity cluster keeps its tap target below occupied phone controls',async()=>{
   const {capacityClusterCallouts}=await import('../src/lib/capacity-cluster-callouts.js');
   const point=[160,45],record={key:'cluster',status:'PARTIAL',point,spread:[0,0]};
@@ -238,4 +249,103 @@ test('a capacity cluster keeps its tap target below occupied phone controls',asy
   assert.ok(point[1]+offsetY-29>=toolbar.bottom);
   assert.ok(point[0]+offsetX-29>=0&&point[0]+offsetX+29<=320);
   assert.deepEqual(record.point,point);
+});
+
+test('an individual vehicle and a nearby cluster remain selectable below phone search controls',async()=>{
+ const {capacityClusterCallouts}=await import('../src/lib/capacity-cluster-callouts.js');
+ const rows=[
+  {key:'single',status:'EMPTY',diameter:64,point:[222,60],spread:[0,0]},
+  {key:'group',status:'PARTIAL',diameter:58,point:[241,78],spread:[0,0]},
+ ];
+ const offsets=capacityClusterCallouts(rows,[350,600],[{left:8,right:340,top:5,bottom:51}]);
+ const centers=rows.map(row=>row.point.map((value,i)=>value+offsets.get(row.key)[i]));
+ assert.ok(centers[0][1]-32>=51);
+ assert.ok(centers[1][1]-29>=51);
+ assert.ok(Math.hypot(centers[0][0]-centers[1][0],centers[0][1]-centers[1][1])>=61);
+});
+
+test('selected vehicle artwork clears the phone map key, zoom and attribution on short screens',async()=>{
+ const {capacityClusterCallouts}=await import('../src/lib/capacity-cluster-callouts.js');
+ const controls=[
+  {left:0,top:0,right:176,bottom:56},{left:240,top:0,right:320,bottom:56},
+  {left:2,top:162,right:104,bottom:213},{left:212,top:162,right:318,bottom:213},
+  {left:40,top:219,right:320,bottom:244}
+ ];
+ for(const point of [[158,194],[164,56],[112,170],[88,110]]){
+  const [dx,dy]=capacityClusterCallouts([{key:'selected',point,diameter:76,spread:[32,0]}],[320,244],controls).get('selected');
+  const x=point[0]+dx,y=point[1]+dy;
+  assert.ok(x>=38&&x<=282&&y>=38&&y<=206);
+  for(const box of controls)assert.ok(x+38<=box.left||x-38>=box.right||y+38<=box.top||y-38>=box.bottom);
+ }
+});
+
+test('selected Dispatch pins clear the planned route and leave the line tappable',async()=>{
+ const {selectedVehicleCallout,selectedVehicleDiameter}=await import('../src/lib/capacity-cluster-callouts.js');
+ for(const viewport of [[320,232],[620,340],[980,610]]){
+  const [w,h]=viewport,x=w/2-12,y=h/2;
+  const radius=selectedVehicleDiameter(viewport)/2;
+  const line=[{x:0,y},{x:w,y}];
+  const [dx,dy]=selectedVehicleCallout([x,y],viewport,[],[line],false);
+  assert.ok(Math.abs(dy)>radius+6,'the route stays clear of the selected vehicle');
+  assert.ok(Math.hypot(dx,dy)<=radius+30,'the offset stays near the actual location');
+ }
+});
+
+test('selected artwork is sized to the map and avoids the controls',async()=>{
+ const {selectedVehicleCallout,selectedVehicleDiameter}=await import('../src/lib/capacity-cluster-callouts.js');
+ assert.ok(selectedVehicleDiameter([620,245])<selectedVehicleDiameter([620,530]));
+ assert.ok(selectedVehicleDiameter([620,530])<selectedVehicleDiameter([1200,720]));
+ const controls=[{left:0,right:620,top:0,bottom:58},{left:230,right:620,top:214,bottom:245}];
+ const point=[300,130],frame=[620,245],radius=selectedVehicleDiameter(frame)/2;
+ const [dx,dy]=selectedVehicleCallout(point,frame,controls,[],false);
+ assert.ok(130+dy-radius>58&&130+dy+radius<214);
+ assert.ok(Math.max(Math.abs(dx),Math.abs(dy))>radius,'the mapped center is beyond the pin face');
+});
+
+test('a desktop vehicle and its attached close button stay in bounds beside a vertical route',async()=>{
+ const {selectedVehicleCallout,selectedVehicleDiameter}=await import('../src/lib/capacity-cluster-callouts.js');
+ const frame=[890,600],radius=selectedVehicleDiameter(frame)/2;
+ const [x,y]=[820,270];
+ const [dx,dy]=selectedVehicleCallout([x,y],frame,[],[[{x:868,y:0},{x:868,y:600}]],true);
+ const exit={x:x+dx+radius,y:y+dy-radius+26};
+ assert.ok(exit.x+22<=frame[0]&&exit.x>=22&&exit.y>=22&&exit.y+22<=frame[1]);
+ assert.ok(exit.x+22<868&&x+dx+radius<868);
+});
+
+test('the usable map frame sizes the pin, selection and group without shrinking the tap target',async()=>{
+ const {clusterDiameter,vehicleMarkerDiameter,selectedVehicleDiameter}=await import('../src/lib/capacity-cluster-callouts.js');
+ for(const frame of [[284,164],[314,500],[390,642],[658,205],[1366,740]]){
+  for(const zoom of [4,7,10,17]){
+   const size=vehicleMarkerDiameter(frame,zoom);
+   assert.ok(size>=48);
+   assert.ok(size<selectedVehicleDiameter(frame));
+   assert.ok(clusterDiameter(frame)>=48);
+   assert.ok(vehicleMarkerDiameter(frame,zoom,true)>=48);
+  }
+ }
+ assert.ok(vehicleMarkerDiameter([660,230],9)<vehicleMarkerDiameter([660,680],9));
+ assert.ok(clusterDiameter([660,230])<clusterDiameter([660,680]));
+});
+
+test('a compact overview has one count per status in a crowded cell and separates it on zoom',()=>{
+  assert.ok(capacityClusterCellSize(6,true)>capacityClusterCellSize(7,true));
+  assert.ok(capacityClusterCellSize(7,true)>capacityClusterCellSize(8,true));
+  assert.equal(capacityClusterCellSize(8,true),capacityClusterCellSize(8));
+  const left=2*capacityClusterCellSize(6,true)+4;
+  const points=Array.from({length:22},(_,i)=>marker('truck-'+i,i<14?'PARTIAL':'EMPTY',left+i*2,325));
+  const overview=buildCapacityMarkerGroups(points,6,true);
+  assert.equal(overview.length,2);
+  const partial=overview.find(group=>group.status==='PARTIAL');
+  assert.equal(partial.memberIds.length,14);
+  assert.equal(partial.projectedAnchor.x,left+13);
+  assert.notEqual(partial.anchor.lng,points[0].lng);
+  assert.deepEqual(overview,buildCapacityMarkerGroups([...points].reverse(),6,true));
+  const city=buildCapacityMarkerGroups(points.map(p=>({...p,x:p.x*4,y:p.y*4})),8,true);
+  assert.ok(city.length>overview.length);
+  assert.ok(city.every(group=>group.memberIds.length<=MAX_CLUSTER_MEMBERS));
+  const identifiers=groups=>groups.flatMap(({memberIds})=>memberIds).sort();
+  assert.deepEqual(identifiers(city),points.map(p=>p.id).sort());
+  assert.deepEqual(identifiers(overview),identifiers(city));
+  const fleet=buildFleetCapacityMarkerGroups([...points,marker('parked','OFF_DUTY',left+3,325)],6,true);
+  assert.deepEqual(fleet.find(group=>group.status==='OFF_DUTY').memberIds,['parked']);
 });

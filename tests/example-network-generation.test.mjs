@@ -38,10 +38,14 @@ test('explicitly authored device examples preserve coordinate provenance and old
  assert.equal(vehicles.filter(v=>v.exampleLocationSource==='MOBILE').length,100);
  assert.equal(vehicles.find(v=>v.vehicle==='veh-public-fleet-01-2').exampleLocationSource,'GPS');
  assert.equal(vehicles.find(v=>v.vehicle==='veh-public-owner-05').exampleLocationSource,'MOBILE');
- const point={location_source:'EXAMPLE',example_location_source:'GPS',location_lat:9,location_lng:38,location_is_demo:true};
- const actual={location_source:'DEVICE_OBSCURED',location_lat:8,location_lng:39,location_is_demo:false};
+ const point={location_source:'EXAMPLE',example_location_source:'GPS',location_lat:9,location_lng:38,location_is_demo:true,
+   location_update_stage:'MONTH',location_is_last_reported:true,location_updated_label:'Location updated within the past month',
+   capacity_update_stage:'TODAY'};
+ const actual={location_source:'DEVICE_OBSCURED',location_lat:8,location_lng:39,location_is_demo:false,location_update_stage:'MONTH',location_is_last_reported:true};
  assert.deepEqual(capacitySourceResponse({items:[point,actual]},new URLSearchParams('exampleLocations=1')).items,[point,actual]);
  const [hidden,unchanged]=JSON.parse(JSON.stringify(capacitySourceResponse({items:[point,actual]},new URLSearchParams()))).items;
+ assert.equal(hidden.location_updated_label,null);assert.equal(hidden.location_update_stage,null);
+ assert.equal(hidden.location_is_last_reported,null);assert.equal(hidden.capacity_update_stage,'TODAY');
  assert.equal(hidden.location_source,null);assert.equal(hidden.location_lat,null);assert.equal(hidden.location_lng,null);
  assert.equal(Object.hasOwn(hidden,'example_location_source'),false);assert.deepEqual(unchanged,actual);
 });

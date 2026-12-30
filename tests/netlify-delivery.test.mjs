@@ -112,9 +112,13 @@ function fixture(options={}){
  };
  return {event,repository,eventName:'workflow_run',token:'PRIVATE_VALUE',fetchImpl,run,jobs,calls,getProduction:()=>production};
 }
+test('delivery requires the exact active checks, every browser shard and the release gate',()=>{
+ assert.deepEqual(requiredDeliveryJobs,['validate','Mobile internal-build boundaries','container',
+  ...Array.from({length:8},(_,i)=>'e2e-shards ('+(i+1)+')'),'e2e','release-ready']);
+});
 test('only a complete successful exact main run can fast-forward production, with readback',async()=>{
  const f=fixture();const result=await promoteNetlifyProduction(f);
- assert.deepEqual(result,{operation:'ADVANCED',sha,jobs:16});
+ assert.deepEqual(result,{operation:'ADVANCED',sha,jobs:requiredDeliveryJobs.length});
  assert.equal(f.getProduction(),sha);
  assert.deepEqual(f.calls.filter(c=>c.method!=='GET'),[{p:'/repos/falmata-tech/loadgistic/git/refs/heads/production',method:'PATCH',body:{sha,force:false}}]);
  assert.equal(f.calls.at(-1).p,'/repos/falmata-tech/loadgistic/git/ref/heads/production');
@@ -129,7 +133,7 @@ test('production bootstrap, idempotence and read-only dry runs preserve the exac
  }
 });
 test('Netlify independently requires successful same-main CI and a matching production ref, using reads only',async()=>{
- const f=fixture({production:sha});assert.deepEqual(await verifyNetlifyProductionSource({sha,fetchImpl:f.fetchImpl}),{sha,jobs:16});
+ const f=fixture({production:sha});assert.deepEqual(await verifyNetlifyProductionSource({sha,fetchImpl:f.fetchImpl}),{sha,jobs:requiredDeliveryJobs.length});
  assert.equal(f.calls.filter(c=>c.method!=='GET').length,0);
  for(const options of [{production:oldSha},{main:oldSha}]){
   const bad=fixture(options);await assert.rejects(verifyNetlifyProductionSource({sha,fetchImpl:bad.fetchImpl}),/NETLIFY_DELIVERY_/);
@@ -143,7 +147,7 @@ test('foreign, failed, stale, partial or skipped evidence never mutates producti
  const changes=[f=>{f.eventName='push';},f=>{f.repository='foreign/repo';},f=>{f.event.workflow_run.head_branch='feature';},
   f=>{f.event.workflow_run.event='pull_request';},f=>{f.event.workflow_run.head_repository.full_name='foreign/repo';},
   f=>{f.run.conclusion='failure';},f=>{f.run.head_sha=oldSha;},f=>{f.run.run_attempt=2;},
-  f=>{f.run.path='.github/workflows/other.yml';},f=>{f.jobs.pop();},f=>{f.jobs[0].conclusion='skipped';},
+  f=>{f.run.path='.github/workflows/other.yml';},f=>{f.jobs.pop();},f=>{f.jobs.push({...f.jobs[0],name:'obsolete job'});},f=>{f.jobs[0].conclusion='skipped';},
   f=>{f.jobs[0].status='in_progress';},f=>{f.jobs[1].name=f.jobs[0].name;}];
  for(const change of changes){const f=fixture();change(f);await assert.rejects(promoteNetlifyProduction(f),/NETLIFY_DELIVERY_/);assert.equal(f.calls.filter(c=>c.method!=='GET').length,0);}
  for(const options of [{main:oldSha},{mainMoves:true},{comparison:'diverged'},{comparison:'behind'}]){

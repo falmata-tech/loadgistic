@@ -8,6 +8,7 @@ import {localDatabase} from './tracking-local-database';
 import {localSupportLogin} from './provider-support-helper';
 import {trackingFixtureLoopback} from './tracking-session-fixtures';
 import {directoryResultsButton,expandPhoneDirectoryDetails} from './directory-filter-helper';
+import {expectSettledSheet} from './capacity-drawer-helper';
 test.beforeEach(async({context})=>{await context.setExtraHTTPHeaders({'x-forwarded-for':trackingFixtureLoopback(randomUUID().slice(0,8))});});
 import {networkLoginHref,networkProviderIntent} from '../../src/lib/network-return-intent.js';
 
@@ -69,6 +70,10 @@ async function cleanupBusiness(db:any,id:string,email:string,handle:string,onPha
  return {authActors:0,...counts};
 }
 
+// Give this fixture its own teardown budget even when the browser times out.
+const cleanupEntry=new WeakMap<object,()=>Promise<void>>();
+test.afterEach(async({},info)=>{await cleanupEntry.get(info)?.();});
+
 test('Discovery vehicle and provider entry reaches verified first business setup without losing its task',async({page},info)=>{
  // This complete OTP→consent→business→catalog→activation journey includes multiple
  // cold server routes; endpoint assertions retain their existing deadlines.
@@ -81,6 +86,13 @@ test('Discovery vehicle and provider entry reaches verified first business setup
  const actor=checked(await db.auth.admin.createUser({email,email_confirm:false,app_metadata:{fixture_source:'loadgistic',fixture_key:owned.fixtureKey,is_demo:true}})).user;
  owned.actorId=actor.id;owned.createdAt=actor.created_at;journal('AUTH_CREATED');
  const receipt:any={width,stages:[]};let primaryFailure:unknown;
+ cleanupEntry.set(info,async()=>{
+  journal('CLEANUP_STARTED');
+  await page.goto('about:blank',{timeout:5000}).catch(()=>{receipt.teardownPageUnavailable=true;});
+  try{receipt.cleanup=await cleanupBusiness(db,actor.id,email,handle,phase=>journal('CLEANUP_'+phase));receipt.cleaned=true;journal('CLEANUP_COMPLETE');}
+  catch(cleanupError){receipt.cleanupFailed=true;journal('CLEANUP_FAILED');if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'ENTRY_PRIMARY_AND_CLEANUP_FAILED');throw cleanupError;}
+  finally{writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));}
+ });
  const stage=(name:string)=>{receipt.stages.push(name);receipt.timings={...receipt.timings,[name]:Date.now()-startedAt};writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));};
  try{
   await page.setViewportSize({width,height:width===320?800:960});
@@ -95,9 +107,11 @@ test('Discovery vehicle and provider entry reaches verified first business setup
   const add=card.getByRole('link',{name:'Add to Network',exact:true});const providerTarget=new URL((await add.getAttribute('href'))!,'http://127.0.0.1:3100').searchParams.get('continue')||'';
   await expandPhoneDirectoryDetails(card);
   await card.getByTestId('directory-fleet-list').getByRole('button').first().click();
-  await expect(card.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toBeVisible();await view(page,info,'discovery-vehicle-'+width);
-  await card.getByRole('link',{name:'Dispatch Vehicle',exact:true}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();stage('vehicle-cta-safe-sign-in');
-  await page.goBack({waitUntil:'load'});await expect(card.getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
+  await expect(card.getByRole('link',{name:'Connect with Transporter',exact:true})).toBeVisible();await view(page,info,'discovery-vehicle-'+width);
+  await card.getByRole('link',{name:'Connect with Transporter',exact:true}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();stage('vehicle-cta-safe-sign-in');
+  await page.goBack({waitUntil:'load'});
+  await card.getByRole('navigation',{name:'Transporter search'}).getByRole('button',{name:provider.name,exact:true}).click();
+  await expect(card.getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   await page.goto(networkLoginHref(providerTarget),{waitUntil:'load'});
   await page.getByRole('link',{name:'Sign up',exact:true}).click();await expect(page.getByRole('radio',{name:'Plan freight with your transporters',exact:true})).toBeChecked();
   await expect(page.getByLabel('Business username',{exact:true})).toHaveCount(0);await page.getByLabel('Email',{exact:true}).fill(email);const since=Date.now();
@@ -113,27 +127,38 @@ test('Discovery vehicle and provider entry reaches verified first business setup
   await expect(page.getByRole('heading',{name:'Create a logistics workspace',exact:true})).toBeVisible();
   await expect(page.locator('input[name="handle"]')).toHaveCount(1);await expect(page.getByLabel('Personal username',{exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.getByRole('heading',{name:'How will you use Loadgistic?',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:/Logistics provider/}).click();
+  await page.getByRole('button',{name:/Logistics team/}).click();
   await page.getByLabel('Business name',{exact:true}).fill('Pilot entry '+suffix);await page.getByLabel('Business username',{exact:true}).fill(handle);
   const office=page.getByRole('combobox',{name:'Office city',exact:true});await office.fill('Adama');const cityOption=page.getByRole('option',{name:/Adama/}).first(),cityRetry=page.getByRole('button',{name:'Try again',exact:true});await expect(cityOption.or(cityRetry)).toBeVisible();if(await cityRetry.isVisible())await cityRetry.click();await cityOption.click();const selectedCityRef=await page.locator('input[name="cityPlaceRef"]').inputValue();expect(selectedCityRef).not.toBe('');
   await view(page,info,'business-first-setup-'+width);const created=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/business-workspaces'&&r.request().method()==='POST');
   await page.getByRole('button',{name:'Create workspace',exact:true}).click();expect((await created).status()).toBe(201);stage('business-create-acknowledged');
   await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='directory',{timeout:30000});
   const restoredSearch=discovery.getByRole('textbox',{name:'Search transporters',exact:true});
-  if(!await restoredSearch.isVisible())await directoryResultsButton(discovery).click();
-  await expect(restoredSearch).toBeVisible();stage('saved-workspace-resumes-provider-discovery');
+  // The roster opens by default on desktop. Before hydration neither
+  // control is visible, so instantaneous visibility cannot identify a phone.
+  if(width===320)await directoryResultsButton(discovery).click({timeout:30_000});
+  await expect(restoredSearch).toBeVisible({timeout:30_000});stage('saved-workspace-resumes-provider-discovery');
   const context=await page.request.get('/api/business-workspaces');expect(context.ok()).toBe(true);const state=await context.json();receipt.savedContext={actorMatches:state.actorId===actor.id,workspaceCount:state.workspaces?.length};writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));expect(state.actorId).toBe(actor.id);expect(state.workspaces).toHaveLength(1);const workspace=state.workspaces[0];
   expect(workspace).toMatchObject({handle,kind:'BROKER',membershipRole:'OWNER',cityPlaceRef:selectedCityRef});owned.workspaceId=workspace.id;journal('WORKSPACE_CREATED');
   await page.goto('/?view=private',{waitUntil:'load'});await expect(page.getByRole('heading',{name:'Activate your dispatch network',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Submit document',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Submit document',exact:true}).click();const docs=page.getByRole('dialog',{name:'Business documents',exact:true});await expect(docs.getByLabel('Document name',{exact:true})).toHaveValue('Business owner National ID');await expect(docs.getByLabel('Choose file',{exact:true})).toBeVisible();await expect(docs.getByText('Pilot entry '+suffix,{exact:true})).toBeVisible();await expect(docs.getByText('@'+handle,{exact:true})).toBeVisible();const close=docs.getByRole('button',{name:'Close',exact:true});await expect(close).toBeInViewport();const closeBox=await close.boundingBox();expect(closeBox!.width).toBeGreaterThanOrEqual(44);expect(closeBox!.height).toBeGreaterThanOrEqual(44);expect(await docs.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);await view(page,info,'first-licence-'+width);await docs.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'Submit document',exact:true}).click();
+  const docs=page.getByRole('dialog',{name:'Business documents',exact:true});
+  await expect(docs.getByLabel('Document name',{exact:true})).toHaveValue('Business owner National ID');
+  await expect(docs.getByLabel('Choose file',{exact:true})).toBeVisible();
+  await expect(docs.getByText('Pilot entry '+suffix,{exact:true})).toBeVisible();
+  await expect(docs.getByText('@'+handle,{exact:true})).toBeVisible();
+  const close=docs.getByRole('button',{name:'Close',exact:true});
+  // The phone sheet translates into view. Measure the actual stationary hit box.
+  await expectSettledSheet(close);
+  const closeBox=await close.boundingBox();
+  expect(closeBox!.width).toBeGreaterThanOrEqual(44);
+  expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+  expect(await docs.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  await view(page,info,'first-licence-'+width);
+  await close.click();
   expect(checked(await db.from('verification_requests').select('id').eq('submitted_by',actor.id))).toHaveLength(0);stage('empty-network-activation-and-cancel-no-write');
- }catch(error){primaryFailure=error;receipt.failureType=error instanceof Error?error.name:'Unknown';writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));await page.screenshot({path:info.outputPath('failure-before-cleanup.png')}).catch(()=>{});throw error;}finally{
-  journal('CLEANUP_STARTED');
-  await page.goto('about:blank',{timeout:5000}).catch(()=>{receipt.teardownPageUnavailable=true;});
-  try{receipt.cleanup=await cleanupBusiness(db,actor.id,email,handle,phase=>journal('CLEANUP_'+phase));receipt.cleaned=true;journal('CLEANUP_COMPLETE');}
-  catch(cleanupError){receipt.cleanupFailed=true;journal('CLEANUP_FAILED');if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'ENTRY_PRIMARY_AND_CLEANUP_FAILED');throw cleanupError;}
-  finally{writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));}
- }
+ }catch(error){primaryFailure=error;receipt.failureType=error instanceof Error?error.name:'Unknown';writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));await page.screenshot({path:info.outputPath('failure-before-cleanup.png')}).catch(()=>{});throw error;}
+
 });
 
 test('beta request delivers to local inbox and translated signed-out recovery stays usable',async({page},info)=>{
@@ -160,10 +185,10 @@ test('unknown current capacity outcome requires explicit refreshed review before
  const locale=width===320?'om':'en',catalog=locale==='en'?{}:JSON.parse(readFileSync('src/lib/i18n/messages/'+locale+'.json','utf8')),t=(message:string)=>catalog[message]||message;if(locale!=='en')await page.context().addCookies([{name:'loadgistic_language',value:locale,url:'http://127.0.0.1:3100'}]);
  try{
   await page.goto('/app/home',{waitUntil:'load'});await page.getByRole('button',{name:t('Current capacity'),exact:true}).click();const dialog=page.getByRole('dialog',{name:t('Current capacity'),exact:true});await dialog.getByRole('button',{name:t('Edit'),exact:true}).click();
-  const form=page.getByTestId('capacity-form');await expect(form).toBeVisible();await expect(dialog.getByRole('button',{name:t('Manage planned routes'),exact:true})).toBeVisible();const before=await form.locator('input[name="expectedReportId"]').inputValue();expect(before).not.toBe('');
+  const form=page.getByTestId('capacity-form');await expect(form).toBeVisible();await expect(dialog.getByRole('button',{name:t('Planned route'),exact:true})).toBeVisible();const before=await form.locator('input[name="expectedReportId"]').inputValue();expect(before).not.toBe('');
   await page.route('**/api/capacity',async route=>{if(route.request().method()==='POST'){writes++;await route.fulfill({status:503,json:{error:'Changes could not be saved. Please try again.'}});}else await route.continue();});
   await form.getByRole('button',{name:t('Save'),exact:true}).click();await expect(form.getByRole('alert')).toBeInViewport();await view(page,info,'capacity-unknown-'+width);
-  await expect(form.getByRole('button',{name:t('Save'),exact:true})).toBeDisabled();await expect(form.getByRole('button',{name:t('Refresh'),exact:true})).toBeVisible();await expect(dialog.getByRole('button',{name:t('Manage planned routes'),exact:true})).toHaveCount(0);expect(writes).toBe(1);
+  await expect(form.getByRole('button',{name:t('Save'),exact:true})).toBeDisabled();await expect(form.getByRole('button',{name:t('Refresh'),exact:true})).toBeVisible();await expect(dialog.getByRole('button',{name:t('Planned route'),exact:true})).toHaveCount(0);expect(writes).toBe(1);
   await page.unroute('**/api/capacity');let refreshRequested=false;const held=new Promise<void>(resolve=>releaseRefresh=resolve);const refreshMatch=(url:URL)=>url.pathname==='/app/home'&&url.searchParams.has('_rsc');await page.route(refreshMatch,async route=>{refreshRequested=true;await held;await route.continue();});await form.getByRole('button',{name:t('Refresh'),exact:true}).click();await expect(dialog).toHaveCount(0);await expect.poll(()=>refreshRequested).toBe(true);await expect(page.getByRole('button',{name:t('Current capacity'),exact:true})).toBeDisabled();const refreshed=page.waitForResponse(response=>refreshMatch(new URL(response.url())));releaseRefresh();await refreshed;await expect(page.getByRole('button',{name:t('Current capacity'),exact:true})).toBeEnabled();await page.unroute(refreshMatch);await page.getByRole('button',{name:t('Current capacity'),exact:true}).click();await expect(dialog.getByRole('button',{name:t('Edit'),exact:true})).toBeVisible();await view(page,info,'capacity-rechecked-'+width);expect(writes).toBe(1);
  }finally{releaseRefresh();await page.goto('about:blank').catch(()=>{});await logout();}
 });

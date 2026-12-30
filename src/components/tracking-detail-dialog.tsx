@@ -21,7 +21,7 @@ export function TrackingDetailDialog({title,closeLabel,onClose,children,classNam
       if(previousFocus?.isConnected&&document.visibilityState==='visible')previousFocus.focus({preventScroll:true});
     };
   },[closeOnBackground,returnFocusRef,open]);
-  return <dialog ref={dialog} className={`tracking-detail-dialog ${className}`} aria-labelledby={titleId} onCancel={event=>{
+  return <dialog ref={dialog} className={`tracking-detail-dialog task-surface ${className}`} aria-labelledby={titleId} onCancel={event=>{
     if(event.target!==event.currentTarget)return;
     event.preventDefault();event.stopPropagation();if(!busy)onClose();
   }} onClick={event=>{

@@ -47,7 +47,7 @@ test('Play deletion verifies the inbox, persists its receipt, erases real storag
   stage='INBOX_CODE_FIELD';
   await expect(page.getByLabel('Email verification code',{exact:true})).toBeVisible();
   stage='INBOX_CODE_DELIVERY';
-  const code=await localMailpitNumericCode(subject.email,started,['Your Loadgistic sign-in code','Your Loadgistic login code','Confirm Your Signup','Magic Link']);
+  const code=await localMailpitNumericCode(subject.email,started,['Your Loadgistic sign-in code','Your Loadgistic sign-in code','Confirm Your Signup','Magic Link']);
   stage='INBOX_CODE_ENTRY';
   await page.getByLabel('Email verification code',{exact:true}).fill(code);
   stage='PERSISTED_DELETION_RECEIPT';
@@ -100,13 +100,21 @@ test('Play deletion verifies the inbox, persists its receipt, erases real storag
 });
 
 test('Play public reporting reaches moderation, hide and restore are effective, and viewer block is reversible',async({page,browser}:{page:any;browser:any},info:any)=>{
- test.setTimeout(150000);const service=localAuditService(),subject=await auditProvider(service,'play-content'),staff=await admin(service);let adminContext:any;
+ test.setTimeout(150000);const service=localAuditService(),subject=await auditProvider(service,'play-content'),reporter=await auditProvider(service,'play-viewer'),staff=await admin(service);let adminContext:any;
  const phase=(value:string)=>console.log('PLAY_PUBLIC_REPORT_STAGE '+value);
  const handle=`play-content-${subject.suffix}`;
  try{
   phase('PUBLISH_PROFILE');
   checked(await service.from('company_pages').update({published:true,about:'Synthetic road-freight profile for the policy workflow.'}).eq('provider_profile_id',subject.provider_profile_id));
   phase('NAVIGATE_PROFILE');
+  // The profile and its report action must have the same audience.
+  const guestReport=await page.request.post('/api/mobile/public/content-report',{data:{
+   handle,reporter:randomUUID(),category:'PROFILE',detail:'Local visibility check'
+  }});
+  expect(guestReport.status()).toBe(400);
+  expect((await guestReport.json()).error.code).toBe('REPORT_UNAVAILABLE');
+  expect(checked(await service.from('content_reports').select('id').eq('provider_profile_id',subject.provider_profile_id))).toEqual([]);
+  await localSupportLogin(page,reporter.id);
   await page.goto('/providers/'+handle,{waitUntil:'domcontentloaded'});
   phase('OPEN_REPORT');
   const reportButton=page.getByRole('button',{name:'Report content',exact:true});
@@ -136,7 +144,7 @@ test('Play public reporting reaches moderation, hide and restore are effective, 
   phase('UNBLOCK');
   await page.goto('/privacy');await page.getByRole('button',{name:'Unblock transporter',exact:true}).click();await expect(page.getByText('No blocked transporters.',{exact:true})).toBeVisible();await page.goto('/providers/'+handle);await expect(page.getByRole('heading',{name:'Transporter blocked',exact:true})).not.toBeVisible();await expect(page.getByRole('button',{name:'Report content',exact:true})).toBeVisible();
   phase('COMPLETE');
- }finally{await adminContext?.close();await remove(service,subject);await remove(service,staff);}
+ }finally{await adminContext?.close();await remove(service,subject);await remove(service,reporter);await remove(service,staff);}
 });
 
 test('Play native reviewer uses normal login and accepted terms; private guest scopes revoke and ordinary accounts are denied',async({page,browser},info)=>{

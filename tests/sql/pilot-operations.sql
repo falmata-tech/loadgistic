@@ -8,6 +8,7 @@ declare
  actor uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); admin_id uuid;
  workspace uuid; licence_id uuid; request_id uuid; request_source verification_requests%rowtype;
  lane jsonb; items jsonb; preferred_lane jsonb; preferred_saved jsonb; space_lane jsonb; space_saved jsonb;
+ radius_key text; distance text;
  work_session uuid:=gen_random_uuid(); stale timestamp with time zone:=now()-interval '4 days';
 begin
  select id into strict admin_id from profiles where role='ADMIN' and active limit 1;
@@ -31,11 +32,26 @@ begin
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
  lane:=jsonb_build_object('action','SAVE','name','Regular lane','privateMarket',true,
-  'filters',jsonb_build_object('originPlaceRef','builtin:addis ababa','destinationPlaceRef','builtin:adama'));
+  'filters',jsonb_build_object('originPlaceRef','builtin:addis ababa','destinationPlaceRef','builtin:adama',
+    'originRadiusKm','5','destinationRadiusKm','300'));
  items:=broker_lane_command(actor,workspace,lane);
  if jsonb_array_length(items)<>1 or items->0->>'name'<>'Regular lane' or not (items->0->>'privateMarket')::boolean
  then raise exception 'SAVED_LANE_WRITE_FAILED';end if;
  if broker_lane_command(actor,workspace,lane)<>items then raise exception 'SAVED_LANE_RETRY_CHANGED_ID';end if;
+ if items->0->'filters' is distinct from lane->'filters' then raise exception 'SAVED_LANE_RADIUS_BOUNDARY_CHANGED';end if;
+ foreach radius_key in array array['originRadiusKm','destinationRadiusKm','currentAreaRadiusKm','truckLocationRadiusKm'] loop
+  foreach distance in array array['1','4','301','5.5','invalid'] loop
+   begin
+    perform broker_lane_command(actor,workspace,jsonb_set(lane,array['filters',radius_key],to_jsonb(distance)));
+    raise exception 'INVALID_SAVED_RADIUS_ACCEPTED:%:%',radius_key,distance;
+   exception when raise_exception then if sqlerrm<>'INVALID_BUSINESS_INPUT' then raise;end if;end;
+  end loop;
+ end loop;
+ begin
+  update broker_saved_lanes set filters=filters||'{"destinationRadiusKm":"4"}'::jsonb where id=(items->0->>'id')::uuid;
+  raise exception 'SAVED_LANE_DIRECT_RADIUS_ACCEPTED';
+ exception when check_violation then if position('saved_lane_radius_range' in sqlerrm)=0 then raise;end if;end;
+ if broker_lane_command(actor,workspace,'{"action":"LIST"}')<>items then raise exception 'REJECTED_RADIUS_CHANGED_LANE';end if;
  preferred_lane:=jsonb_build_object('action','SAVE','name','Preferred service area','privateMarket',true,
   'filters',jsonb_build_object('currentAreaPlaceRef','builtin:adama','currentAreaRadiusKm','25',
     'routeScope','PREFERRED','geometry','RADIUS','providers','fleet-a,fleet-b'));

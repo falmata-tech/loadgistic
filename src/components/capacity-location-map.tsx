@@ -9,6 +9,25 @@ type PlacePoint=Point&{place_ref?:string;label:string};
 type RegularSignal={id:string;geometry:'ROUTE'|'RADIUS';route_points:PlacePoint[];area_boundary:PlacePoint[];area_center_lat?:number;area_center_lng?:number;area_center_label?:string};
 export type CapacityMapSignal='CAPACITY'|'LOCATION'|'RECURRING'|'PLANNED';
 
-export function CapacityLocationMap({center=null,source,exampleSource,simulated=false,radiusKm,routePoints=[],regularSignals=[],additionalRoutes=[],availabilityStatus='EMPTY',showLegend=true,showTruckLabel=true,controlsAboveMap=false,onSelectSignal}:{center?:Point|null;source?:unknown;exampleSource?:unknown;simulated?:boolean;radiusKm:number;routePoints?:PlacePoint[];additionalRoutes?:import('@/lib/trip-plan').OwnerRoute[];regularSignals?:RegularSignal[];availabilityStatus?:string;showLegend?:boolean;showTruckLabel?:boolean;controlsAboveMap?:boolean;onSelectSignal?:(signal:CapacityMapSignal)=>void}){
-  return <CapacityLocationMapLeaflet additionalRoutes={additionalRoutes} source={source} exampleSource={exampleSource} simulated={simulated} center={center} radiusKm={radiusKm} routePoints={routePoints} regularSignals={regularSignals} availabilityStatus={availabilityStatus} showLegend={showLegend} showTruckLabel={showTruckLabel} controlsAboveMap={controlsAboveMap} onSelectSignal={onSelectSignal}/>;
+export type CapacityLocationMapProps = {
+  center?:Point|null;
+  source?:unknown;
+  exampleSource?:unknown;
+  simulated?:boolean;
+  radiusKm:number;
+  routePoints?:PlacePoint[];
+  additionalRoutes?:import('@/lib/trip-plan').OwnerRoute[];
+  regularSignals?:RegularSignal[];
+  availabilityStatus?:string;
+  vehicle?:{configuration:string;space:number|null;updated?:string};
+  showLegend?:boolean;
+  showTruckLabel?:boolean;
+  controlsAboveMap?:boolean;
+  focusedSignal?:CapacityMapSignal|null;
+  focusedPreferredId?:string;
+  onSelectSignal?:(signal:CapacityMapSignal,preferredId?:string)=>void;
+};
+
+export function CapacityLocationMap(props:CapacityLocationMapProps){
+  return <CapacityLocationMapLeaflet {...props}/>;
 }

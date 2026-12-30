@@ -83,8 +83,8 @@ begin
  update public.profiles set role='SUPPORT',active=true where id=reviewer;
  insert into public.support_agent_profiles(user_id,active,available,max_open_conversations,
   can_manage_support,can_manage_customers,can_manage_operations,can_manage_brokerage,
-  can_manage_featured,can_manage_billing,can_manage_trust)
- values(reviewer,true,false,3,false,false,false,false,false,false,true);
+  can_manage_billing,can_manage_trust)
+ values(reviewer,true,false,3,false,false,false,false,false,true);
  if not public.managed_actor_has_permission(reviewer,'TRUST') then raise exception 'AUTHORITY_PATH_TRUST_SETUP_FAILED';end if;
  foreach fact in array array['OWNERSHIP','PERMISSION','OPERATING_LICENCE','EXPIRED_PERMISSION',
   'REVOKED_PERMISSION','CHANGED_IDENTITY','FOREIGN_OWNERSHIP'] loop

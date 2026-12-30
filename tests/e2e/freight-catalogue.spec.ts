@@ -52,15 +52,3 @@ test('provider registration previews cargo vans and dry-van trailers',async({pag
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }finally{await logout();}
 });
-
-test('Featured introduces distinct provider accounts without vehicle-type days',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
- test.setTimeout(90000);await page.goto('/featured');
- const providers=page.locator('.featured-provider-tile');await expect.poll(()=>providers.count()).toBeGreaterThan(0);
- expect(await providers.count()).toBeLessThanOrEqual(8);
- const labels=await providers.evaluateAll(elements=>elements.map(element=>element.getAttribute('aria-label')));
- expect(labels.every(label=>label?.startsWith('Featured account '))).toBe(true);
- expect(new Set(labels).size).toBe(labels.length);
- await expect(page.locator('.regional-expo-week-panel')).toHaveCount(0);
- await page.screenshot({path:info.outputPath('featured-freight.png'),fullPage:true});
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-});

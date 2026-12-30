@@ -1,7 +1,12 @@
 import {markerCalloutOffsets} from './map-marker-callout.js';
 
 export const directoryPinSize=60;
-export function directoryMarkerDimensions(vehicle=false,selected=false){
+export function directoryMarkerDimensions(vehicle=false,selected=false,viewport=[Infinity,Infinity]){
+ const [width,height]=viewport;
+ if(width<420||height<320){
+  const size=(vehicle?48:54)+(selected?8:0);
+  return {size,face:Math.round(size*.83)};
+ }
  if(vehicle)return selected?{size:60,face:50}:{size:52,face:43};
  if(selected)return {size:70,face:58};
  return {size:directoryPinSize,face:50};

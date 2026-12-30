@@ -1,6 +1,7 @@
 :global(.capacity-home-page) .console.console {
   display: flex;
   flex-direction: column;
+  gap: 0;
   min-height: 0;
   overflow-y: auto;
 }
@@ -9,7 +10,9 @@
   display: grid;
   flex: 1 0 auto;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(220px, 1fr) auto;
+  --driver-map-min: 220px;
+  isolation: isolate;
+  grid-template-rows: auto minmax(var(--driver-map-min), 1fr) auto;
   gap: 0;
   height: auto;
   min-height: 0;
@@ -36,20 +39,67 @@
   font-size: .76rem;
 }
 
+.capacityAge {
+  color: var(--muted);
+  font-size: .7rem;
+  font-weight: 500;
+}
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock-copy):has(.capacityAge) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 6px;
+}
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock-copy):has(.capacityAge) :is(strong, small) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock-copy) small.capacityAge {
+  display: inline;
+  font-size: .7rem;
+}
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock-copy) .capacityAge + small {
+  flex-basis: 100%;
+}
 .statusStrip strong {
   color: var(--ink);
   font-size: .92rem;
 }
 
 .locationLine {
-  grid-row: 4;
+  grid-row: 3;
   padding-inline: 12px;
 }
 
-.locationLine svg {
+.locationLine > svg {
   width: 16px;
   flex: none;
   color: var(--blue);
+}
+
+.locationLine > span:first-of-type {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.locationLine > button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.locationLine > [role="alert"] {
+  flex-basis: 100%;
+}
+
+.locationLine > [role="alert"],
+.outdated,
+.signalReview .outdated {
+  color: var(--red);
+  font-weight: 750;
 }
 
 .signalReview {
@@ -63,90 +113,31 @@
 .signalReview .reviewValue { font-size: 1rem; font-weight: 750; }
 .signalReview h3 { font-size: .9rem; margin-top: 6px; }
 
-:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) {
-  position: static;
-  grid-row: 2;
-  display: flex;
-  flex-wrap: wrap;
-  width: auto;
-  max-height: none;
-  padding: 8px 12px;
-  gap: 6px;
-  overflow: visible;
-}
-
-:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) :is(button, a) {
-  display: inline-flex;
-  width: auto;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 9px;
-  text-align: left;
-  color: var(--ink);
-  font-size: .8125rem;
-  font-weight: 700;
-  line-height: 1.2;
-  box-shadow: none;
-}
-
-:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) :is(button, a) > span {
-  display: grid;
-  line-height: 1.2;
-}
-
-:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) small {
-  color: inherit;
-  font: inherit;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: normal;
-  overflow-wrap: normal;
-}
-
-:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) strong {
-  display: none;
-}
-
-:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) svg {
-  flex: none;
-}
-
 :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-layout) {
   position: relative;
   inset: auto;
+  grid-area: 2 / 1;
+  isolation: isolate;
+  min-height: var(--driver-map-min);
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace:global(.has-no-map) {
+  grid-template-rows: auto auto minmax(var(--driver-map-min), 1fr) auto;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace:global(.has-no-map) :global(.capacity-location-dock) {
+  grid-row: 4;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace:global(.has-no-map) :global(.capacity-summary-layout) {
   grid-row: 3;
-  min-height: 220px;
-}
-
-:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-map .leaflet-top.leaflet-left) {
-  top: 6px;
-}
-
-:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-map .capacity-map-key) {
-  display: flex;
-  width: auto;
-  bottom: 18px;
-  max-width: calc(100% - 20px);
-  gap: 4px 8px;
-  font-size: .6rem;
 }
 
 :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock) {
   position: static;
-  grid-row: 4;
+  grid-row: 3;
   width: auto;
   margin: 6px 12px;
-  box-shadow: none;
-}
-
-:global(.capacity-home-page) .console.console.console > :global(.cargo-photo-panel) {
-  position: static;
-  align-self: flex-start;
-  width: min(420px, calc(100% - 24px));
-  max-height: none;
-  margin: 0 12px 8px;
   box-shadow: none;
 }
 
@@ -154,21 +145,23 @@
   :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-map-header) {
     padding-inline: 8px;
   }
+}
 
-  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding-inline: 8px;
-  }
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock-copy) strong {
+  font-size: .75rem;
+}
 
-  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) :is(button, a) {
-    width: 100%;
-    padding-inline: 4px;
-  }
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock-copy) small:global(.capacity-saved-update) {
+  font-size: .7rem;
+}
 
+/* Keep the radius and refresh controls on the same row as the location.
+   The floating dock used by fleet editors shares these class names. */
+@media (max-width: 760px) {
   :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock) {
     grid-template-columns: 16px minmax(0, 1fr) auto auto;
     margin-inline: 8px;
+    margin-block-end: 8px;
   }
 
   :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock--source) {
@@ -181,5 +174,190 @@
     min-width: 44px;
     min-height: 44px;
     padding-inline: 6px;
+  }
+}
+
+@media (max-height: 640px) {
+  :global(.capacity-home-page) .workspace.workspace.workspace {
+    --driver-map-min: 184px;
+  }
+
+  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-map-header) {
+    padding-top: 4px;
+  }
+
+  .statusStrip {
+    padding: 4px 0;
+    gap: 2px 8px;
+    font-size: .71rem;
+  }
+
+  .statusStrip strong { font-size: .85rem; }
+
+  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock) {
+    margin-block-start: 4px;
+    padding-block: 4px;
+  }
+}
+
+/* Availability has four states. Its column can be narrower on a desktop
+   split editor than on a phone, so size the choices against the column. */
+.console :global(.capacity-status-choice-column) {
+  container: driver-availability / inline-size;
+}
+
+.console :global(.capacity-signal-dialog .capacity-status-choices) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.console :global(.capacity-signal-dialog .capacity-status-choices button) {
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 4px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+@container driver-availability (min-width: 350px) {
+  .console :global(.capacity-signal-dialog .capacity-status-choices) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .console :global(.capacity-signal-dialog .capacity-status-choices button) {
+    flex-direction: column;
+  }
+}
+
+.firstUse {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.firstUse :global(.public-capacity-map),
+.firstUse :global(.leaflet-container) {
+  height: 100%;
+  min-height: 0;
+}
+
+.firstUse .setupCard {
+  position: absolute;
+  z-index: 500;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  place-items: start;
+  align-content: start;
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100% - 72px);
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid #d7dfeb;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 6px 22px #0b1d3a1a;
+  text-align: start;
+}
+
+.firstUse .setupCard > svg {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 10px;
+}
+
+.firstUse .setupCopy h1 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.firstUse .setupCopy p {
+  margin: 4px 0 0;
+  line-height: 1.45;
+  font-size: .86rem;
+}
+
+.setupActions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+  width: 100%;
+}
+
+.setupActions:empty {
+  display: none;
+}
+
+.setupActions a {
+  flex: 1 1 auto;
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+}
+
+.coverageChoices { display: grid; gap: 6px; }
+.coverageBack,
+.coverageChoices button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--record-line);
+  border-radius: 10px;
+  font: inherit;
+  text-align: start;
+  color: var(--ink);
+  cursor: pointer;
+}
+.coverageBack { justify-self: start; }
+.coverageChoices span { flex: 1; color: var(--muted); overflow-wrap: anywhere; font-size: .85rem; }
+.coverageChoices strong { display: block; color: var(--ink); margin-bottom: 3px; }
+.coverageBack svg, .coverageChoices svg { width: 18px; flex-shrink: 0; color: var(--blue); }
+.coverageBack:hover, .coverageChoices button:hover { border-color: var(--blue); }
+
+/* A landscape phone has room beside availability for the location dock. */
+@media (max-height: 480px) and (min-width: 620px) {
+  :global(.capacity-home-page) .workspace.workspace.workspace:not(:global(.has-no-map)) {
+    --driver-map-min: 156px;
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 3fr);
+    grid-template-rows: auto minmax(var(--driver-map-min), 1fr);
+  }
+  :global(.capacity-home-page) .workspace.workspace.workspace:not(:global(.has-no-map)) :global(.capacity-summary-map-header) {
+    grid-column: 1;
+    align-self: center;
+    padding-block: 0;
+  }
+  :global(.capacity-home-page) .workspace.workspace.workspace:not(:global(.has-no-map)) .locationLine,
+  :global(.capacity-home-page) .workspace.workspace.workspace:not(:global(.has-no-map)) :global(.capacity-location-dock) {
+    grid-area: 1 / 2;
+  }
+  :global(.capacity-home-page) .workspace.workspace.workspace:not(:global(.has-no-map)) > :is(:global(.capacity-summary-layout), [data-floating]) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* With the estimate in the marker, use the free corner beside the tools. */
+@media (max-height: 480px) and (min-width: 620px) {
+  :global(.capacity-home-page) .workspace.workspace.workspace:has(.capacityAge) > :is(.locationLine,:global(.capacity-location-dock)) {
+    grid-area: 2 / 1 / 3 / -1;
+    align-self: start;
+    justify-self: end;
+    width: min(440px, 100% - 312px);
+    margin: 8px 9px 0;
+    padding: 4px 6px;
+    z-index: 1;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
   }
 }

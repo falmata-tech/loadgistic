@@ -1,12 +1,9 @@
 import {useState} from 'react';
-import {Image,Modal,Pressable,Text,View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {Text,View} from 'react-native';
 import {capacityFilterValues,capacityFilterValue} from '../api/discovery';
-import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
-import {AppIcon} from './app-icon';
-import {Page,Title,Button,palette} from './ui';
-import type {Configuration} from './configuration-picker';
+import {Button,palette} from './ui';
+import {ConfigurationSheet,type Configuration} from './configuration-sheet';
 
 /** Filter-only picker; editing a truck still uses the single configuration picker. */
 export function MultipleConfigurationPicker({value,options,onChange}:{value:string;options:Configuration[];onChange:(value:string)=>void}){
@@ -17,8 +14,7 @@ export function MultipleConfigurationPicker({value,options,onChange}:{value:stri
  return <View style={{gap:8}}><Text style={{color:palette.ink,fontWeight:'700'}}>{title}</Text>
  <Button secondary label={summary} onPress={()=>setOpen(true)}/>
  {selected.length>1&&<Text testID="selected-vehicle-type-names" style={{color:palette.muted,fontSize:13,lineHeight:18}}>{selected.map(name=>t(name)).join(' · ')}</Text>}
- <Modal visible={open} animationType="slide" onRequestClose={()=>setOpen(false)}><SafeAreaView style={{flex:1,backgroundColor:'#fff'}}><Page>
- <Title>{title}</Title><Button secondary message="Close" onPress={()=>setOpen(false)}/><Button secondary message="All vehicle types" onPress={()=>onChange('')}/>
- {options.map(item=>{const checked=selected.includes(item.name);return <Pressable key={item.name} accessibilityRole="checkbox" accessibilityLabel={t(item.name)} accessibilityState={{checked}} aria-checked={checked} onPress={()=>toggle(item.name)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,minHeight:70,borderWidth:1,borderColor:checked?palette.blue:palette.border,backgroundColor:checked?palette.blueSoft:palette.surface,borderRadius:12}}><Image source={{uri:apiOrigin+item.image}} style={{width:90,height:70}} resizeMode="contain"/><Text style={{flex:1,color:palette.ink}}>{t(item.name)}</Text><View style={{width:24,height:24,borderWidth:1,borderColor:checked?palette.blue:palette.controlBorder,borderRadius:5,alignItems:'center',justifyContent:'center'}}>{checked&&<AppIcon name="check" size={18} color={palette.blue}/>}</View></Pressable>;})}
- </Page></SafeAreaView></Modal></View>;
+ {open&&<ConfigurationSheet title={title} options={options} selected={selected} onSelect={toggle}
+   onClear={()=>onChange('')} onClose={()=>setOpen(false)}/>}
+ </View>;
 }

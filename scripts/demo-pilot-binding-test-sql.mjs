@@ -50,7 +50,8 @@ end $fn$;
 -- Namespace conversion is test-fixture construction only. Exact original FK and
 -- user-trigger settings are restored and validated before migration assertions.
 create temp table pilot_fk_before as select c.conrelid::regclass as relation,c.conname,c.condeferrable,c.condeferred
- from pg_constraint c join pg_namespace n on n.oid=c.connamespace where n.nspname='public' and c.contype='f';
+ from pg_constraint c join pg_namespace n on n.oid=c.connamespace
+ where c.contype='f' and (n.nspname='public' or c.conrelid='loadgistic_identity.personal_vehicle_order'::regclass);
 create temp table pilot_trigger_before as select t.tgrelid::regclass as relation,t.tgname,t.tgenabled
  from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
  where n.nspname='public' and not t.tgisinternal;
@@ -61,6 +62,16 @@ begin
   execute format('alter table %s alter constraint %I deferrable initially deferred',item.relation,item.conname);
  end loop;
  set constraints all deferred;
+ -- Migration 399 keeps first-vehicle eligibility outside public. Remap both
+ -- references together, preserving even a tied position in a legacy fixture.
+ create temp table pilot_order_ids on commit drop as
+  select vehicle_id as original_id,coalesce((mapping->>vehicle_id::text)::uuid,vehicle_id) as vehicle_id,
+   coalesce((mapping->>provider_profile_id::text)::uuid,provider_profile_id) as provider_profile_id,position
+  from loadgistic_identity.personal_vehicle_order
+  where mapping ? vehicle_id::text or mapping ? provider_profile_id::text;
+ update loadgistic_identity.personal_vehicle_order o
+  set vehicle_id=m.vehicle_id,provider_profile_id=m.provider_profile_id
+  from pilot_order_ids m where o.vehicle_id=m.original_id;
  for item in select distinct relation from pilot_trigger_before loop execute format('alter table %s disable trigger user',item.relation);end loop;
  update public.demo_hosted_motion_control set enabled=false,kill_switch=true,netlify_enabled=false,activated_at=null where id=1;
  delete from public.demo_motion_targets where vehicle_id in(${vehicles});
@@ -91,6 +102,9 @@ begin
  create temp table pilot_legacy_tracking_before as select to_jsonb(s) as payload from public.provider_shipments s where id='a641aca2-f550-4960-94a9-7c1de9e4cd56';
  delete from public.provider_shipments where id='a641aca2-f550-4960-94a9-7c1de9e4cd56';
  set constraints all immediate;
+ if exists(select 1 from pilot_order_ids m left join loadgistic_identity.personal_vehicle_order o
+  using(vehicle_id,provider_profile_id,position) where o.vehicle_id is null)
+  then raise exception 'PILOT_PERSONAL_VEHICLE_ORDER_DRIFT';end if;
  for item in select * from pilot_trigger_before loop
   execute format('alter table %s %s trigger %I',item.relation,case item.tgenabled when 'D' then 'disable' when 'A' then 'enable always' when 'R' then 'enable replica' else 'enable' end,item.tgname);
  end loop;

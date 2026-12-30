@@ -19,11 +19,14 @@ function runtime(){
  };
  const Animated={Value:class{value=0;constructor(value){this.value=value;}setValue(value){this.value=value;}interpolate(config){return{value:this.value,config};}},View:'AnimatedView',
   timing:(_value,config)=>config,sequence:value=>value,loop:()=>({start(){starts++;},stop(){stops++;}})};
- const {LoadingBar}=compile('../src/components/loading-bar.tsx',{React,...hooks,Animated,View:'View',palette:{blue:'#155eef',blueSoft:'#eaf1ff'},useLanguage:()=>({t:value=>`translated:${value}`}),
+ let reduceMotion;
+ const {MotionPreference,useReducedMotion}=compile('../src/components/motion-preference.tsx',{
+  React,...hooks,createContext:initial=>{reduceMotion=initial;return {Provider:'Motion'};},useContext:()=>reduceMotion,
   AccessibilityInfo:{addEventListener(event,callback){assert.equal(event,'reduceMotionChanged');changed=callback;return{remove(){removed=true;}};},isReduceMotionEnabled:()=>preference}});
- return {render(){cursor=0;effectCursor=0;const tree=LoadingBar({label:'Loading vehicle availability'});queued.splice(0).forEach(run=>run());return tree;},
+ const {LoadingBar}=compile('../src/components/loading-bar.tsx',{React,...hooks,Animated,View:'View',palette:{blue:'#155eef',blueSoft:'#eaf1ff'},useLanguage:()=>({t:value=>`translated:${value}`}),useReducedMotion});
+ return {render(){cursor=0;effectCursor=0;reduceMotion=MotionPreference({}).props.value;const tree=LoadingBar({label:'Loading vehicle availability'});queued.splice(0).forEach(run=>run());return tree;},
   resolve,reject,change:value=>changed(value),unmount(){effects.forEach(effect=>effect.cleanup?.());},
-  facts:()=>({starts,stops,removed,value:state[0].value})};
+  facts:()=>({starts,stops,removed,value:state[1].value})};
 }
 const flush=async()=>{await Promise.resolve();await Promise.resolve();};
 

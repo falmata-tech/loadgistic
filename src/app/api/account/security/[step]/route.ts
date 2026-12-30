@@ -27,14 +27,14 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{step:st
    const {error}=await client.auth.signInWithOtp({email:user.email,options:{shouldCreateUser:false}});
    if(error)throw new Error('ACCOUNT_CODE_UNAVAILABLE');
    carrier.cookies.set(ACCOUNT_SECURITY_COOKIE,accountSecurityHandoff(user.id,input.action,target),cookieOptions);
-   return finish({ok:true,stage:'CURRENT_EMAIL',message:'Enter the code sent to your current login email.'});
+   return finish({ok:true,stage:'CURRENT_EMAIL',message:'Enter the code sent to your current sign-in email.'});
   }
   if(step==='check'){
    if(input.action!=='EMAIL'||!readAccountSecurityHandoff(request.cookies.get(ACCOUNT_SECURITY_COOKIE)?.value,user.id,'EMAIL',target,'EMAIL_PENDING'))throw new Error('ACCOUNT_REAUTH_REQUIRED');
    const {data,error}=await client.auth.getUser();if(error||data.user?.id!==user.id)throw new Error('ACCOUNT_SECURITY_UNAVAILABLE');
    const complete=data.user.email?.toLowerCase()===input.email&&!data.user.new_email;
    if(complete)carrier.cookies.set(ACCOUNT_SECURITY_COOKIE,'',{...cookieOptions,maxAge:0});
-   return finish({ok:true,stage:complete?'COMPLETE':'EMAIL_PENDING',message:complete?'Login email changed.':'Open the confirmation links in your inboxes, then check again.'});
+   return finish({ok:true,stage:complete?'COMPLETE':'EMAIL_PENDING',message:complete?'Sign-in email changed.':'Open the confirmation links in your inboxes, then check again.'});
   }
   if(!readAccountSecurityHandoff(request.cookies.get(ACCOUNT_SECURITY_COOKIE)?.value,user.id,input.action,target)||typeof code!=='string'||!/^\d{6}$/.test(code))throw new Error('ACCOUNT_REAUTH_REQUIRED');
   const verified=await client.auth.verifyOtp({email:user.email,token:code,type:'email'});
@@ -52,7 +52,7 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{step:st
   return finish({ok:true,stage:'EMAIL_PENDING',message:'Open the email-change confirmation links sent to your inboxes, then check the change here.'});
  }catch(error){
   const code=error instanceof Error?error.message:'';
-  const messages:Record<string,string>={FORBIDDEN:'Sign in to an active workspace to continue.',INVALID_ACCOUNT_SECURITY:'Check the requested action and email address.',ACCOUNT_EMAIL_UNCHANGED:'Enter a different login email.',ACCOUNT_REAUTH_REQUIRED:'Request a fresh code for this account action.',ACCOUNT_CODE_INVALID:'That code could not be verified. Request a new code if needed.',ACCOUNT_HAS_ACTIVE_WORK:'Resolve your active work before deactivating the account.',ACCOUNT_EMAIL_UPDATE_UNCONFIRMED:'We could not confirm the email-change request. Check your account and inboxes before trying again.',ACCOUNT_CODE_UNAVAILABLE:'The code could not be sent. Try again shortly.'};
+  const messages:Record<string,string>={FORBIDDEN:'Sign in to an active workspace to continue.',INVALID_ACCOUNT_SECURITY:'Check the requested action and email address.',ACCOUNT_EMAIL_UNCHANGED:'Enter a different sign-in email.',ACCOUNT_REAUTH_REQUIRED:'Request a fresh code for this account action.',ACCOUNT_CODE_INVALID:'That code could not be verified. Request a new code if needed.',ACCOUNT_HAS_ACTIVE_WORK:'Resolve your active work before deactivating the account.',ACCOUNT_EMAIL_UPDATE_UNCONFIRMED:'We could not confirm the email-change request. Check your account and inboxes before trying again.',ACCOUNT_CODE_UNAVAILABLE:'The code could not be sent. Try again shortly.'};
   return finish({ok:false,error:messages[code]||'Account security changes are temporarily unavailable.'},code==='FORBIDDEN'?403:code==='ACCOUNT_HAS_ACTIVE_WORK'?409:400);
  }
 }

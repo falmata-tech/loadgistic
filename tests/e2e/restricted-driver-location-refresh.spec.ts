@@ -87,7 +87,7 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   const automatic:Response[]=[];
   const record=(response:Response)=>{if(new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST')automatic.push(response);};page.on('response',record);
   const nextAutomatic=()=>page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST',{timeout:10000});
-  await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(home).toBeVisible();await expect(home.locator('.capacity-summary-map-header')).toContainText('Available space: 35%');
+  await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(home).toBeVisible();await expect(home.locator('.capacity-setting-truck-marker .vehicle-marker-space')).toHaveText('35%');
   journal('HOME_LOADED');
   journal('AWAITING_FIRST_AUTOMATIC_LOCATION');
   // RED on the missing restricted-driver observer; GREEN must prove a real
@@ -106,12 +106,13 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   // anchor against the latest saved obscured fix instead (no React internals).
   await expect(map).toBeVisible();
   await expect(map.locator('.capacity-location-radius')).toBeVisible();
-  const marker=map.locator('.leaflet-marker-icon.map-point-callout:has(.capacity-setting-truck-marker)');
-  await expect(marker).toHaveAttribute('title','Approximate vehicle location · Driver’s phone');
+  const marker=map.locator('.leaflet-marker-icon.capacity-setting-truck-marker');
+  await expect(marker).toHaveAccessibleName(/Approximate vehicle location · Driver’s phone · Available space: 35%/);
+  await expect(marker.locator('.vehicle-marker-content img')).toBeVisible();
   await expect(marker.locator('[data-source="MOBILE"]')).toHaveCount(1);
   await expect.poll(()=>map.evaluate((element:HTMLElement,point:{lat:number;lng:number})=>{
     const proxy=element.querySelector<HTMLElement>('.leaflet-proxy');
-    const icon=element.querySelector<HTMLElement>('.leaflet-marker-icon.map-point-callout:has(.capacity-setting-truck-marker)');
+    const icon=element.querySelector<HTMLElement>('.leaflet-marker-icon.capacity-setting-truck-marker');
     if(!proxy||!icon||!proxy.style.transform)return false;
     const camera=new DOMMatrixReadOnly(proxy.style.transform),host=element.getBoundingClientRect(),painted=icon.getBoundingClientRect();
     // Leaflet's proxy projects the map center at this zoom. Marker margins
@@ -126,7 +127,7 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
     return [expectedX,expectedY,actualX,actualY].every(Number.isFinite)
       &&Math.abs(expectedX-actualX)<=2&&Math.abs(expectedY-actualY)<=2;
   },{lat:refreshed.latitude,lng:refreshed.longitude}),{timeout:10000,message:'The rendered Phone marker uses the latest saved obscured fix'}).toBe(true);
-  await expect(home.locator('.capacity-summary-map-header')).toContainText('Available space: 35%');
+  await expect(home.locator('.capacity-setting-truck-marker .vehicle-marker-space')).toHaveText('35%');
   journal('VERIFYING_READ_ONLY_PLANNED_ROUTE');
   const mapNode=await map.elementHandle();
   await map.locator('.leaflet-control-zoom-in').click();
@@ -137,8 +138,20 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
    const previous=signature();await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
    return previous===signature()&&!document.querySelector('.leaflet-zoom-anim,.leaflet-pan-anim');
   })).toBe(true);
-  const mapSnapshot=async()=>({box:await map.boundingBox(),pane:await map.locator('.leaflet-map-pane').getAttribute('style'),proxy:await map.locator('.leaflet-proxy').getAttribute('style'),path:await plannedPath.getAttribute('d')});
-  const mapBefore=await mapSnapshot(),camera=mapBefore.pane,pathBefore=mapBefore.path;
+  // Leaflet can rebase the map pane on restore. The projected center,
+  // zoom and the route's painted coordinates must return to the same places.
+  const mapSnapshot=async()=>({
+   box:await map.boundingBox(),proxy:await map.locator('.leaflet-proxy').getAttribute('style'),
+   route:await plannedPath.evaluate((path:SVGPathElement)=>{
+    const matrix=path.getScreenCTM();
+    if(!matrix||!path.getTotalLength())throw Error('No visible planned route');
+    return Array.from({length:21},(_,index)=>{
+     const {x,y}=path.getPointAtLength(path.getTotalLength()*index/20).matrixTransform(matrix);
+     return [x,y];
+    });
+   }),
+  });
+  const mapBefore=await mapSnapshot();
   const hit=await plannedPath.evaluate((path:SVGPathElement)=>{
    const length=path.getTotalLength(),matrix=path.getScreenCTM(),bounds=path.closest('.leaflet-container')!.getBoundingClientRect();
    if(!matrix)return null;
@@ -162,13 +175,26 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   await expect(plannedReview.locator('form,input,select,textarea')).toHaveCount(0);
   await expect(plannedReview.getByRole('button',{name:/^(Edit|Save|Start|Remove|Add|Request|Take|Capture)/})).toHaveCount(0);
   await expect(plannedReview.locator('.cargo-space-photo-panel')).toHaveCount(0);
+  await expect(map.locator('.capacity-setting-current-route,.capacity-location-radius,.capacity-setting-truck-marker')).toHaveCount(0);
+  await expect(plannedPath).toHaveCount(1);
   journal('PLANNED_DIALOG_OPEN');
   const mapDuring=await mapSnapshot();await page.screenshot({path:info.outputPath('restricted-driver-planned-review.png')});
   await plannedReview.getByRole('button',{name:'Close',exact:true}).click();await expect(plannedReview).toHaveCount(0);
   journal('PLANNED_DIALOG_CLOSED');
   const mapAfter=await mapSnapshot();writeFileSync(info.outputPath('planned-review-map-state.json'),JSON.stringify({before:mapBefore,during:mapDuring,after:mapAfter},null,2)+'\n');
-  expect(await map.evaluate((node,original)=>node===original,mapNode)).toBe(true);expect(await map.locator('.leaflet-map-pane').getAttribute('style')).toBe(camera);expect(await plannedPath.getAttribute('d')).toBe(pathBefore);
-  await expect(home.locator('.capacity-summary-map-header')).toContainText('Available space: 35%');expect(routeCommands).toEqual([]);page.off('request',countRouteCommand);await assertStable();
+  expect(await map.evaluate((node,original)=>node===original,mapNode)).toBe(true);
+  expect(mapAfter.box).toEqual(mapBefore.box);
+  expect(mapAfter.proxy).toBeTruthy();
+  expect(mapAfter.proxy).toEqual(mapBefore.proxy);
+  // Reprojecting an SVG path after Leaflet rebases its pane can round an
+  // intermediate vertex differently. Bound the error at every sample.
+  expect(mapAfter.route).toHaveLength(mapBefore.route.length);
+  mapAfter.route.forEach(([x,y],index)=>{
+   const [beforeX,beforeY]=mapBefore.route[index];
+   expect(Math.abs(x-beforeX)).toBeLessThanOrEqual(1);
+   expect(Math.abs(y-beforeY)).toBeLessThanOrEqual(1);
+  });
+  await expect(home.locator('.capacity-setting-truck-marker .vehicle-marker-space')).toHaveText('35%');expect(routeCommands).toEqual([]);page.off('request',countRouteCommand);await assertStable();
   journal('VERIFYING_EDITOR_AND_VISIBILITY');
   await home.getByRole('button',{name:'Location',exact:true}).click();await location.getByRole('button',{name:'Edit',exact:true}).click();
   await expect(location.getByRole('button',{name:'Save location',exact:true})).toBeEnabled();

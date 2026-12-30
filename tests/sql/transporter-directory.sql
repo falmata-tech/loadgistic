@@ -156,10 +156,15 @@ end $proof$;
 do $corridors$
 declare owner_id uuid; account_id uuid; account_handle text; foreign_vehicle uuid; ids uuid[]; points jsonb; different jsonb; a uuid; b uuid; r jsonb;
 begin
- select m.user_id,c.organization_id,o.handle into strict owner_id,account_id,account_handle from public.company_pages c join public.organizations o on o.id=c.organization_id
- join public.organization_members m on m.organization_id=o.id and m.membership_role='OWNER' where c.directory_listed and c.published and
- (select count(*) from public.vehicles v where v.organization_id=o.id and v.active and v.publication_status='LIVE')>1 limit 1;
- select array_agg(id order by id) into ids from public.vehicles v where v.organization_id=account_id and v.active and v.publication_status='LIVE';
+ -- Live alone is not sufficient for a vehicle to appear in Discovery.
+ select m.user_id,o.id,o.handle,array_agg(v.id order by v.id)
+ into strict owner_id,account_id,account_handle,ids
+ from public.company_pages c join public.organizations o on o.id=c.organization_id
+ join public.organization_members m on m.organization_id=o.id and m.membership_role='OWNER'
+ join public.vehicles v on v.organization_id=o.id and v.active and v.publication_status='LIVE'
+ where c.directory_listed and c.published and public.capacity_example_account(o.id,null)
+  and (public.provider_vehicle_discovery_allows(v.id) or loadgistic_identity.example_fleet_preview_allows(v.id))
+ group by m.user_id,o.id,o.handle having count(*)>1 order by o.handle limit 1;
  select id into strict foreign_vehicle from public.vehicles where organization_id is distinct from account_id limit 1;
  select jsonb_agg(jsonb_build_object('placeRef',id) order by id) into points from (select id from public.place_catalog where place_type in('city','town') order by id limit 3) p;
  different:=jsonb_build_array(points->0,points->2);

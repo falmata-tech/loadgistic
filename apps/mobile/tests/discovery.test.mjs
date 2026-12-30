@@ -184,6 +184,12 @@ test('all coincident truck markers receive stable individually reachable display
 });
 test('profile parsing excludes extra contacts and rejects unconnected truck result shells',()=>{
  const result=parseDiscovery({items:[{key:'a',kind:'COMPANY',title:'Company',description:'',handle:'public',city:'Adama',capacityId:'',matchingTrucks:2,privateEmail:'hidden'}],total:1,page:1,hasMore:false,configurations:[]});assert.equal('privateEmail' in result.items[0],false);
+ assert.equal('example' in result.items[0],false);
+ for(const example of [true,false]){
+  const items=[{...result.items[0],example}];
+  assert.equal(parseDiscovery({...result,items}).items[0].example,example);
+ }
+ assert.throws(()=>parseDiscovery({...result,items:[{...result.items[0],example:'false'}]}));
  assert.throws(()=>parseDiscovery({items:[{kind:'TRUCK'}],total:1,page:1,hasMore:false,configurations:[]}));
  assert.throws(()=>parseDiscovery({items:[{key:'employee',kind:'COMPANY_DRIVER',title:'Employee',description:'',handle:'provider',city:'',capacityId:'private-pair',matchingTrucks:1}],total:1,page:1,hasMore:false,configurations:[]}));
 });

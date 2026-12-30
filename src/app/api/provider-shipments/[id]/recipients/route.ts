@@ -10,7 +10,7 @@ export const runtime='nodejs';
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
   const json=request.headers.get('accept')?.includes('application/json');
   const user=await getCurrentUser();
-  if(!user)return json?NextResponse.json({ok:false,error:'Please log in again to manage Tracking parties.'},{status:401}):NextResponse.redirect(new URL('/login',request.url),303);
+  if(!user)return json?NextResponse.json({ok:false,error:'Please sign in again to manage Tracking parties.'},{status:401}):NextResponse.redirect(new URL('/login',request.url),303);
   const {id}=await params;
   try{
     const form=await request.formData();

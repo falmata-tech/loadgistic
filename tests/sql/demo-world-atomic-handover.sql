@@ -5,8 +5,8 @@ do $test$
 declare
   vehicle_a uuid:='54eb0674-4aa2-4975-bc1b-18999463a5b7';
   vehicle_b uuid:='49d736cb-cd47-47dd-9f8d-2f7c1e8199e7';
-  capacity_count bigint;assignment_count bigint;featured_count bigint;
-  original_a uuid;original_b uuid;outcome jsonb;denied boolean;future_day uuid;featured_failure text;
+  capacity_count bigint;assignment_count bigint;
+  original_a uuid;original_b uuid;outcome jsonb;denied boolean;
 begin
   if current_database() not in('loadgistic_demo_handover_187_ci','loadgistic_telematics_ci')
     then raise exception 'ISOLATED_HANDOVER_TEST_DATABASE_REQUIRED';end if;
@@ -20,8 +20,6 @@ begin
   select count(*) into capacity_count from public.capacities where vehicle_id in(vehicle_a,vehicle_b);
   select count(*) into assignment_count from public.driver_vehicle_assignments
     where vehicle_id in(vehicle_a,vehicle_b);
-  select count(*) into featured_count from public.featured_provider_slots
-    where vehicle_id in(vehicle_a,vehicle_b);
   select driver_user_id into original_a from public.driver_vehicle_assignments
     where vehicle_id=vehicle_a and active;
   select driver_user_id into original_b from public.driver_vehicle_assignments
@@ -34,22 +32,6 @@ begin
     then raise exception 'HANDOVER_FIXTURE_PUBLIC_SHARING_MISSING: %/%',
       coalesce((select mode::text from public.vehicle_capacity_sharing where vehicle_id=vehicle_a),'MISSING'),
       coalesce((select mode::text from public.vehicle_capacity_sharing where vehicle_id=vehicle_b),'MISSING');end if;
-  -- Fresh managed fixtures may feature either driver today. Put only their
-  -- current/future days in the past within this rollback-only test, so the
-  -- device and sharing denials below are reached in the intended order. The
-  -- explicit Featured denial later restores a future day for this scenario.
-  with affected as (
-    select day.id,row_number() over(order by day.id)::integer as ordinal
-    from public.featured_provider_days day
-    where day.feature_date>=current_date and exists(
-      select 1 from public.featured_provider_slots slot
-      where slot.day_id=day.id and
-        (slot.vehicle_id in(vehicle_a,vehicle_b)
-         or slot.driver_user_id in(original_a,original_b)))
-  )
-  update public.featured_provider_days day
-    set feature_date=current_date-1000-affected.ordinal
-  from affected where day.id=affected.id;
   denied:=false;
   begin perform public.demo_world_execute_atomic_handover();
   exception when others then denied:=sqlerrm='DEMO_HANDOVER_DISABLED';end;
@@ -99,25 +81,6 @@ begin
     perform public.demo_world_execute_atomic_handover();
   exception when others then denied:=sqlerrm='DEMO_HANDOVER_SOURCE_REFUSED';end;
   if not denied then raise exception 'HANDOVER_REAL_SOURCE_ACCEPTED';end if;
-  denied:=false;
-  featured_failure:=null;
-  begin
-    -- Today's category may contain neither handover vehicle. Create the
-    -- exact future conflict here instead of borrowing the rotating roster.
-    insert into public.featured_provider_days(feature_date,base_place_ref,base_place_label,status)
-      select greatest(current_date+100,coalesce(max(feature_date)+1,current_date+100)),
-        'builtin:addis ababa','Synthetic handover guard','PUBLISHED'
-      from public.featured_provider_days
-      returning id into future_day;
-    insert into public.featured_provider_slots(day_id,slot_position,provider_organization_id,
-      vehicle_id,driver_user_id) values(future_day,1,
-      'c36022ff-bf3e-432d-ae96-93d1537cf79e',vehicle_a,original_a);
-    perform public.demo_world_execute_atomic_handover();
-  exception when others then
-    featured_failure:=case when sqlerrm~'^DEMO_[A-Z0-9_]+$' then sqlerrm else 'OTHER_SQL_ERROR' end;
-    denied:=featured_failure='DEMO_HANDOVER_SAVED_FEATURED';
-  end;
-  if not denied then raise exception 'HANDOVER_FUTURE_FEATURED_ACCEPTED: %',coalesce(featured_failure,'NO_ERROR');end if;
   if (select count(*) from public.capacities where vehicle_id in(vehicle_a,vehicle_b))<>capacity_count
     then raise exception 'HANDOVER_DENIAL_WROTE_CAPACITY';end if;
 end $test$;
@@ -139,8 +102,8 @@ create function pg_temp.handover_state() returns jsonb language sql stable as $$
   'permissions',(select jsonb_agg(to_jsonb(p) order by p.user_id) from public.driver_permissions p
     where p.user_id in(select driver_user_id from public.driver_vehicle_assignments
       where vehicle_id in('54eb0674-4aa2-4975-bc1b-18999463a5b7','49d736cb-cd47-47dd-9f8d-2f7c1e8199e7'))),
-  'featured',(select jsonb_agg(to_jsonb(s) order by s.id) from public.featured_provider_slots s),
-  'featured_days',(select jsonb_agg(to_jsonb(d) order by d.id) from public.featured_provider_days d),
+  'featured',(select jsonb_agg(to_jsonb(s) order by s.id) from retired_showcase.featured_provider_slots s),
+  'featured_days',(select jsonb_agg(to_jsonb(d) order by d.id) from retired_showcase.featured_provider_days d),
   'audit',(select jsonb_agg(to_jsonb(a) order by a.id) from public.audit_logs a),
   'control',(select to_jsonb(c) from public.demo_world_control c where c.id=1),
   'receipts',(select jsonb_agg(to_jsonb(r) order by r.simulation_day) from public.demo_world_handover_receipts r)
@@ -182,6 +145,7 @@ begin
   -- exact disposable row. Restore the current write guard before testing.
   alter table public.capacities disable trigger check_published_route;
   update public.capacities set availability_geometry='RADIUS',
+    journey_start_at=null,journey_end_at=null,
     capacity_area_center_place_ref='builtin:addis ababa',
     capacity_area_center_label='Addis Ababa, Ethiopia',
     capacity_area_center_lat=9.03,capacity_area_center_lng=38.74,

@@ -58,7 +58,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.argv[2]==='--check')console.log(JSON.stringify({event:'local_web_gateway_ready',gatewayCount:1,web: webUrl}));
   else{
    const next=path.join(root,'node_modules/next/dist/bin/next');
-   const child=spawn(process.execPath,[next,'dev','--turbopack','--hostname','127.0.0.1','--port','3100'],
+   const child=spawn(process.execPath,[next,'dev','--hostname','127.0.0.1','--port','3100'],
     {cwd:root,env:environment,stdio:'inherit'});
    child.on('error',()=>{console.error('LOCAL_WEB_START_FAILED');process.exitCode=1;});
    child.on('exit',(code,signal)=>{process.exitCode=code??(signal?1:0);});

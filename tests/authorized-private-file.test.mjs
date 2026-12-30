@@ -37,6 +37,44 @@ function load(path,ports){
   return exports;
 }
 class MobileError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
+test('directory photos recheck the session, publication and exact upload before releasing bytes',async()=>{
+ for(const [path,source,operation] of [
+  ['providers/[handle]/image','public-provider','getPublicProviderProfileImage'],
+  ['driver-portraits/[id]','driver-portrait-storage','getPublicDriverPortraitFile']
+ ]){
+  for(const scenario of ['member','demo','withdrawn','replaced','expired','switched','unlisted']){
+   const guest=scenario==='demo';
+   let viewer=guest?null:'member',file=scenario==='unlisted'?null:identity,reads=0;
+   const lookups=[];
+   const {directoryImage}=load('src/lib/directory-image.ts',{
+    './business-workspaces/http':{businessFailure:()=>Response.json({}, {status:401})},
+    './directory-viewer':{directoryViewer:async()=>viewer},
+    './authorized-private-file.js':{readAuthorizedPrivateFile:(authorize,options)=>readAuthorizedPrivateFile(authorize,{
+     ...options,read:async()=>{
+      reads++;
+      if(scenario==='withdrawn')file=null;
+      if(scenario==='replaced')file={...identity,file_path:'replacement'};
+      if(scenario==='expired')viewer=null;
+      if(scenario==='switched')viewer='other';
+      return bytes;
+     }
+    })}
+   });
+   const {GET}=load('src/app/api/public/'+path+'/route.ts',{
+    '@/lib/directory-image':{directoryImage},
+    ['@/lib/'+source+'.js']:{[operation]:async(id,actor)=>{lookups.push([id,actor]);return file;}}
+   });
+   const response=await GET(new Request('http://127.0.0.1/api/public/'+source),{params:Promise.resolve({id:'photo',handle:'photo'})});
+   const allowed=guest||scenario==='member';
+   assert.equal(response.status,allowed?200:404,scenario);
+   assert.match(response.headers.get('Cache-Control'),/no-store/);
+   assert.equal(reads,scenario==='unlisted'?0:1);
+   const authorized=['unlisted','expired','switched'].includes(scenario)?1:2;
+   assert.deepEqual(lookups,Array(authorized).fill(['photo',guest?null:'member']));
+   assert.equal((await response.text()).includes(bytes.toString()),allowed);
+  }
+ }
+});
 test('native verification validates real calendar expiry before authorization, Storage and submission',async()=>{
   let expiry='',writes=0,centers=0;
   const id='00000000-0000-4000-8000-000000000001';

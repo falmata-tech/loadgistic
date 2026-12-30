@@ -1,3 +1,10 @@
+// LIVE permits reporting capacity. Only the authority decision determines
+// whether the vehicle may be shared beyond its owner's workspace.
+export function fleetPublicationLabel(state,externallyShareable){
+  if(state!=='LIVE')return 'Draft';
+  return externallyShareable===false?'Private vehicle':'Published';
+}
+
 export function fleetRosterFilters(values={}){
   const query=typeof values.query==='string'?values.query.trim().replace(/\s+/gu,' ').slice(0,80):'';
   const publication=['DRAFT','LIVE'].includes(values.publication)?values.publication:'';
@@ -12,7 +19,7 @@ export function fleetRosterParams(filters,page,options={}){
   if(filters.query)params.set('vehicleQuery',filters.query);
   if(filters.publication)params.set('publication',filters.publication);
   if(filters.space)params.set('space',filters.space);
-  if(options.layout==='map')params.set('layout','map');
+  if(options.layout==='map'||options.layout==='list')params.set('layout',options.layout);
   if(/^[a-f0-9-]{36}$/.test(options.selected||''))params.set('mapVehicle',options.selected);
   return params;
 }

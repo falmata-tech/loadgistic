@@ -2,13 +2,26 @@ import {isContinuityTestEndpoint} from '../../scripts/local-scenario-user.mjs';
 import {randomUUID} from 'node:crypto';
 import {createProviderShipment} from '../../src/lib/provider-tracking.js';
 import {createAuditUser,checked,localAuditService} from './audit-helpers';
+import {cleanupBroker} from './tracking-local-database';
+import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {expect} from './browser-test';
 
 // This is fixture setup, never an application fallback or a hosted seed path.
 const createdOwners=new Map<string,string>();
+const createdTeams=new Map<string,{id:string;handle:string}>();
 function local(service:any){
  const endpoint=new URL(service.supabaseUrl);
  if(!['127.0.0.1','localhost'].includes(endpoint.hostname)||(endpoint.port!=='55321'&&!isContinuityTestEndpoint(endpoint)))throw Error('LOCAL_TRACKING_FIXTURE_REQUIRED');
+}
+export async function connectTrackingVehicle(service:any,ownerId:string,provider:{id:string;provider_profile_id:string},vehicleId:string){
+ local(service);
+ const connection=checked(await service.rpc('request_account_connection',{
+  actor_user_id:ownerId,target_kind:'PROVIDER_PROFILE',target_id:provider.provider_profile_id
+ }));
+ expect(connection.status).toBe('PENDING');
+ checked(await service.rpc('decide_account_connection',{actor_user_id:provider.id,target_connection_id:connection.id,decision:'ACCEPT'}));
+ const grant=checked(await service.rpc('grant_account_capacity_access',{actor_user_id:provider.id,target_connection_id:connection.id,target_vehicle_id:vehicleId}));
+ return {connectionId:connection.id,grantId:grant.id};
 }
 export async function registeredTrackingOwner(service:any,emailValue:string){
  local(service);const email=String(emailValue||'').trim().toLowerCase();
@@ -33,8 +46,22 @@ export async function registeredTrackingOwner(service:any,emailValue:string){
  return{id,email,created:true};
 }
 
+// New partner shipments are addressed to a logistics team. Tests exercising
+// onboarding or an existing workspace retain the independent identity helper.
+export async function registeredLogisticsOwner(service:any,email:string){
+ const actor=await registeredTrackingOwner(service,email);
+ if(!actor.created)return actor;
+ const suffix=randomUUID().slice(0,8),handle='tracking-link-'+suffix;
+ const workspace=checked(await service.rpc('business_workspace_create',{
+  actor_user_id:actor.id,command:{kind:'BROKER',name:'Tracking link '+suffix,handle}
+ }));
+ createdTeams.set(actor.id,{id:workspace.id,handle});
+ checked(await service.from('profiles').update({first_name:'Tracking test owner'}).eq('id',actor.id));
+ await approveLocalBusinessDocuments(service,actor.id,workspace.id);
+ return actor;
+}
 export async function createRegisteredTrackingShipment(actor:any,input:any){
- const service=localAuditService();await registeredTrackingOwner(service,input.customerEmail);
+ const service=localAuditService();await registeredLogisticsOwner(service,input.customerEmail);
  return createProviderShipment(actor,input);
 }
 
@@ -55,18 +82,17 @@ export async function issueTrackingFixtureLink(page:any,sessionId:string,allowLo
  return link;
 }
 
-export async function openTrackingFixtureLink(page:any,link:{url:string;code:string},entry:"link"|"id"="link"){
+export async function openTrackingFixtureLink(page:any,link:{url:string;code:string}){
  const url=new URL(link.url);
  if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||!(isContinuityTestEndpoint(process.env.NEXT_PUBLIC_SUPABASE_URL!)?url.origin==='http://127.0.0.1:3110':['3100','3101'].includes(url.port)))throw Error('LOCAL_TRACKING_LINK_REQUIRED');
  // Compile the POST-only route before timing the browser's actual unlock.
  const preflight=await page.request.get(new URL('/api/tracking/access',url).href,{timeout:45000});
  expect(preflight.status()).toBe(405);
- await page.goto(entry==='id'?'/track':url.pathname,{waitUntil:'domcontentloaded'});
+ await page.goto(url.pathname,{waitUntil:'domcontentloaded'});
  await expect(page.getByLabel('Email',{exact:true})).toHaveCount(0);
  await expect(page.getByLabel('Tracking link',{exact:true})).toHaveCount(0);
  const id=page.getByLabel('Tracking ID',{exact:true});
- if(entry==='id')await id.fill(url.pathname.split('/').at(-1)!);
- else await expect(id).toHaveCount(0);
+ await expect(id).toHaveCount(0);
  await page.getByLabel('Tracking code',{exact:true}).fill(link.code);
  const opened=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/tracking/access'&&response.request().method()==='POST');
  await page.getByRole('button',{name:'Open tracking',exact:true}).click();const response=await opened;expect(response.status()).toBe(200);
@@ -90,6 +116,8 @@ export async function cleanupTrackingOwnerFixtures(){
   // while any retained shipment still refers to this fixture's recipient.
   const retained=checked(await service.from('provider_tracking_recipients').select('id').eq('recipient_email',email));
   if(retained.length)throw Error('TRACKING_OWNER_CLEANUP_SHIPMENT_REMAINS');
+  const team=createdTeams.get(id);
+  if(team){cleanupBroker(team.id,id,team.handle,'','','');createdTeams.delete(id);}
   checked(await service.from('audit_logs').delete().eq('actor_user_id',id));
   checked(await service.auth.admin.deleteUser(id));createdOwners.delete(email);
  }

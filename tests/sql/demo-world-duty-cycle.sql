@@ -1,5 +1,5 @@
 -- FEAT-SIM-004. Run on a disposable fixture clone after migrations221/223.
--- All mutations, including Auth/Featured denial fixtures, roll back below.
+-- All mutations, including Auth denial fixtures, roll back below.
 begin;
 set local statement_timeout='45s';
 create function pg_temp.duty_state() returns jsonb language sql stable as $$
@@ -10,7 +10,7 @@ create function pg_temp.duty_state() returns jsonb language sql stable as $$
   'assignments',(select jsonb_agg(to_jsonb(a) order by a.id) from public.driver_vehicle_assignments a where a.vehicle_id='626ff53a-3c93-44c7-8afb-b175a84403c1'),
   'sharing',(select to_jsonb(s) from public.vehicle_capacity_sharing s where s.vehicle_id='626ff53a-3c93-44c7-8afb-b175a84403c1'),
   'grants',(select jsonb_agg(to_jsonb(g) order by g.id) from public.business_capacity_grants g where g.vehicle_id='626ff53a-3c93-44c7-8afb-b175a84403c1'),
-  'featured',(select jsonb_agg(to_jsonb(s) order by s.id) from public.featured_provider_slots s),
+  'featured',(select jsonb_agg(to_jsonb(s) order by s.id) from retired_showcase.featured_provider_slots s),
   'control',(select to_jsonb(c) from public.demo_world_duty_control c where c.id=1),
   'world_control',(select to_jsonb(c) from public.demo_world_control c where c.id=1),
   'jobs',(select jsonb_agg(to_jsonb(j) order by j.id) from public.demo_world_duty_jobs j),
@@ -76,7 +76,7 @@ begin
    (select location_source from public.capacities where id=before_capacity)<>'MANUAL_ADMIN'
    then raise exception 'DUTY_BASELINE_MISSING';end if;
  select count(*) into before_count from public.capacities where vehicle_id=target_vehicle;
- select count(*) into before_featured from public.featured_provider_slots;
+ select count(*) into before_featured from retired_showcase.featured_provider_slots;
  select count(*) into before_assignment from public.driver_vehicle_assignments where vehicle_id=target_vehicle and active;
  select revision into before_source from public.telematics_location_sources where vehicle_id=target_vehicle;
  update public.demo_world_control set enabled=true,activated_at=clock_timestamp() where id=1;
@@ -144,15 +144,6 @@ begin
   perform public.demo_world_execute_duty(first_job,first_token);
  exception when others then denied:=sqlerrm='DEMO_DUTY_ACTIVE_TRACKING';end;
  if not denied then raise exception 'DUTY_ACTIVE_SHIPMENT_ACCEPTED';end if;
- denied:=false;
- begin
-  update public.featured_provider_days set feature_date=(clock_timestamp() at time zone 'UTC')::date+100
-   where id=(select day_id from public.featured_provider_slots limit 1);
-  update public.featured_provider_slots set vehicle_id=target_vehicle,driver_user_id=driver_id
-   where id=(select id from public.featured_provider_slots limit 1);
-  perform public.demo_world_execute_duty(first_job,first_token);
- exception when others then denied:=sqlerrm='DEMO_DUTY_SAVED_FEATURED';end;
- if not denied then raise exception 'DUTY_FEATURED_SLOT_ACCEPTED';end if;
  denied:=false;
  begin
   delete from public.telematics_location_sources where vehicle_id=target_vehicle;
@@ -232,7 +223,7 @@ begin
   or pg_temp.duty_state() is distinct from before_state
   then raise exception 'DUTY_HELD_BACKLOG_CLAIM_CHANGED_STATE';end if;
  if (select count(*) from public.capacities where vehicle_id=target_vehicle)<>before_count+1
-  or (select count(*) from public.featured_provider_slots)<>before_featured
+  or (select count(*) from retired_showcase.featured_provider_slots)<>before_featured
   or (select count(*) from public.driver_vehicle_assignments where vehicle_id=target_vehicle and active)<>before_assignment
   or (select revision from public.telematics_location_sources where vehicle_id=target_vehicle)<>before_source
   or exists(select 1 from public.capacity_access_grants g

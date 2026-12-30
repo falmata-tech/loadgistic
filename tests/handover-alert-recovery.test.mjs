@@ -5,6 +5,7 @@ import ts from 'typescript';
 import * as handover from '../src/lib/handover-alerts.js';
 import * as chatPolicy from '../src/lib/chat-read-policy.js';
 import * as chatDelivery from '../src/lib/chat-alert-delivery.js';
+import * as workAlerts from '../src/lib/workspace-alerts.ts';
 
 // Run the actual hook and bounded transport with a clock and controllable I/O.
 // A transport may ignore abort; the UI must still leave its pending state.
@@ -14,10 +15,12 @@ function runtime(initial={unreadCount:0,items:[],reminderEmail:false}){
  const later=(fn,ms)=>{const id=++next;timers.set(id,{at:now+ms,fn});return id;};
  const clear=id=>timers.delete(id);
  const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
- const baseline=initial;let handoverResponse=null;
+ const baseline=initial;let handoverResponse=null,chatResponse=null;
+ const alerts=[],scopes=[];
  const fetch=async(url,init={})=>{
   if(init.method==='POST')return new Promise(resolve=>writes.push({url,init,resolve}));
   if(url.includes('handover')&&handoverResponse)return handoverResponse;
+  if(url.includes('chat/alerts')&&chatResponse)return chatResponse;
   return{ok:true,status:200,headers:{get:()=>null},json:async()=>url.includes('handover')?baseline:{unreadCount:0,waitingCount:0,items:[]}};
  };
  const load=(path,ports)=>{
@@ -31,15 +34,20 @@ function runtime(initial={unreadCount:0,items:[],reminderEmail:false}){
   useCallback(fn,deps){const i=ci++,old=callbacks[i];if(!old||deps.some((v,j)=>!Object.is(v,old.deps[j])))callbacks[i]={deps,fn};return callbacks[i].fn;},
  };
  const t=value=>value;
- const adapter=()=>({prepare:async()=> 'UNSUPPORTED',dispose:async()=>{},status:()=> 'UNSUPPORTED',enabled:()=>false,reconcile:async()=>{},deliver:async()=>false});
+ const adapter=()=>({prepare:async()=> 'UNSUPPORTED',dispose:async()=>{},status:()=> 'UNSUPPORTED',enabled:()=>false,reconcile:async(kind,hrefs)=>scopes.push({kind,hrefs}),deliver:async alert=>alerts.push(alert)});
  const request=load('../src/lib/browser-request.ts',{});
  const module=load('../src/components/chat-alerts.tsx',{
   react:{__esModule:true,default:react,...react},'react/jsx-runtime':{jsx(){},jsxs(){}},'next/link':{default:()=>null},'lucide-react':{},
-  './display-date':{},'./localization':{useTranslation:()=>({t})},'@/lib/chat-read-policy.js':chatPolicy,'@/lib/chat-alert-delivery.js':chatDelivery,
-  '@/lib/browser-alert-delivery.js':{createBrowserAlertDelivery:adapter},'@/lib/handover-alerts.js':handover,'@/lib/browser-request':request,
+  './display-date':{},'./loading-state':{},'./localization':{useTranslation:()=>({t})},'@/lib/chat-read-policy.js':chatPolicy,'@/lib/chat-alert-delivery.js':chatDelivery,
+  '@/lib/browser-alert-delivery.js':{createBrowserAlertDelivery:adapter},'@/lib/handover-alerts.js':handover,'@/lib/browser-request':request,'@/lib/workspace-alerts':workAlerts,
  });
  const render=(identity='provider-a',enabled=true)=>{si=ri=ei=ci=0;const value=module.useChatAlerts('/api/chat/alerts?continuity=1',identity,enabled);for(const effect of effects)if(effect.fn){const fn=effect.fn;delete effect.fn;effect.cleanup=fn();}return value;};
- return{render,flush,writes,events,respondHandover(status){handoverResponse={ok:false,status,json:async()=>({error:'Unavailable'})};},async advance(ms){const target=now+ms;for(;;){const entry=[...timers.entries()].filter(([,v])=>v.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!entry)break;now=entry[1].at;timers.delete(entry[0]);entry[1].fn();await flush();}now=target;await flush();},close(){for(const effect of effects)effect.cleanup?.();timers.clear();}};
+ return{render,flush,writes,events,alerts,scopes,
+  respondChat(items,status=200){
+   chatResponse={ok:status===200,status,headers:{get:()=>null},json:async()=>({
+    unreadCount:0,waitingCount:0,items:[],continuity:{unreadCount:items.length,items},
+   })};
+  },respondHandover(status){handoverResponse={ok:false,status,json:async()=>({error:'Unavailable'})};},async advance(ms){const target=now+ms;for(;;){const entry=[...timers.entries()].filter(([,v])=>v.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!entry)break;now=entry[1].at;timers.delete(entry[0]);entry[1].fn();await flush();}now=target;await flush();},close(){for(const effect of effects)effect.cleanup?.();timers.clear();}};
 }
 
 test('an unresponsive reminder preference write releases the control without repeating the mutation',async()=>{
@@ -77,4 +85,24 @@ for(const status of [401,403,503])test(`handover read ${status} clears denied sc
 
 for(const status of [401,403,503])test(`handover ${status} cannot publish a shipment approval hint`,async()=>{
  const app=runtime();try{app.render('10000000-0000-4000-8000-000000000001');await app.flush();app.respondHandover(status);await app.advance(5001);assert.equal(app.events.filter(event=>event.type===handover.SHIPMENT_APPROVAL_REFRESH_EVENT).length,0);assert.equal(app.writes.length,0);}finally{app.close();}
+});
+
+test('web sends only newly opened Tracking interruptions to the browser adapter and retires revoked cases',async()=>{
+ const app=runtime();
+ const incident={caseId:'10000000-0000-0000-0000-000000000001',sessionId:'10000000-0000-0000-0000-000000000002',
+  openedAt:'2026-12-27T12:00:00Z',reference:'LGT-PRIVATE'};
+ const current={...incident,caseId:'10000000-0000-0000-0000-000000000003',openedAt:'2026-12-27T13:00:00Z'};
+ try{
+  app.respondChat([incident]);app.render();await app.flush();
+  assert.deepEqual(app.alerts,[]);
+  app.respondChat([current,incident]);await app.advance(10001);
+  assert.deepEqual(app.alerts,[{eventKey:'continuity:'+current.caseId,body:'Tracking interruption under review',href:'/app/tracking/'+current.sessionId}]);
+  app.respondChat([{...incident,caseId:'10000000-0000-0000-0000-000000000004'}]);
+  await app.advance(5001);assert.equal(app.alerts.length,1,'older cases paged into the feed are silent');
+  app.respondChat([],403);await app.advance(5001);
+  assert.deepEqual(app.scopes.filter(s=>s.kind==='continuity').at(-1).hrefs,[]);
+  app.respondChat([{...incident,caseId:'10000000-0000-0000-0000-000000000005',openedAt:'2026-12-27T14:00:00Z'}]);await app.advance(5001);
+  assert.equal(app.alerts.length,1,'regaining access re-establishes a baseline');
+  assert.equal(app.writes.length,0,'notification delivery never acknowledges a case');
+ }finally{app.close();}
 });

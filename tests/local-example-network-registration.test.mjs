@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {localLogisticsDirectory} from '../scripts/example-logistics-directory.mjs';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const sql=read('../scripts/example-network-local-operations.sql');
@@ -51,4 +52,39 @@ test('pre-349 schemas retain the old creator only when both additive capabilitie
  assert.match(workspaces,/if logistics_registration is distinct from \(to_regclass\('loadgistic_identity\.logistics_provider_registrations'\) is not null\)/);
  assert.match(workspaces,/raise exception 'LOCAL_EXAMPLE_LOGISTICS_SCHEMA_INCOMPLETE'/);
  assert.match(workspaces,/else\s+-- Keep the local seed runnable on 345–348,[\s\S]*?public\.business_workspace_create\(actor,[\s\S]*?'kind',case k when 'broker' then 'BROKER' else 'SHIPPER' end/);
+});
+
+test('guest logistics teams cover the three services with distinct local sign-ins and findable names',()=>{
+ const roles=localLogisticsDirectory();
+ const entries=Object.values(roles);
+ assert.ok(entries.length>=12,'include enough businesses to exercise pagination alongside the two existing accounts');
+ for(const [service,term] of [['brokerage','brokerage'],['forwarding','forwarders'],['3pl','third-party logistics']]){
+  const matches=entries.filter(row=>row.service===service);
+  assert.ok(matches.length>=3);
+  assert.ok(matches.every(row=>row.name.toLowerCase().includes(term)));
+ }
+ for(const [key,row] of Object.entries(roles)){
+  assert.equal(key,'directory-'+row.handle);
+  assert.match(row.city,/^builtin:/);
+  assert.ok(row.bio.length>50&&row.coverage.length>10);
+  assert.doesNotMatch([row.name,row.handle,row.bio,row.coverage].join(' '),/@|\+\d|\b(?:example|demo|practice)\b/i);
+ }
+ const first=entries[0];
+ for(const changed of [{phone:'+12025550100'},{owner:'outside@example.org'},{city:'unverified'},{handle:'test@example.org'},{bio:'x'.repeat(281)}]){
+  assert.throws(()=>localLogisticsDirectory([{...first,...changed}]));
+ }
+ for(const key of ['name','handle','owner']){
+  assert.throws(()=>localLogisticsDirectory([first,{...entries[1],[key]:first[key]}]),/DUPLICATE_LOGISTICS_FIXTURE/);
+ }
+});
+
+test('directory-only fixtures stay out of authored shipments, grants and hosted provisioning',()=>{
+ assert.match(runner,/public\.logistics_directory_page\(text,text,text,boolean,uuid\)/);
+ assert.match(runner,/if\(apply\)for\(const role of missing\)/);
+ assert.match(workspaces,/public\.logistics_workspace_create\(actor,jsonb_build_object\('name',listing->>'name'/);
+ assert.match(workspaces,/loadgistic_identity\.is_example_subject\('BUSINESS',workspace\)/);
+ assert.match(workspaces,/if listing is null then\s+insert into example_workspaces/);
+ assert.match(workspaces,/not exists\(select 1 from public\.business_workspace_audit[\s\S]*?PUBLIC_LOGISTICS_PROFILE_CHANGED/);
+ assert.match(workspaces,/public\.logistics_directory_page\('','',fixture_handle,false,null\)/);
+ assert.doesNotMatch(read('../scripts/prepare-hosted-example-network.mjs'),/example-logistics-directory|network-directory-/);
 });

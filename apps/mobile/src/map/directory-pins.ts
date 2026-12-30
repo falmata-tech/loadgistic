@@ -1,10 +1,10 @@
 import {directoryClusterZoom} from '../../../../src/lib/directory-cluster-zoom.js';
 import {directoryCalloutLayout,directoryMarkerDimensions} from '../../../../src/lib/directory-callout-layout.js';
-import {clusterExpansionOffsets} from '../../../../src/lib/map-cluster-expansion.js';
+import {clusterOffsets} from './cluster-offsets.ts';
 import {directoryGroupKind,type DirectoryMarker,type Point} from '../../../../src/lib/transporter-directory.ts';
 
 type Bounds={left:number;top:number;right:number;bottom:number};
-type DirectoryPin={members:DirectoryMarker[];points:Point[];offset:Point;ordinal?:number};
+type DirectoryPin={members:DirectoryMarker[];points:Point[];offset:Point;separated?:boolean};
 type DirectoryPinLayout={slots:DirectoryPin[];overflow:DirectoryMarker[]};
 export function nativeDirectoryPinLayout(groups:DirectoryMarker[][],points:Point[],viewport:Point,controls:Bounds[],providerKey?:string,selectedKey?:string,expandedKeys?:string[]):DirectoryPinLayout{
  const allGroups=groups.map((members,index)=>({members,point:points[index]}));
@@ -36,9 +36,9 @@ export function nativeDirectoryPinLayout(groups:DirectoryMarker[][],points:Point
   });
   const size=Math.max(52,...individual.map(({member})=>directoryMarkerDimensions(Boolean(member.truck)).size));
   const keep=occupied.filter(({slot})=>directoryGroupKind(slot.members)!==otherKind||slot.members.some(member=>member.key===providerKey));
-  const offsets=clusterExpansionOffsets(individual.map(({point})=>point),viewport,size,[...controls,...keep.map(({box})=>box)]);
+  const offsets=clusterOffsets(individual.map(({point})=>point),viewport,size,[...controls,...keep.map(({box})=>box)]);
   if(offsets&&individual.length===expandedKeys.length){
-   const revealed=individual.map(({member,point},index)=>({members:[member],points:[point],offset:offsets[index] as Point,ordinal:index+1}));
+   const revealed=individual.map(({member,point},index)=>({members:[member],points:[point],offset:offsets[index],separated:true}));
    const radius=size/2+4;
    const unblocked=occupied.filter(({box})=>revealed.every(({points:[[x,y]],offset:[dx,dy]})=>
     x+dx+radius<=box.left||x+dx-radius>=box.right||y+dy+radius<=box.top||y+dy-radius>=box.bottom));

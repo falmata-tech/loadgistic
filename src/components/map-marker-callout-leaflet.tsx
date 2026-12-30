@@ -4,11 +4,12 @@ import L from 'leaflet';
 import {Marker,Tooltip,useMap,useMapEvents} from 'react-leaflet';
 import {locationSourceSvg} from '@/lib/location-source.js';
 import {markerCallout} from '@/lib/map-marker-callout.js';
+import {fitMarkerTooltip,labelMapMarker} from './map-marker-preview';
 
 type Pair=[number,number];
 type Placement=ReturnType<typeof markerCallout>;
 
-// Render only application-owned artwork in html. Pass public names through React or Leaflet's title.
+// Render only application-owned artwork in html. Pass names through React or a DOM attribute.
 export function leafletCalloutIcon({className,html,size,placement,tipColor}:{className:string;html:string;size:Pair;placement:Placement;tipColor?:string}){
  const {anchor,tip,offset}=placement;
  const points=[tip.wingA,tip.end,tip.wingB].map(point=>point.join(',')).join(' ');
@@ -22,7 +23,25 @@ export function leafletMarkerPlacement(map:L.Map,position:Pair,size:Pair,spread:
  return markerCallout({size,point:[pixel.x,pixel.y],viewport:[frame.x,frame.y],spread,faceSize,offset,shape,cornerRadius});
 }
 
-export function MapCalloutMarker({position,size,className,html,label,spread,faceSize,offset,shape,cornerRadius,tipColor,children,interactive=false,onClick}:{position:Pair;size:Pair;className:string;html:string;label:string;spread?:Pair;faceSize?:Pair;offset?:Pair;shape?:'round'|'rect';cornerRadius?:number;tipColor?:string;children?:React.ReactNode;interactive?:boolean;onClick?:()=>void}){
+// Ignore key-repeat and consume a marker tap before Leaflet's simulated
+// double tap can zoom past a newly selected member of a cluster.
+export function markerActivation(activate:()=>void,preview=true){
+ return {
+  click:(event:L.LeafletMouseEvent)=>{
+   if(preview){
+    L.DomEvent.stop(event.originalEvent);
+    if(L.Browser.touch)event.originalEvent.stopImmediatePropagation();
+   }
+   activate();
+  },
+  keydown:(event:L.LeafletKeyboardEvent)=>{
+   const key=event.originalEvent;
+   if(!key.repeat&&(key.key==='Enter'||key.key===' ')){L.DomEvent.stop(key);activate();}
+  }
+ };
+}
+
+export function MapCalloutMarker({position,size,className,html,label,spread,faceSize,offset,shape,cornerRadius,tipColor,children,interactive=false,preview=false,onClick}:{position:Pair;size:Pair;className:string;html:string;label:string;spread?:Pair;faceSize?:Pair;offset?:Pair;shape?:'round'|'rect';cornerRadius?:number;tipColor?:string;children?:React.ReactNode;interactive?:boolean;preview?:boolean;onClick?:()=>void}){
  const map=useMap();
  const [,setRevision]=React.useState(0);
  const update=()=>setRevision((previous:number)=>previous+1);
@@ -38,10 +57,12 @@ export function MapCalloutMarker({position,size,className,html,label,spread,face
   const offset:Pair=horizontal?[Math.sign(dx)*size[0]/2,0]:[0,Math.sign(dy)*size[1]/2];
   contents=React.cloneElement(tooltip,{direction,offset});
  }
- return <Marker position={position} icon={icon} title={label} alt={label} keyboard={Boolean(onClick)} interactive={interactive||Boolean(onClick)} eventHandlers={onClick?{click:onClick,keydown:(event:L.LeafletKeyboardEvent)=>{
-  const key=event.originalEvent;
-  if(!key.repeat&&(key.key==='Enter'||key.key===' ')){L.DomEvent.stop(key);onClick();}
- }}:undefined}>{contents}</Marker>;
+ const activation=onClick?markerActivation(onClick,preview):undefined;
+ const events=preview&&tooltip&&tooltip.type===Tooltip&&!tooltip.props.permanent
+  ?{...activation,tooltipopen:(event:L.TooltipEvent)=>fitMarkerTooltip(map,event)}:activation;
+ return <Marker position={position} icon={icon} title={preview?undefined:label} alt={label}
+  ref={preview?(marker:L.Marker|null)=>labelMapMarker(marker,label):undefined}
+  keyboard={Boolean(onClick)} interactive={interactive||Boolean(onClick)} eventHandlers={events}>{contents}</Marker>;
 }
 
 // Dots, date labels and truck pictures all use the same screen-space anchor.

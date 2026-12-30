@@ -35,10 +35,12 @@ import {CapacityMultiOptions} from './capacity-multi-options';
 import {DispatchProviderFilter} from './dispatch-provider-filter';
 import { EthiopiaPlaceInput } from './ethiopia-place-input';
 import { PublicCapacityMap } from './public-capacity-map';
+import type {VehicleCardActions} from './public-capacity-map-leaflet';
 import { MapTruckDocuments, MapTruckIdentity } from './map-truck-details';
 import {LoadingIndicator} from './loading-state';
 import {CapacitySearchResults,CapacityDocumentFilters} from './capacity-search-results';
 import {TRANSPORTER_SEARCH_DELAY_MS,transporterSearchQuery} from '@/lib/transporter-search.js';
+import {DispatchVehicleList} from './dispatch-vehicle-list';
 import searchStyles from './transporter-search.module.css';
 
 type FeedResult={items:any[];nextCursor:string|null;hasMore:boolean;pageSize:number;filterError?:string|null;loadError?:string};
@@ -64,7 +66,7 @@ export function PublicCapacityFeed(props:FeedProps){
   function changeSearch(value:string){cancelSearchDelay();setSearchTerm(value);setSubmittedSearch(null);setSearchVersion((current:number)=>current+1);}
   function clearSearch(){changeSearch('');searchInput.current?.focus();}
   function pauseSearch(){cancelSearchDelay();setSubmittedSearch(null);setSearchVersion((current:number)=>current+1);setDrawerOpen(false);}
-  function submitSearch(){if(composition.current)return;cancelSearchDelay();setSubmittedSearch(transporterSearchQuery(searchTerm));setSearchVersion((current:number)=>current+1);}
+  function submitSearch(){if(composition.current)return;cancelSearchDelay();setSubmittedSearch(transporterSearchQuery(searchTerm)||null);setSearchVersion((current:number)=>current+1);}
   React.useEffect(()=>{
     cancelSearchDelay();const value=transporterSearchQuery(searchTerm);
     if(drawerOpen&&!composing&&value&&value!==submittedSearch)searchTimer.current=setTimeout(()=>{searchTimer.current=null;setSubmittedSearch(value);},TRANSPORTER_SEARCH_DELAY_MS);
@@ -77,7 +79,7 @@ export function PublicCapacityFeed(props:FeedProps){
   // Truck filters still reset map state and drafts. Profile search stays above
   // that boundary, with its request authority and exclusions owned separately.
   const queryKey=JSON.stringify(Object.entries(props.query).sort(([a],[b])=>a.localeCompare(b)));
-  return <CapacitySearchResults active={drawerOpen&&submittedSearch!==null} requestVersion={searchVersion} query={{q:submittedSearch||''}} mapQuery={props.query} view={props.apiPath==='/api/shared-capacity'?'private':props.apiPath==='/api/account-capacity'?'account':props.apiPath==='/api/admin/capacity-network'?'loadgistic':'open'} searchPath={props.searchPath||'/'} apiPath={props.searchApiPath} onProfileSelect={pauseSearch} render={profileResults=><CapacityFeedState key={`${queryKey}:${resetVersion}`} {...props} search={search} profileResults={profileResults} onReset={()=>setResetVersion((value:number)=>value+1)}/>}/>;
+  return <CapacitySearchResults examplesOnly={props.preview===true} active={drawerOpen&&submittedSearch!==null} requestVersion={searchVersion} query={{q:submittedSearch||''}} mapQuery={props.query} view={props.apiPath==='/api/shared-capacity'?'private':props.apiPath==='/api/account-capacity'?'account':props.apiPath==='/api/admin/capacity-network'?'loadgistic':'open'} searchPath={props.searchPath||'/'} apiPath={props.searchApiPath} onProfileSelect={pauseSearch} render={profileResults=><CapacityFeedState key={`${queryKey}:${resetVersion}`} {...props} search={search} profileResults={profileResults} onReset={()=>setResetVersion((value:number)=>value+1)}/>}/>;
 }
 
 function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,previewDispatchHref,profileMap=false,searchPath='/',apiPath='/api/public/capacity',ownSignalIds=[],onReset,search,profileResults}:FeedProps&{onReset:()=>void;search:ProfileSearchControls;profileResults:React.ReactNode}){
@@ -103,12 +105,12 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
 
   const items=React.useMemo(()=>allItems.filter((item:any)=>!blocked.includes(item.provider_handle)&&
     (!profileMap||matchesProfileVehicle(item,query.provider,query.vehicle,preview))),[allItems,blockKey,profileMap,query.provider,query.vehicle,preview]);
-  const examplesDisclosed=preview;
   const [loading,setLoading]=React.useState(profileMap);
   const [error,setError]=React.useState(initial.filterError||initial.loadError||'');
   const [selectedId,setSelectedId]:[string|null,(value:string|null)=>void]=React.useState(
     items.some((item:any)=>item.id===query.truck)?query.truck
       :!initial.filterError&&items.length===1&&(query.vehicle?profileVehicleNumber(query.vehicle)===profileVehicleNumber(items[0].platform_number):query.truck)?items[0].id:null);
+  const selected=items.find((item:any)=>item.id===selectedId)||null;
   // An initial server timeout has no authorized item yet. Keep the deep link
   // until the exact browser request completes or the person leaves it.
   const pendingLinkedTruck=React.useRef(Boolean(initial.loadError&&!initial.filterError&&(query.truck||profileVehicleNumber(query.vehicle))&&!selectedId));
@@ -131,11 +133,20 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   const drawer=React.useRef(null as HTMLElement|null);
   const resultsScroll=React.useRef(null as HTMLDivElement|null);
   const savedResultsScroll=React.useRef(0);
-  function selectTruck(id:string|null){
+  const vehicleListPageSize=20;
+  const [vehicleLimit,setVehicleLimit]=React.useState(vehicleListPageSize);
+  const listOrigin=React.useRef(null as string|null);
+  const browsingVehicles=!searchTerm.trim()&&!submittedSearch;
+  function selectTruck(id:string|null,fromList=false){
     pendingLinkedTruck.current=false;
     selectedRef.current=id;
     selectedVehicle.current=capacityVehicleIdentity(allItems.find((item:any)=>item.id===id));
-    if(id){if(!selectedId)savedResultsScroll.current=resultsScroll.current?.scrollTop||0;search.pause();setSelectedId(id);}
+    if(id){
+      listOrigin.current=fromList?(selectedVehicle.current||id):null;
+      if(fromList)savedResultsScroll.current=resultsScroll.current?.scrollTop||0;
+      search.pause();
+      setSelectedId(id);
+    }
     else closeTruck();
     // A deliberate new selection supersedes its old exact authorization read.
     if(selectionLookup.current)void loadWindow();
@@ -143,8 +154,20 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   function closeTruck(){
     pendingLinkedTruck.current=false;
     selectedRef.current=null;selectedVehicle.current=null;
-    setSelectedId(null);setDrawerOpen(true);
-    requestAnimationFrame(()=>{if(resultsScroll.current)resultsScroll.current.scrollTop=savedResultsScroll.current;drawer.current?.focus();});
+    const origin=listOrigin.current===(capacityVehicleIdentity(selected)||selected?.id)?listOrigin.current:null;
+    listOrigin.current=null;
+    setSelectedId(null);
+    if(!origin)return;
+    setDrawerOpen(true);
+    requestAnimationFrame(()=>{
+      const scroll=resultsScroll.current as HTMLDivElement|null;
+      if(!scroll)return;
+      scroll.scrollTop=savedResultsScroll.current;
+      const row=Array.from(scroll.querySelectorAll<HTMLElement>('[data-dispatch-choice]'))
+        .find(item=>item.dataset.dispatchChoice===origin);
+      (row||drawer.current)?.focus({preventScroll:true});
+      row?.scrollIntoView({block:'nearest'});
+    });
   }
   const swipeStart=React.useRef(null as {x:number;y:number}|null);
   const swipeOpened=React.useRef(false);
@@ -316,6 +339,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
       if(version===generation.current)setLoading(false);
     }
   },[apiPath,query,blockKey,initial.filterError,profileMap,preview,clearExclusiveBadges]);
+  const restartPolling=React.useRef(null as null|(()=>void));
   React.useEffect(()=>{
     if(initial.filterError)return;
     const refresh=()=>{
@@ -324,17 +348,36 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
         if(pendingRequest.current){generation.current+=1;pendingRequest.current.abort();pendingRequest.current=null;setLoading(false);}
         return;
       }
+      // A slow map module can mount after the first poll or a visibility
+      // change. Let explore() make the first bounded request in that case.
+      if(!viewport.current&&!profileMap&&!selectedRef.current&&!query.provider&&!query.truck&&!query.vehicle)return;
       if(!pendingRequest.current)void loadWindow();
     };
     if(profileMap)refresh();
-    const timer=window.setInterval(refresh,15000);
+    let timer:number|undefined;
+    restartPolling.current=()=>{
+      window.clearInterval(timer);
+      timer=window.setInterval(refresh,15000);
+    };
+    restartPolling.current();
     document.addEventListener('visibilitychange',refresh);
-    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh);generation.current+=1;pendingRequest.current?.abort();pendingRequest.current=null;selectionLookup.current=null;};
+    return()=>{
+      restartPolling.current=null;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange',refresh);
+      generation.current+=1;
+      pendingRequest.current?.abort();
+      pendingRequest.current=null;
+      selectionLookup.current=null;
+    };
   },[loadWindow,initial.filterError,profileMap,clearExclusiveBadges]);
   function explore(bounds:number[]){
     const key=bounds.map(value=>value.toFixed(4)).join(',');
     if(key===viewport.current||viewport.current&&Boolean(query.provider||query.truck||query.vehicle))return;
     viewport.current=key;
+    // Panning or zooming already fetches the entire viewport. Give the new
+    // view its own interval so the previous timer won't fetch it twice.
+    restartPolling.current?.();
     void loadWindow();
   }
 
@@ -383,7 +426,6 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
     setFilterOpen(false);
   }
 
-  const selected=items.find((item:any)=>item.id===selectedId)||null;
   const selectedHasDocuments=selected&&Boolean(selected.authority||selected.driver_verification_badges?.length||selected.truck_verification_badges?.length);
   const businessWorkspaceId=/^\/api\/business-workspaces\/([0-9a-f-]{36})\/capacity$/.exec(apiPath)?.[1]||'';
   const locationActionLabel=locationState==='locating'
@@ -418,7 +460,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   const searchControls=<form className="capacity-people-search-form" onSubmit={event=>{event.preventDefault();search.submit();}}><div className={searchStyles.field}>
     <label className="sr-only" htmlFor="capacity-market-search"><Text message="Search transporters"/></label><Search aria-hidden="true"/>
     <Localized as="input" copy={["placeholder"]} ref={search.inputRef} id="capacity-market-search" type="search" name="q" maxLength={120} value={searchTerm} onChange={(event:React.ChangeEvent<HTMLInputElement>)=>search.change(event.target.value)} onCompositionStart={search.compositionStart} onCompositionEnd={(event:React.CompositionEvent<HTMLInputElement>)=>search.compositionEnd(event.currentTarget.value)} onKeyDown={search.preventComposedEnter} placeholder="Name, manager or @username"/>
-    <Localized as="button" copy={["aria-label"]} type="button" className={searchStyles.clear} aria-label="Clear search" disabled={!hasSearch} onClick={search.clear}><X aria-hidden="true"/></Localized>
+    <Localized as="button" copy={["aria-label"]} type="button" className={searchStyles.clear} aria-label="Clear search" hidden={!hasSearch} disabled={!hasSearch} onClick={search.clear}><X aria-hidden="true"/></Localized>
     <Localized as="button" copy={["aria-label"]} type="submit" className={searchStyles.submit} aria-label="Search"><Search aria-hidden="true"/></Localized>
   </div></form>;
 
@@ -426,32 +468,30 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
     <div className="public-map-canvas">
       <PublicCapacityMap
         workspaceInspector={privateAccountMap||preview||profileMap}
-        examplePhoto={preview}
+        examplePhoto={preview?{signInHref:previewDispatchHref}:false}
         workspaceId={businessWorkspaceId}
         trackingAllowed={trackingAllowed}
         rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'}
         items={items}
-        examplesDisclosed={examplesDisclosed}
         ownSignalIds={ownSignalIds}
         viewer={viewer}
         selectedId={selectedId}
         keepItemsInView={Boolean(query.provider||query.truck)}
         onSelect={selectTruck}
+        returnToResults={Boolean(selected&&listOrigin.current===(capacityVehicleIdentity(selected)||selected.id))}
         onDeselect={()=>{
           if(profileMap&&query.provider)window.location.assign('/@'+encodeURIComponent(query.provider)+'#fleet');
-          else setSelectedId(null);
+          else closeTruck();
         }}
         onExplore={profileMap?undefined:explore}
-        truckIdentity={selected?(openDocuments?:()=>void,documentsDialog?:boolean)=><MapTruckIdentity
+        renderVehicleCard={selected?(actions:VehicleCardActions)=><MapTruckIdentity
           key={selected.vehicle_id||selected.id}
           truck={selected}
           privateProfile={Boolean(businessWorkspaceId)}
           onProfile={profileMap}
-          examplesDisclosed={examplesDisclosed}
           previewDispatchHref={previewDispatchHref}
           startTrackingHref={trackingAllowed&&businessWorkspaceId?networkTrackingHref(false,{workspace:businessWorkspaceId,...(selected.platform_number?{vehicle:selected.platform_number}:{report:selected.id}),vehicleId:selected.vehicle_id}):undefined}
-          openDocuments={openDocuments}
-          documentsDialog={documentsDialog}
+          actions={actions}
         />:undefined}
         truckDocuments={selectedHasDocuments&&selected?<MapTruckDocuments truck={selected}/>:null}
       />
@@ -467,8 +507,8 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
     {query.vehicle?<input type="hidden" name="vehicle" value={query.vehicle}/>:null}
     {query.truck?<input type="hidden" name="truck" value={query.truck}/>:null}
     {query.q?<input type="hidden" name="q" value={query.q}/>:null}
-    <dialog ref={filterDialog} className="capacity-filter-dialog" aria-label={t('Vehicle filters')} onClose={()=>setFilterOpen(false)}>
-      <div className="capacity-filter-dialog-head"><div><h2 id="capacity-filter-title"><Text message="Vehicle filters"/></h2></div><Localized as="button" copy={["aria-label"]} type="button" onClick={closeFilters} aria-label="Close filters"><X aria-hidden="true"/></Localized></div>
+    <dialog ref={filterDialog} className="capacity-filter-dialog task-surface" aria-label={t('Vehicle filters')} onClose={()=>setFilterOpen(false)}>
+      <div className="capacity-filter-dialog-head filter-task-heading"><span aria-hidden="true"><SlidersHorizontal size={18}/></span><h2 id="capacity-filter-title"><Text message="Vehicle filters"/></h2><Localized as="button" copy={["aria-label"]} type="button" onClick={closeFilters} aria-label="Close filters"><X aria-hidden="true"/></Localized></div>
       <div className="capacity-detail-fields">
         {query.provider||query.truck?<p className="capacity-identity-filter"><Text message="Showing selected profile vehicles"/> <Link href={clearSearchHref}><Text message="Show all transporters"/></Link></p>:null}
         {businessWorkspaceId&&!query.provider&&!query.truck&&!query.vehicle?<details className="capacity-filter-section" data-filter-section="providers">
@@ -549,28 +589,35 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
         </details>
 
 
-        <div className="capacity-filter-actions"><Link href={clearFiltersHref} onClick={()=>{closeFilters();clearUnappliedFilters();}}><X aria-hidden="true"/><Text message="Clear"/></Link><button className="button" type="submit"><Truck aria-hidden="true"/><Text message="Show vehicles"/></button></div>
+        <div className="capacity-filter-actions filter-task-actions"><Link href={clearFiltersHref} onClick={()=>{closeFilters();clearUnappliedFilters();}}><X aria-hidden="true"/><Text message="Clear"/></Link><button className="button" type="submit"><Truck aria-hidden="true"/><Text message="Show vehicles"/></button></div>
       </div>
     </dialog>
     </Form>
 
+    {focusedSearch&&<div className={searchStyles.scrim} aria-hidden="true" onClick={closeDrawer}/>}
     <Localized as="aside" copy={["aria-label"]} ref={drawer} id="capacity-filter-drawer" className={`market-command-column capacity-filter-drawer capacity-people-drawer${drawerOpen?' is-open':''}`} aria-label="Transporter search" aria-hidden={!drawerOpen} inert={!drawerOpen} tabIndex={-1} onKeyDown={(event:React.KeyboardEvent<HTMLAnchorElement>)=>{if(event.key==='Escape'&&!event.defaultPrevented&&!filterOpen){event.preventDefault();closeDrawer();}}}>
       <header className="capacity-drawer-heading" onPointerDown={startSwipe} onPointerUp={event=>finishSwipe(event,true)} onPointerCancel={()=>{swipeStart.current=null;}}>
-        <div><h2><Text message="Transporter search"/></h2></div><button type="button" data-testid="capacity-search-back" onClick={closeDrawer}><PanelLeftClose aria-hidden="true"/><span className="capacity-search-close-label"><Text message="Close transporter search"/></span><span className="capacity-search-back-label"><Text message="Back to map"/></span></button>
+        <div><h2><Text message={browsingVehicles?'Vehicle list':'Transporter search'}/></h2></div><button type="button" data-testid="capacity-search-back" onClick={closeDrawer}><PanelLeftClose aria-hidden="true"/><span className="capacity-search-close-label"><Text message="Close transporter search"/></span><span className="capacity-search-back-label"><Text message="Back to map"/></span></button>
       </header>
       <div ref={resultsScroll} className="capacity-drawer-scroll">
         {searchControls}
-        {submittedSearch===null?<p className="capacity-search-instruction"><Text message={searchTerm.trim()&&!transporterSearchQuery(searchTerm)?'Enter at least two characters.':'Search by name, manager, @username or city.'}/></p>:null}
+        {drawerOpen&&browsingVehicles&&(!items.length||error
+          ?<p className="capacity-search-instruction" role="status"><Text message={error|| (loading?'Loading vehicles in this map area…':'No matching available vehicles.')}/></p>
+          :<DispatchVehicleList items={items} limit={vehicleLimit}
+              onMore={()=>setVehicleLimit((current:number)=>current+vehicleListPageSize)}
+              onChoose={id=>selectTruck(id,true)}/>)}
+        {!browsingVehicles&&submittedSearch===null&&!transporterSearchQuery(searchTerm)
+          ?<p className="capacity-search-instruction"><Text message="Enter at least two characters."/></p>:null}
         {profileResults}
 
       </div>
 
     </Localized>
-    <div className="capacity-drawer-handle capacity-map-controls" inert={focusedSearch} aria-hidden={focusedSearch||undefined}>
-      <Localized as="button" copy={["aria-label","title"]} ref={drawerTrigger} onPointerDown={(event:React.PointerEvent<HTMLButtonElement>)=>{swipeStart.current={x:event.clientX,y:event.clientY};swipeOpened.current=false;event.currentTarget.setPointerCapture(event.pointerId);}} onPointerUp={(event:React.PointerEvent<HTMLButtonElement>)=>finishSwipe(event,false)} onPointerCancel={()=>{swipeStart.current=null;swipeOpened.current=false;}} type="button" disabled={!controlsReady} aria-expanded={drawerOpen} aria-controls="capacity-filter-drawer" aria-label="Search transporters" title="Search transporters" onClick={()=>{if(swipeOpened.current){swipeOpened.current=false;return;}if(drawerOpen)closeDrawer();else if(selected)closeTruck();else openDrawer();}}><Search aria-hidden="true"/><Text message="Search"/></Localized>
+    <div className="capacity-drawer-handle capacity-map-controls" data-inspecting={selected?true:undefined} inert={focusedSearch} aria-hidden={focusedSearch||undefined}>
+      <Localized as="button" copy={["aria-label","title"]} ref={drawerTrigger} onPointerDown={(event:React.PointerEvent<HTMLButtonElement>)=>{swipeStart.current={x:event.clientX,y:event.clientY};swipeOpened.current=false;event.currentTarget.setPointerCapture(event.pointerId);}} onPointerUp={(event:React.PointerEvent<HTMLButtonElement>)=>finishSwipe(event,false)} onPointerCancel={()=>{swipeStart.current=null;swipeOpened.current=false;}} type="button" disabled={!controlsReady} aria-expanded={drawerOpen} aria-controls="capacity-filter-drawer" aria-label="Search transporters" title="Search transporters" onClick={()=>{if(swipeOpened.current){swipeOpened.current=false;return;}if(drawerOpen)closeDrawer();else openDrawer();}}><Search aria-hidden="true"/><Text message="Search"/></Localized>
       <Localized as="button" copy={["aria-label","title"]} type="button" className="capacity-filter-trigger" disabled={!controlsReady} aria-haspopup="dialog" aria-label="Vehicle filters" title="Vehicle filters" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Filter"/>{activeFilterCount?<span>{activeFilterCount}</span>:null}</Localized>
       {!drawerOpen&&!selected&&<Localized as="section" copy={["aria-label"]} className="capacity-visitor-location" aria-label="Capacity map location controls">
-        <button type="button" className="location-action" onClick={useMyLocation} disabled={locationState==='locating'} aria-describedby="visitor-location-privacy"><LocateFixed aria-hidden="true"/><Text message={locationActionLabel}/></button>
+        <button type="button" className="location-action" title={t(locationActionLabel)} onClick={useMyLocation} disabled={locationState==='locating'} aria-describedby="visitor-location-privacy"><LocateFixed aria-hidden="true"/><span><Text message={locationActionLabel}/></span></button>
         <small id="visitor-location-privacy" className={locationState==='idle'?'sr-only':'visitor-location-privacy'}><Text message="Your precise location remains on this device."/></small>
         {locationNotice?<small className={`visitor-location-status ${locationState==='ready'?'ready':'attention'}`} role="status" data-testid="visitor-location-state"><Text message={locationNotice}/></small>:null}
       </Localized>}

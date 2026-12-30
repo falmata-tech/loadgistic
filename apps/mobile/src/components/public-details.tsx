@@ -1,21 +1,23 @@
 import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {useLanguage} from '../localization/provider';
-import { useState } from 'react';
+import { useState,type ReactNode } from 'react';
 import { Image,Pressable,Text,View } from 'react-native';
 import * as Linking from 'expo-linking';
-import { apiOrigin } from '../api/http';
+import {useMarketplaceImage} from '../hooks/marketplace-image';
 import { externalDestination,type PublicBadge } from '../api/public-content';
 import { Button,Copy,ErrorText,palette } from './ui';
 import {AppIcon,type IconName} from './app-icon';
-export function ExternalButton({label,url,failureMessage='Could not open this contact option. Try another contact method.'}:{label:string;url:string;failureMessage?:string}){
+export function ExternalButton({label,url,renderButton,failureMessage='Could not open this contact option. Try another contact method.'}:{label:string;url:string;failureMessage?:string;renderButton?:(open:()=>void)=>ReactNode}){
  const [error,setError]=useState('');const destination=externalDestination(url);
  if(!destination)return null;
- return <><Button secondary label={label} onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError(failureMessage));}}/><ErrorText message={error}/></>;
+ const open=()=>{setError('');void Linking.openURL(destination).catch(()=>setError(failureMessage));};
+ return <>{renderButton?renderButton(open):<Button secondary label={label} onPress={open}/>}<ErrorText message={error}/></>;
 }
 export function PublicImage({path,label,portrait=false,identity}:{path:string;label:string;portrait?:boolean;identity?:'company'|'person'}){
  const [failed,setFailed]=useState('');
- if(!path||path===failed)return portrait||identity?<View accessible accessibilityRole="image" accessibilityLabel={label} style={{width:88,height:88,borderRadius:identity==='company'?12:44,backgroundColor:'#eaf1ff',alignItems:'center',justifyContent:'center'}}><AppIcon name={identity==='company'?'profile':'user'} size={42} color={palette.blue}/></View>:null;
- return <Image accessibilityLabel={label} source={{uri:apiOrigin+path}} onError={()=>setFailed(path)} resizeMode={portrait?'cover':'contain'} style={portrait?{width:88,height:88,borderRadius:44}:{width:160,height:110}}/>;
+ const uri=useMarketplaceImage(path);
+ if(!uri||path===failed)return portrait||identity?<View accessible accessibilityRole="image" accessibilityLabel={label} style={{width:88,height:88,borderRadius:identity==='company'?12:44,backgroundColor:'#eaf1ff',alignItems:'center',justifyContent:'center'}}><AppIcon name={identity==='company'?'profile':'user'} size={42} color={palette.blue}/></View>:null;
+ return <Image accessibilityLabel={label} source={{uri}} onError={()=>setFailed(path)} resizeMode={portrait?'cover':'contain'} style={portrait?{width:88,height:88,borderRadius:44}:{width:160,height:110}}/>;
 }
 const labels:Record<string,string>={IDENTITY:'National ID',BUSINESS_LICENSE:'Business license',BUSINESS_ADDRESS:'Business address',DRIVER_IDENTITY:'Driver license',VEHICLE_OWNERSHIP:'Vehicle ownership',VEHICLE_OPERATING_LICENSE:'Vehicle operating licence',VEHICLE_AUTHORIZATION:'Permission to use vehicle',VEHICLE_AUTHORITY:'Ownership or permission to use',TRUCK_AUTHORIZATION:'Permission to use vehicle'};
 const badgeIcons:Record<string,IconName>={IDENTITY:'user',BUSINESS_LICENSE:'profile',BUSINESS_ADDRESS:'pin',DRIVER_IDENTITY:'documents',VEHICLE_OWNERSHIP:'key',VEHICLE_OPERATING_LICENSE:'documents',VEHICLE_AUTHORIZATION:'shield',VEHICLE_AUTHORITY:'shield',TRUCK_AUTHORIZATION:'shield'};

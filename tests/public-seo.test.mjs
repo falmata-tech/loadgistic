@@ -1,8 +1,9 @@
 import test from 'node:test';
+import {publicWorkspaceIntro} from '../src/lib/platform-copy.js';
 import assert from 'node:assert/strict';
-import {PUBLIC_SITE_ORIGIN,PUBLIC_SITEMAP_PATHS,SOCIAL_IMAGE,isDispatchQuery,isPublicSearchEnvironment,privatePageMetadata,publicPageMetadata,publicRobots,publicSitemap,searchRobots,seoResponseHeaders} from '../src/lib/seo.js';
+import {PUBLIC_SITE_ORIGIN,PUBLIC_SITEMAP_PATHS,SOCIAL_IMAGE,isDispatchQuery,isPublicLanding,isPublicSearchEnvironment,privatePageMetadata,publicPageMetadata,publicRobots,publicSitemap,searchRobots,seoResponseHeaders} from '../src/lib/seo.js';
 import {marketingLanguagePath,marketingLocalePage,marketingLocaleRewrites} from '../src/lib/i18n/marketing-routing.js';
-import {providerSitemap} from '../src/lib/provider-sitemap.js';
+import {readFileSync} from 'node:fs';
 const production={NODE_ENV:'production',VERCEL_ENV:'production',APP_URL:'https://loadgistic.com'};
 test('only the exact configured Production site permits search indexing',()=>{
  assert.equal(isPublicSearchEnvironment(production),true);
@@ -14,7 +15,7 @@ test('only the exact configured Production site permits search indexing',()=>{
 });
 test('public sitemap contains only fixed public canonicals without database, fixture or private entries',()=>{
  const sitemap=publicSitemap(production);assert.deepEqual(sitemap.map(row=>row.url).sort(),[...PUBLIC_SITEMAP_PATHS,...marketingLocaleRewrites().map(row=>row.source)].map(path=>PUBLIC_SITE_ORIGIN+path).sort());
- assert.deepEqual(PUBLIC_SITEMAP_PATHS,['/','/for-transporters','/for-transporters/logistics-providers','/about','/featured','/install','/privacy','/terms']);
+ assert.deepEqual(PUBLIC_SITEMAP_PATHS,['/','/for-transporters','/for-transporters/logistics-providers','/about','/install','/privacy','/terms']);
  const text=JSON.stringify(sitemap);for(const value of ['@',PUBLIC_SITE_ORIGIN+'/providers/','tracking','track/','shared-capacity','email','token','app/','admin','support','api/','example.test','lastModified'])assert.equal(text.includes(value),false,value);
  assert.deepEqual(publicRobots(production),{rules:{userAgent:'*',allow:'/',disallow:'/api/'},sitemap:PUBLIC_SITE_ORIGIN+'/sitemap.xml'});
 });
@@ -24,6 +25,9 @@ test('translated marketing pages have reciprocal self-canonicals outside install
   assert.equal(metadata.robots.index,true);
   assert.equal(metadata.alternates.canonical,PUBLIC_SITE_ORIGIN+marketingLanguagePath(path,locale));
   assert.equal(metadata.openGraph.url,metadata.alternates.canonical);
+  assert.ok(metadata.openGraph.locale.startsWith(locale+'_'));
+  assert.equal(metadata.openGraph.alternateLocale.length,3);
+  assert.equal(metadata.openGraph.alternateLocale.includes(metadata.openGraph.locale),false);
   assert.equal(metadata.alternates.languages[locale],metadata.alternates.canonical);
   assert.deepEqual(Object.keys(metadata.alternates.languages),['en','am','om','so','x-default']);
   assert.equal(metadata.alternates.languages['x-default'],PUBLIC_SITE_ORIGIN+path);
@@ -37,6 +41,16 @@ test('translated marketing pages have reciprocal self-canonicals outside install
  for(const query of [{view:'private'},{view:'example'},{vehicle:'PRIVATE'},{truck:'PRIVATE'},{provider:'PRIVATE'},{status:'EMPTY'},{view:['','directory'],vehicle:['PRIVATE','']}])assert.equal(isDispatchQuery(query),true);
  for(const query of [{},{view:'directory',vehicle:'data'},{q:'search'},{loadType:'FTL'},{vehicle:['','PRIVATE']},{view:['directory','private'],vehicle:'PRIVATE'}])assert.equal(isDispatchQuery(query),false);
 });
+test('business workspace copy is localized and retired programme paths have no search entries',()=>{
+ assert.equal(publicSitemap(production).some(entry=>entry.url.includes('featured')),false);
+ for(const locale of ['am','om','so']){
+  const messages=JSON.parse(readFileSync(new URL('../src/lib/i18n/messages/'+locale+'.json',import.meta.url),'utf8'));
+  assert.equal(marketingLocalePage('/browse/'+locale+'/featured'),null);
+  assert.ok(messages[publicWorkspaceIntro.title]);
+  assert.ok(messages[publicWorkspaceIntro.description]);
+  assert.notEqual(messages[publicWorkspaceIntro.title],publicWorkspaceIntro.title);
+ }
+});
 test('private and filtered Capacity metadata never reflects submitted values or credentials',()=>{
  const base={path:'/',title:'Transport Network',description:'Discover transport providers',environment:production};
  assert.deepEqual(publicPageMetadata(base).robots,{index:true,follow:true});
@@ -46,12 +60,66 @@ test('private and filtered Capacity metadata never reflects submitted values or 
  assert.deepEqual(privateView.robots,{index:false,follow:false,nosnippet:true,noimageindex:true});assert.equal(privateView.alternates.canonical,null);assert.equal(privateView.openGraph,null);assert.equal(privateView.twitter,null);
  for(const value of [filtered,privateView])for(const marker of ['PRIVATE_SURNAME','12.345678','PRIVATE_TOKEN','PRIVATE_EMAIL'])assert.equal(JSON.stringify(value).includes(marker),false);
 });
-test('transporter and logistics profile metadata use only their canonical public routes',()=>{
- const data=publicPageMetadata({path:'/@public-provider',title:'Transport Provider',description:'Public profile',environment:production});assert.equal(data.alternates.canonical,PUBLIC_SITE_ORIGIN+'/@public-provider');
+test('search and profile selections have no social card and never become alternate pages',()=>{
+ const base={title:'Search',description:'Directory',locale:'om',environment:production};
+ for(const path of ['/','/for-transporters','/for-transporters/logistics-providers']){
+  for(const query of [{q:'PRIVATE_QUERY'},{role:'driver'},{after:'PRIVATE_CURSOR'}]){
+   const data=publicPageMetadata({...base,path,query});
+   assert.equal(isPublicLanding(path,query),false);
+   assert.equal(data.robots.index,false);
+   assert.equal(data.alternates.canonical,PUBLIC_SITE_ORIGIN+marketingLanguagePath(path,'om'));
+   assert.equal(data.alternates.languages,undefined);
+   assert.equal(data.twitter,null);assert.equal(data.openGraph,null);
+   assert.doesNotMatch(JSON.stringify(data),/PRIVATE_/);
+  }
+ }
+ assert.equal(isPublicLanding('/',{view:'directory'}),true);
+ assert.equal(isPublicLanding('/admin',{}),false);
+});
+
+test('both partner tabs and legacy capacity entries stay outside public previews',()=>{
+ const rules=seoResponseHeaders(production);
+ for(const path of ['/','/for-transporters']){
+  for(const locale of ['en','am','om','so']){
+   const source=marketingLanguagePath(path,locale);
+   assert.ok(rules.some(row=>row.source===source&&row.has?.some(item=>item.key==='view'&&item.value==='partners')&&row.headers[0].value.includes('noindex')));
+   for(const view of ['partners',['partners','directory']]){
+    const data=publicPageMetadata({path,title:'Manage partners',description:'Partners',locale,query:{view},environment:production});
+    assert.equal(data.robots.follow,false);
+    assert.equal(data.alternates.canonical,null);
+    assert.equal(data.twitter,null);assert.equal(data.openGraph,null);
+   }
+  }
+ }
+ assert.ok(rules.some(row=>row.source==='/capacity/:path*'));
+ const legacy=publicPageMetadata({path:'/',title:'Dispatch',description:'Vehicle',query:{vehicle:'PRIVATE_ID'},environment:production});
+ assert.equal(legacy.alternates.canonical,null);assert.equal(legacy.openGraph,null);
+});
+
+test('tab titles and social cards share one brand and a supported language',()=>{
+ for(const title of ['Install Loadgistic','Loadgisticን ይጫኑ','Loadgistic feʼaa','Ku rakib Loadgistic']){
+  const meta=publicPageMetadata({path:'/install',title,description:'Install',environment:production});
+  assert.deepEqual(meta.title,{absolute:title});assert.equal(meta.twitter.title,title);assert.equal(meta.openGraph.title,title);
+ }
+ const meta=publicPageMetadata({path:'/for-transporters',title:'Fleet management',description:'Fleets',locale:'invalid',environment:production});
+ assert.equal(meta.openGraph.title,'Fleet management | Loadgistic');
+ assert.equal(meta.openGraph.locale,'en_US');assert.equal(meta.openGraph.alternateLocale.length,3);
+ assert.ok(!meta.openGraph.alternateLocale.includes(meta.openGraph.locale));
+ assert.equal(meta.openGraph.url,meta.alternates.languages.en);
+});
+
+test('profile metadata stays private on both sides of the marketplace, even when called with identity details',()=>{
  const logisticsPath='/for-transporters/logistics-providers/published-logistics';
- const logistics=publicPageMetadata({path:logisticsPath,title:'Logistics Provider',description:'Public profile',environment:production});
- assert.equal(logistics.alternates.canonical,PUBLIC_SITE_ORIGIN+logisticsPath);
- assert.equal(logistics.robots.index,true);
+ for(const path of ['/@published-transport',logisticsPath]){
+  const data=publicPageMetadata({path,title:'PRIVATE_NAME',description:'PRIVATE_BIO',environment:production});
+  assert.deepEqual(data,privatePageMetadata('Directory profile'));
+  assert.doesNotMatch(JSON.stringify(data),/PRIVATE_|published-/);
+ }
+ const rules=seoResponseHeaders(production);
+ for(const source of ['/@:handle','/companies/:handle','/providers/:handle','/for-transporters/logistics-providers/:handle']){
+  assert.ok(rules.some(row=>row.source===source&&!row.has&&row.headers[0].value.includes('noindex')));
+ }
+ assert.equal(publicPageMetadata({path:'/for-transporters/logistics-providers',title:'Discover logistics providers',description:'Directory',environment:production}).robots.index,true);
  for(const path of ['/track/private-id','/app/home','https://other.test','//other.test','/?email=private','/@handle?token=secret','/@<script>','/@x',logisticsPath+'?phone=secret',logisticsPath+'/team','/@'+'x'.repeat(65)])assert.throws(()=>publicPageMetadata({path,title:'Profile',description:'Public',environment:production}),/INVALID_PUBLIC_CANONICAL/);
 });
 test('social previews use the shared branded landscape asset and private profiles have no public preview',()=>{
@@ -66,17 +134,10 @@ test('social previews use the shared branded landscape asset and private profile
  const example=publicPageMetadata({path:'/@sample-provider',title:'Provider',description:'Published profile',excluded:true,environment:production});
  assert.equal(example.robots.index,false);assert.equal(example.alternates.canonical,null);assert.equal(example.openGraph,null);
 });
-test('provider sitemap follows validated increasing cursors without leaking private or extra fields',async()=>{
- const first=Array.from({length:500},(_,i)=>({handle:'provider-'+String(i).padStart(4,'0')}));
- const cursors=[];
- const rows=await providerSitemap(async after=>{cursors.push(after);return {data:after?[{handle:'provider-last'}]:first};});
- assert.deepEqual(cursors,['','provider-0499']);assert.equal(rows.length,501);
- assert.equal(rows.at(-1).url,PUBLIC_SITE_ORIGIN+'/@provider-last');
- for(const data of [[{handle:'xx',email:'PRIVATE_EMAIL'}],[{handle:'../secret'}],[{handle:'xx'},{handle:'xx'}],[{handle:'zz'},{handle:'aa'}],null]){
-  await assert.rejects(providerSitemap(async()=>({data})),/PUBLIC_SITEMAP/);
- }
- await assert.rejects(providerSitemap(async()=>({error:{message:'PRIVATE_DATABASE_ERROR'}})),/PUBLIC_SITEMAP_UNAVAILABLE/);
- await assert.rejects(providerSitemap(async()=>({data:first}),499),/PUBLIC_SITEMAP_LIMIT_REACHED/);
+test('the served sitemap reads only the fixed public marketing catalog',()=>{
+ const sitemap=readFileSync(new URL('../src/app/sitemap.ts',import.meta.url),'utf8');
+ assert.match(sitemap,/return publicSitemap\(\)/);
+ assert.doesNotMatch(sitemap,/Supabase|public_transporter_sitemap|providerSitemap|\.rpc\(/);
 });
 test('private HTML and APIs get noindex independently of robots.txt crawling preferences',()=>{
  const rules=seoResponseHeaders(production);for(const path of ['app','admin','support','track','shared-capacity','login','apply','signup','join-fleet','workspaces','delete-account','help','brokerage','api'])assert.equal(rules.some(row=>row.source===`/${path}/:path*`&&row.headers[0].value.includes('noindex')),true,path);
@@ -84,4 +145,18 @@ test('private HTML and APIs get noindex independently of robots.txt crawling pre
  assert.equal(rules.some(row=>row.source==='/browse/am'&&row.has?.some(item=>item.key==='view'&&item.value==='example')),true);
  assert.equal(rules.some(row=>row.source==='/browse/om'&&row.has?.some(item=>item.key==='vehicle')&&row.missing?.some(item=>item.key==='view')),true);
  assert.deepEqual(seoResponseHeaders({NODE_ENV:'development'}),[{source:'/(.*)',headers:[{key:'X-Robots-Tag',value:'noindex, nofollow, nosnippet, noimageindex'}]}]);
+});
+
+test('public campaign links preview the clean landing page without reflecting campaign identifiers',()=>{
+ for(const path of PUBLIC_SITEMAP_PATHS){
+  const metadata=query=>publicPageMetadata({path,title:'Loadgistic',description:'Freight',environment:production,query});
+  const tagged={utm_source:'news',utm_campaign:'pilot',fbclid:'PRIVATE_CLICK_ID'};
+  assert.deepEqual(metadata(tagged),metadata({}));
+  for(const field of ['q','token','code','vehicle','utm_token']){
+   const mixed=metadata({...tagged,[field]:'PRIVATE_RECORD'});
+   assert.equal(mixed.robots.index,false);
+   assert.equal(mixed.openGraph,null);
+   assert.equal(mixed.twitter,null);
+  }
+ }
 });

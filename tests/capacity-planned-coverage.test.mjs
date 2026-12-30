@@ -1,6 +1,8 @@
+import * as fleetNavigation from '../src/lib/fleet-navigation.js';
 import * as locationSource from '../src/lib/location-source.js';
 import {capacityLeafletPaint} from '../src/lib/capacity-route-style.js';
 import {capacityCoverageLabel,preferredCoverageGroupLabel} from '../src/lib/capacity-coverage-label.js';
+import {locationOutOfDate} from '../src/lib/domain.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
 import {locationAreaLabel} from '../src/lib/i18n/location-area-label.js';
 import test from 'node:test';
@@ -21,20 +23,23 @@ const preferred={id:'preferred',vehicle_id:'vehicle',driver_user_id:'driver',geo
 function load(file,extra={}){
  const node=(type,props)=>({type,props:props||{}}),react={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useRef:initial=>({current:initial}),useMemo:fn=>fn(),useCallback:fn=>fn,useEffect(){},useTransition:()=>[false,()=>{}]};
  const icons=new Proxy({},{get:(_value,key)=>key});
- const ports={'./route-stops':{RouteStops:'RouteStops'},'./trip-plan':{TripPlanEditor:'TripPlanEditor'},'./date-picker':{DateTimePicker:'DateTimePicker'},'@/lib/trip-plan':{ownerMapRoutes:()=>[]},'@/lib/use-trip-time-reached':{useTripTimeReached:()=>false},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
-  './capacity-route-key':{CapacityRouteKey:'CapacityRouteKey'},'@/lib/capacity-route-style.js':{capacityLeafletPaint},'./map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker'},'react-leaflet':{Circle:'Circle',CircleMarker:'CircleMarker',MapContainer:'MapContainer',Tooltip:'Tooltip',useMap:()=>({})},leaflet:{__esModule:true,default:{}},
+ const ports={'@/lib/fleet-navigation.js':fleetNavigation,'./route-stops':{RouteStops:'RouteStops'},'./trip-plan':{TripPlanEditor:'TripPlanEditor'},'./date-picker':{DateTimePicker:'DateTimePicker'},'./driver-preferred-review':{DriverPreferredReview:'DriverPreferredReview'},'@/lib/trip-plan':{driverPreferredCoverage:items=>items,ownerMapRoutes:()=>[]},'@/lib/use-trip-time-reached':{useTripTimeReached:()=>false},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
+  './tracking-detail-dialog':{TrackingDetailDialog:'TrackingDetailDialog'},'./capacity-map-inspector.module.css':{default:{mapKeyButton:'mapKeyButton',legendPalette:'legendPalette'}},
+  './capacity-route-key':{CapacityRouteKey:'CapacityRouteKey'},'@/lib/capacity-route-style.js':{capacityLeafletPaint},'./map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker'},'./map-zoom-controls':{MapZoomControls:'MapZoomControls'},'react-leaflet':{Circle:'Circle',CircleMarker:'CircleMarker',MapContainer:'MapContainer',Tooltip:'Tooltip',useMap:()=>({})},leaflet:{__esModule:true,default:{DomEvent:{stopPropagation:event=>{event.propagationStopped=true;}}}},
   'next/image':{__esModule:true,default:'Image'},'next/link':{__esModule:true,default:'Link'},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':icons,
   '@/components/localization':{Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',useTranslation:()=>({t:message=>message})},
   '@/components/disclosure-summary':{DisclosureSummary:'DisclosureSummary'},
+  './driver-active-shipments':{DriverActiveShipments:'DriverActiveShipments'},
+  './driver-signal-tools':{DriverSignalTools:'DriverSignalTools'},
   './driver-capacity-home.module.css':{default:{console:'driverConsole',workspace:'driverWorkspace',capacityValue:'driverCapacityValue'}},
   '@/components/base-map-tiles':{BaseMapTiles:'Tiles'},'@/lib/capacity-status-presentation':{capacityLocationRadiusPaint,capacityStatusPresentation,capacityMapColors,capacityMarkerLabel},'@/components/offset-signal-polyline':{OffsetSignalPolyline:'OffsetPolyline',useSelectableCircle:events=>({eventHandlers:events})},
-  '@/lib/capacity-location-selection.js':selection,'@/lib/capacity-sharing':sharing,'@/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/vehicle.jpg'},'@/lib/location-privacy.js':{nextCapacityPrivacyRadius:()=>5},
-  '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'@/lib/i18n/update-label.js':{localizedSavedUpdate},'./capacity-coverage-indicators':{CapacityCoverageIndicators:'CoverageIndicators'},
+  '@/lib/capacity-location-selection.js':selection,'@/lib/capacity-sharing':sharing,'@/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/vehicle.jpg',isTrailerVehicleConfiguration:()=>false},'@/lib/location-privacy.js':{nextCapacityPrivacyRadius:()=>5},
+  '@/lib/capacity-coverage-label.js':{capacityCoverageLabel,preferredCoverageGroupLabel},'@/lib/domain.js':{locationOutOfDate},'@/lib/i18n/update-label.js':{localizedSavedUpdate},'./capacity-coverage-indicators':{CapacityCoverageIndicators:'CoverageIndicators'},
   '@/lib/capacity-setup.js':setup,'@/lib/capacity-space-estimate.js':capacitySpace,'@/lib/capacity-load-preferences':loadPreferences,'@/lib/i18n/location-area-label.js':{locationAreaLabel},
   '@/lib/ui':{relativeTime:()=>''},'@/lib/capacity-editor-client':{},'@/lib/use-capacity-phone-location':{useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}})},'@/lib/location-source.js':locationSource,
   './capacity-location-map':{CapacityLocationMap:'CoverageMap'},'./capacity-form':{CapacityForm:'Form'},'./cargo-space-photo-panel':{ProviderCargoSpacePhoto:'PhotoPanel'},'./public-capacity-map':{PublicCapacityMap:'PublicMap'},'./status-pill':{StatusPill:'StatusPill'},'./capacity-market-planning':{CapacityMarketPlanning:'Planning'},'./capacity-edit-dialog':{CapacityEditDialog:'Dialog'},'./capacity-signal-editor':{CapacitySignalEditor:'SignalEditor'},'./driver-capacity-location-editor':{DriverCapacityLocationEditor:'LocationEditor'},...extra};
  const code=ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,exports={};
- new Function('require','exports',code)(name=>{assert.ok(name in ports,'Unexpected dependency '+name);return ports[name];},exports);return exports;
+ new Function('require','exports',code)(name=>{if(name==='./capacity-vehicle-icon')return load('src/components/capacity-vehicle-icon.ts');assert.ok(name in ports,'Unexpected dependency '+name);return ports[name];},exports);return exports;
 }
 test('saved Planned/Preferred coverage renders without inventing a reported vehicle location',()=>{
  const render=load('src/components/capacity-location-map-leaflet.tsx').CapacityLocationMapLeaflet;
@@ -57,12 +62,14 @@ test('reported location keeps its separate uncertainty circle alongside Planned 
  assert.deepEqual(circle.props.center,[8,37]);
  assert.deepEqual(all.find(node=>node.type==='MapPointMarker').props.position,[8,37]);
  assert.equal(circle.props.radius,5000);
- assert.deepEqual(circle.props.pathOptions,{className:'capacity-location-radius',...capacityLocationRadiusPaint});
- circle.props.eventHandlers.click();assert.deepEqual(selections,['LOCATION']);
+ assert.equal(circle.props.className,'capacity-location-radius');
+ assert.deepEqual(circle.props.pathOptions,capacityLocationRadiusPaint);
+ const event={};circle.props.eventHandlers.click(event);
+ assert.equal(event.propagationStopped,true);assert.deepEqual(selections,['LOCATION']);
  assert.equal(all.filter(node=>node.type==='OffsetPolyline').length,2);
  const full=nodes(render({center:point(8,37,'Reported'),radiusKm:5,availabilityStatus:'FULL'}));
  assert.equal(full.find(node=>node.type==='MapPointMarker').props.halo,capacityStatusPresentation.FULL.color);
- assert.ok(full.some(node=>node.props.className==='truck full-truck'));
+ assert.ok(full.some(node=>node.props.className==='full-status'));
  assert.ok(full.some(node=>node.props.message==='Full'));
 });
 test('provider Home keeps saved coverage visible before a reported location exists',()=>{

@@ -4,7 +4,7 @@ import React from 'react';
 import {UserRoundPlus} from 'lucide-react';
 import {partnerApiPath,type PartnerWorkspace} from '@/lib/partner-workspace.js';
 import {partnerInvitesEndpoint,type PartnerInvite} from '@/lib/partner-invite-contract';
-import {partnerInviteFeedback} from '@/lib/partner-invite.js';
+import {partnerInviteFeedback,partnerInviteShareUntil} from '@/lib/partner-invite.js';
 import {DisplayDate} from './display-date';
 import {Text} from './localization';
 import {TrackingDetailDialog} from './tracking-detail-dialog';
@@ -19,10 +19,16 @@ export async function partnerInviteRequest<T>(body?:Record<string,string>,worksp
 
 const statuses={PENDING:'Pending',USED:'Used',REVOKED:'Revoked',EXPIRED:'Expired'} as const;
 export function InviteTransporter({workspace}:{workspace?:PartnerWorkspace}){
- const title=workspace?'Invite a transporter':'Invite a logistics provider';
+ const title=workspace?'Invite a transporter':'Invite a logistics team';
  const [open,setOpen]=React.useState(false),[email,setEmail]=React.useState(''),[created,setCreated]=React.useState(null as {id:string;href:string}|null),
   [items,setItems]=React.useState([] as PartnerInvite[]),[error,setError]=React.useState(''),[notice,setNotice]=React.useState(''),[busy,setBusy]=React.useState(false);
  const lock=React.useRef(false);
+ const until=partnerInviteShareUntil(items,created?.id);
+ React.useEffect(()=>{
+  if(!until)return;
+  const timer=setTimeout(()=>setCreated(null),Math.max(0,until-Date.now()));
+  return()=>clearTimeout(timer);
+ },[until]);
  async function load(){
   if(lock.current)return;
   setOpen(true);setError('');lock.current=true;setBusy(true);
@@ -42,7 +48,8 @@ export function InviteTransporter({workspace}:{workspace?:PartnerWorkspace}){
   finally{setBusy(false);lock.current=false;}
  }
  async function share(copy:boolean){
-  if(!created)return;
+  if(!created||lock.current)return;
+  if(!partnerInviteShareUntil(items,created.id)){setCreated(null);return;}
   setNotice('');setError('');
   try{
    if(!copy&&navigator.share){await navigator.share({url:created.href});return;}
@@ -57,7 +64,7 @@ export function InviteTransporter({workspace}:{workspace?:PartnerWorkspace}){
     <label className="form-group"><Text message="Partner’s email"/><input type="email" autoComplete="off" value={email} onChange={event=>setEmail(event.target.value)} required maxLength={254}/></label>
     <button className="button" type="submit" disabled={busy}><Text message="Create invite link"/></button>
    </form>
-   {created&&<div className="stack"><p className="meta"><Text message="Only the invited email can use this link. Creating a new link for that email replaces the old one."/></p>
+   {created&&until>0&&!busy&&!error&&<div className="stack"><p className="meta"><Text message="Only the invited email can use this link. Creating a new link for that email replaces the old one."/></p>
     <div className="actions"><button type="button" className="button secondary" onClick={()=>void share(false)}><Text message="Share link"/></button><button type="button" className="button secondary" onClick={()=>void share(true)}><Text message="Copy link"/></button></div>
     <label className="form-group"><Text message="Invitation link"/><input readOnly value={created.href} onFocus={event=>event.target.select()}/></label>
    </div>}

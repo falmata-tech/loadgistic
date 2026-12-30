@@ -40,13 +40,13 @@ test('strict native translation audit inventories fixed loading and switch label
 
 
 test('strict native translation audit covers fixed branches inside translation calls',()=>{
- const sources=[['states.tsx',`<Text>{t(workspace ? 'Logistics provider' : 'Transporter')}</Text><Text>{t(record.name)}</Text>`]];
+ const sources=[['states.tsx',`<Text>{t(workspace ? 'Logistics team' : 'Transporter')}</Text><Text>{t(record.name)}</Text>`]];
  const {report,exitCode}=auditTranslationSources(sources,{
-  am:{'Logistics provider':'የሎጂስቲክስ አቅራቢ',Transporter:'አጓጓዥ'},
-  om:{'Logistics provider':'Dhiyeessaa loojistikii',Transporter:'Geejjibaa'},
+  am:{'Logistics team':'የሎጂስቲክስ ቡድን',Transporter:'አጓጓዥ'},
+  om:{'Logistics team':'Garee loojistikii',Transporter:'Geejjibaa'},
   so:{Transporter:'Gaadiidle'},
  },{strict:true});
  assert.equal(exitCode,1);
  assert.equal(report.messages,2);
- assert.deepEqual(report.items.map(({message,locales})=>[message,locales]),[['Logistics provider',['so']]]);
+ assert.deepEqual(report.items.map(({message,locales})=>[message,locales]),[['Logistics team',['so']]]);
 });

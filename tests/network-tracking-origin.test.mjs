@@ -54,12 +54,17 @@ test('Tracking-only workspace members can open an accepted partner handoff witho
  const code=ts.transpileModule(noImports,{fileName:filename,compilerOptions:{jsx:ts.JsxEmit.React,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  const scoped={...workspace,name:'Workspace',permissions:{tracking:true,capacity:false,team:false}},actor=id(11),reads=[];
  const partner={id:id(10),status:'ACCEPTED',account:{kind:'ORGANIZATION',name:'Freight',handle:'freight'}};
- const ports={React,businessTrackingListQuery,networkTrackingOrigin,resolveNetworkTracking,managePartnersHref,
+ let sharedReads=0;
+ const ports={React,SurfaceSkeleton:'SurfaceSkeleton',businessTrackingListQuery,networkTrackingOrigin,resolveNetworkTracking,managePartnersHref,
   requireBusinessWorkspace:async permission=>{assert.equal(permission,'tracking');return {user:{id:actor},workspace:scoped};},
   listBusinessCapacity:async()=>assert.fail('No vehicle capacity read is allowed for the Tracking-only member'),
   accountDirectoryPort:(_client,{scope})=>({acceptedConnections:async user=>{reads.push({scope,user});return [partner];}}),
-  listBusinessTracking:async()=>({shipments:[],page:1,pageCount:1}),
-  Text:'Text',Link:'Link',PageHeader:'PageHeader',ClipboardCheck:'ClipboardCheck',Package:'Package',ArrowLeft:'ArrowLeft',
+  listBusinessTracking:async(actorId,workspaceId,page)=>{
+   sharedReads++;assert.equal(actorId,actor);assert.equal(workspaceId,scoped.id);assert.equal(page,1);
+   if(sharedReads>1)throw Error('Unavailable');
+   return {shipments:[],page:1,pageCount:1};
+  },
+  Text:'Text',Link:'Link',PageHeader:'PageHeader',ClipboardCheck:'ClipboardCheck',Package:'Package',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',
   BusinessTrackingSessions:'BusinessTrackingSessions',styles:{},
  };
  const exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
@@ -69,13 +74,29 @@ test('Tracking-only workspace members can open an accepted partner handoff witho
  const [header,sessions]=rendered.props.children;
  assert.equal(header.props.action.props.href,managePartnersHref('connections','',scoped.id));
  assert.equal(sessions.props.initialVehicleSearch,'freight');
+ assert.equal(sessions.props.listActions,undefined,'a partner is not a filter on either shipment collection');
  assert.equal(sessions.props.canCreate,false);
+ assert.equal(sharedReads,0,'The session toolbar can render before reading shared shipments');
+ const [personal,shared]=React.Children.toArray(sessions.props.sharedShipments.props.children);
+ assert.equal(personal.props.href,'/app/tracking?view=personal');
+ assert.equal(shared.type,React.Suspense);
+ assert.equal(shared.props.fallback.props.label,'Loading Tracking');
+ const pane=shared.props.children;
+ const blank=await pane.type(pane.props);
+ assert.equal(sharedReads,1);assert.equal(blank.props.children[0].type,'section');
+ const denied=await pane.type(pane.props);
+ assert.equal(denied.props.role,'alert','A failed read only affects shared shipments');
  const disallowed=await open({workspace:id(29),connection:partner.id});
  assert.equal(disallowed.props.children[2].props.href,managePartnersHref('connections','',scoped.id));
+ for(const stale of [fields,{workspace:id(4),report:id(2),vehicleId:id(3)},{workspace:'invalid'}]){
+  const invalid=await open(stale);
+  const links=React.Children.toArray(invalid.props.children).filter(child=>child.type==='Link');
+  assert.deepEqual(links.map(link=>link.props.href),['/app/business/tracking'],'no dispatch loop for a tracking-only member');
+ }
  assert.equal(reads.length,1);
 });
 
-test('Start Tracking from a vehicle authorizes the exact share and leaves shipment cities to the owner',()=>{
+test('Assign shipment from a vehicle authorizes the exact share and leaves shipment cities to the owner',()=>{
  const target={workspace:workspace.id,vehicle:'LG-VEH-ONE',vehicleId:id(3)};
  const query=networkTrackingOrigin(target);
  assert.equal(query.kind,'vehicle');

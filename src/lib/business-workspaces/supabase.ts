@@ -9,7 +9,7 @@ const summary=z.object({id,name:z.string(),handle:z.string(),kind,city:z.string(
  actorId:id,actorRole:z.literal('CUSTOMER'),membershipRole:role,membershipRevision:z.number().int().positive(),
  permissions:z.object({capacity:z.boolean(),tracking:z.boolean(),team:z.boolean(),owner:z.boolean()}).strict()}).strict();
 const incoming=z.object({id,workspaceId:id,businessName:z.string(),handle:z.string(),role:z.enum(['ADMIN','STAFF']),capacity:z.boolean(),tracking:z.boolean(),expiresAt:z.string()}).strict();
-const context=z.object({actorId:id,selectedWorkspaceId:id.nullable(),workspaces:z.array(summary),invitations:z.array(incoming)}).strict();
+const context=z.object({actorId:id,selectedWorkspaceId:id.nullable(),workspaces:z.array(summary.extend({example:z.boolean()})),invitations:z.array(incoming)}).strict();
 const member=z.object({userId:id,firstName:z.string(),role,active:z.boolean(),revision:z.number().int().positive(),capacity:z.boolean(),tracking:z.boolean(),email:z.string().optional(),erased:z.literal(true).optional()}).strict().refine(value=>!value.erased||!value.active&&!('email'in value));
 const pending=z.object({id,email:z.string(),role:z.enum(['ADMIN','STAFF']),capacity:z.boolean(),tracking:z.boolean(),status:z.enum(['PENDING','EXPIRED']),expiresAt:z.string(),emailSentAt:z.string().nullable()}).strict();
 const directory=z.object({workspace:summary,members:z.array(member),invitations:z.array(pending)}).strict();
@@ -34,7 +34,7 @@ export function supabaseBusinessWorkspacePort(client:BusinessRpcPort=createSupab
  }
  return {
   async context(actorId){
-   const result=await rpc('business_workspace_context',{actor_user_id:actorId},context);
+   const result=await rpc('partner_workspace_context',{actor_user_id:actorId},context);
    if(result.actorId!==actorId||result.workspaces.some(item=>item.actorId!==actorId)||result.selectedWorkspaceId&&!result.workspaces.some(item=>item.id===result.selectedWorkspaceId))throw new BusinessWorkspaceError('BUSINESS_UNAVAILABLE');
    return result;
   },

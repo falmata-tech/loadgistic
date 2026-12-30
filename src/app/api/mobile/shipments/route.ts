@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   try {
     const user = await mobileActor(request), input=await mobileBody(request),parsed = createTracking.safeParse(input);
     if (!parsed.success){
-      throw new MobileError(400, 'INVALID_INPUT', 'Check the vehicle, route, cargo and customer emails.');
+      throw new MobileError(400, 'INVALID_INPUT', 'Check the vehicle, route, cargo and logistics team email.');
     }
     let created;
     try { created = await createProviderShipment(user, parsed.data); } catch (error) { trackingFailure(error); }

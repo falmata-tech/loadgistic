@@ -8,7 +8,7 @@
 .status[data-live=true]{color:var(--blue)}
 .body,.form,.form fieldset,.form label{display:grid;gap:12px;min-width:0}
 .preview{align-items:flex-start;overflow-wrap:anywhere;border-bottom:1px solid var(--line);padding-bottom:12px}
-.preview p,.bio,.form p{margin:0}
+.preview p,.bio,.form p,.body>p{margin:0}
 .preview p,.facts dt{color:var(--muted)}
 .bio,.facts dd{overflow-wrap:anywhere;white-space:pre-wrap}
 .facts{display:grid;gap:10px;margin:0}
@@ -23,3 +23,29 @@
 .body [role=alert]{margin:0}
 .body [role=alert]>button,.card [role=alert]>button{margin-inline-start:8px}
 @media(max-width:400px){.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.actions>:global(.button){justify-content:center}.actions>:last-child:nth-child(odd){grid-column:1/-1}}
+
+.services { margin: 0; font-size: .87rem; line-height: 1.4; overflow-wrap: anywhere; }
+.profileLinks { display: flex; gap: 12px; flex-wrap: wrap; }
+.profileLinks > :global(.button) {
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 0;
+  color: var(--blue);
+  border: 0;
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.profileLinks > :global(.button):hover { text-decoration: underline; }
+.profileLinks > button:nth-child(3) { color: var(--muted); margin-inline-start: auto; }
+@media(max-width: 520px) {
+  .profileLinks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; }
+  .profileLinks > :global(.button) { font-size: .82rem; }
+  .profileLinks > :global(.button) svg { display: none; }
+  .card { margin-block: 12px; padding-block: 12px 0; }
+  .header { gap: 8px; }
+  .identity { flex: 1; }
+  .identity h3 { font-size: .9rem; }
+  .identity svg { display: none; }
+  .header > button { max-width: 48%; white-space: normal; min-height: 44px; padding-inline: 8px; }
+}

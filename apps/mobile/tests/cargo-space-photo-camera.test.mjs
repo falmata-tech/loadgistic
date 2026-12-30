@@ -9,12 +9,15 @@ const actorId='1c3a2187-8a94-4ed4-b13c-a41eb4b9be9b';
 const captureId='893b1729-2761-4ff8-9988-2bb7a46741e1';
 const activeRoute={id:'11111111-1111-4111-8111-111111111111',label:'A → B'};
 const capturePath='/api/capacity/cargo-space-photos/capture';
-const source=readFileSync(new URL('../src/components/cargo-space-photo.tsx',import.meta.url),'utf8');
-const parsed=ts.createSourceFile('cargo-space-photo.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-const withoutImports=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))));
-const code=ts.transpileModule(withoutImports,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
+function compile(name){
+ const source=readFileSync(new URL('../src/components/'+name+'.tsx',import.meta.url),'utf8');
+ const parsed=ts.createSourceFile(name+'.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ const withoutImports=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))));
+ return ts.transpileModule(withoutImports,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
+}
+const code=compile('cargo-space-photo'),businessCode=compile('business-cargo-space-photo');
 
-function cameraScreen(platform,{granted=true,summary={currentRoute:activeRoute,photo:null,requests:[]},asset,location,locate=true,uploadError}={}){
+function cameraScreen(platform,{granted=true,summary={currentRoute:activeRoute,photo:null,requests:[]},asset,location,locate=true,uploadError,expectedRouteId,business=false}={}){
  const stores=new Map(),calls=[],paths=[];let slots=[],cursor=0;
  const React={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}})};
  const hooks={
@@ -33,11 +36,11 @@ function cameraScreen(platform,{granted=true,summary={currentRoute:activeRoute,p
   if(path==='/api/capacity/cargo-space-photos'){if(uploadError)throw uploadError;return {};}
   throw Error('Unexpected API request');
  }};
- const hosts=Object.fromEntries(['AppState','Image','Modal','SafeAreaView','View','Text','Button','Copy','ErrorText','LoadingSpinner','LoadingSkeleton','Page','Title','WorkspaceSection','CargoPhotoBrowserCamera'].map(name=>[name,name]));
- const args={routeReportTime,React,...hooks,...hosts,AppState:{currentState:'active'},Platform:{OS:platform},
+ const hosts=Object.fromEntries(['Card','PrivateFile','AppIcon','AppState','Image','Modal','SafeAreaView','View','Text','Button','Copy','ErrorText','LoadingSpinner','LoadingSkeleton','Page','Title','WorkspaceSection','CargoPhotoBrowserCamera'].map(name=>[name,name]));
+ const args={routeReportTime,React,StyleSheet:{create:styles=>styles},...hooks,...hosts,AppState:{currentState:'active'},Platform:{OS:platform},
   requestNativeCameraPermission:async()=>{if(!(await ImagePicker.requestCameraPermissionsAsync()).granted)throw Error('Allow camera access to take a photo.');},
   takeNativeCameraPhoto:async()=>{const result=await ImagePicker.launchCameraAsync({exif:false});return result.canceled?null:{uri:result.assets[0].uri,name:'camera-photo.jpg',type:'image/jpeg',size:1024};},
-  useFocusEffect:callback=>callback(),useAccount:()=>account,useAccountQuery:path=>{paths.push(path);return {data:path===vehicleId?summary:{photo:null,requests:[{id:'requested'}]},loading:false,error:'',reload:async()=>{}};},
+  useFocusEffect:callback=>callback(),useAccount:()=>account,useAccountQuery:path=>{paths.push(path);return {data:summary,loading:false,error:'',reload:async()=>{}};},
   useLanguage:()=>({t:value=>value,locale:'en'}),blockChatReading(){},cargoPhotoCollectionPath:(vehicle,route)=>route?vehicle+'/'+route:vehicle,
   requestPhotoLocationPermission:async()=>{calls.push('location-permission');return locate;},
   capturePhotoObservation:async()=>{calls.push('observation');return location;},
@@ -45,7 +48,7 @@ function cameraScreen(platform,{granted=true,summary={currentRoute:activeRoute,p
   cargoPhotoReadPath:value=>value,cargoPhotoUploadCommand:(vehicleId,captureId,routeId,location)=>({vehicleId,captureId,...routeId?{routeId}:{},...location?{location}:{}}),
   ApiError,uploadBody:(command,file)=>({command,file}),uploadLimit:4*1024*1024,palette:{border:'#abc'},
  };
- const exports={};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);
+ const exports={};new Function(...Object.keys(args),'exports',business?businessCode:code)(...Object.values(args),exports);
  function resolve(node,path='root'){
   if(Array.isArray(node))return node.map((child,index)=>resolve(child,`${path}/${index}`));
   if(!node||typeof node!=='object')return node;
@@ -55,7 +58,7 @@ function cameraScreen(platform,{granted=true,summary={currentRoute:activeRoute,p
   }
   return{...node,props:{...node.props,children:resolve(node.props.children,`${path}/children`)}};
  }
- const render=()=>resolve(React.createElement(exports.CargoSpacePhoto,{vehicleId,assignedDriverId:actorId}));
+ const render=()=>resolve(business?React.createElement(exports.BusinessCargoSpacePhoto,{workspaceId:actorId,vehicleId,routeId:activeRoute.id}):React.createElement(exports.CargoSpacePhoto,{vehicleId,assignedDriverId:actorId,expectedRouteId}));
  const find=(node,type,match=()=>true)=>{
   if(Array.isArray(node))return node.map(child=>find(child,type,match)).find(Boolean)||null;
   if(!node||typeof node!=='object')return null;
@@ -118,7 +121,7 @@ test('only Save sends a fresh location and scoped photo, and an out-of-area resp
  const location={lat:9.12340,lng:38.12340,accuracyMeters:12,observedAt:'2026-12-05T14:02:00.000Z'};
  const view=cameraScreen('android',{
   asset:image,location,uploadError:new ApiError('CARGO_PHOTO_OUTSIDE_LOCATION','Take the photo near the reported location.'),
-  summary:{photo:null,requests:[],routes:[{id:routeId,label:'A → B',current:true,pending:true}]},
+  summary:{currentRoute:activeRoute,photo:null,requests:[{id:'requested'}]},
  });
  press(view,'Take photo');await tick();
  assert.deepEqual(view.calls.at(-1),'observation');
@@ -132,18 +135,34 @@ test('only Save sends a fresh location and scoped photo, and an out-of-area resp
  assert.ok(view.find(view.render(),'ErrorText',node=>node.props.message==='Take the photo near the reported location.'));
 });
 
-test('native photos use the current route even when an older planned request survives',()=>{
- const current='11111111-1111-4111-8111-111111111111',next='22222222-2222-4222-8222-222222222222';
- const summary={photo:{id:current},requests:[],routes:[
-  {id:current,label:'A → B',current:true,pending:false},{id:next,label:'B → C',current:false,pending:true}
- ]};
- const view=cameraScreen('android',{summary}),tree=view.render();
- assert.deepEqual(view.paths,[vehicleId,vehicleId+'/'+current]);
+test('native photos read the current trip and its requests with one summary query',()=>{
+ const view=cameraScreen('android',{summary:{currentRoute:activeRoute,photo:null,requests:[{id:'pending'}]}}),tree=view.render();
+ assert.deepEqual(view.paths,[vehicleId]);
  assert.ok(view.find(tree,'Copy',item=>item.props.message==='New photo requested'));
- const requestedTruck=cameraScreen('android',{summary:{...summary,currentRoute:null,photo:null,requests:[{id:'general'}]}});
- const withoutCurrent=requestedTruck.render();assert.deepEqual(requestedTruck.paths,[vehicleId]);
- assert.equal(requestedTruck.find(withoutCurrent,'Button',node=>node.props.message==='Take photo'),null);
- assert.ok(requestedTruck.find(withoutCurrent,'Copy',node=>node.props.message==='No current route reported.'));
+ assert.ok(view.find(tree,'Button',item=>item.props.message==='Take photo'));
+});
+
+for(const business of [true,false])test((business?'logistics team':'driver')+' cannot access cargo photos without the expected current route',()=>{
+ const oldSummary={photo:{id:captureId},requests:[{id:'request'}],routes:[{...activeRoute,current:true,pending:true}]};
+ for(const currentRoute of [undefined,null,{id:'changed-route'}]){
+  const view=cameraScreen('android',{business,expectedRouteId:activeRoute.id,summary:{...oldSummary,currentRoute}});
+  const tree=view.render();
+  assert.equal(view.paths.length,1);
+  assert.ok(view.find(tree,'Copy',item=>item.props.message==='No current route reported.'));
+  assert.equal(view.find(tree,'Button'),null);
+  assert.equal(view.find(tree,'PrivateFile'),null);
+  assert.deepEqual(view.calls,[]);
+ }
+});
+
+test('a matching current route allows logistics teams to request or read its photo',()=>{
+ const summary={currentRoute:activeRoute,photo:null,request:null};
+ const view=cameraScreen('android',{business:true,summary});
+ assert.ok(view.find(view.render(),'Button',node=>node.props.message==='Request photo'));
+ summary.photo={id:captureId,vehicleId,contentPath:'/api/business-workspaces/'+actorId+'/capacity/photos/'+captureId};
+ assert.ok(view.find(view.render(),'PrivateFile'));
+ summary.currentRoute=null;
+ assert.equal(view.find(view.render(),'PrivateFile'),null);
 });
 
 test('a legacy future-only photo request cannot open the camera for a planned route',()=>{

@@ -7,7 +7,7 @@ export function createTrackingSessionController(port:Port){
  let reading:Promise<TrackingSessionView>|null=null;
  const valid=()=>Boolean(token&&id&&port.now()<expiresAt);
  const snapshot=()=>({session:valid()&&foreground&&!needsRead?session:null,sessionId:valid()?id:null,expiresAt:valid()?expiresAt:0,foreground,needsRead,notice});
- async function clear(message='Tracking access ended. Open the link and enter its code again.'){const prior=token;notice=message;epoch++;reading=null;token=null;openedLink=null;id=null;session=null;expiresAt=0;needsRead=false;port.changed();if(prior)try{await port.request('/api/tracking/access',{method:'DELETE',trackingGrant:prior});}catch{}}
+ async function clear(message='This tracking view has closed. If the link no longer works, contact the sender.'){const prior=token;notice=message;epoch++;reading=null;token=null;openedLink=null;id=null;session=null;expiresAt=0;needsRead=false;port.changed();if(prior)try{await port.request('/api/tracking/access',{method:'DELETE',trackingGrant:prior});}catch{}}
  async function read(sessionId:string,signal?:AbortSignal){
   if(!valid()||!foreground||sessionId!==id)throw Error('Open the Tracking link and enter its code again.');
   if(reading)return reading;const version=epoch,grant=token!;

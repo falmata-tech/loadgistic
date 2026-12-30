@@ -47,6 +47,11 @@ async function verifyShell(page:any,testInfo:any,surface:string){
     await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Vehicle filters',exact:true});
     await expect(dialog).toBeVisible();
+    // The phone sheet enters from below. Check its resting bounds even
+    // when a reduced-motion preference skips the entrance entirely.
+    await dialog.evaluate(async (el:HTMLElement)=>{
+      await Promise.all(el.getAnimations().map(animation=>animation.finished));
+    });
     const bounds=await dialog.boundingBox();
     expect(bounds).toBeTruthy();
     expect(bounds.x).toBeGreaterThanOrEqual(0);

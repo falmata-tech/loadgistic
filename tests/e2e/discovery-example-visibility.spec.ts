@@ -6,7 +6,7 @@ import {localSupportLogin} from './provider-support-helper';
 import {directoryResultsButton} from './directory-filter-helper';
 
 const expect=baseExpect.configure({timeout:20000});
-const accountLabel='Show example profiles across Loadgistic';
+const accountLabel='Show example listings';
 const guestLabel='Show example profiles';
 const openDirectory=(page:Page)=>page.goto('/?view=directory',{waitUntil:'domcontentloaded'});
 const visibility=(page:Page,label:string)=>page.getByTestId('transporter-directory').getByRole('switch',{name:label,exact:true});
@@ -14,7 +14,9 @@ const visibility=(page:Page,label:string)=>page.getByTestId('transporter-directo
 async function searchExample(page:Page){
  const directory=page.getByTestId('transporter-directory');
  const search=directory.getByRole('textbox',{name:'Search transporters',exact:true});
- if(!await search.isVisible())await directoryResultsButton(directory).click();
+ const results=directoryResultsButton(directory);
+ await expect(search.or(results).first()).toBeVisible();
+ if(!await search.isVisible())await results.click();
  await search.fill('abebe-owner-operator');
  return directory.getByRole('button',{name:'Abebe',exact:true});
 }
@@ -28,28 +30,36 @@ test('Discover example visibility keeps guest and each signed-in account separat
  try{
   await openDirectory(page);
   const guestToggle=visibility(page,guestLabel);
-  await expect(guestToggle).toBeChecked();
+  await expect(guestToggle).toHaveCount(0);
   const example=await searchExample(page);
   await expect(example).toBeVisible();
-  await guestToggle.click();
-  await expect(example).toHaveCount(0);
+  await page.evaluate(()=>localStorage.setItem('loadgistic.discover.hide-examples.v1','1'));
   await page.reload({waitUntil:'domcontentloaded'});
-  await expect(guestToggle).not.toBeChecked();
-  await expect(await searchExample(page)).toHaveCount(0);
+  await expect(guestToggle).toHaveCount(0);
+  await expect(await searchExample(page)).toBeVisible();
   expect(requests).toEqual([]);
   const separate=await otherGuest.newPage();
   await openDirectory(separate);
-  await expect(visibility(separate,guestLabel)).toBeChecked();
+  await expect(visibility(separate,guestLabel)).toHaveCount(0);
 
   for(const name of ['Owner One','Owner Two']){
    const {user}=checked(await createAuditUser(service,{email:`discover-preference-${randomUUID()}@example.test`,email_confirm:true}));
    ids.push(user.id);
-   checked(await service.from('profiles').update({role:'SHIPPER',active:true,full_name:name}).eq('id',user.id));
+   checked(await service.from('profiles').update({role:'TRANSPORTER',active:true,full_name:name}).eq('id',user.id));
    checked(await service.rpc('accept_content_policy',{actor_user_id:user.id,policy_version:'2026-10-09'}));
   }
+  const lookup=async(query:string)=>{
+   const response=await page.request.get('/api/public/logistics-directory?'+query+'&hideExamples=0');
+   expect(response.ok()).toBe(true);
+   return (await response.json()).items;
+  };
   await localSupportLogin(page,ids[0]);
+  const visible=await lookup('handle=tana-3pl');
+  expect(visible).toEqual([expect.objectContaining({handle:'tana-3pl',example:true,phone:null})]);
   await openDirectory(page);
-  const accountToggle=visibility(page,accountLabel);
+  await expect(page.getByTestId('transporter-directory').getByRole('switch',{name:/example/i})).toHaveCount(0);
+  const accountToggle=page.getByRole('switch',{name:accountLabel,exact:true});
+  await page.goto('/app/more');
   await expect(accountToggle).toBeChecked();
   const saved=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/account/example-visibility'&&response.request().method()==='POST');
   await accountToggle.click();
@@ -59,12 +69,22 @@ test('Discover example visibility keeps guest and each signed-in account separat
   await expect(accountToggle).not.toBeChecked();
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(accountToggle).not.toBeChecked();
-  await localSupportLogin(page,ids[1]);
   await openDirectory(page);
+  await expect(page.getByTestId('transporter-directory').getByRole('switch',{name:/example/i})).toHaveCount(0);
+  const hidden=await searchExample(page);
+  await expect(page.getByText(/No accounts match this search|No transporters are listed here yet/).filter({visible:true}).first()).toBeVisible();
+  await expect(hidden).toHaveCount(0);
+  expect(await lookup('handle=tana-3pl')).toEqual([]);
+  expect(await lookup('q=%40tana-3pl')).toEqual([]);
+  const hiddenNextPage=await lookup('after=lakeside-loads');
+  expect(hiddenNextPage.some((item:{example:boolean})=>item.example)).toBe(false);
+  await localSupportLogin(page,ids[1]);
+  expect(await lookup('handle=tana-3pl')).toEqual(visible);
+  await page.goto('/app/more');
   await expect(accountToggle).toBeChecked();
   await page.context().clearCookies();
   await openDirectory(page);
-  await expect(guestToggle).not.toBeChecked();
+  await expect(guestToggle).toHaveCount(0);
   expect(requests).toEqual(['POST']);
  }finally{
   try{

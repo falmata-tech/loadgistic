@@ -10,6 +10,22 @@ export function businessDocumentRequestState(request){
  if(['PENDING','APPROVED'].includes(request.status)&&businessDocumentExpired(request.expiresOn))return 'Expired';
  return {PENDING:'Awaiting review',APPROVED:'Loadgistic reviewed',MORE_INFO:'More information requested',REJECTED:'Not approved'}[request.status];
 }
+// A pending renewal is a second fact alongside the currently effective
+// approval. Never derive that approval from a historical request.
+export function businessDocumentRenewal(view,type,today=new Date().toISOString().slice(0,10)){
+ if(!view?.canManage)return null;
+ const badge=view.documents.find(item=>item.type===type);
+ const expiresOn=badge?.expiresOn;
+ if(!badge?.verified||badge.expired||!expiresOn||expiresOn<today||expiresOn>='9999-12-31')return null;
+ const day=new Date(expiresOn+'T00:00:00Z');
+ if(!Number.isFinite(day.valueOf())||day.toISOString().slice(0,10)!==expiresOn)return null;
+ day.setUTCDate(day.getUTCDate()+1);
+ // Owner requests are sorted newest first. A superseded request must not
+ // hide a later approval or expose a stale note.
+ const latest=view.requests.find(r=>r.type===type&&!r.stale&&!businessDocumentExpired(r.expiresOn,today));
+ const request=latest?.status==='PENDING'||(latest?.expiresOn>expiresOn&&['MORE_INFO','REJECTED'].includes(latest.status))?latest:null;
+ return {type,expiresOn,min:day.toISOString().slice(0,10),pending:request?.status==='PENDING',request};
+}
 export function businessDocumentReview({documents,requests},type,today=new Date().toISOString().slice(0,10)){
  const document=documents.find(badge=>badge.type===type);
  if(document?.verified&&!document.expired&&!businessDocumentExpired(document.expiresOn,today))return {label:'Approved',request:null};
@@ -52,7 +68,15 @@ function documentRequests(items,workspaceId,max){
 }
 export function parseBusinessDirectoryPage(value){
  if(!exact(value,['items','total','page','pageSize','pageCount'])||!Array.isArray(value.items)||value.items.length>12||value.pageSize!==12||!Number.isSafeInteger(value.total)||value.total<0||!Number.isSafeInteger(value.page)||value.page<1||!Number.isSafeInteger(value.pageCount)||value.pageCount<1)throw invalid();
- for(const item of value.items){if(!exact(item,['id','name','handle','kind','city','managerName','documents'])||!identity(item)||!['BROKER','SHIPPER','RECEIVER'].includes(item.kind)||!optionalText(item.city,100))throw invalid();badges(item.documents);}
+ const fields=['id','name','handle','kind','city','managerName','documents'];
+ for(const item of value.items){
+  if(exact(item,['id','name','handle','kind','example'])&&item.kind==='BROKER'&&
+     typeof item.example==='boolean'&&identity({...item,managerName:null}))continue;
+  const marked=plain(item)&&Object.hasOwn(item,'example');
+  if(!exact(item,marked?[...fields,'example']:fields)||(marked&&typeof item.example!=='boolean')||
+   !identity(item)||!['BROKER','SHIPPER','RECEIVER'].includes(item.kind)||!optionalText(item.city,100))throw invalid();
+  badges(item.documents);
+ }
  if(new Set(value.items.map(item=>item.id)).size!==value.items.length)throw invalid();
  return value;
 }

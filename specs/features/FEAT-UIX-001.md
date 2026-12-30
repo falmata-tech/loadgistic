@@ -9,6 +9,224 @@ observability: [ui_audit_unlabeled_control_count, ui_audit_overflow_count, brows
 rollout: Apply shared primitives before page-specific simplification; retain privacy and verification explanations; validate public, provider, Driver, support, and admin views at desktop and mobile sizes.
 ---
 
+## December 25 — recognize an item across views
+
+Given a visitor or member reviewing a map, hovering or focusing an individual
+pin shows an authorized summary without fetching data or changing selection.
+Discovery shows the base or preferred coverage. Dispatch and Fleet can show
+current space, route endpoints and separate update ages. A preferred match
+cannot imply a current journey, a device source or a space report. Draft,
+unreported and off-duty states cannot imply an empty vehicle.
+
+When the user presses Escape, the preview closes and marker focus remains.
+When the user taps a cluster and a member in quick succession, keep the
+selection in view. A touch opens the compact details without a second overlay.
+On returning from a vehicle, preserve the filtered camera and search draft.
+
+Given a fleet manager choosing a vehicle to share, place access beside its
+identity when the row has room. Keep the recipient visible through confirmation.
+The same document disclosure affordance serves Dispatch, profile and Fleet.
+Keep records without supporting facts static. For a failed initial read in the
+app, offer a read-only retry. After a possible write, verify the saved result.
+
+## December 24 — follow a partner through dispatch
+
+A logistics team can open its connected transporter from Manage partners,
+inspect the authorized shared vehicles and return to its filtered dispatch map.
+A connection identifies a relationship. Each vehicle still needs a grant.
+Determine connection state from the current workspace. Pending or unavailable
+relationships and arbitrary link parameters cannot grant access. A fleet
+manager opening Share vehicles from a partner keeps that recipient through
+vehicle selection and confirmation. A stale recipient blocks the action.
+
+For a fleet manager, Who can see it? opens Vehicle sharing in Manage partners
+with the selected vehicle. Back to map preserves the roster filters. On a
+phone, put this link inside Capacity signals. Check sharing permissions
+again when a manager opens or updates access. A different or inaccessible
+vehicle cannot inherit the link.
+
+In the Transporters preview the middle tab shows partner access to the
+same vehicles as Manage Fleet. Changing account type changes both views.
+Inspecting access is read-only. Editing requires sign-in. The header’s
+Sign up action opens account selection without carrying over sample data.
+
+In the signed-out Logistics Teams preview, Manage partners is the middle
+tab. Its roster and counts come from the same managed examples as Dispatch.
+Only an example in that roster can appear connected in the preview journey.
+Discovery keeps public coverage and connection actions. Dispatch shows
+shared signals. Fleet management keeps editing controls. All three reuse
+the vehicle identity and return behavior. On phones, opening details leaves
+the map selection intact and closing details restores it.
+
+## December 23 — dispatch a connected vehicle
+
+Discovery starts a relationship. Dispatch shows space already shared with a logistics team. Keep the call and tracking actions on the vehicle. On a phone, tapping the vehicle opens identity and documents. Capacity signals opens one list of locations and routes. The chosen detail replaces that list. Closing it returns to the selected vehicle.
+
+Use managed examples for visitors. A demo call or tracking request opens sign-in with a return to Dispatch. Never pass an example phone, vehicle, route or connection into the visitor’s workspace. A member needs the existing vehicle grant and tracking permissions. Keep the route and vehicle when starting from a shared trip.
+
+- Given an example vehicle, when a visitor selects Call or Assign shipment, then sign-in returns to the visitor’s own workspace. The preview must omit phone links and a preselected transporter.
+- Given an authorized shared vehicle, when the logistics user opens Tracking and goes back, then Dispatch selects the same vehicle. A direct private profile link also labels its return destination Dispatch Vehicles.
+- Given a selected vehicle on a small screen, when the user opens a signal, then only that detail opens. On close, focus returns to the signal chooser and the map keeps its selection.
+
+Map cards and the profile return label change at the presentation layer. Exercise the browser checks in map-entry-coverage and private-capacity-network, including the selected vehicle carried to Tracking. Roll out the web and mobile views with the normal client releases. Reverting the card and navigation changes needs no data migration.
+- When a route is open on desktop, show only the Tracking action for that route. Closing it restores the vehicle action. Test that a route change cannot retain the previous route identifier.
+- Enter Edit on a scrolled planned route and check that the first city is visible. Cancel must return keyboard focus to the original action.
+- Simulate an interrupted read. An existing member must have a way to retry without being shown guest examples or an empty fleet. Never retry a write automatically.
+
+## December 23 — keep the work in view
+
+- On phones, show the selected vehicle and its main actions beside the map.
+  Put the signal choices in one labelled sheet. Keep routes and controls
+  reachable without horizontal scrolling. Retain the selection on return.
+- Show a record or an explicit empty state before optional totals, shortcuts
+  and filters. Keep a status and the control that changes it together.
+- Review signed-out and authenticated screens with real local fixtures at
+  narrow, short and desktop sizes. Check loaded content, translated labels,
+  overlaps, touch targets, keyboard dismissal, deep links and return paths.
+  A loading frame does not count as evidence of a usable screen.
+
+## December 23 — focused tasks and motion
+
+- Reuse one detail view for the same record, whether opened from a map,
+  search or list. Restore the selection, filters, scroll position and
+  keyboard focus on return. Give long tasks a navigable view of their own.
+- Keep the current map or record visible behind a short task. On phones,
+  fit the sheet to its contents up to about three quarters of the screen.
+  Allow extra height for a keyboard, landscape or large text. Keep the
+  active field, first suggestion and action row reachable. Aim for at
+  least 44 by 44 points for touch controls.
+- Keep motion brief and local to the surface that changed. A sheet should
+  never move the map, restart a search or play again after a keystroke.
+  Respect reduced motion. Verify opening, close, Escape or device Back,
+  switching roles, very short windows and longer translations visually.
+
+## December 23 — one detail view per record
+
+Given a transporter finds a logistics team by name or @username in Manage
+partners, selecting its identity opens the same authorized profile as
+Discovery. Back restores the lookup term and page. Only the profile owns
+the connection action. Any supporting review information in a lookup
+must come from its authorized response, never a local assumption. Historical
+links without an origin still return to Discovery.
+
+Given a driver opens a signal from the map or controls, show the same
+signal detail, then expose only permitted edits. Preserve direct access
+to the capacity or duty action. Keep its visual priority and keyboard focus
+clear. Use the same task tabs, contrast, and return pattern in visitor and
+member workspaces. The role simulator belongs only to the local prototype.
+
+Verify with the member directory browser journey and the Expo partner
+and driver checks. Monitor invalid return parameters, clipped controls
+and lost search context. Restore presentation and the return helper as a
+unit if necessary. No extra access is granted by a return path.
+
+## December 23 — upcoming trips and results
+
+When a planned-route search matches a future journey, show the matched leg
+and its estimated space together in vehicle results on both clients. Leave
+the current space indication on the map. When the authorized projection
+lacks the matching leg, never substitute a different journey’s percentage.
+
+## December 23 — map and list navigation
+
+Given a visitor or member is exploring the map, opening a list must preserve
+the map and its filters. Discovery offers one search entry at a time. Its
+desktop list can collapse and reopen. Phones initially show the map.
+
+Given the Dispatch search field is blank, show only the map's authorized
+results and respect current report visibility. Present rows in small batches.
+Typing searches transporters. Clear returns to vehicles. Selecting a vehicle
+from the list and going back restores the selected row when it still exists.
+A direct pin selection returns to the map. A fleet vehicle with no location
+can be managed from the list without inventing a position.
+
+Verify in `tests/e2e/map-list-return.spec.ts` and the signed-in fleet journeys.
+Rollback restores each map, list and return control together. There is no
+new persistence or API contract.
+
+## December 22 — public and member workspaces
+
+Visitors choose Logistics Teams or Transporters. The transporter tabs are
+Manage Fleet, Manage partners and Discover logistics providers. Solo Owner Operator and Self-Managed
+Driver open single-vehicle reporting. Saved owner filters still select owners.
+Returning members open their working home or the partner directory. The fleet
+publication label is Published. Location freshness uses observation time.
+
+## Section loading and navigation continuity
+
+Within a signed-in or visitor session, keep navigation and the active tab
+strip visible during a view change. Show a map, records, form or reading
+placeholder in the task area as the server resolves the destination. Never
+animate the navigation button or allow action on stale results. On cancellation
+or a superseding selection, remove obsolete feedback. Let streamed sections
+own their own progress after the route resolves. Support reduced motion and
+announce the pending task to assistive technology. Keep the mobile fleet tab strip and
+search field stationary across Vehicles, Drivers and GPS.
+
+Scope streamed data to the current account, workspace, permissions and example
+preference. An unresolved account or workspace change can require a neutral
+screen. Preserve full document navigation across profile video policy boundaries.
+A filter submission must keep its context, prevent stale directory actions and
+restore the matching search on Back. One capacity read serves both the map and
+any empty-network actions. Independently loaded Tracking views may fail separately.
+
+Verify with deliberately delayed responses on desktop and narrow phones. Check
+the intermediate state, history, access restrictions, empty results and retries
+as well as the final screen. See `tests/e2e/workspace-loading.spec.ts`.
+
+## Public audiences and customer tracking
+
+Given a visitor opens web, mobile web or the mobile app
+When choosing a workspace
+Then the first two destinations are **Logistics Teams** and **Transporters**.
+The six main guest views share one introduction above the task tabs.
+The heading introduces a shared freight platform. Invite visitors to explore how transporters manage fleets and share cargo space and how logistics teams assign and track shipments. Keep both roles in the compact phone version. Keep the introduction free of account actions. Place **Sign in** and **Sign up** together in the guest header, with the language picker accessible down to 320 CSS pixels. The signup form starts with the current audience selected. Visitors can change the choice before submitting their email. Common pages describe both roles. Customer tracking is absent from
+visitor menus, shortcuts and search indexes. Authorized teams keep Tracking.
+
+Given a customer opens a received link
+When the link is valid in shape
+Then the screen asks only for the separate code unless this link has a
+current grant. A bare bookmark gives recovery instructions. An unrelated
+grant, shipment reference or query parameter cannot open a shipment.
+Follow FEAT-TRK-001 for ending access. Keep confirmation in context and
+separate from approving delivery, ending GPS reporting or cancelling a load.
+Regression checks cover NR-16, NR-88, NR-89 and NR-90.
+
+## Map-first transporter workspace
+
+Given a visitor opens either audience on web or mobile
+When they switch between discovery and operations
+Then each guest view has a single heading and a short explanation of the demo.
+The transporter fleet opens on a map. Desktop keeps the roster beside the map.
+On a phone the roster opens on request. The list contains only vehicles. Map
+and list lead to the same selection with driver, location source, space and
+routes. Manage vehicle shows the assigned driver, their access and the GPS
+device or phone. Returning from the driver restores that same vehicle. The visitor can inspect
+sharing and assignment details before a change requires sign-in. A switch
+to Solo Owner Operator or Self-Managed Driver opens the personal reporting map.
+
+Given a visitor chooses either driving role
+When they inspect current capacity, the planned trip, location, preferred
+coverage, current trip photo or sharing
+Then they see the selected example only. They can try a capacity estimate.
+Dismissal and role switches discard edits. Publishing, photo capture and
+permission changes require sign-in. The public map never requests device
+permissions or reads private fleet records. Vehicle visibility shows the
+audience for one vehicle. Connections and invitations belong to Manage partners.
+Check browser requests and sign-in destinations on both clients. Revert the
+preview components and their fixtures together if these checks fail. The
+demo adds no service, database records or persistent grants.
+
+Given an authorized fleet operator opens Vehicles
+When there are vehicles with location reports
+Then Map opens by default, with explicit List access and a return path from
+management. Missing positions never generate speculative markers. A driving
+owner retains their personal reporting home.
+
+Observe browser_flow_error_count and UI overflow on the smallest layouts.
+Deploy the directory scope before either client. Roll back clients before
+the database inverse. Preview state is local and creates no fleet records.
+
 ## November 24 Somali interface
 
 Given a visitor or signed-in user opens Language on web or Expo\
@@ -275,7 +493,9 @@ that presentation, without removing capabilities or changing authority.
 ### Scenario: a workspace has predictable task hierarchy
 
 Given an authorized provider opens Fleet on web, phone web or Expo\
-Then Trucks, Drivers and GPS devices are separate named views within Fleet\
+Then vehicle selection leads to that vehicle’s driver, location source and capacity
+And multi-vehicle managers can also reach unassigned drivers and devices
+And individual operators have secondary access to drivers and devices\
 And one contextual Add action appears in the relevant view, not twice\
 And rows show saved identity, assignment and state before editing\
 And empty retired history does not occupy a section\
@@ -975,3 +1195,15 @@ permission. Verify `tests/workspace-area-navigation.test.mjs` and the existing
 web switch handler tests, plus the actual desktop/phone Chrome round trip in
 `tests/e2e/workspace-consolidation.spec.ts`. Rollback restores the previous allowlist without data
 changes; it would again lose location-source-filtered return positions.
+
+### Scenario: resources and installation remain accessible at every width
+
+- Given a visitor, a logistics team, a transporter, a driver or a member of staff,
+  show the work that person can access first. Keep secondary account tasks together.
+- Put About, Privacy and Terms in their own group. Keep desktop installation and
+  Google Play at the end. Omit desktop installation on phones and when installed.
+  Stack the groups with equal divider spacing. The desktop panel ends just below
+  its last action and scrolls only when the available height is too short.
+- On narrower windows retain the primary tasks and place secondary actions under
+  More. Escape returns focus to More. Switching to a wide layout dismisses the
+  sheet and leaves the page usable. Preserve translated names and readable controls.

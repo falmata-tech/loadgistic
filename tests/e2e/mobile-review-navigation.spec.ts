@@ -47,13 +47,14 @@ test('review login keeps one shell across provider Home, Network and public capa
   await expect(page.getByTestId('provider-home-capacity').filter({visible:true})).toBeVisible();
   const home=page.getByTestId('provider-home-capacity').filter({visible:true});
   await expect(home.getByRole('button',{name:'Current capacity',exact:true})).toBeEnabled();
-  await expect(home.getByText('Available space: 66%',{exact:true})).toBeVisible();
   await expect(home.getByText('Loading vehicle capacity',{exact:true})).toHaveCount(0);
   await expect(home.getByRole('progressbar',{name:'Loading vehicle capacity',exact:true})).toHaveCount(0);
   const homeMap=home.getByTestId('driver-home-map'),savedMarker=homeMap.locator('[data-marker-id="tracking-reported-truck"]');
   await expect(homeMap.locator('.maplibregl-canvas')).toBeVisible();
   // The web map only mounts its marker children after the real SDK load event.
   await expect(savedMarker).toBeVisible({timeout:30_000});
+  await expect(savedMarker.getByTestId('driver-space-badge')).toHaveText('66%');
+  await expect(home.getByText('Available space: 66%',{exact:true})).toHaveCount(0);
   let lastMarker='',stableMarkerReads=0;
   await expect.poll(async()=>{const box=await savedMarker.boundingBox(),key=JSON.stringify(box);stableMarkerReads=key===lastMarker?stableMarkerReads+1:0;lastMarker=key;return stableMarkerReads;}).toBeGreaterThanOrEqual(3);
   await expect(home.getByText(/Map tiles (?:could not load|unavailable)/)).toHaveCount(0);
@@ -62,12 +63,18 @@ test('review login keeps one shell across provider Home, Network and public capa
   await page.getByRole('button',{name:'Manage vehicles',exact:true}).click();
   await expect(page).toHaveURL('http://localhost:8084/account?tab=vehicles');
   await expect(page.getByRole('tab',{name:'More',exact:true})).toHaveAttribute('aria-selected','true');
-  await expect(page.getByRole('tab',{name:/^Vehicles/})).toBeVisible();
-  await expect(page.getByRole('tab',{name:'Drivers',exact:true})).toBeVisible();
-  for(const name of [/^Vehicles/,'Drivers','GPS devices']){
-   const bounds=await page.getByRole('tab',{name}).boundingBox();
+  await expect(page.getByRole('button',{name:/^Manage vehicle:/}).first()).toBeVisible({timeout:30_000});
+  await expect(page.getByRole('tab',{name:'Vehicles',exact:true})).toHaveCount(0);
+  for(const name of ['Drivers','GPS devices']){
+   const button=page.getByRole('button',{name,exact:true});
+   await expect(button).toBeVisible();
+   const bounds=await button.boundingBox();
    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+   await button.click();
+   await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+   await page.getByRole('button',{name:'Back to vehicles',exact:true}).click();
   }
+  await expect(page.getByRole('button',{name:/^Manage vehicle:/}).first()).toBeVisible();
   await page.screenshot({path:info.outputPath('expo-fleet-phone.png')});
   await expect(page.getByRole('button',{name:/^Manage vehicle:/}).first()).toBeVisible({timeout:30_000});
   await page.getByRole('tab',{name:'Home',exact:true}).click();

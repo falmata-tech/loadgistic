@@ -1,6 +1,8 @@
 -- FEAT-PLY-001 / FEAT-ENT-001: synthetic Play business access cannot cross
 -- into real business accounts, even through guessed IDs or pending invitations.
 begin;
+-- Retained reviewer identities include historical personal grants to drivers.
+-- Seed that pre-394 grant via the private, postgres-only historical implementation.
 create function pg_temp.assert_review_business(ok boolean,label text) returns void language plpgsql as $$
 begin if ok is not true then raise exception '%',label;end if;end $$;
 create function pg_temp.expect_review_business_denied(statement text,code text) returns void language plpgsql as $$
@@ -96,9 +98,9 @@ begin
   and jsonb_array_length(public.business_workspace_search(real_owner,token,20))=1
   and public.business_workspace_search(real_owner,token,20)->0->>'id'=real_business::text,'RECIPIENT_SEARCH_LEAK');
  perform pg_temp.assert_review_business((select count(*)=1 and min(payload->>'id')=review_business::text
-  from public.provider_business_directory(review_owner,token,0,12))
+  from public.provider_business_directory_v3(review_owner,token,0,12))
   and (select count(*)=1 and min(payload->>'id')=real_business::text
-   from public.provider_business_directory(real_owner,token,0,12)),'PROVIDER_DIRECTORY_LEAK');
+   from public.provider_business_directory_v3(real_owner,token,0,12)),'PROVIDER_DIRECTORY_LEAK');
 
  review_vehicle:=(public.create_provider_vehicle(review_owner,jsonb_build_object('make','Sample','model','Review','plate','PLY-'||substr(review_owner::text,1,9),
   'cargo_configuration','Mini Box Truck','use_basis','OWNED'))->>'id')::uuid;
@@ -132,9 +134,9 @@ begin
   'customer_email','play-business-'||review_owner||'@example.test','customer_email_digest',owner_digest,
   'tracking_mode','LOCATION_AND_STATUS','expected_delivery_date',(current_date+2)::text,
   'tracking_code_hash',encode(gen_random_bytes(32),'hex'),'review_code_hash',encode(gen_random_bytes(32),'hex'));
- perform pg_temp.expect_review_business_denied(format('select public.create_provider_tracking_with_recipients(%L,%L)',real_owner,cmd::text),'REVIEW_WORKSPACE_ONLY');
+ perform pg_temp.expect_review_business_denied(format('select loadgistic_tracking.create_provider_tracking_with_recipients(%L,%L)',real_owner,cmd::text),'REVIEW_WORKSPACE_ONLY');
  cmd:=cmd||jsonb_build_object('customer_email','play-business-'||real_owner||'@example.test');
- result:=public.create_provider_tracking_with_recipients(real_owner,cmd);
+ result:=loadgistic_tracking.create_provider_tracking_with_recipients(real_owner,cmd);
  perform pg_temp.assert_review_business(result->>'id'=real_shipment::text,'REAL_SHIPMENT_FIXTURE_MISSING');
  -- Simulate a historical misaddressed owner to prove guessed-ID attachment and
  -- read paths fail closed without relying only on a new-recipient trigger.
@@ -165,9 +167,9 @@ begin
   'customer_email','play-business-'||real_owner||'@example.test','customer_email_digest',owner_digest,
   'tracking_mode','LOCATION_AND_STATUS','expected_delivery_date',(current_date+2)::text,
   'tracking_code_hash',encode(gen_random_bytes(32),'hex'),'review_code_hash',encode(gen_random_bytes(32),'hex'));
- perform pg_temp.expect_review_business_denied(format('select public.create_provider_tracking_with_recipients(%L,%L)',review_owner,cmd::text),'REVIEW_WORKSPACE_ONLY');
+ perform pg_temp.expect_review_business_denied(format('select loadgistic_tracking.create_provider_tracking_with_recipients(%L,%L)',review_owner,cmd::text),'REVIEW_WORKSPACE_ONLY');
  cmd:=cmd||jsonb_build_object('customer_email','play-business-'||review_staff||'@example.test');
- result:=public.create_provider_tracking_with_recipients(review_owner,cmd);
+ result:=loadgistic_tracking.create_provider_tracking_with_recipients(review_owner,cmd);
  perform pg_temp.assert_review_business(result->>'id'=review_shipment::text,'REVIEW_SHIPMENT_FIXTURE_MISSING');
  result:=public.tracking_owner_sharing_command(review_shipment,owner_digest,clock_timestamp(),
   jsonb_build_object('action','ATTACH_BUSINESS','expectedRevision',0,'workspaceId',review_business),review_staff);

@@ -1,4 +1,4 @@
-import {capacityIntroduction} from '../../src/lib/platform-copy.js';
+import {workspaceIntroFor} from './workspace-intro-helper';
 import {test,expect} from './browser-test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,7 +72,7 @@ test('desktop maps reserve company footer space and compact pages show company i
       };
     })).toEqual({mapClear:true,attributionContained:true,controlsReachable:true,usableMap:true,noDocumentOverflow:true,canReachMap:true});
     await expect(page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true})).toBeInViewport();
-    await page.goto('/track',{waitUntil:'domcontentloaded'});
+    await page.goto('/track/'+'B'.repeat(43),{waitUntil:'domcontentloaded'});
     await page.locator('.leaflet-control-attribution').waitFor();
     await expect.poll(()=>page.evaluate(()=>{
       const box=(selector:string)=>document.querySelector(selector)?.getBoundingClientRect();
@@ -89,13 +89,13 @@ test('capture focused public application shell review',async({page}:{page:any})=
   const project=test.info().project.name;
 
   await page.goto('/?view=private');
-  await expect(page.getByRole('heading',{name:capacityIntroduction.privatePreviewTitle,level:1,exact:true})).toHaveCount(1);
-  await expect(page.getByRole('heading',{name:capacityIntroduction.privatePreviewTitle,level:1,exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:workspaceIntroFor(page).title,level:1,exact:true})).toHaveCount(1);
+  await expect(page.getByRole('heading',{name:workspaceIntroFor(page).title,level:1,exact:true})).toBeVisible();
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.locator('.public-capacity-map')).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollHeight<=window.innerHeight+2)).toBe(true);
-  const introduction=await page.locator('.market-introduction').boundingBox();
+  const introduction=await page.locator('[data-public-workspace]').boundingBox();
   const map=await page.locator('.public-map-canvas').boundingBox();
   const controls=await page.locator('.capacity-map-controls').boundingBox();
   expect(introduction&&map&&controls).toBeTruthy();
@@ -106,19 +106,4 @@ test('capture focused public application shell review',async({page}:{page:any})=
   expect(controls!.y+controls!.height).toBeLessThanOrEqual(map!.y+map!.height);
   await page.getByRole('button',{name:'Vehicle filters',exact:true}).click({trial:true});
   await page.screenshot({path:path.join(output,`${project}-market.png`),fullPage:false});
-
-  const navigation=(page.viewportSize()?.width||0)>760?page.getByRole('navigation',{name:'Site navigation'}):page.getByRole('navigation',{name:'Mobile navigation'});
-  await navigation.getByRole('link',{name:'Featured',exact:true}).click();
-  await expect(page).toHaveURL(/\/featured$/);
-  await expect(page.locator('.featured-board-surface')).toBeVisible();
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollHeight<=window.innerHeight+2)).toBe(true);
-  if((page.viewportSize()?.width||0)<=520){
-    const sponsor=page.locator('.expo-sponsored-rail');
-    if(await sponsor.count()){
-      const sponsorBox=await sponsor.boundingBox();
-      for(const card of await sponsor.locator('.expo-sponsored-card').all())expect((await card.boundingBox())?.width||0).toBeLessThanOrEqual((sponsorBox?.width||0)-12);
-    }
-  }
-  await page.screenshot({path:path.join(output,`${project}-featured.png`),fullPage:false});
 });

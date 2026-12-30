@@ -1,4 +1,3 @@
-import {routeBadgePoint} from '../../../../src/lib/capacity-route-style.js';
 import { offsetSignalPath,signalLaneZoom,signalLaneLimit } from '../../../../src/lib/map-signal-offset.js';
 import {preferredCoverageAnchor} from '../../../../src/lib/transporter-directory.ts';
 import type { CapacitySignal, SignalPoint } from '../api/public-capacity.ts';
@@ -33,8 +32,8 @@ export function displaySignalLanes<Lane extends SignalLane>(lanes:Lane[],zoom:nu
  const laneZoom=signalLaneZoom(zoom),limit=signalLaneLimit(laneZoom);
  const references:ReturnType<typeof project>[][]=[];
  return lanes.map(lane=>{
-  const {kind,routeIndex=0,points,closed=false}=lane;
-  const offset=kind==='current'?-6:kind==='leg'&&routeIndex%2?-18:closed?12:6;
+  const {kind,points,closed=false}=lane;
+  const offset=kind==='current'?-6:closed?12:6;
   const pixels=offsetSignalPath(points.map(point=>project(point,laneZoom)),offset,closed,references,limit);
   references.push(pixels);
   return {...lane,points:pixels.map(point=>unproject(point,laneZoom))};
@@ -48,22 +47,18 @@ export function signalPaths(item:CapacitySignal,zoom:number):CapacityPath[] {
   const points=coordinates(item.currentPoints);
   lanes.push({key:'current:'+(item.currentRouteId||JSON.stringify(points)),kind:'current',points});
  }
- for(const [routeIndex,leg] of (item.plannedLegs||[]).entries()){
-  if(!item.currentVisible||leg.points.length<2)continue;
+ const leg=item.plannedLegs?.[0];
+ if(item.currentVisible&&leg&&leg.points.length>=2){
   const points=coordinates(leg.points);
-  lanes.push({key:'leg:'+(leg.routeId||JSON.stringify([leg.starts,leg.ends,points])),kind:'leg',routeIndex,points});
+  lanes.push({key:'leg:'+(leg.routeId||JSON.stringify([leg.starts,leg.ends,points])),kind:'leg',routeIndex:0,points});
  }
  for(const [routeIndex,regular] of item.regular.entries()){const closed=regular.geometry==='RADIUS',points=coordinates(regular.points);if(points.length<(closed?3:2))continue;
   lanes.push({key:'regular:'+regular.geometry+':'+JSON.stringify(points),kind:'regular',routeIndex,points:closed?close(points):points,closed});
  }
  return [...paths,...displaySignalLanes(lanes,zoom)];
 }
-export function plannedRouteBadge(points:LngLat[],index:number,zoom:number):LngLat|null {
- const point=routeBadgePoint(points.map(p=>{const {x,y}=project(p,zoom);return [x,y];}),index);
- return point?unproject({x:point[0],y:point[1]},zoom):null;
-}
 export function signalBounds(items:CapacitySignal[]):[number,number,number,number]|null {
- const points=items.flatMap(item=>[...(markerLocation(item)?[markerLocation(item)!]:[]),...(item.currentVisible&&item.geometry==='ROUTE'?coordinates(item.currentPoints):[]),...(item.currentVisible?item.plannedLegs||[]:[]).flatMap(leg=>coordinates(leg.points)),...item.regular.flatMap(row=>coordinates(row.points)),...locationRing(item)]);
+ const points=items.flatMap(item=>[...(markerLocation(item)?[markerLocation(item)!]:[]),...(item.currentVisible&&item.geometry==='ROUTE'?coordinates(item.currentPoints):[]),...(item.currentVisible&&item.plannedLegs?.[0]?coordinates(item.plannedLegs[0].points):[]),...item.regular.flatMap(row=>coordinates(row.points)),...locationRing(item)]);
  if(!points.length)return null;
  let west=Infinity,south=Infinity,east=-Infinity,north=-Infinity;
  for(const [lng,lat]of points){west=Math.min(west,lng);south=Math.min(south,lat);east=Math.max(east,lng);north=Math.max(north,lat);}

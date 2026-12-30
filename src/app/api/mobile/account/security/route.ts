@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   }
   if(operation.action==='DEACTIVATE'&&(await accountDeactivationBlockers(user.id)).length)throw new MobileError(409,'ACTIVE_WORK','Resolve the listed active work before deactivating your account.');
   if(step==='REQUEST'){
-   if(operation.action==='EMAIL'&&operation.email===auth.email?.toLowerCase())throw new MobileError(400,'EMAIL_UNCHANGED','Enter a different login email.');
+   if(operation.action==='EMAIL'&&operation.email===auth.email?.toLowerCase())throw new MobileError(400,'EMAIL_UNCHANGED','Enter a different sign-in email.');
    const sent=await client.auth.signInWithOtp({email:auth.email!,options:{shouldCreateUser:false}});
    if(sent.error)throw new MobileError(503,'CODE_UNAVAILABLE','The code could not be sent. Try again shortly.');
    return mobileJson({stage:'CURRENT_EMAIL',handoff:nativeSecurityHandoff(user.id,operation)});

@@ -1,6 +1,22 @@
 -- FEAT-TRK-001. Exercise actual issuance, credential revalidation and access receipts.
 begin;
 set local search_path=public,extensions,pg_temp;
+-- Use the normal document and Trust decisions inside this rollback-only fixture.
+create function pg_temp.verify_link_team(holder uuid,team_id uuid) returns void language plpgsql as $$
+declare reviewer uuid; kind text; request_id uuid;
+begin
+ select id into strict reviewer from profiles where active and role='ADMIN' order by id limit 1;
+ update profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=holder;
+ foreach kind in array array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'] loop
+  request_id:=submit_managed_verification(holder,jsonb_build_object(
+   'subject_type','BUSINESS_WORKSPACE','subject_id',team_id,'verification_type',kind,
+   'document_name','Synthetic '||kind,'original_name','synthetic.pdf','mime_type','application/pdf',
+   'storage_path','supabase://verification/verification/link-'||team_id||'-'||kind||'.pdf','expires_on',current_date+10));
+  perform review_managed_verification(reviewer,request_id,'APPROVED','Synthetic current owner and business evidence.');
+ end loop;
+ if not business_network_active(team_id) then raise exception 'INELIGIBLE_LINK_FIXTURE';end if;
+end $$;
+
 create function pg_temp.activity_assert(ok boolean,label text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception '%',label;end if;end $$;
 create function pg_temp.activity_denied(statement text,expected text) returns void language plpgsql as $$
@@ -54,12 +70,29 @@ begin
  pending_id:=(create_tracking_session(owner_id,jsonb_build_object('workspaceId',workspace_id,'route',jsonb_build_array(
   jsonb_build_object('placeRef',places[1]),jsonb_build_object('placeRef',places[2])),
   'cargoDescription','Tracking activity fixture cargo','deliveryDate',current_date+2))->>'id')::uuid;
+ -- Pending requests stay readable. Only otherwise-authorized managers should
+ -- see why they cannot send a customer link. Do not tell read-only staff.
  result:=tracking_session_detail(admin_id,pending_id);
+ perform pg_temp.activity_assert(result @> '{"teamLinkVerificationRequired":true,"capabilities":{"canIssueLink":false,"canRevokeLink":true}}'
+  and not (tracking_session_detail(staff_id,pending_id)?'teamLinkVerificationRequired'),'ACTIVITY_PENDING_VERIFICATION');
+ perform pg_temp.activity_denied(format('select issue_tracking_session_link(%L,%L,%L,%L,%L::jsonb)',staff_id,pending_id,
+  admin_token,admin_code,'{"allowLocation":false}'),'FORBIDDEN');
+ perform pg_temp.activity_denied(format('select issue_tracking_session_link(%L,%L,%L,%L,%L::jsonb)',admin_id,pending_id,
+  admin_token,admin_code,jsonb_build_object('workspaceId',workspace_id,'allowLocation',false)),'TRACKING_TEAM_VERIFICATION_REQUIRED');
+ perform pg_temp.activity_assert(not exists(select 1 from tracking_session_links l where l.session_id=pending_id)
+  and tracking_session_detail(admin_id,pending_id)->'revision'=result->'revision','ACTIVITY_UNVERIFIED_MUTATION');
+ perform pg_temp.verify_link_team(owner_id,workspace_id);
+ result:=tracking_session_detail(admin_id,pending_id);
+ perform pg_temp.activity_assert(not (result?'teamLinkVerificationRequired'),'ACTIVITY_VERIFIED_STILL_BLOCKED');
  perform pg_temp.activity_assert(result->'capabilities'->>'canManageRequest'='true' and result->'capabilities'->>'canIssueLink'='true','ACTIVITY_WORKSPACE_ADMIN_AUTHORITY');
  admin_link:=(issue_tracking_session_link(admin_id,pending_id,admin_token,admin_code,'{"allowLocation":false}')->>'id')::uuid;
  perform pg_temp.activity_denied(format('select issue_tracking_session_link(%L,%L,%L,%L,%L::jsonb)',staff_id,pending_id,link_digest,code_digest,
   '{"allowLocation":false}'),'FORBIDDEN');
  perform pg_temp.activity_assert(open_tracking_customer_link(admin_token,admin_code,pending_id,gen_random_uuid()) is not null,'ACTIVITY_PENDING_OWNER_LINK_DENIED');
+ perform pg_temp.activity_assert(tracking_customer_access(admin_id,pending_id,null,false)='{"canEnd":true,"ended":false}'::jsonb
+  and tracking_customer_access(staff_id,pending_id,null,false)='{"canEnd":false,"ended":false}'::jsonb,'ACTIVITY_DELEGATE_ACCESS');
+ perform pg_temp.activity_denied(format('select tracking_customer_access(%L,%L,null,true)',staff_id,pending_id),'FORBIDDEN');
+ perform pg_temp.activity_denied(format('select tracking_customer_access(%L,%L,null,true)',other_id,pending_id),'NOT_FOUND');
  update business_workspace_members m set active=false where m.workspace_id=workspace_id and m.user_id=admin_id;
  perform pg_temp.activity_assert(open_tracking_customer_link(admin_token,admin_code,pending_id,gen_random_uuid()) is null
   and read_tracking_session_link(admin_token,admin_code) is null,'ACTIVITY_REMOVED_ISSUER_LINK_READABLE');
@@ -73,15 +106,7 @@ begin
   where b.id=enterprise_workspace and b.handle='activity-shipper-'||left(owner_id::text,12)
    and business_workspace_permission(owner_id,b.id,'OWNER');
  if not found then raise exception 'HISTORICAL_BUSINESS_FIXTURE_NOT_RESTORED';end if;
- -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
- update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=owner_id;
- perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
-  public.submit_managed_verification(owner_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',enterprise_workspace,
-   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||enterprise_workspace||'-'||doc.kind||'.pdf',
-   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
-  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
- from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
- where not exists(select 1 from jsonb_array_elements(public.business_document_badges(enterprise_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+ perform pg_temp.verify_link_team(owner_id,enterprise_workspace);
 
  pending_id:=(create_tracking_session(owner_id,jsonb_build_object('workspaceId',enterprise_workspace,'route',jsonb_build_array(
   jsonb_build_object('placeRef',places[1]),jsonb_build_object('placeRef',places[2])),
@@ -89,6 +114,10 @@ begin
  perform pg_temp.activity_assert(record_tracking_access_open(owner_id,pending_id,null,first_open),'ACTIVITY_PENDING_OPEN');
  insert into company_pages(provider_profile_id,published,account_name) values(driver_profile,true,'Tracking activity provider');
  perform set_provider_vehicle_publication(driver_id,vehicle,'LIVE');
+ perform business_workspace_select(owner_id,enterprise_workspace);
+ result:=request_account_connection(owner_id,'PROVIDER_PROFILE',driver_profile);
+ perform decide_account_connection(driver_id,(result->>'id')::uuid,'ACCEPT');
+ perform grant_account_capacity_access(driver_id,(result->>'id')::uuid,vehicle);
  result:=manage_tracking_request(owner_id,pending_id,'{"action":"SEARCH","query":""}');
  result:=manage_tracking_request(owner_id,pending_id,jsonb_build_object('action','SELECT','vehicleId',vehicle,
   'driverId',driver_id,'revision',result->'revision'));
@@ -104,6 +133,7 @@ begin
  select t.id into strict second_session from tracking_sessions t where t.shipment_id=second_shipment;
  delete from tracking_sessions t where t.shipment_id=legacy_shipment;
  perform pg_temp.activity_assert(record_tracking_access_open(driver_id,null,legacy_shipment,first_open),'ACTIVITY_HISTORICAL_SHIPMENT_OPEN');
+ perform pg_temp.activity_assert(tracking_customer_access(driver_id,null,legacy_shipment,false)='{"canEnd":false,"ended":false}'::jsonb,'ACTIVITY_LEGACY_CAN_END');
  perform pg_temp.activity_assert(not exists(select 1 from tracking_sessions t where t.shipment_id=legacy_shipment),'ACTIVITY_LEGACY_RECORD_CREATED');
  bound_session:=(link_tracking_shipment(driver_id,legacy_shipment,null)->>'id')::uuid;
  perform pg_temp.activity_assert(bound_session is not null and not record_tracking_access_open(driver_id,null,legacy_shipment,first_open)
@@ -112,6 +142,8 @@ begin
   or e.session_id=bound_session),'ACTIVITY_SCOPE_BINDING_DOUBLE_COUNT');
 
  perform attach_tracking_partner(driver_id,shipment,'activity-'||owner_id||'@example.invalid',repeat('3',64));
+ perform pg_temp.activity_denied(format('select tracking_customer_access(%L,%L,null,true)',owner_id,session_id),'TRACKING_SESSION_CHANGED');
+ perform pg_temp.activity_denied(format('select tracking_customer_access(%L,%L,%L,true)',owner_id,session_id,shipment),'INVALID_TRACKING_INPUT');
  select (issue_tracking_session_link(owner_id,session_id,link_digest,code_digest,'{"allowLocation":false}')->>'id')::uuid into link_id;
  perform pg_temp.activity_assert((tracking_session_detail(driver_id,session_id)->'capabilities'->>'canIssueLink')::boolean=false
   and (tracking_session_detail(driver_id,session_id)->'capabilities'->>'canRevokeLink')::boolean=false,'ACTIVITY_DRIVER_CAN_MANAGE_LINKS');
@@ -165,6 +197,9 @@ begin
  update provider_shipments p set guest_expires_at=clock_timestamp()-interval '1 second' where p.id=shipment;
  perform pg_temp.activity_assert(open_tracking_customer_link(link_digest,code_digest,session_id,gen_random_uuid()) is null,'ACTIVITY_SHIPMENT_GUEST_EXPIRED');
  update provider_shipments p set guest_expires_at=expiry_stamp where p.id=shipment;
+ perform pg_temp.activity_assert(read_tracking_session_link(link_digest,code_digest) is null,'ACTIVITY_EXPIRED_LINK_REACTIVATED');
+ link_digest:=repeat('d',64);code_digest:=repeat('e',64);
+ link_id:=(issue_tracking_session_link(owner_id,session_id,link_digest,code_digest,'{"allowLocation":false}')->>'id')::uuid;
  update shipment_party_grants g set revoked_at=clock_timestamp() where g.shipment_id=shipment and g.party_role='SHIPPER';
  perform pg_temp.activity_assert(open_tracking_customer_link(link_digest,code_digest,session_id,gen_random_uuid()) is null,'ACTIVITY_REVOKED_OWNER_GRANT');
  perform pg_temp.activity_denied(format('select record_tracking_access_open(%L,%L,null,%L)',owner_id,session_id,denied_open),'NOT_FOUND');
@@ -193,6 +228,29 @@ begin
  perform revoke_tracking_session_link(owner_id,session_id,old_active_link);
  perform pg_temp.activity_assert(read_tracking_session_link(repeat('a',64),repeat('b',64)) is null,'ACTIVITY_OLD_LIVE_LINK_REVOCATION');
 
+ -- Stale issuer credentials alone cannot enable a permanent customer cutoff.
+ perform pg_temp.activity_assert(tracking_customer_access(owner_id,session_id,null,false)='{"canEnd":false,"ended":false}'::jsonb,'ACTIVITY_INVALID_ISSUER_CAN_END');
+ perform issue_tracking_session_link(owner_id,session_id,repeat('a',63)||'1',repeat('b',63)||'1','{"allowLocation":false}');
+ perform issue_tracking_session_link(owner_id,session_id,repeat('a',63)||'2',repeat('b',63)||'2','{"allowLocation":false}');
+ perform issue_tracking_session_link(owner_id,pending_id,repeat('a',63)||'3',repeat('b',63)||'3','{"allowLocation":false}');
+ perform pg_temp.activity_assert(tracking_customer_access(driver_id,null,shipment,false)='{"canEnd":true,"ended":false}'::jsonb
+  and tracking_customer_access(owner_id,null,shipment,false)='{"canEnd":true,"ended":false}'::jsonb,'ACTIVITY_OWNER_AND_SOLO_MANAGER');
+ perform pg_temp.activity_assert(tracking_customer_access(owner_id,session_id,null,true)='{"canEnd":false,"ended":true}'::jsonb,'ACTIVITY_OWNER_END');
+ perform pg_temp.activity_assert(read_tracking_session_link(repeat('a',63)||'1',repeat('b',63)||'1') is null
+  and open_tracking_customer_link(repeat('a',63)||'2',repeat('b',63)||'2',session_id,gen_random_uuid()) is null
+  and read_tracking_session_link(repeat('a',63)||'3',repeat('b',63)||'3') is not null,'ACTIVITY_CUTOFF_WRONG_SHIPMENT');
+ perform pg_temp.activity_assert(tracking_customer_access(driver_id,null,shipment,true)='{"canEnd":false,"ended":true}'::jsonb
+  and (select s.customer_access_ended_by=owner_id from tracking_sessions s where s.id=session_id)
+  and tracking_session_detail(owner_id,session_id)->'capabilities'->>'canIssueLink'='false','ACTIVITY_IDEMPOTENT_END');
+ perform pg_temp.activity_denied(format('select issue_tracking_session_link(%L,%L,%L,%L,%L::jsonb)',owner_id,session_id,
+  repeat('a',63)||'4',repeat('b',63)||'4','{"allowLocation":false}'),'FORBIDDEN');
+ perform pg_temp.activity_denied(format('select record_tracking_customer_share(%L,%L,%L,%L)',owner_id,session_id,link_id,gen_random_uuid()),'FORBIDDEN');
+ perform pg_temp.activity_assert(tracking_customer_access(driver_id,pending_id,null,true)='{"canEnd":false,"ended":true}'::jsonb
+  and (select s.state='CONNECTED' from tracking_sessions s where s.id=pending_id),'ACTIVITY_SOLO_MANAGER_END');
+ perform pg_temp.activity_assert(not has_function_privilege('anon','tracking_customer_access(uuid,uuid,uuid,boolean)','EXECUTE')
+  and not has_function_privilege('authenticated','tracking_customer_access(uuid,uuid,uuid,boolean)','EXECUTE')
+  and has_function_privilege('service_role','tracking_customer_access(uuid,uuid,uuid,boolean)','EXECUTE'),'ACTIVITY_END_PUBLIC_GRANT');
+
  -- The history view and bounded scheduled cleanup use the same retention rule.
  insert into loadgistic_tracking.access_events(session_id,kind,open_key,occurred_at)
  values(session_id,'DRIVER_OPENED',extensions.digest('expired-activity-340','sha256'),statement_timestamp()-interval '91 days');
@@ -216,6 +274,8 @@ begin
    active=true where id=actor;
   perform accept_content_policy(actor,'2026-10-09');
  end loop;
+ perform pg_temp.verify_link_team(customer,(business_workspace_create(customer,jsonb_build_object(
+  'name','Tracking partner','kind','BROKER','handle','partner-'||left(customer::text,12)))->>'id')::uuid);
  insert into organizations(id,name,handle,type) values(org,'Tracking activity fleet','activity-fleet-'||manager,'TRANSPORT_COMPANY');
  insert into organization_members(user_id,organization_id,membership_role) values(manager,org,'OWNER'),(employee,org,'DRIVER');
  insert into drivers(user_id,organization_id,name,active) values(employee,org,'Activity company driver',true);
@@ -236,6 +296,14 @@ begin
  perform pg_temp.activity_assert(jsonb_array_length(result->'events')=2 and
   jsonb_path_exists(result,'$.events[*] ? (@.kind == "PROVIDER_OPENED")') and
   jsonb_path_exists(result,'$.events[*] ? (@.kind == "DRIVER_OPENED")'),'ACTIVITY_FLEET_ROLE_ATTRIBUTION');
+ perform issue_tracking_session_link(customer,sid,repeat('2',64),repeat('3',64),'{"allowLocation":false}');
+ perform pg_temp.activity_assert(tracking_customer_access(employee,null,job,false)='{"canEnd":false,"ended":false}'::jsonb
+  and tracking_customer_access(manager,null,job,false)='{"canEnd":true,"ended":false}'::jsonb,'ACTIVITY_MANAGER_ONLY');
+ perform pg_temp.activity_denied(format('select tracking_customer_access(%L,%L,null,true)',employee,sid),'FORBIDDEN');
+ perform pg_temp.activity_assert(tracking_customer_access(manager,null,job,true)='{"canEnd":false,"ended":true}'::jsonb,'ACTIVITY_FLEET_END');
+ perform pg_temp.activity_assert(read_tracking_session_link(repeat('2',64),repeat('3',64)) is null
+  and tracking_session_detail(employee,sid)->>'state'='CONNECTED'
+  and tracking_session_detail(customer,sid)->'capabilities'->>'canManageTeam'='true','ACTIVITY_FLEET_END_REMOVED_TEAM');
  perform update_fleet_driver_access(manager,access||'{"can_manage_tracking":false}'::jsonb);
  perform pg_temp.activity_denied(format('select tracking_access_activity(%L,%L,null,null)',employee,sid),'NOT_FOUND');
  perform pg_temp.activity_denied(format('select record_tracking_access_open(%L,%L,null,%L)',employee,sid,gen_random_uuid()),'NOT_FOUND');

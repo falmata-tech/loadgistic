@@ -1,29 +1,101 @@
-.dialog { width:min(640px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); margin:auto; padding:0; color:var(--ink,#0b1d3a); border:1px solid var(--line,#e5eaf1); border-radius:16px; box-shadow:0 24px 80px #0b1d3a30; overflow:auto; }
-.dialog::backdrop { background:#0b1d3a55; }
-.header { position:sticky;top:0;z-index:3;display:flex; justify-content:space-between; gap:16px; align-items:start; padding:22px 24px 18px; border-bottom:1px solid var(--line,#e5eaf1); background:#fff; }
-.header > div { min-width:0; }
-.header h2 { margin:0; font-size:1.25rem; line-height:1.35; }
-.header p { margin:8px 0 0; color:var(--muted,#526572); font-size:.88rem; line-height:1.5; }
-.header > button { display:flex; align-items:center; justify-content:center; flex-shrink:0; min-width:44px; min-height:44px; border:1px solid var(--line,#e5eaf1); border-radius:10px; background:white; color:var(--ink,#0b1d3a); cursor:pointer; }
-.header > button:disabled,.footer > button:disabled { opacity:.55;cursor:wait; }
-.content { padding:22px 24px; background:#fff; }
-.content :global(form) { margin:0; }
+.dialog {
+  width:min(640px,calc(100vw - 32px));
+  max-height:var(--task-height,86dvh);
+  margin:auto;
+  padding:0;
+  color:var(--ink);
+  overflow:auto;
+  scroll-padding-block:5.5rem 1rem;
+}
+.header {
+  position:sticky;
+  top:0;
+  z-index:3;
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  align-items:center;
+  padding:14px 20px 14px 24px;
+  border-bottom:1px solid var(--line);
+  background:var(--surface);
+}
+.header h2 { min-width:0; margin:0; font-size:1.2rem; line-height:1.3; overflow-wrap:anywhere; }
+.header > button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  min-width:44px;
+  min-height:44px;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--surface);
+  color:var(--ink);
+  cursor:pointer;
+}
+.header > button:disabled,.footer > button:disabled { opacity:.55; cursor:wait; }
+.danger .header { border-top:4px solid var(--red); }
+.content { min-width:0; padding:20px 24px; background:var(--surface); overflow-wrap:anywhere; }
+.description { margin:0 0 14px; color:var(--muted); font-size:.9rem; line-height:1.45; }
+.content :global(form) { min-width:0; margin:0; }
 .content :global(label) { font-size:.9rem; line-height:1.45; }
-.content :global(.form-group) { min-width:0; }
-.content :global(input:not([type=checkbox])),.content :global(select),.content :global(textarea) { width:100%; min-width:0; }
+.content :global(.form-group),.content :global(fieldset) { min-width:0; }
+.content :global(input:not([type=checkbox]):not([type=radio])),.content :global(select),.content :global(textarea) { width:100%; min-width:0; }
 .content :global(textarea) { min-height:90px; }
 .content :global(.support-agent-create),.content :global(.support-agent-edit) { display:grid; position:static; width:auto; max-height:none; overflow:visible; border:0; box-shadow:none; padding:0; }
-.content :global(.support-create-step) { padding:0 0 18px; border:0; border-bottom:1px solid var(--line,#e5eaf1); }
+.content :global(.support-create-step) { padding:0 0 18px; border:0; border-bottom:1px solid var(--line); }
 .content :global(.support-create-step:last-of-type) { border-bottom:0; }
 .content :global(.transport-follow-up),.content :global(.brokerage-assignment) { display:grid; padding:0; margin:0; }
 .content :global(.brokerage-assignment) { margin-bottom:22px; }
-.content :global(.verification-review-actions) { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:0; border:0; }
-.content :global(.verification-review-actions > .meta),.content :global(.verification-review-actions > .form-group) { grid-column:1/-1; }
-.content :global(.verification-review-actions > .button) { min-width:0; white-space:normal; }
-.dialog .content :global(.featured-sponsor-form) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding:0; border:0; background:transparent; }
-.dialog .content :global(.featured-sponsor-form .sponsor-provider),.dialog .content :global(.featured-sponsor-form .sponsor-description),.dialog .content :global(.featured-sponsor-form .sponsor-business-name),.dialog .content :global(.featured-sponsor-form .sponsor-dates),.dialog .content :global(.featured-sponsor-form > .button) { grid-column:1/-1; }
-.content :global(.sponsor-dates) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-.dialog .content :global(.featured-sponsor-form > .button) { justify-self:end; }
-.footer { position:sticky;bottom:0;z-index:2;display:flex; justify-content:flex-end; padding:14px 24px; border-top:1px solid var(--line,#e5eaf1); background:#f3f5f7; }
-.danger .header { border-top:4px solid #ad3737; }
-@media(max-width:600px) { .dialog { width:calc(100vw - 20px); max-height:calc(100dvh - 24px); border-radius:12px; } .header,.content { padding:18px; } .footer { padding:12px 18px; } .content :global(.form-grid),.content :global(.team-permission-grid),.content :global(.verification-review-actions),.dialog .content :global(.featured-sponsor-form),.content :global(.sponsor-dates) { grid-template-columns:1fr; } .dialog .content :global(.featured-sponsor-form > .button) { justify-self:stretch; } }
+
+/* Keep the decision order identical for touch, keyboard and screen readers.
+   Ratings have two choices. A document can also be sent back for more information. */
+.content :global(.verification-review-actions) {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;
+  gap:12px;
+  padding:0;
+  border:0;
+}
+.content :global(.verification-review-actions > .meta),
+.content :global(.verification-review-actions > .form-group) { grid-column:1/-1; margin:0; }
+.content :global(.verification-review-actions:has(> .button[value=MORE_INFO])),
+.content :global(.button-row:has(> .button[value=MORE_INFO])) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);
+  gap:10px;
+}
+.content :global(.button) { min-width:0; white-space:normal; line-height:1.3; }
+.content :global(.verification-review-actions > .button.danger),
+.content :global(.button-row:has(> .button[value=MORE_INFO]) > .button.danger) {
+  background:var(--surface);
+  border-color:var(--red);
+  color:var(--red);
+}
+.footer { display:flex; justify-content:flex-end; padding:0 24px 16px; background:var(--surface); }
+@media(max-width:600px) {
+  .header { padding:8px 12px 8px 16px; }
+  .header h2 { font-size:1.075rem; }
+  .content { padding:14px 16px; }
+  .footer { padding:0 16px 12px; }
+  .content :global(.form-grid),.content :global(.team-permission-grid) { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .content :global(.form-group) { gap:5px; }
+  .content :global(.button) { min-height:44px; gap:6px; padding:9px 10px; }
+  .content :global(.verification-review-actions:has(> .button[value=MORE_INFO])),
+  .content :global(.button-row:has(> .button[value=MORE_INFO])) {
+    grid-template-columns:minmax(0,3fr) minmax(0,2fr);
+    gap:8px;
+  }
+  .content :global(.verification-review-actions > .button[value=APPROVED]),
+  .content :global(.button-row:has(> .button[value=MORE_INFO]) > .button[value=APPROVED]) { grid-column:1/-1; }
+}
+@media(max-width:600px) and (min-height:481px) {
+  /* Review actions have no draft to preserve. The visible X and Escape
+     already close them. Longer editors retain a Cancel at the end. */
+  .content:has(:global(.verification-review-actions)) + .footer,
+  .content:has(:global(.button-row > .button[value=MORE_INFO])) + .footer { display:none; }
+}
+@media(max-height:480px) {
+  .dialog { scroll-padding-block:1rem; }
+  .header { position:static; }
+}

@@ -36,7 +36,7 @@ function find(tree,type){
  return tree.type===type?tree:find(tree.props?.children,type);
 }
 
-test('web and native legends omit invented sequence numbers but keep explicit route identity and paint',async()=>{
+test('web and native legends name signals without ordinals and match map paint',async()=>{
  const catalogs=await loadEffectiveWebCatalogs();
  for(const locale of ['en','am','om','so']){
   const t=(key,values)=>translateMessage(catalogs[locale]||{},key,values);
@@ -44,14 +44,17 @@ test('web and native legends omit invented sequence numbers but keep explicit ro
   const native=component('../apps/mobile/src/components/capacity-route-key.tsx',t);
   for(const props of [{kind:'current'},{kind:'regular'},{kind:'leg'},{kind:'leg',index:0},{kind:'leg',index:1}]){
    const style=capacityRouteStyle(props.kind,props.index??0);
-   const expected=t(style.label)+(props.kind==='leg'&&props.index!==undefined?' '+(props.index+1):'');
+   const expected=t(style.label);
    assert.equal(text(web(props)),expected,`${locale}: web ${JSON.stringify(props)}`);
    assert.equal(text(native(props)),expected,`${locale}: native ${JSON.stringify(props)}`);
    const webPath=find(web(props),'path'),nativePath=find(native(props),'Path');
    assert.equal(webPath.props.stroke,style.color);
    assert.equal(nativePath.props.stroke,style.color);
-   assert.deepEqual(nativePath.props.strokeDasharray||[],style.dash.map(value=>value*3));
-   assert.equal(webPath.props.strokeDasharray,style.dash.map(value=>value*3).join(' ')||undefined);
+   const keyWidth=props.kind==='regular'?3.5:3;
+   assert.equal(nativePath.props.strokeWidth,keyWidth);
+   assert.equal(webPath.props.strokeWidth,keyWidth);
+   assert.deepEqual(nativePath.props.strokeDasharray||[],style.dash.map(value=>value*keyWidth));
+   assert.equal(webPath.props.strokeDasharray,style.dash.map(value=>value*keyWidth).join(' ')||undefined);
   }
  }
 });

@@ -3,7 +3,9 @@ export const metadata={"title":"Manage partners","description":"Invite transport
 import {redirect} from 'next/navigation';
 import Link from 'next/link';
 import {networkPartnersIntent,networkWorkspaceHref} from '@/lib/network-return-intent.js';
-import {Network} from 'lucide-react';
+import {Network,Search} from 'lucide-react';
+import styles from '@/components/business-directory.module.css';
+import {logisticsDirectoryPath} from '@/lib/logistics-directory-links';
 import {NetworkViews} from '@/components/business-directory';
 import {AccountNetwork} from '@/components/account-network';
 import {InviteTransporter} from '@/components/invite-transporter';
@@ -21,6 +23,7 @@ import {createSupabaseAdminClient} from '@/lib/supabase-adapter.js';
 import type {PartnerWorkspace} from '@/lib/partner-workspace.js';
 
 async function partnerInviteAction(actorId:string,workspace?:PartnerWorkspace){
+ if(workspace?.example)return null;
  const {error}=await createSupabaseAdminClient().rpc('manage_partner_invite',{
   actor_user_id:actorId,workspace_id:workspace?.id??null,member_revision:workspace?.membershipRevision??null,command:{action:'LIST'}
  });
@@ -47,17 +50,19 @@ export default async function DirectoryPage({searchParams}:{searchParams:Promise
    <AccountNetwork key={`${workspace.id}:${workspace.membershipRevision}:${tab}:${term??''}`} workspace={workspace} canShareVehicles={false} canViewPrivateCapacity={workspace.permissions.capacity} initialView={tab==='find'?'FIND':'CONNECTIONS'} initialQuery={intent?term:undefined}/>
   </div>;
  }
+ const findTeams=<Link className={styles.discover} href={logisticsDirectoryPath}>
+  <Search aria-hidden="true"/><Text message="Discover logistics providers"/>
+ </Link>;
  const vehicles=await listPrivateCapacityNetwork(user) as SharingVehicle[];
- if(user.driver_kind==='COMPANY'&&!vehicles.length)return <div className="page private-capacity-network"><PageHeader icon={Network} title={title}/><NetworkViews key={`${user.id}:${tab}:${term||''}`} initialDirectory={tab==='find'} initialQuery={term||''} sharingLabel="Vehicle sharing"><FleetSetupEmpty companyDriver fleetOwner={false}/>{!user.hide_examples&&<Link className="button secondary small" href="/?view=example"><Text message="Explore example vehicles"/></Link>}</NetworkViews></div>;
+ if(user.driver_kind==='COMPANY'&&!vehicles.length)return <div className="page private-capacity-network"><PageHeader icon={Network} title={title}/><NetworkViews discoveryLink={findTeams} key={`${user.id}:${tab}:${term||''}`} initialDirectory={tab==='find'} initialQuery={term||''} sharingLabel="Vehicle sharing"><FleetSetupEmpty companyDriver fleetOwner={false}/></NetworkViews></div>;
  const connections=await accountDirectoryPort().acceptedConnections(user.id);
  const capabilities=providerWorkspaceCapabilities(user);
  const invite=user.active&&capabilities.ownsProviderAccount&&!user.exampleAccount?await partnerInviteAction(user.id):null;
  return <div className="page private-capacity-network">
   <PageHeader icon={Network} title={title} action={invite}/>
   <Flash error={query.error} success={query.success}/>
-  <AccountNetwork key={`${user.id}:${tab}:${term||''}`} canShareVehicles canBrowseBusinesses canViewPrivateCapacity={false} initialQuery={term||''} initialView={tab==='find'?'FIND':query.view==='vehicles'?'VEHICLES':'CONNECTIONS'}>
-   {vehicles.length?<VehicleSharingBoard vehicles={vehicles} connections={connections} initialVehicleId={query.vehicle}/>:<FleetSetupEmpty companyDriver={user.driver_kind==='COMPANY'} fleetOwner={capabilities.canManageFleet}/>}
+  <AccountNetwork key={JSON.stringify([user.id,tab,term,query.view,query.vehicle])} discoveryLink={findTeams} canShareVehicles canBrowseBusinesses canViewPrivateCapacity={false} initialQuery={term||''} initialView={tab==='find'?'FIND':query.view==='vehicles'?'VEHICLES':'CONNECTIONS'}>
+   {vehicles.length?<VehicleSharingBoard vehicles={vehicles} connections={connections} initialVehicleId={query.vehicle} origin={tab==='connections'&&query.view==='vehicles'&&capabilities.ownsProviderAccount?query.returnTo:undefined}/>:<FleetSetupEmpty companyDriver={user.driver_kind==='COMPANY'} fleetOwner={capabilities.canManageFleet}/>}
   </AccountNetwork>
-  {!user.hide_examples&&!connections.length?<Link className="button secondary small" href="/?view=example"><Text message="Explore example vehicles"/></Link>:null}
- </div>;
+</div>;
 }

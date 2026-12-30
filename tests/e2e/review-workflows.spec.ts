@@ -319,6 +319,8 @@ test('independent content holds survive rating decisions and revoked Trust canno
     const adminContext=await browser.newContext(staffViewport);contexts.push(adminContext);
     const owner=await adminContext.newPage();signouts.push(await localSupportLogin(owner,admin.id));
     const controlBefore=checked(await service.from('provider_reviews').select('*').eq('id',reviewIds[2]).single());
+    expect((await page.request.get('/api/mobile/public/providers/'+handle)).status()).toBe(404);
+    signouts.push(await localSupportLogin(page,providerUserId));
     stage='INITIAL_PUBLIC_PROJECTION';await publicProjection(3,3);
     const first=await report(reviewIds[0]),second=await report(reviewIds[0]);
     stage='TWO_CONTENT_HOLDS';await contentDecision(control,first,'HIDE');await contentDecision(control,second,'HIDE');await publicProjection(2,3.5);

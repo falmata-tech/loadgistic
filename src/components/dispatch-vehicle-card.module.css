@@ -1,0 +1,130 @@
+.header {
+  container: dispatch-card / inline-size;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.top, .identity, .full, .title, .references, .actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.identity, .exit, .references > *, .actions > * {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.identity, .top > .full { flex: 1; }
+.top > .full + .exit { align-self: flex-start; }
+.identity > svg { color: var(--blue); flex: none; }
+.exit {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 9px;
+  justify-content: center;
+  background: var(--canvas, #f2f5f9);
+}
+.exit svg { width: 19px; height: 19px; }
+.thumbnail { width: 62px; height: 56px; object-fit: contain; flex: none; }
+.identity .thumbnail { width: 46px; height: 42px; }
+.summary, .facts { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.summary { color: var(--muted); font-size: .81rem; line-height: 1.3; }
+.title { color: var(--ink); gap: 4px; }
+.title strong { font-size: clamp(.86rem, 4.2cqi, 1rem); }
+.title strong, .summary > span:nth-child(2) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+.title [data-example] { flex: none; font-size: .68rem; }
+.facts { overflow-wrap: anywhere; font-size: .87rem; }
+.facts small { color: var(--muted); font-size: .82rem; }
+.facts h3 { margin: 0; font-size: 1.07rem; }
+.facts > span { display: flex; align-items: center; gap: 5px; }
+.facts .unverified, .summary .unverified {
+  display: inline-block;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: .75rem;
+  line-height: 1.22;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.actions { align-items: stretch; gap: 6px; }
+.actions:empty { display: none; }
+.actions > * {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid var(--line-strong, #869ab9);
+  border-radius: 9px;
+  gap: 6px;
+  font-size: .84rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.top:has(.identity) + .actions .call { flex: 0 0 44px; }
+.actions svg, .references svg { flex: none; color: var(--blue); }
+.actions .tracking { color: white; background: var(--blue); border-color: var(--blue); }
+.tracking svg { color: inherit; }
+.call:disabled { opacity: .6; cursor: default; }
+.references { justify-content: space-between; gap: 10px; }
+.references > * {
+  min-width: 0;
+  color: var(--blue-dark, #1245ac);
+  gap: 5px;
+  font-size: .82rem;
+  font-weight: 650;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+@media (hover:hover) {
+  .identity:hover .title strong, .references > :hover { text-decoration: underline; }
+  .exit:hover, .actions > :hover:not(.tracking, :disabled) { background: var(--blue-soft); }
+  .actions .tracking:hover { background: var(--blue-dark, #1245ac); }
+}
+@container dispatch-card (max-width: 380px) {
+  .top, .identity { gap: 4px; }
+  .identity .thumbnail { width: 35px; height: 38px; }
+  .title [data-example] { margin-inline-start: 0; font-size: .63rem; }
+  .actions > * { font-size: .79rem; }
+  .top:has(.identity) + .actions > :not(.call) svg { display: none; }
+}
+@container dispatch-card (max-width: 310px) {
+  .identity .thumbnail { display: none; }
+  .title strong { font-size: .85rem; }
+  .summary { font-size: .75rem; gap: 2px; }
+  .title [data-example] { font-size: .62rem; padding-inline: 4px; }
+  .actions { gap: 4px; }
+  .actions > * { padding-inline: 3px; font-size: .76rem; }
+}
+
+.transporter { color: var(--blue-dark, #1245ac); font-weight: 650; text-decoration: none; padding-block: 5px; }
+.transporter svg { vertical-align: middle; }
+.transporter:hover { text-decoration: underline; }

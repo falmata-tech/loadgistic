@@ -1,5 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState} from 'react-native';
+import {getForegroundPermissionsAsync} from 'expo-location';
+import {ForegroundPermissionRequired} from '../location/foreground-permission';
 import {useFocusEffect} from 'expo-router';
 import type {CapacityTruck, CapacityWorkspace} from '../api/capacity';
 import {captureCapacityLocation} from '../location/capture';
@@ -9,6 +11,7 @@ import {useAccount} from '../session/provider';
 export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refresh: () => Promise<void>) {
   const account = useAccount(), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const focused = useRef(false), generation = useRef(0), lock = useRef(false), lastAttempt = useRef(0);
+  const needsPermission = useRef(false);
   const current = useRef({truck, editing, request: account.request, refresh});
   useEffect(() => { current.current = {truck, editing, request: account.request, refresh}; }, [truck, editing, account.request, refresh]);
   // Changing identity/assignment/duty or opening an editor invalidates pending GPS.
@@ -18,8 +21,16 @@ export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refr
     if (!focused.current || AppState.currentState !== 'active' || latest.editing || lock.current || !foregroundCapacityDue(latest.truck, lastAttempt.current)) return;
     const version = generation.current, attemptedAt = Date.now();
     const active = () => focused.current && AppState.currentState === 'active' && !current.current.editing && generation.current === version;
-    lock.current = true; setBusy(true); setError('');
+    lock.current = true;
     try {
+      // A shipment or Android settings may grant permission while Home is away.
+      // Until then check locally, without a prompt or another capacity request.
+      if (needsPermission.current) {
+        const permission = await getForegroundPermissionsAsync();
+        if (!active() || !permission.granted) return;
+        needsPermission.current = false;
+      }
+      setBusy(true); setError('');
       const result = await refreshForegroundCapacity({vehicleId: latest.truck.id, lastAttempt: lastAttempt.current, active,
         read: () => latest.request('/api/mobile/capacity') as Promise<CapacityWorkspace>,
         capture: radius => captureCapacityLocation(radius, false),
@@ -27,7 +38,10 @@ export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refr
       if (result !== 'paused') lastAttempt.current = attemptedAt;
       if (active()) await latest.refresh();
     } catch (error) {
-      lastAttempt.current = attemptedAt;
+      // Denial happened before capture. Keep the normal cooldown for actual
+      // attempts, but allow a due report on return from the permission screen.
+      if (error instanceof ForegroundPermissionRequired) needsPermission.current = true;
+      else lastAttempt.current = attemptedAt;
       if (active()) setError(error instanceof Error ? error.message : 'Could not save vehicle location. Please try again.');
     } finally { lock.current = false; setBusy(false); }
   }, []);
@@ -58,9 +72,11 @@ export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refr
       });
       if (!active()) return;
       await latest.request('/api/mobile/capacity',{action:'LOCATION',vehicleId:assigned.id,...captured});
+      needsPermission.current=false;
       lastAttempt.current=Date.now();
       if (active()) await latest.refresh();
     } catch (error) {
+      if (error instanceof ForegroundPermissionRequired) needsPermission.current = true;
       if (active()) setError(error instanceof Error?error.message:'Could not save vehicle location. Please try again.');
     } finally { lock.current=false; setBusy(false); }
   };

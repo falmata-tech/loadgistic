@@ -9,12 +9,12 @@ function harness(initialActor=A){
  const account={get session(){return actor?{user:{id:actor}}:null;},request(path,body){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});requests.push({actor,path,body,resolve,reject});return promise;},async signOut(){actor=null;}};
  const node=(type,props)=>({type,props:props||{}}),ports={react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':{Modal:'Modal',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',StyleSheet:{create:v=>v}},'../session/provider':{useAccount:()=>account},'../localization/provider':{useLanguage:()=>({t:m=>m})},'./ui':{Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',palette:{}},'./public-details':{ExternalButton:'ExternalButton'},'../../../../src/lib/privacy/content-policy-intent.js':{contentConsentForActor}};
  const compiled=ts.transpileModule(readFileSync(new URL('../src/components/content-policy-consent.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,exports={};new Function('require','exports',compiled)(key=>{assert.ok(key in ports,key);return ports[key];},exports);
- const render=()=>{cursor=effectCursor=0;let tree=all(exports.ContentPolicyConsent());for(const e of effects)if(e.pending){e.pending=false;e.cleanup?.();e.cleanup=e.create();}cursor=effectCursor=0;return all(exports.ContentPolicyConsent());};
+ const render=()=>{cursor=effectCursor=0;exports.ContentPolicyConsent();for(const e of effects)if(e.pending){e.pending=false;e.cleanup?.();e.cleanup=e.create();}cursor=effectCursor=0;return all(exports.ContentPolicyConsent());};
  return{requests,render,setActor(v){actor=v;},unmount(){for(const e of effects)e.cleanup?.();}};
 }
 const find=(tree,type,p=()=>true)=>tree.find(n=>n.type===type&&p(n)),button=(tree,m)=>find(tree,'Button',n=>n.props.message===m),check=tree=>find(tree,'Pressable',n=>n.props.accessibilityRole==='checkbox'),reply=(actorId,accepted=false)=>({actorId,version,accepted});
 test('first-use read failure offers guarded retry; save failure preserves the checked agreement',async()=>{
- const h=harness();let tree=h.render();await settle();tree=h.render();assert.equal(find(tree,'Modal').props.visible,true);assert.equal(check(tree).props.disabled,true);assert.equal(button(tree,'Accept and continue').props.disabled,true);assert.equal(button(tree,'Sign out').props.disabled,false);assert.equal(h.requests.length,1);
+ const h=harness();let tree=h.render();await settle();tree=h.render();assert.equal(find(tree,'Modal').props.visible,true);assert.ok(find(tree,'LoadingSpinner'));assert.equal(check(tree),undefined);assert.equal(button(tree,'Accept and continue'),undefined);assert.equal(button(tree,'Sign out'),undefined);assert.equal(h.requests.length,1);
  h.requests[0].reject(Error('Network details'));await settle();tree=h.render();assert.ok(find(tree,'ErrorText',n=>n.props.message==='The terms could not be loaded. Try again.'));assert.ok(button(tree,'Try again'));assert.equal(check(tree).props.disabled,true);
  button(tree,'Accept and continue').props.onPress();check(tree).props.onPress();assert.equal(h.requests.length,1);
  const retry=button(tree,'Try again');retry.props.onPress();retry.props.onPress();tree=h.render();assert.equal(h.requests.length,2);assert.equal(button(tree,'Try again'),undefined);assert.ok(find(tree,'LoadingSpinner'));
@@ -26,9 +26,9 @@ test('malformed, foreign-actor and different-version reads never unlock consent'
  for(const value of [null,{}, {accepted:true},reply(B,true),{...reply(A,true),version:'future-version'},{...reply(A),accepted:'true'}]){const h=harness();h.render();await settle();h.requests[0].resolve(value);await settle();const tree=h.render();assert.equal(find(tree,'Modal').props.visible,true);assert.equal(check(tree).props.disabled,true);assert.equal(button(tree,'Accept and continue').props.disabled,true);assert.ok(button(tree,'Try again'));}
 });
 test('old load or save completions cannot close another actor’s gate or clear its pending read',async()=>{
- const h=harness();h.render();await settle();h.setActor(B);let tree=h.render();await settle();tree=h.render();assert.equal(h.requests.length,2);h.requests[0].resolve(reply(A,true));await settle();tree=h.render();assert.equal(find(tree,'Modal').props.visible,true);assert.ok(find(tree,'LoadingSpinner'));assert.equal(check(tree).props['aria-checked'],false);
+ const h=harness();h.render();await settle();h.setActor(B);let tree=h.render();await settle();tree=h.render();assert.equal(h.requests.length,2);h.requests[0].resolve(reply(A,true));await settle();tree=h.render();assert.equal(find(tree,'Modal').props.visible,true);assert.ok(find(tree,'LoadingSpinner'));assert.equal(check(tree),undefined);
  h.requests[1].resolve(reply(B));await settle();tree=h.render();check(tree).props.onPress();tree=h.render();button(tree,'Accept and continue').props.onPress();assert.equal(h.requests.length,3);
- h.setActor(A);tree=h.render();await settle();tree=h.render();assert.equal(h.requests.length,4);h.requests[2].resolve(reply(B,true));await settle();tree=h.render();assert.ok(find(tree,'LoadingSpinner'));assert.equal(find(tree,'Modal').props.visible,true);assert.equal(check(tree).props['aria-checked'],false);
+ h.setActor(A);tree=h.render();await settle();tree=h.render();assert.equal(h.requests.length,4);h.requests[2].resolve(reply(B,true));await settle();tree=h.render();assert.ok(find(tree,'LoadingSpinner'));assert.equal(find(tree,'Modal').props.visible,true);assert.equal(check(tree),undefined);
  h.requests[3].resolve(reply(A));await settle();tree=h.render();assert.equal(check(tree).props.disabled,false);assert.equal(check(tree).props['aria-checked'],false);assert.equal(button(tree,'Accept and continue').props.disabled,true);
 });
 test('accepted reads require no write; mismatched save replies retain the checked review',async()=>{
@@ -37,3 +37,29 @@ test('accepted reads require no write; mismatched save replies retain the checke
 });
 
 test('signed-out startup and identity removal never read a null policy or open the gate',async()=>{const guest=harness(null);let tree=guest.render();await settle();assert.equal(find(tree,'Modal').props.visible,false);assert.equal(guest.requests.length,0);const active=harness();active.render();await settle();active.setActor(null);tree=active.render();await settle();assert.equal(find(tree,'Modal').props.visible,false);active.requests[0].resolve(reply(A,true));await settle();assert.equal(find(active.render(),'Modal').props.visible,false);});
+
+test('a slow read keeps sign-out reachable while only a confirmed requirement presents terms',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const h=harness();h.render();await settle();h.render();
+ t.mock.timers.tick(4100);
+ const pending=h.render();
+ assert.ok(button(pending,'Sign out'));
+ assert.equal(check(pending),undefined);
+ assert.equal(find(pending,'Text',node=>node.props.children==='Before you share'),undefined);
+ h.requests[0].resolve(reply(A));await settle();
+ const required=h.render();
+ assert.equal(check(required).props['aria-checked'],false);
+ assert.equal(button(required,'Accept and continue').props.disabled,true);
+ h.unmount();
+});
+
+test('policy links leave a required consent modal and pending choice in place',async()=>{
+ const h=harness();h.render();await settle();h.requests[0].resolve(reply(A));await settle();
+ check(h.render()).props.onPress();const tree=h.render();
+ assert.deepEqual(tree.filter(n=>n.type==='ExternalButton').map(n=>n.props.url),[
+  'https://loadgistic.com/terms','https://loadgistic.com/legal/privacy','https://loadgistic.com/legal/delete-account'
+ ]);
+ assert.equal(check(tree).props['aria-checked'],true);
+ assert.equal(find(tree,'Modal').props.visible,true);
+ assert.equal(h.requests.length,1);
+});

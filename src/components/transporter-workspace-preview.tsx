@@ -1,39 +1,25 @@
 'use client';
 
+import {ExampleBadge} from '@/components/example-badge';
 import React, {type ReactNode} from 'react';
 import Link from 'next/link';
-import {ArrowLeft, ArrowRight, ChevronRight, EyeOff, MapPin, Network, Route, Satellite, ShieldCheck, Smartphone, Truck, UserRound, Users} from 'lucide-react';
-import {CapacityLocationMap, type CapacityMapSignal} from './capacity-location-map';
-import {RouteStops} from './route-stops';
-import {TransporterPublicViews} from './transporter-public-views';
+import {useSearchParams} from 'next/navigation';
+import {ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Gauge, List, Satellite, Settings2, Shield, Smartphone, UserRound, X} from 'lucide-react';
+import mapCard from './dispatch-vehicle-card.module.css';
+import {DriverWorkspacePreview} from './driver-workspace-preview';
+import {PreviewVehicleSharing,TransporterPartnerPreview} from './preview-vehicle-sharing';
+import type {VehicleCardActions} from './public-capacity-map-leaflet';
+import {PublicCapacityMap} from './public-capacity-map';
+import {TrackingDetailDialog} from './tracking-detail-dialog';
+import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
+import {capacityUpdatePresentation} from '@/lib/domain.js';
+import {TransporterPreviewHeader} from './transporter-public-views';
 import {Text, useTranslation} from './localization';
-import {transporterPreviewCopy, transporterPreviewRoles, transporterPreviewVehicles, previewCoverage, previewPartners, type PreviewRole, type PreviewVehicle} from '@/lib/transporter-preview';
+import {transporterPreviewRoles, transporterPreviewVehicles, previewRole, previewCoverage, previewSchedule, previewSpaceStatus, previewReservedPercent, type PreviewVehicle} from '@/lib/transporter-preview';
 import styles from './transporter-workspace-preview.module.css';
 
-const views = [
-  { id:'fleet', label:'Manage vehicles', icon:Truck },
-  { id:'capacity', label:'My capacity', icon:Route },
-  { id:'partners', label:'Manage partners', icon:Network },
-] as const;
-type View = typeof views[number]['id'];
-type FleetView = 'vehicles' | 'drivers' | 'devices';
-
-const fleetViews = [
-  { id:'vehicles', label:'Vehicles', icon:Truck },
-  { id:'drivers', label:'Drivers', icon:Users },
-  { id:'devices', label:'GPS devices', icon:Satellite },
-] as const;
-
-const signals = [
-  { id:'CAPACITY', label:'Current route', icon:Route },
-  { id:'PLANNED', label:'Planned route', icon:Route },
-  { id:'RECURRING', label:'Preferred coverage', icon:Route },
-  { id:'LOCATION', label:'Current location', icon:MapPin },
-] as const;
-const signup = '/signup?audience=PROVIDER';
-
-function Action({label, href='/login', primary=false}: {label:string;href?:string;primary?:boolean}) {
-  return <Link className={primary?'button small':'button secondary small'} href={href}>
+function Action({label, primary=false}: {label:string;primary?:boolean}) {
+  return <Link className={primary?'button small':'button secondary small'} href="/login">
     <Text message={label}/><ArrowRight aria-hidden="true"/>
   </Link>;
 }
@@ -49,222 +35,206 @@ function LocationSource({source}: {source:PreviewVehicle['source']}) {
   return <span className={styles.inline}><Icon aria-hidden="true"/><Text message={source === 'GPS' ? 'GPS device' : 'Driver’s phone'}/></span>;
 }
 
-function FleetPreview({role,vehicles,vehicle,select,openCapacity,actionHref}: {
-  role:PreviewRole; vehicles:PreviewVehicle[]; vehicle:PreviewVehicle;
-  select:(index:number)=>void;openCapacity:()=>void;actionHref:string;
-}) {
-  const [tab,setTab]:[FleetView,(value:FleetView)=>void] = React.useState('vehicles');
-  const [inspecting,setInspecting] = React.useState(false);
-  const current = tab==='devices'&&vehicle.source!=='GPS' ? vehicles.find(item=>item.source==='GPS') : vehicle;
-  const entries = tab === 'devices' ? vehicles.filter(item=>item.source === 'GPS') : vehicles;
-  const title = tab === 'drivers' ? current?.driver : tab === 'devices' ? 'GPS device' : current?.model;
-  const Icon = fleetViews.find(view=>view.id===tab)?.icon ?? Truck;
-  const {t} = useTranslation();
+// Keep preview records separate from the authenticated fleet feed. The map
+// consumes the same route geometry and space estimates in both workspaces.
+function previewSignals(now:number) {
+  return transporterPreviewVehicles.fleet.map((vehicle,index)=>{
+    const {location,radius,route,planned,preferred} = previewCoverage('fleet',index);
+    const {starts,ends,plannedStarts,plannedEnds,updated}=previewSchedule(now,index);
+    return {
+      id:vehicle.number, vehicle_id:vehicle.number, platform_number:vehicle.number,
+      provider_name:vehicle.model, cargo_configuration:vehicle.configuration,
+      status:previewSpaceStatus(vehicle.space), account_is_demo:true,
+      available_percent:vehicle.space, available_percent_reported_at:updated,
+      capacity_updated_label:capacityUpdatePresentation(updated).label,
+      location_lat:location.lat, location_lng:location.lng, location_area:location.label,
+      location_source:vehicle.source, location_precision_km:radius, location_updated_at:updated,
+      location_updated_label:capacityUpdatePresentation(updated,{kind:'location'}).label,
+      availability_geometry:'ROUTE', current_route_id:vehicle.number+'-current',
+      current_route_points:route, journey_start_at:starts, journey_end_at:ends,
+      planned_legs:[{route_id:vehicle.number+'-planned',route_points:planned,inquiries:true,
+        starts:plannedStarts,ends:plannedEnds,reserved:previewReservedPercent,space_updated_at:updated}],
+      recurring_corridors:[{id:'route',geometry:'ROUTE',route_points:preferred}],
+    };
+  });
+}
+
+function VehicleSummary({vehicle,details=false}:{vehicle:PreviewVehicle;details?:boolean}) {
   return <>
-    {role === 'fleet'?<div className={styles.subnav} role="group" aria-label={t('Vehicle management views')}>
-      {fleetViews.map(({id,label,icon:TabIcon})=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>{setTab(id);setInspecting(false);}}>
-        <TabIcon aria-hidden="true"/><Text message={label}/>
-      </button>)}
-    </div>:null}
-    <div className={styles.split} data-inspecting={inspecting}>
-      <section className={styles.listPane} aria-label={t('Records')}>
-        <div className={styles.paneHeading}>
-          <h2><Text message={role==='fleet'?fleetViews.find(view=>view.id===tab)!.label:'Your vehicle'}/></h2>
-          {(role==='fleet'||tab==='devices')&&<span className={styles.count}>{entries.length}</span>}
-        </div>
-        {entries.map(item=>{
-          const itemIndex = vehicles.indexOf(item);
-          return <button type="button" className={styles.record} aria-pressed={current?.number===item.number} key={item.number} onClick={()=>{select(itemIndex);setInspecting(true);}}>
-            <span className={styles.iconChip}><Icon aria-hidden="true"/></span>
-            <span><strong>{tab==='drivers'?item.driver:tab==='devices'?<Text message="GPS device"/>:item.model}</strong>
-              <small>{tab==='drivers'?item.model:item.number}{tab==='vehicles'?<> · <Text message={item.configuration}/></>:null}</small></span>
-            <ChevronRight aria-hidden="true"/>
-          </button>;
-        })}
-        {tab==='vehicles'&&role==='fleet'?<Action href={actionHref} label="Add vehicle"/>:null}
-        {tab==='drivers'?<Action href={actionHref} label="Add driver"/>:null}
-      </section>
-      {current&&<section className={styles.detailPane}>
-        <button className={styles.back} type="button" onClick={()=>setInspecting(false)}>
-          <ArrowLeft aria-hidden="true"/><Text message={fleetViews.find(view=>view.id===tab)!.label}/>
-        </button>
-        <div className={styles.recordTitle}>
-          <span className={styles.iconChip}><Icon aria-hidden="true"/></span>
-          <div><h2>{tab==='devices'?<Text message="GPS device"/>:title}</h2><p>{current.number} · {tab==='vehicles'?<Text message={current.configuration}/>:current.model}</p></div>
-        </div>
-        {tab==='vehicles'&&<>
-          <DetailRows rows={[
-            {label:'Assigned driver',value:current.driver},
-            {label:'Location source',value:<LocationSource source={current.source}/>},
-            ...(role!=='driver'?[{label:'Vehicle authority',value:<span className={styles.inline}><ShieldCheck aria-hidden="true"/><Text message="Verified ownership"/></span>}]:[]),
-          ]}/>
-          <div className={styles.actions}>
-            <button className="button secondary small" type="button" onClick={openCapacity}><Text message="View capacity"/><ChevronRight aria-hidden="true"/></button>
-            <Action href={actionHref} label="Edit vehicle"/>
-          </div>
-        </>}
-        {tab==='drivers'&&<>
-          <DetailRows rows={[
-            {label:'Assigned vehicle',value:current.model},
-            {label:'Capacity updates',value:<Text message={current.driverReports?'Driver can update':'Fleet manages updates'}/>},
-            {label:'Tracking updates',value:<Text message="Driver can update"/>},
-          ]}/>
-          <Action href={actionHref} label="Edit assignment"/>
-        </>}
-        {tab==='devices'&&<>
-          <DetailRows rows={[{label:'Assigned vehicle',value:current.model},{label:'Location source',value:<LocationSource source="GPS"/>}]}/>
-          <p className={styles.note}><Text message="Support sets up the device. Your fleet assigns it to a vehicle."/></p>
-          <Action href={actionHref} label="Manage GPS device"/>
-        </>}
-      </section>}
-    </div>
+    <img className={styles.vehicleArt} src={vehicleConfigurationImage(vehicle.configuration)} alt=""/>
+    <span className={styles.summary}>
+      <strong>{vehicle.model}<ExampleBadge kind="vehicle"/></strong>
+      <small>{vehicle.number} · {details?<Text message={vehicle.configuration}/>:vehicle.driver}</small>
+      {!details&&<LocationSource source={vehicle.source}/>}
+    </span>
   </>;
 }
 
-const PreviewCapacityMap = React.memo(function PreviewCapacityMap({role,vehicle,index,onSelect}: {role:PreviewRole;vehicle:PreviewVehicle;index:number;onSelect:(signal:CapacityMapSignal)=>void}) {
-  const data = previewCoverage(role,index);
-  const state = vehicle.space===100?'EMPTY':'PARTIAL';
-  const usesArea = role==='driver';
-  const preferred = [{
-    id:'coverage',
-    geometry: usesArea?'RADIUS' as const:'ROUTE' as const,
-    route_points: usesArea?[]:data.preferred,
-    area_boundary: usesArea?data.preferred:[],
-    area_center_label: data.location.label,
-  }];
-  return <CapacityLocationMap center={data.location} radiusKm={data.radius} source={vehicle.source}
-        routePoints={data.route} availabilityStatus={state} showLegend={false} showTruckLabel={false} controlsAboveMap
-        additionalRoutes={[{id:'next',kind:'leg',route_points:data.planned}]} regularSignals={preferred}
-        onSelectSignal={onSelect}/>;
-});
-
-function CapacityPreview({role, vehicle, index, actionHref}: {role:PreviewRole;vehicle:PreviewVehicle;index:number;actionHref:string}) {
-  const [signal,setSignal]:[CapacityMapSignal,(value:CapacityMapSignal)=>void] = React.useState('CAPACITY');
-  const data = previewCoverage(role,index);
-  const usesArea = role==='driver';
-  const signalTitle = signals.find(item=>item.id===signal)?.label ?? 'Current route';
-  const {t} = useTranslation();
-  return <div className={styles.capacitySplit}>
-    <div className={styles.mapPane}>
-      <PreviewCapacityMap role={role} vehicle={vehicle} index={index} onSelect={setSignal}/>
-    </div>
-    <section className={styles.capacityPanel}>
-      <div className={styles.recordTitle}>
-        <span className={styles.iconChip}><Truck aria-hidden="true"/></span>
-        <div><h2>{vehicle.model}</h2><p>{vehicle.number} · {vehicle.driver}</p>
-          {role==='fleet'?<p><Text message={vehicle.driverReports?'Assigned driver can report space':'Fleet manages capacity for this vehicle'}/></p>:null}
-        </div>
-      </div>
-      <div className={styles.signalChoices} role="group" aria-label={t('Capacity details')}>
-        {signals.map(({id,label,icon:Icon})=><button type="button" key={id} data-signal={id} aria-pressed={signal===id} onClick={()=>setSignal(id)}>
-          <Icon aria-hidden="true"/><Text message={label}/>
-        </button>)}
-      </div>
-      <div className={styles.signalRecord} data-signal={signal} aria-live="polite">
-        <h3 className="sr-only"><Text message={signalTitle}/></h3>
-        {signal==='CAPACITY'&&<>
-          <strong><Text message="{space}% space available" values={{space:vehicle.space}}/></strong>
-          <RouteStops labels={data.route.map(point=>point.label)} kind="current" compact/>
-        </>}
-        {signal==='PLANNED'&&<>
-          <strong><Text message="Tomorrow at 8:30 AM"/></strong>
-          <p><Text message="60% estimated available"/></p>
-          <RouteStops labels={data.planned.map(point=>point.label)} kind="leg" compact/>
-        </>}
-        {signal==='RECURRING'&&<>
-          <strong><Text message={usesArea?'Preferred area':'Preferred route'}/></strong>
-          {usesArea?<p>{data.preferred.map(point=>point.label).join(' · ')}</p>:<RouteStops labels={data.preferred.map(point=>point.label)} kind="regular" compact/>}
-        </>}
-        {signal==='LOCATION'&&<>
-          <strong><Text message="Within {distance} km of {place}" values={{distance:data.radius,place:data.location.label}}/></strong>
-          <p><LocationSource source={vehicle.source}/></p>
-        </>}
-      </div>
-      <Action href={actionHref} label={signal==='LOCATION'?'Manage location':signal==='PLANNED'?'Edit planned route':signal==='RECURRING'?'Edit preferred coverage':(role==='fleet'?'Manage vehicle capacity':'Publish capacity')} primary/>
-    </section>
+function FleetRoster({onSelect}:{onSelect:(id:string)=>void}) {
+  const {t}=useTranslation();
+  return <div className={styles.roster}>
+    {transporterPreviewVehicles.fleet.map(item=><button type="button" key={item.number} className={styles.record} onClick={()=>onSelect(item.number)}>
+      <VehicleSummary vehicle={item}/>
+      <span className={styles.space} aria-label={t('Available space: {percent}%',{percent:item.space})}>{item.space}%</span>
+    </button>)}
   </div>;
 }
 
-function PartnersPreview({vehicle,actionHref}:{vehicle:PreviewVehicle;actionHref:string}) {
-  const [view,setView]:['sharing'|'connections',(value:'sharing'|'connections')=>void] = React.useState('sharing');
-  const {t} = useTranslation();
-  const visibleCount = vehicle.sharing==='exclusive'?1:vehicle.sharing==='multiple'?2:0;
+// Match the live fleet's assignment and location source, without passing a
+// preview vehicle number or a demo driver to an authenticated editor.
+function VehicleDetails({vehicle,onDriver}:{vehicle:PreviewVehicle;onDriver:()=>void}) {
+  const gps=vehicle.source==='GPS';
+  const SourceIcon=gps?Satellite:Smartphone;
+  const sourceAction=gps?'Manage GPS device':'Edit location source';
   return <>
-    <div className={styles.subnav} role="group" aria-label={t('Partner management views')}>
-      <button type="button" aria-pressed={view==='sharing'} onClick={()=>setView('sharing')}><ShieldCheck aria-hidden="true"/><Text message="Vehicle sharing"/></button>
-      <button type="button" aria-pressed={view==='connections'} onClick={()=>setView('connections')}><Network aria-hidden="true"/><Text message="Connections"/></button>
+    <div className={styles.vehicle}><VehicleSummary vehicle={vehicle} details/></div>
+    <div className={styles.assignments}>
+      <button type="button" onClick={onDriver}>
+        <UserRound aria-hidden="true"/>
+        <span><small><Text message="Assigned driver"/></small><strong>{vehicle.driver}</strong></span>
+        <ChevronRight aria-hidden="true"/>
+      </button>
+      <Link href="/login">
+        <SourceIcon aria-hidden="true"/>
+        <span><small><Text message={sourceAction}/></small>
+          <strong>{gps&&vehicle.gpsLabel?vehicle.gpsLabel:<Text message={gps?'GPS device':'Driver’s phone'}/>}</strong>
+        </span>
+        <ArrowRight aria-hidden="true"/>
+      </Link>
     </div>
-    <section className={styles.partners}>
-      <div className={styles.recordTitle}>
-        <span className={styles.iconChip}>{view==='sharing'?<Truck aria-hidden="true"/>:<Users aria-hidden="true"/>}</span>
-        <div><h2>{view==='sharing'?vehicle.model:<Text message="Connected logistics providers"/>}</h2>
-          {view==='sharing'?<p>{vehicle.number} · <Text message="Who can see this vehicle"/></p>:null}</div>
-      </div>
-      <ul className={styles.partnerList}>{previewPartners.map((name,index)=>{
-        const shared=index<visibleCount;
-        return <li key={name}><strong>{name}</strong><span className={styles.inline}>
-          {view==='connections'?<><Network aria-hidden="true"/><Text message="Connected"/></>:shared?<><ShieldCheck aria-hidden="true"/><Text message={vehicle.sharing==='exclusive'?'Exclusive share':'Can see capacity'}/></>:<><EyeOff aria-hidden="true"/><Text message="Not shared"/></>}
-        </span></li>;
-      })}</ul>
-      {view==='sharing'?<>
-        <Action href={actionHref} label="Manage vehicle sharing" primary/>
-      </>:<Action href={actionHref} label="Invite a logistics provider" primary/>}
-    </section>
+    <DetailRows rows={[{label:'Vehicle authority',value:<Text message="Verified ownership"/>}]}/>
+    <div className={styles.actions}>
+      <Action label="Documents"/>
+      <Action label="Edit vehicle" primary/>
+    </div>
   </>;
 }
 
-export function TransporterWorkspacePreview({workspaceHref}: {workspaceHref?:string}) {
-  const [role,setRole]:[PreviewRole,(value:PreviewRole)=>void] = React.useState('fleet');
-  const [view,setView]:[View,(value:View)=>void] = React.useState('fleet');
-  const [index,setIndex]:[number,(value:number)=>void] = React.useState(0);
-  const roleLabel = React.useId();
-  const {t} = useTranslation();
-  const vehicles = transporterPreviewVehicles[role], vehicle = vehicles[index];
-  const fleetHref = workspaceHref ? '/app/home/vehicles' : '/login';
-  const capacityHref = workspaceHref ? (role==='fleet'?'/app/home/vehicles':'/app/home') : '/login';
-  const partnersHref = workspaceHref ? '/app/network' : '/login';
-  function selectRole(next:PreviewRole) {
-    if(next===role)return;
-    setRole(next);
-    setIndex(0);
-    setView(next==='fleet'?'fleet':'capacity');
+const titles = {vehicle:'Manage vehicle',driver:'Driver',roster:'Vehicle list',sharing:'Vehicle sharing',capacity:'Capacity signals'};
+type Panel = keyof typeof titles;
+
+export function TransporterWorkspacePreview() {
+  const {t}=useTranslation();
+  const params=useSearchParams();
+  const role=previewRole(params.get('role'));
+  const partners=params.get('view')==='partners';
+  const [selectedId,setSelectedId]=React.useState('');
+  const [panel,setPanel]:[Panel|null,(next:Panel|null)=>void]=React.useState(null as Panel|null);
+  const vehicles=transporterPreviewVehicles.fleet;
+  const selected=vehicles.find(item=>item.number===selectedId);
+  const signals=React.useMemo(()=>previewSignals(Date.now()),[]);
+  function selectVehicle(number:string) {
+    setSelectedId(number);
+    setPanel(null);
   }
-  return <div className={styles.page}>
-    <TransporterPublicViews/>
-    <header className={styles.intro}>
-      <div><h1><Text message={transporterPreviewCopy.headline}/></h1><p><Text message={transporterPreviewCopy.introduction}/></p></div>
-      <Action href={workspaceHref ?? signup} label={workspaceHref?'Open your workspace':'Create a transporter account'} primary/>
-    </header>
-    <section className={styles.workspace} aria-label={t('Transporter workspace preview')}>
-      <header className={styles.previewHeader}>
-        <div><h2><Text message="Explore the transporter workspace"/></h2><p><Text message="Example workspace · Sign in to make changes"/></p></div>
-        <div className={styles.roleChoices} role="group" aria-label={t('Account type')}>
-          {transporterPreviewRoles.map(option=><button type="button" key={option.id} aria-pressed={role===option.id} onClick={()=>selectRole(option.id)}>
-            <Text message={option.label}/>
-          </button>)}
+  function changeRole(value:string){
+    const next=transporterPreviewRoles.find(item=>item.id===value);
+    if(!next)return;
+    const url=new URL(window.location.href);
+    url.searchParams.set('role',next.id);
+    window.history.replaceState(null,'',url.pathname+url.search+url.hash);
+    setPanel(null);
+    setSelectedId('');
+  }
+  // A phone gets a single action row. The same map controls live inside
+  // Capacity signals until a specific route or location takes focus.
+  function vehicleCard({compact,dismiss,signals,inspecting}:VehicleCardActions){
+    if(!selected)return null;
+    return <>
+      <div className={styles.inspector}>
+        <div className={styles.vehicle}>
+          <VehicleSummary vehicle={selected}/>
+          {compact&&<button type="button" className={mapCard.exit} aria-label={t('Back to map')} onClick={dismiss}><X size={19} aria-hidden="true"/></button>}
         </div>
-        <label className={styles.roleControl} htmlFor={roleLabel}><Text message="Account type"/>
-          <select id={roleLabel} value={role} onChange={event=>{
-            const next = transporterPreviewRoles.find(option=>option.id===event.target.value);
-            if(next)selectRole(next.id);
-          }}>
+        <div className={styles.vehicleActions}>
+          <button className="button secondary small" type="button" aria-haspopup="dialog" onClick={()=>setPanel('vehicle')}><Settings2 aria-hidden="true"/><Text message="Manage vehicle"/></button>
+          <button className="button small" type="button" aria-haspopup="dialog" onClick={()=>setPanel('capacity')}><Gauge aria-hidden="true"/><Text message="Capacity signals"/></button>
+        </div>
+      </div>
+      {!compact&&signals}
+      {panel==='capacity'&&!(compact&&inspecting)&&<TrackingDetailDialog title="Capacity signals" closeLabel="Close" onClose={()=>setPanel(null)} className={styles.dialog}>
+        <div className={styles.details}>
+          {compact?<div className={styles.capacityOverview}>
+            <strong>{selected.model} · {selected.number}</strong>
+            <span><Text message={selected.driverReports?'Driver can update':'Fleet manages updates'}/></span>
+            <b><Text message="Available space: {percent}%" values={{percent:selected.space}}/></b>
+          </div>:<>
+            <div className={styles.vehicle}><VehicleSummary vehicle={selected}/></div>
+            <DetailRows rows={[
+              {label:'Available space',value:selected.space+'%'},
+              {label:'Capacity updates',value:<Text message={selected.driverReports?'Driver can update':'Fleet manages updates'}/>},
+            ]}/>
+          </>}
+          {compact&&<div className={styles.signalMenu}>{signals}</div>}
+          <div className={styles.actions}>
+            <button type="button" className="button secondary small" onClick={()=>setPanel('sharing')}><Shield aria-hidden="true"/><Text message="Vehicle sharing"/></button>
+            <Action label="Manage vehicle capacity" primary/>
+          </div>
+        </div>
+      </TrackingDetailDialog>}
+    </>;
+  }
+  const roster=<FleetRoster onSelect={selectVehicle}/>;
+  const rolePicker=<label className={styles.roleControl}>
+          <span className="sr-only"><Text message="Account type"/></span>
+          <span aria-hidden="true" className={styles.roleText}>{t(transporterPreviewRoles.find(item=>item.id===role)!.label)}<ChevronDown size={15}/></span>
+          <select value={role} onChange={event=>changeRole(event.target.value)}>
             {transporterPreviewRoles.map(option=><option key={option.id} value={option.id}>{t(option.label)}</option>)}
           </select>
-        </label>
-      </header>
-      <div className={styles.viewNav} role="group" aria-label={t('Transporter workspace views')}>
-        {views.map(({id,label,icon:Icon})=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}>
-          <Icon aria-hidden="true"/><Text message={id==='fleet'&&role!=='fleet'?'Your vehicle':id==='capacity'&&role==='fleet'?'Vehicle capacity':label}/>
-        </button>)}
+        </label>;
+  return <div className={styles.page}>
+    <TransporterPreviewHeader view={partners?'partners':'fleet'} role={role}/>
+    {partners?<TransporterPartnerPreview role={role} picker={rolePicker} action={<Action label="Manage vehicle sharing" primary/>}/>:
+    <section data-preview-map className={styles.workspace} data-solo={role!=='fleet'} aria-label={t('Transporter workspace preview')}>
+      {role!=='fleet'?<DriverWorkspacePreview key={role} role={role} picker={rolePicker} sharingHref="/login"/>:<>
+      <div data-map-toolbar className={styles.tools}>
+        {rolePicker}
+        {selected?<button type="button" className={styles.backToRoster} onClick={()=>selectVehicle('')}>
+          <ArrowLeft aria-hidden="true"/><Text message="Back to vehicles"/>
+        </button>:null}
+        <button type="button" className={styles.listButton} aria-label={t('Vehicle list')} aria-haspopup="dialog" onClick={()=>setPanel('roster')}>
+          <List aria-hidden="true"/>
+          <span className={styles.fullLabel}><Text message="Vehicle list"/></span>
+          <span className={styles.shortLabel}><Text message="List"/></span>
+        </button>
       </div>
-      {view==='fleet'&&<FleetPreview key={role} role={role} vehicles={vehicles} vehicle={vehicle} select={setIndex} openCapacity={()=>setView('capacity')} actionHref={fleetHref}/>}
-      {view!=='fleet'&&vehicles.length>1?<label className={styles.vehicleControl}><Text message="Choose a vehicle"/>
-        <select value={index} onChange={event=>setIndex(Number(event.target.value))}>
-          {vehicles.map((item,itemIndex)=><option value={itemIndex} key={item.number}>{item.model} · {item.number}</option>)}
-        </select>
-      </label>:null}
-      {view==='capacity'&&<CapacityPreview key={role} role={role} vehicle={vehicle} index={index} actionHref={capacityHref}/>}
-      {view==='partners'&&<PartnersPreview vehicle={vehicle} actionHref={partnersHref}/>}
-    </section>
+      <div className={styles.stage} data-roster={!selected}>
+        <PublicCapacityMap key={role} items={signals} fleetWorkspace viewer={null}
+          selectedId={selected?.number??null} onSelect={selectVehicle} onDeselect={()=>setSelectedId('')}
+          keepItemsInView workspaceInspector
+          signalAction={(kind:string)=><Action
+            label={kind==='location'?'Manage location':kind==='leg'?'Edit planned route':kind==='regular'?'Edit preferred coverage':'Manage vehicle capacity'} primary/>}
+          dialogMapKey renderVehicleCard={vehicleCard}/>
+        {!selected&&<aside className={styles.side}>
+          <div className={styles.rosterHeading}>
+            <h2><Text message="Vehicles"/> · {vehicles.length}</h2>
+            <Action label="Add vehicle"/>
+          </div>
+          {roster}
+        </aside>}
+      </div>
+      {panel&&panel!=='capacity'&&<TrackingDetailDialog key={panel} title={titles[panel]} closeLabel="Close" onClose={()=>setPanel(null)} className={styles.dialog}>
+        {panel==='roster'?<>{roster}<Action label="Add vehicle"/></>:selected&&<div className={styles.details}>
+          {panel==='driver'&&<button type="button" className={styles.back} onClick={()=>setPanel('vehicle')}><ArrowLeft aria-hidden="true"/><Text message="Manage vehicle"/></button>}
+          {panel==='sharing'&&<button type="button" className={styles.back} onClick={()=>setPanel('capacity')}><ArrowLeft aria-hidden="true"/><Text message="Capacity signals"/></button>}
+          {panel==='vehicle'&&<VehicleDetails vehicle={selected} onDriver={()=>setPanel('driver')}/>}
+          {panel==='driver'&&<>
+            <h3>{selected.driver}<ExampleBadge/></h3>
+            <DetailRows rows={[
+              {label:'Assigned vehicle',value:selected.model+' · '+selected.number},
+              {label:'Capacity updates',value:<Text message={selected.driverReports?'Driver can update':'Fleet manages updates'}/>},
+              {label:'Tracking updates',value:<Text message="Driver can update"/>},
+            ]}/>
+            <Action label="Edit assignment and access" primary/>
+          </>}
+          {panel==='sharing'&&<>
+            <div className={styles.vehicle}><VehicleSummary vehicle={selected}/></div>
+            <PreviewVehicleSharing vehicle={selected}/>
+            <Action label="Manage vehicle sharing" primary/>
+          </>}
+        </div>}
+      </TrackingDetailDialog>}
+      </>}
+    </section>}
   </div>;
 }

@@ -1,7 +1,7 @@
 import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
 import {readFileSync} from 'node:fs';
-import {capacityDetails,openCapacityFilterDialog,chooseCapacityOptions} from './capacity-drawer-helper';
+import {capacityDetails,openCapacityFilterDialog,chooseCapacityOptions,openDispatchSignals} from './capacity-drawer-helper';
 import {capacityLoadPreference} from '../../src/lib/capacity-load-preferences.js';
 import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../../src/lib/capacity-space-estimate.js';
 
@@ -38,7 +38,7 @@ test('current load filters vehicles without retaining the removed space filter',
  const selected=full.items.find((item:{current_signal_geometry_visible?:boolean;current_route_points?:unknown[]})=>item.current_signal_geometry_visible!==false&&(item.current_route_points?.length??0)>=2);
  expect(selected,'A full-vehicle preference on an example current route').toBeTruthy();
  await page.goto(`/?truck=${encodeURIComponent(selected.id)}`);
- await page.getByRole('button',{name:'Current route',exact:true}).click();
+ await (await openDispatchSignals(page)).getByRole('button',{name:'Current route',exact:true}).click();
  const preference=capacityLoadPreference(selected.status,selected.accepts_full_load,selected.accepts_partial_load);
  const percent=availableSpacePercent(selected.status,selected.available_percent,selected.available_percent_reported_at);
  const current=capacityDetails(page,'Current route');

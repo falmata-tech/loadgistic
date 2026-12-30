@@ -8,6 +8,7 @@ import {registeredTrackingOwner,trackingFixtureLoopback} from './tracking-sessio
 import {localSupportLogin} from './provider-support-helper';
 import {localDatabase} from './tracking-local-database';
 import {reviewLocalBusinessDocument} from './business-verification-helper';
+import {expectSettledSheet} from './capacity-drawer-helper';
 
 const types=['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'];
 const labels=['Business owner National ID','Business license','Business location proof'];
@@ -61,7 +62,13 @@ for(const kind of ['BROKER','SHIPPER'])test(kind+' owner supplies all three docu
   for(let index=0;index<types.length;index++){
    await page.goto('/?view=private',{waitUntil:'load'});await closedCapacity();await page.getByRole('button',{name:'Submit document',exact:true}).click();dialog=page.getByRole('dialog',{name:'Business documents',exact:true});await dialog.getByRole('combobox',{name:'Document type',exact:true}).selectOption(types[index]);
    await expect(dialog.getByLabel('Document name',{exact:true})).toHaveValue(labels[index]);await expect(dialog.getByLabel('Choose file',{exact:true})).toBeEnabled();await dialog.getByLabel('Choose file',{exact:true}).setInputFiles({name:'fictional-'+types[index]+'.png',mimeType:'image/png',buffer:png});
-   const close=dialog.getByRole('button',{name:'Close',exact:true});await expect(close).toBeInViewport();const box=await close.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await capture('upload-'+types[index]+'-'+width);
+   const close=dialog.getByRole('button',{name:'Close',exact:true});
+   await expectSettledSheet(close);
+   const box=await close.boundingBox();
+   expect(box!.width).toBeGreaterThanOrEqual(44);
+   expect(box!.height).toBeGreaterThanOrEqual(44);
+   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+   await capture('upload-'+types[index]+'-'+width);
    const upload=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');await dialog.getByRole('button',{name:'Send for review',exact:true}).click();const response=await upload;expect(response.status()).toBe(200);const value=await response.json();expect(value.ok).toBe(true);expect(value.id).toMatch(/^[a-f0-9-]{36}$/i);receipt.requests.push({id:value.id,type:types[index],bytes:png.length});await expect(dialog).toHaveCount(0);await expect(checklist.getByText('Awaiting review',{exact:true})).toHaveCount(1);await closedCapacity();await capture('awaiting-'+types[index]+'-'+width);record('pending-'+types[index]+'-denies-network');
    await reviewLocalBusinessDocument(db,actor.id,workspace.id,value.id);await page.getByRole('button',{name:'Check review status',exact:true}).click();
    // The third approval intentionally replaces the activation checklist with

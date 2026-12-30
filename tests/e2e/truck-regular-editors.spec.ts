@@ -161,14 +161,48 @@ async function paintedNativePreview(page:Page){
 test('Expo selected fleet corridor route saves updates removes without changing another vehicle or planned capacity',async({page},info)=>{
  test.skip(info.project.name!=='mobile-chromium','One actual390px Expo fleet workflow.');test.setTimeout(180_000);const data=await fixture('native-regular'),errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));
  try{
-  await page.setViewportSize({width:390,height:844});await page.goto(preview+'/account');await page.getByLabel('Email',{exact:true}).fill(data.owner.email);const since=Date.now();await page.getByRole('button',{name:'Send code',exact:true}).click();await page.getByLabel('Sign-in code',{exact:true}).fill(await localMailpitNumericCode(data.owner.email,since,'Your Loadgistic sign-in code'));await page.getByRole('button',{name:'Sign in',exact:true}).last().click();await expect(page.getByRole('tab',{name:'Home',exact:true})).toBeVisible({timeout:30_000});
-  const fleet=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet'&&response.request().method()==='GET');await page.goto(preview+'/fleet');const payload=await (await fleet).json();
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(preview+'/account');
+  await page.getByLabel('Email',{exact:true}).fill(data.owner.email);
+  const since=Date.now();
+  await page.getByRole('button',{name:'Send code',exact:true}).click();
+  const code=page.getByLabel('Sign-in code',{exact:true});
+  await expect(code).toBeVisible({timeout:25_000});
+  await code.fill(await localMailpitNumericCode(data.owner.email,since,'Your Loadgistic sign-in code'));
+  const verified=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/auth/verify'&&response.request().method()==='POST');
+  await page.getByRole('button',{name:'Sign in',exact:true}).last().click();
+  expect((await verified).status()).toBe(200);
+  await expect(page.getByRole('tab',{name:'Home',exact:true})).toBeVisible({timeout:30_000});
+  // The fleet opens on its map. The roster is a separate, explicit read.
+  await page.goto(preview+'/fleet');
+  const list=page.getByRole('button',{name:'List',exact:true});
+  await expect(list).toBeVisible({timeout:30_000});
+  await list.click();
+  const chooser=page.getByRole('dialog');
+  await expect(chooser.getByRole('heading',{name:'Choose a vehicle',exact:true})).toBeVisible();
+  const fleet=page.waitForResponse(response=>{
+   const url=new URL(response.url());
+   return url.pathname==='/api/mobile/fleet'&&url.searchParams.get('view')==='vehicles'&&response.request().method()==='GET';
+  },{timeout:45_000});
+  await chooser.getByRole('button',{name:'All vehicles',exact:true}).click();
+  const roster=await fleet;
+  expect(roster.ok()).toBe(true);
+  const payload=await roster.json();
   const vehicle=(id:string)=>{
    const item=payload.vehicles.find((row:{id:string})=>row.id===id) as {make:string;model:string;platformNumber:string}|undefined;
    expect(item?.platformNumber).toMatch(/^LG-VEH-/);
    return page.getByRole('button',{name:`Manage vehicle: ${item!.make} ${item!.model} · ${item!.platformNumber}`,exact:true});
   };
-  const openVehicle=async(id:string)=>{await vehicle(id).click();await expect(page.getByRole('button',{name:'Back to vehicles',exact:true})).toBeVisible();await expect(page.getByRole('tab',{name:'Capacity',exact:true})).toHaveAttribute('aria-selected','true');};
+  const openVehicle=async(id:string)=>{
+   await expect(vehicle(id)).toBeVisible({timeout:30_000});
+   await vehicle(id).click();
+   await expect(page.getByRole('button',{name:'Back to vehicles',exact:true})).toBeVisible();
+   await expect(page.getByRole('tab',{name:'Details',exact:true})).toHaveAttribute('aria-selected','true');
+   const capacity=page.getByRole('tab',{name:'Capacity',exact:true});
+   await capacity.click();
+   await expect(capacity).toHaveAttribute('aria-selected','true');
+   await expect(page.getByRole('button',{name:'Update preferred coverage',exact:true})).toBeVisible({timeout:30_000});
+  };
   const backToVehicles=async()=>{await page.getByRole('button',{name:'Back to vehicles',exact:true}).click();};
   const reopenRoutes=async()=>{const loaded=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/regular-service'&&response.request().method()==='GET');await expect(page.getByRole('button',{name:'Update preferred coverage',exact:true})).toBeVisible();await page.getByRole('button',{name:'Update preferred coverage',exact:true}).click();expect((await loaded).ok()).toBe(true);await expect(page.getByRole('dialog').getByRole('button',{name:/^(?:Edit|Save) preferred (?:route|area)$/,exact:true})).toBeVisible({timeout:30000});};
   await openVehicle(data.a.vehicleId);

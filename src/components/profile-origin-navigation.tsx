@@ -3,11 +3,11 @@ import React from 'react';
 import {ArrowLeft} from 'lucide-react';
 import {Text} from './localization';
 
-type Origin='directory'|'capacity'|'tracking';
-const names:Record<Origin,string>={directory:'Discover Transporters',capacity:'Dispatch Vehicles',tracking:'Shipment Tracking'};
+type Origin='directory'|'capacity'|'tracking'|'partners';
+const names:Record<Origin,string>={partners:'Manage partners',directory:'Discover Transporters',capacity:'Dispatch Vehicles',tracking:'Shipment Tracking'};
 const handoffKey='loadgistic.profile-navigation.v1';
 const returnKey='loadgistic.profile-return.v1';
-const validOrigin=(value:unknown):value is Origin=>value==='directory'||value==='capacity'||value==='tracking';
+const validOrigin=(value:unknown):value is Origin=>value==='partners'||value==='directory'||value==='capacity'||value==='tracking';
 
 export function ProfileOriginLink({origin,recordId,vehicleId,href,children,onClick,...props}:React.AnchorHTMLAttributes<HTMLAnchorElement>&{origin:Origin;recordId?:string;vehicleId?:string;href:string}){
  return <a {...props} href={href} referrerPolicy="no-referrer" onClick={event=>{
@@ -54,7 +54,7 @@ function profileReturnOrigin():Origin|null{
  }catch{return null;}
 }
 
-export function ProfileReturnLink({fallback}:{fallback:string}){
+export function ProfileReturnLink({fallback,fallbackOrigin='directory'}:{fallback:string;fallbackOrigin?:Origin}){
  const [origin,setOrigin]:[Origin|null,(value:Origin|null)=>void]=React.useState(null);
  React.useLayoutEffect(()=>setOrigin(profileReturnOrigin()),[]);
  return <a className="button secondary small" href={fallback} onClick={event=>{
@@ -67,5 +67,5 @@ export function ProfileReturnLink({fallback}:{fallback:string}){
   const visit=history.state?.loadgisticProfileVisit;
   try{if(typeof visit==='string')sessionStorage.setItem(returnKey,visit);}catch{/* History still works. */}
   history.go(-Math.min(depth+1,history.length-1));
- }}><ArrowLeft aria-hidden="true"/><Text message={origin?names[origin]:'Discover Transporters'}/></a>;
+ }}><ArrowLeft aria-hidden="true"/><Text message={names[origin??fallbackOrigin]}/></a>;
 }

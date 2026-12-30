@@ -1,15 +1,17 @@
+import {RouteStops} from './route-stops';
 import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
-import {useCallback,useState} from 'react';
+import {useCallback,useEffect,useState,type RefObject} from 'react';
 import {View} from 'react-native';
 import {useTrackingRequests,type SendTrackingRequest} from '../../../../src/lib/tracking-sessions/request-workflow';
 import {requestStatusMessages} from '../../../../src/lib/tracking-sessions/requests';
+import type {TrackingRequestStatus} from '../../../../src/lib/tracking-sessions/status';
 import {useAccount} from '../session/provider';
 import {AppLink} from './app-link';
 import {Button,Card,Copy,ErrorText,Field,Title} from './ui';
 import {PartialLoadWarning} from './partial-load-warning';
 import {useLanguage} from '../localization/provider';
 
-export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onBusyChange}:{sessionId?:string;initialQuery?:string;initialVehicleId?:string;onBusyChange?:(busy:boolean)=>void}){
+export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onBusyChange,refreshInboxRef,onRequestStatusChange}:{refreshInboxRef?:RefObject<null|(()=>void)>;sessionId?:string;initialQuery?:string;initialVehicleId?:string;onBusyChange?:(busy:boolean)=>void;onRequestStatusChange?:(status:TrackingRequestStatus|null)=>void}){
  const account=useAccount(),{t,locale}=useLanguage(),request=account.request;
  const send=useCallback<SendTrackingRequest>(async command=>{
   const path=command.action==='INBOX'?'/api/tracking/requests?terms=1':'/api/tracking/requests';
@@ -20,11 +22,24 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onB
   }finally{onBusyChange?.(false);}
  },[request,onBusyChange]);
  const w=useTrackingRequests(send,sessionId,initialQuery,initialVehicleId),[locationId,setLocationId]=useState('');
+ const revision=w.target?.revision,status=w.target?.status;
+ useEffect(()=>{
+  onRequestStatusChange?.(sessionId&&revision!==undefined&&status?{sessionId,revision,status}:null);
+ },[onRequestStatusChange,sessionId,revision,status]);
+ const refresh=w.refresh;
+ useEffect(()=>{
+  if(!refreshInboxRef||sessionId)return;
+  refreshInboxRef.current=refresh;
+  return ()=>{refreshInboxRef.current=null;};
+ },[refreshInboxRef,refresh,sessionId]);
+ if(refreshInboxRef&&!sessionId&&!w.error&&!w.incoming.length&&!w.shipment){
+  return w.busy?<Copy message="Loading Tracking"/>:null;
+ }
  const statusMessage=w.target?.status?requestStatusMessages[w.target.status]:'';
  const choices=w.target?.items.map(row=><View key={row.vehicleId} style={{gap:8}}>
   <Copy>{row.label}{row.connected?' · '+t('In your network'):''}</Copy>
   <PartialLoadWarning value={row.partialLoadOwners}/>
-  <Button secondary={!initialVehicleId} message="Request tracking" disabled={w.busy} onPress={()=>void w.select(row)}/>
+  <Button secondary={!w.suggestedVehicle} message="Request tracking" disabled={w.busy} onPress={()=>void w.select(row)}/>
  </View>);
  return <Card><Title message={sessionId?'Request a vehicle':'Tracking requests'}/>
   {!!w.error&&<ErrorText message={w.error}/>}
@@ -33,18 +48,18 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onB
    {!!statusMessage&&<Copy>{t(statusMessage)}</Copy>}
    {!!w.target?.selected&&<Button secondary message="Withdraw tracking request" disabled={w.busy} onPress={()=>void w.withdraw()}/>}
    {w.target?.status!=='EXPIRED'?<>
-   {initialVehicleId?choices:null}
+   {w.suggestedVehicle?choices:null}
    <Field message="Vehicle number, driver or transporter" value={w.query} editable={!w.busy} onChangeText={w.setQuery} maxLength={100}/>
    <Button secondary message="Search" disabled={w.busy||w.query.trim().length<2} onPress={()=>void w.search()}/>
-   {!initialVehicleId?choices:null}
-   {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<Copy message="No vehicles match your search."/>:null}
+   {!w.suggestedVehicle?choices:null}
+   {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<Copy message="No shared vehicles match your search. Ask a connected transporter to share a vehicle."/>:null}
    </>:null}
   </>:<>
    {!w.busy&&!w.error&&!w.incoming.length&&<Copy message="No pending tracking requests."/>}
    {w.incoming.map(row=>{
     const proposed=row.continuityTerms?.proposed;
     return <View key={row.id} style={{gap:10}}>
-    <Copy>{row.broker} · {row.reference}</Copy><Copy>{row.cargo} · {row.vehicle}</Copy><Copy>{row.route.map(p=>p.label).join(' → ')}</Copy>
+    <Copy>{row.broker} · {row.reference}</Copy><Copy>{row.cargo} · {row.vehicle}</Copy><RouteStops compact kind="current" stops={row.route.map(p=>p.label)}/>
     <Copy>{[row.pickupDate,row.deliveryDate].map(value=>formatWeekdayDate(value,locale)).filter(Boolean).join(' → ')}</Copy>
     <PartialLoadWarning value={row.partialLoadOwners}/>
     {proposed?<Card>
@@ -63,6 +78,6 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onB
    {!!w.shipment&&<AppLink href={{pathname:'/shipment-detail',params:{id:w.shipment}}} message="Open Tracking"/>}
   </>}
   {w.busy&&<Copy message="Loading Tracking"/>}
-  <Button secondary message="Refresh requests" disabled={w.busy} onPress={()=>void w.refresh()}/>
+  {(!refreshInboxRef||!!sessionId)&&<Button secondary message="Refresh requests" disabled={w.busy} onPress={()=>void w.refresh()}/>}
  </Card>;
 }

@@ -1,0 +1,55 @@
+/* Use the gap between the key and zoom buttons. No extra row over the map. */
+.shortcut {
+  position:absolute;
+  inset:auto auto 24px 64px;
+  z-index:500;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  color:var(--ink);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:10px;
+  box-shadow:0 2px 8px rgb(11 29 58 / 12%);
+  min-height:44px;
+  padding:5px 9px;
+  max-width:min(270px, calc(100% - 176px));
+  text-decoration:none;
+  cursor:pointer;
+  font:inherit;
+  font-size:.8rem;
+  font-weight:700;
+  line-height:1.2;
+  text-align:start;
+}
+.shortcut > span { display:grid; gap:1px; min-width:0; overflow-wrap:anywhere; }
+.shortcut > svg, .shipment > svg { color:var(--blue); flex:none; }
+.shortcut small { color:var(--muted); font-size:.72rem; font-weight:600; }
+.shortcut > b { padding:3px 6px; color:var(--blue); background:var(--blue-soft); border-radius:6px; }
+.shortcut:is(:hover,:focus-visible), .shipment:is(:hover,:focus-visible) { border-color:var(--blue); }
+:global(.capacity-summary-layout):has(> .shortcut) :global([data-map-key]) {
+  width:44px;
+  padding:0;
+  justify-content:center;
+}
+:global(.capacity-summary-layout):has(> .shortcut) :global([data-map-key]) > span { display:none; }
+.shipments { display:grid; gap:8px; }
+.shipment {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:6px;
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  color:var(--ink);
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+.shipment > span, .pager { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+.shipment > svg { grid-area:1 / 2 / 3 / 3; align-self:center; }
+.pager { font-size:.85rem; font-weight:600; }
+@media(max-width:370px) {
+  .shortcut { padding:4px 6px; gap:4px; font-size:.75rem; }
+  .shortcut > svg { display:none; }
+}

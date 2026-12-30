@@ -1,5 +1,5 @@
 import {createProviderShipment} from '../../src/lib/provider-tracking.js';
-import {registeredTrackingOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
+import {registeredLogisticsOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {auditOpenTrackingProgress,auditOpenShipmentTask} from './audit-helpers';
 import {auditDeleteVehicles} from './audit-helpers';
 import {test,expect} from './browser-test';
@@ -55,16 +55,17 @@ test('completed delivery notifies its registered owner and accepts exactly one a
     const origin=checked(await service.from('place_catalog').select('id').eq('normalized_name','addis ababa').limit(1).single());
     const destination=checked(await service.from('place_catalog').select('id').eq('normalized_name','adama').limit(1).single());
     const email=`completion-${randomUUID()}@example.test`;
-    const trackingOwner=await registeredTrackingOwner(service,email);
+    const trackingOwner=await registeredLogisticsOwner(service,email);
     owned.ownerId=trackingOwner.id;owned.ownerCreated=trackingOwner.created;recordOwned();
     const shipment=await createProviderShipment(actor,{expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),vehicleId,originPlaceRef:origin.id,destinationPlaceRef:destination.id,passingPlaceRef:checked(await service.from('place_catalog').select('id').eq('normalized_name','dire dawa').limit(1).single()).id,cargoSummary:'Synthetic demo completion',customerEmail:'',trackingMode:'STATUS_ONLY'});
     shipmentId=shipment.id;
     owned.shipmentId=shipmentId;recordOwned();
     await auditLogin(page,actor.email);await page.goto(`/app/provider-shipments/${shipmentId}`);
     await auditOpenShipmentTask(page,'Shipment details');
-    await page.getByLabel('Shipment owner email',{exact:true}).fill(email);
+    const details=page.getByRole('dialog',{name:'Shipment details',exact:true});
+    await details.getByLabel('Logistics team email',{exact:true}).fill(email);
     const attachment=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/tracking/sessions/partner'&&r.request().method()==='POST');
-    await page.getByRole('button',{name:'Add partner',exact:true}).click();
+    await details.getByRole('button',{name:'Add partner',exact:true}).click();
     expect((await attachment).status()).toBe(200);
     await expect(page.getByText(email,{exact:true}).first()).toBeVisible({timeout:15000});
     await page.reload();
@@ -129,23 +130,55 @@ test('completed delivery notifies its registered owner and accepts exactly one a
     await customer.bringToFront();
     const notificationTarget=await completionNotification(email,completedAfter,new URL(customer.url()).origin);
     expect(notificationTarget).toBe(new URL('/login?from=tracking',customer.url()).toString());
-    await customer.goto(notificationTarget,{waitUntil:'domcontentloaded'});
-    await expect(customer).toHaveURL((url:URL)=>url.pathname==='/app/tracking');
-    const ownerList=await customer.request.get('/api/tracking/sessions?page=1');
+    const scope=checked(await service.from('tracking_sharing_controls').select('business_workspace_id').eq('shipment_id',shipmentId).single());
+    expect(scope.business_workspace_id).toBeTruthy();
+    // Verify the actual list read from the notification landing page, including
+    // its team boundary. A redirect through personal Tracking can be transient.
+    const [ownerList]=await Promise.all([
+      customer.waitForResponse((response:any)=>{
+        const url=new URL(response.url());
+        return response.request().method()==='GET'&&url.pathname==='/api/tracking/sessions'
+          &&url.searchParams.get('workspaceId')===scope.business_workspace_id&&url.searchParams.get('page')==='1';
+      },{timeout:30_000}),
+      customer.goto(notificationTarget,{waitUntil:'domcontentloaded'})
+    ]);
+    await expect(customer).toHaveURL((url:URL)=>url.pathname==='/app/business/tracking');
     expect(ownerList.status()).toBe(200);
-    const ownerRows=(await ownerList.json()).data.sessions.filter((row:{id:string})=>row.id===ownerSession.id);
+    const listData=(await ownerList.json()).data;
+    expect(listData.workspaceId).toBe(scope.business_workspace_id);
+    const ownerRows=listData.sessions.filter((row:{id:string})=>row.id===ownerSession.id);
     expect(ownerRows).toHaveLength(1);
+    const sessionPath=`/api/tracking/sessions/${ownerSession.id}`;
     const savedLoad=customer.getByRole('button').filter({hasText:ownerSession.reference});
-    await expect(savedLoad).toHaveCount(1);await savedLoad.click();
-    await expect(customer.getByRole('heading',{name:ownerSession.reference,exact:true})).toBeVisible();
+    const readSession=()=>customer.waitForResponse((response:any)=>{
+      const url=new URL(response.url());
+      return url.pathname===sessionPath&&url.searchParams.get('workspaceId')===scope.business_workspace_id
+        &&response.request().method()==='GET';
+    },{timeout:30_000});
+    async function openCompletedShipment(){
+      await expect(savedLoad).toHaveCount(1,{timeout:15_000});
+      const [detail]=await Promise.all([readSession(),savedLoad.click()]);
+      expect(detail.status()).toBe(200);
+      expect((await detail.json()).data).toMatchObject({id:ownerSession.id,reference:ownerSession.reference});
+      await expect(customer.getByRole('heading',{name:ownerSession.reference,exact:true})).toBeVisible({timeout:15_000});
+    }
+    await openCompletedShipment();
     await customer.getByRole('button',{name:'Review transporter',exact:true}).click();
     await expect(customer.getByLabel('Review code',{exact:true})).toHaveCount(0);
     await expect(customer.getByLabel('Rating',{exact:true})).toBeVisible({timeout:15000});
     await customer.getByLabel('Rating',{exact:true}).selectOption('4');
     await customer.getByLabel('Comment').fill('Synthetic customer review after delivery.');
     await customer.getByRole('checkbox',{name:'I agree to the Terms and content rules.'}).check();
-    const published=customer.waitForResponse((response:any)=>new URL(response.url()).pathname===`/api/tracking/sessions/${ownerSession.id}/review`&&response.request().method()==='POST');
-    await customer.getByRole('button',{name:'Publish review'}).click();expect((await published).status()).toBe(200);
+    // The write acknowledges publication. The dialog reflects the subsequent
+    // session read, which must carry this review for this exact shipment.
+    const [published,refreshed]=await Promise.all([
+      customer.waitForResponse((response:any)=>new URL(response.url()).pathname===sessionPath+'/review'&&response.request().method()==='POST'),
+      readSession(),
+      customer.getByRole('button',{name:'Publish review'}).click()
+    ]);
+    expect(published.status()).toBe(200);
+    expect(refreshed.status()).toBe(200);
+    expect((await refreshed.json()).data).toMatchObject({id:ownerSession.id,tracking:{review:{rating:4}}});
     await expect(customer.getByRole('dialog',{name:'Your review',exact:true})).toBeVisible();
     await expect(customer.getByRole('button',{name:'Publish review'})).toHaveCount(0);
     const reviews=checked(await service.from('provider_reviews').select('rating,status,note').eq('shipment_id',shipmentId));
@@ -153,7 +186,7 @@ test('completed delivery notifies its registered owner and accepts exactly one a
     const duplicate=await customer.request.post(`/api/tracking/sessions/${ownerSession.id}/review`,{data:{rating:5,note:'Duplicate must be refused',termsAccepted:true}});
     expect(duplicate.status()).toBe(403);expect(checked(await service.from('provider_reviews').select('id').eq('shipment_id',shipmentId))).toHaveLength(1);
     await customer.reload();
-    await savedLoad.click();
+    await openCompletedShipment();
     await customer.getByRole('button',{name:'Your review',exact:true}).click();
     await expect(customer.getByRole('dialog',{name:'Your review',exact:true})).toBeVisible();
     await expect(customer.getByText('Synthetic customer review after delivery.',{exact:true})).toBeVisible();

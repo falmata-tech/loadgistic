@@ -45,25 +45,50 @@ export function ContentPolicyConsent(){
   }catch{if(current(operation))setPolicy({actorId:actor,status:'REQUIRED',error:'The terms could not be accepted. Try again.'});}
   finally{if(current(operation)){flight.current=null;setPending(null);}}
  }
- return <Modal visible={Boolean(actor&&status!=='ACCEPTED')} transparent animationType="fade" onRequestClose={()=>undefined}>
-  <View style={styles.backdrop}><ScrollView accessibilityViewIsModal style={styles.panel} contentContainerStyle={styles.content}>
-   <Text accessibilityRole="header" style={styles.title}>{t('Before you share')}</Text>
-   <Text style={styles.copy}>{t("Share accurate information you have permission to use. Do not post fraud, threats, harassment, hate, sexual content or anyone's private information without permission.")}</Text>
-   <Text style={styles.copy}>{t('People can report content or block a transporter. Our team reviews reports and can remove content or restrict accounts.')}</Text>
-   <View style={styles.links}><View style={styles.link}><ExternalButton label={t('Terms')} url="https://loadgistic.com/terms"/></View><View style={styles.link}><ExternalButton label={t('Privacy')} url="https://loadgistic.com/privacy"/></View></View>
-   {Boolean(actor)&&status==='LOADING'&&<LoadingSpinner accessibilityLabel="Loading…"/>}
-   <ErrorText message={error}/>
-   {status==='FAILED'&&<Button secondary compact message="Try again" onPress={()=>void load()}/>}
-   <Pressable accessibilityRole="checkbox" aria-checked={checked} accessibilityState={{checked,disabled:status!=='REQUIRED'||saving}} disabled={status!=='REQUIRED'||saving} onPress={()=>{if(status==='REQUIRED'&&!saving)setIntent({actorId:actor,checked:!checked});}} style={styles.consent}>
-    <Text style={styles.check}>{checked?'☑':'☐'}</Text><Text style={styles.consentText}>{t('I agree to the Terms and content rules.')}</Text>
-   </Pressable>
-   <Button compact message="Accept and continue" disabled={status!=='REQUIRED'||!checked} busy={saving} onPress={()=>void accept()}/>
-   <Button secondary compact message="Sign out" disabled={saving} onPress={()=>{const id=actor,version=epoch.current;void account.signOut().catch(()=>{if(id&&currentActor.current===id&&version===epoch.current)setPolicy({actorId:id,status:status==='REQUIRED'?'REQUIRED':'FAILED',error:'Could not confirm sign out. Please try again.'});});}}/>
-   <ExternalButton label={t('Delete account and data')} url="https://loadgistic.com/delete-account"/>
-  </ScrollView></View>
+ // Keep workspace actions blocked during an account check without showing
+ // a consent form to someone who has already accepted the current version.
+ const [slowRead,setSlowRead]=useState<Flight|null>(null);
+ useEffect(()=>{
+  if(!pending||pending.kind!=='LOAD'||pending.actorId!==actor)return;
+  const timer=setTimeout(()=>setSlowRead(pending),4000);
+  return()=>clearTimeout(timer);
+ },[actor,pending]);
+ const signOut=<Button secondary compact message="Sign out" disabled={saving} onPress={()=>{
+  const id=actor,version=epoch.current;
+  void account.signOut().catch(()=>{
+   if(id&&currentActor.current===id&&version===epoch.current)
+    setPolicy({actorId:id,status:status==='REQUIRED'?'REQUIRED':'FAILED',error:'Could not confirm sign out. Please try again.'});
+  });
+ }}/>;
+ return <Modal visible={Boolean(actor&&status!=='ACCEPTED')} transparent animationType="none" onRequestClose={()=>undefined}>
+  {status==='LOADING'?(
+   <View accessibilityViewIsModal style={styles.checking}>
+    <View style={styles.progress}><LoadingSpinner accessibilityLabel="Loading…"/></View>
+    {pending?.actorId===actor&&slowRead===pending?signOut:null}
+   </View>
+  ):status!=='ACCEPTED'?(
+   <View style={styles.backdrop}>
+    <ScrollView accessibilityViewIsModal style={styles.panel} contentContainerStyle={styles.content}>
+     <Text accessibilityRole="header" style={styles.title}>{t('Before you share')}</Text>
+     <Text style={styles.copy}>{t("Share accurate information you have permission to use. Do not post fraud, threats, harassment, hate, sexual content or anyone's private information without permission.")}</Text>
+     <Text style={styles.copy}>{t('People can report content or block a transporter. Our team reviews reports and can remove content or restrict accounts.')}</Text>
+     <View style={styles.links}><View style={styles.link}><ExternalButton label={t('Terms')} url="https://loadgistic.com/terms" failureMessage="Could not open Terms. Please try again."/></View><View style={styles.link}><ExternalButton label={t('Privacy')} url="https://loadgistic.com/legal/privacy"/></View></View>
+     <ErrorText message={error}/>
+     {status==='FAILED'&&<Button secondary compact message="Try again" onPress={()=>void load()}/>}
+     <Pressable accessibilityRole="checkbox" aria-checked={checked} accessibilityState={{checked,disabled:status!=='REQUIRED'||saving}} disabled={status!=='REQUIRED'||saving} onPress={()=>{if(status==='REQUIRED'&&!saving)setIntent({actorId:actor,checked:!checked});}} style={styles.consent}>
+      <Text style={styles.check}>{checked?'☑':'☐'}</Text><Text style={styles.consentText}>{t('I agree to the Terms and content rules.')}</Text>
+     </Pressable>
+     <Button compact message="Accept and continue" disabled={status!=='REQUIRED'||!checked} busy={saving} onPress={()=>void accept()}/>
+     {signOut}
+     <ExternalButton label={t('Delete account and data')} url="https://loadgistic.com/legal/delete-account"/>
+    </ScrollView>
+   </View>
+  ):null}
  </Modal>;
 }
 const styles=StyleSheet.create({
+ checking:{flex:1,justifyContent:'center',alignItems:'center',gap:12,backgroundColor:'rgba(23,44,70,.08)'},
+ progress:{backgroundColor:palette.surface,borderRadius:24,padding:12},
  backdrop:{flex:1,backgroundColor:'rgba(23,44,70,.3)',padding:16,justifyContent:'center'},
  panel:{maxWidth:480,width:'100%',maxHeight:'94%',flexGrow:0,alignSelf:'center',backgroundColor:palette.surface,borderRadius:14},
  content:{padding:16,gap:12},title:{fontSize:22,lineHeight:28,fontWeight:'800',color:palette.ink},copy:{fontSize:14,lineHeight:21,color:palette.muted},

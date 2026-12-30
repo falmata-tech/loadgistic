@@ -52,6 +52,7 @@ async function openNativeFleet(page:Page){
  await expect(page.getByRole('tab',{name:'Home',exact:true}).filter({visible:true})).toBeVisible();
  await openNativeManageVehicles(page);
  await expect(page).toHaveURL('http://localhost:8084/account?tab=vehicles');
+ await page.getByRole('tab',{name:'List',exact:true}).click();
 }
 
 test('fictional GPS fleet rejects Manual writes, switches phone and restores GPS with owner/employee controls on web and Expo',async({browser},info)=>{

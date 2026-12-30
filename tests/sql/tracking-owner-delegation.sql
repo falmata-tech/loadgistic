@@ -20,13 +20,14 @@ declare provider_actor uuid:=gen_random_uuid();customer uuid:=gen_random_uuid();
  owner_digest text:=encode(gen_random_bytes(32),'hex');viewer_digest text:=encode(gen_random_bytes(32),'hex');staff_digest text:=encode(gen_random_bytes(32),'hex');
  result jsonb;viewed jsonb;command jsonb;revision integer:=0;business_version bigint;verified timestamptz:=clock_timestamp();source_revision text;
  installation uuid:=gen_random_uuid();session_id uuid:=gen_random_uuid();secret text:=encode(gen_random_bytes(32),'hex');binding jsonb;stamp timestamptz;
- proof jsonb;capacity_point jsonb;
+ proof jsonb;capacity_point jsonb;shipment_point jsonb;shipment_observed_at timestamptz;report_event uuid;
 begin
  foreach uid in array array[provider_actor,customer,staff,administrator,foreign_actor] loop
   insert into auth.users(id,email,email_confirmed_at,last_sign_in_at,raw_user_meta_data) values(uid,'synthetic-tracking-'||uid||'@example.test',clock_timestamp(),clock_timestamp(),'{}');
  end loop;
  update profiles set role='DRIVER',active=true,drives_truck=true,full_name='Synthetic driver' where id=provider_actor;
  update profiles set role='SHIPPER',active=true,full_name='Synthetic customer' where id in(customer,staff,administrator,foreign_actor);
+ business:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic cargo team','handle','share-team-'||substr(customer::text,1,12),'kind','BROKER'))->>'id')::uuid;
  insert into provider_profiles(id,user_id,business_name,handle) values(provider,provider_actor,'Tracking sharing fixture','tracking-provider-'||provider_actor);
  perform accept_content_policy(provider_actor,'2026-10-09');
  vehicle:=(create_provider_vehicle(provider_actor,'{"make":"Sharing fixture","model":"Truck","plate":"SHARING-162-TEST","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
@@ -63,7 +64,6 @@ begin
   and jsonb_array_length(viewed->'route')=3 and not(viewed::text like '%location_source%'),'VIEWER_POSITION_OR_SHARING_LEAK');
  perform pg_temp.tracking_assert(provider_guest_tracking_for_recipient(shipment,owner_digest)->'current_location'->>'location_source'='DEVICE_OBSCURED','OWNER_PHONE_TRACKING_CHANGED_TO_MANUAL');
 
- business:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic cargo team','handle','share-team-'||substr(customer::text,1,12),'kind','BROKER'))->>'id')::uuid;
  other_business:=(business_workspace_create(foreign_actor,jsonb_build_object('name','Synthetic other team','handle','other-team-'||substr(foreign_actor::text,1,12),'kind','BROKER'))->>'id')::uuid;
  foreach uid in array array[staff,administrator] loop
   select version into business_version from business_workspaces where id=business;
@@ -121,19 +121,43 @@ begin
  perform refresh_provider_capacity_location(provider_actor,jsonb_build_object('vehicle_id',vehicle,'approximate_lat',9.19,'approximate_lng',38.89,'location_precision_km',20,
   'phone_installation',proof||jsonb_build_object('observed_at',clock_timestamp(),'report_id',gen_random_uuid())));
  select to_jsonb(l) into strict capacity_point from vehicle_driver_locations l where l.vehicle_id=vehicle;
+ perform pg_temp.tracking_assert(capacity_point->>'precision_km'='20' and (capacity_point->>'latitude')::numeric=9.19,
+  'WIDER_CAPACITY_REPORT_NOT_SAVED');
  update provider_shipment_events set created_at=clock_timestamp()-interval '11 minutes',location_observed_at=clock_timestamp()-interval '11 minutes'
   where shipment_id=shipment and event_type='LOCATION' and location_source='DEVICE_OBSCURED';
+ shipment_observed_at:=clock_timestamp();
  result:=update_provider_tracking_location(provider_actor,shipment,jsonb_build_object('area','Synthetic shipment point','lat',9.22,'lng',38.91,'precision_km',10,'source','DEVICE_OBSCURED',
-  'phone_installation',proof||jsonb_build_object('observed_at',clock_timestamp(),'report_id',gen_random_uuid())));
+  'phone_installation',proof||jsonb_build_object('observed_at',shipment_observed_at,'report_id',gen_random_uuid())));
  perform pg_temp.tracking_assert(result->>'recorded'='true','MISMATCHED_CAPACITY_RADIUS_BLOCKED_SHIPMENT_REPORT');
+ select e.id into report_event from provider_shipment_events e where e.shipment_id=shipment and e.event_type='LOCATION'
+  and e.created_by=provider_actor and e.phone_binding_id=(binding->>'bindingId')::uuid
+  and e.location_observed_at=shipment_observed_at and e.location_precision_km=10 and e.location_lat=9.22 and e.location_lng=38.91;
+ perform pg_temp.tracking_assert(report_event is not null,'SHIPMENT_PHONE_REPORT_MISSING_OR_UNBOUND');
+ shipment_point:=provider_guest_tracking_for_recipient(shipment,owner_digest)->'current_location';
+ perform pg_temp.tracking_assert(shipment_point->>'location_precision_km'='10' and (shipment_point->>'location_lat')::numeric=9.22
+  and (shipment_point->>'updated_at')::timestamptz=shipment_observed_at,'SHIPMENT_POINT_MISSING_BEFORE_CAPACITY_CHANGE');
  perform pg_temp.tracking_assert((select to_jsonb(l)=capacity_point from vehicle_driver_locations l where l.vehicle_id=vehicle),'NARROW_SHIPMENT_POINT_REPLACED_WIDER_CAPACITY_POINT');
  select s.revision::text into source_revision from telematics_location_sources s where s.vehicle_id=vehicle;
  perform select_telematics_location_source(provider_actor,jsonb_build_object('vehicleId',vehicle,'source','MOBILE','precisionKm',3,'expectedRevision',source_revision));
+ stamp:=clock_timestamp();
+ perform pg_temp.tracking_assert(stamp>shipment_observed_at,'CAPACITY_REPORT_CLOCK_NOT_LATER_THAN_SHIPMENT');
  perform refresh_provider_capacity_location(provider_actor,jsonb_build_object('vehicle_id',vehicle,'approximate_lat',9.23,'approximate_lng',38.92,'location_precision_km',3,
-  'phone_installation',proof||jsonb_build_object('observed_at',clock_timestamp(),'report_id',gen_random_uuid())));
+  'phone_installation',proof||jsonb_build_object('observed_at',stamp,'report_id',gen_random_uuid())));
+ perform pg_temp.tracking_assert(exists(select 1 from vehicle_driver_locations l where l.vehicle_id=vehicle and l.precision_km=3
+  and l.latitude=9.23 and l.longitude=38.92 and l.observed_at=stamp and l.phone_binding_id=(binding->>'bindingId')::uuid),
+  'NARROW_CAPACITY_REPORT_NOT_SAVED');
  viewed:=provider_guest_tracking_for_recipient(shipment,owner_digest)->'current_location';
- perform pg_temp.tracking_assert(viewed->>'location_precision_km'='10' and (viewed->>'location_lat')::numeric=9.22,
+ perform pg_temp.tracking_assert(viewed->>'location_lat' is not null,'SHIPMENT_POINT_MISSING_AFTER_CAPACITY_CHANGE');
+ perform pg_temp.tracking_assert(viewed=shipment_point and viewed->>'location_precision_km'='10' and (viewed->>'location_lat')::numeric=9.22,
   'NARROW_CAPACITY_POINT_REPLACED_SHIPMENT_RECIPIENT_POINT');
+ -- Simulate an observation ahead of the server clock. No visible shipment
+ -- point is safer than falling back to the newer, narrower Capacity point.
+ update provider_shipment_events set location_observed_at=clock_timestamp()+interval '15 seconds' where id=report_event;
+ perform pg_temp.tracking_assert(provider_guest_tracking_for_recipient(shipment,owner_digest)->'current_location'='null'::jsonb,
+  'FUTURE_SHIPMENT_POINT_EXPOSED_POSITION');
+ update provider_shipment_events set location_observed_at=shipment_observed_at where id=report_event;
+ perform pg_temp.tracking_assert(provider_guest_tracking_for_recipient(shipment,owner_digest)->'current_location'=shipment_point,
+  'CURRENT_SHIPMENT_POINT_NOT_RESTORED');
  -- Older trucks can have a Capacity report without a separate source row.
  -- Its saved radius is the only evidence of what the Capacity driver chose.
  delete from telematics_location_sources where vehicle_id=vehicle;

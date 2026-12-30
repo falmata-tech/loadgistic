@@ -1,4 +1,4 @@
-import {openCapacityFilters,closeCapacityFilters,capacityDetails,capacityIdentity,expectCapacityDetailLayout} from './capacity-drawer-helper';
+import {closeCapacityFilters,capacityDetails,capacityIdentity,expectCapacityDetailLayout,openDispatchSignals} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
@@ -68,7 +68,7 @@ test('selected truck feedback stays readable through location denial and refresh
   const firstDetail=page.getByRole('group',{name:'Map details',exact:true}).getByRole('button').first();
   for(const [width,height] of widths){
     await page.setViewportSize({width,height});
-    if(!await page.locator('.capacity-info-card').count())await firstDetail.click();
+    if(!await page.locator('.capacity-info-card').count()){await openDispatchSignals(page);await firstDetail.click();}
     await expect(capacityDetails(page)).toBeVisible();
     await page.mouse.move(0,0);
     await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:15000});
@@ -114,7 +114,7 @@ test('selected truck feedback stays readable through location denial and refresh
     await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',selectedTitle!);
     await assertReadableFeedback(page);
 
-    await firstDetail.click();
+    await openDispatchSignals(page);await firstDetail.click();
     await page.getByRole('button',{name:'Close map signal details'}).click();
     await expect(capacityDetails(page)).toHaveCount(0);
     await closeCapacityFilters(page);

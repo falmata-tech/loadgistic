@@ -99,7 +99,7 @@ const customer=checked(await service.auth.admin.createUser({
   email:fixtureKey+'@example.test',email_confirm:true,
   app_metadata:{fixture_source:'loadgistic',fixture_key:fixtureKey,is_demo:true},
 })).user;
-checked(await service.from('profiles').update({role:'SHIPPER',active:true,full_name:'Synthetic registered shipper'}).eq('id',customer.id));
+checked(await service.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic',full_name:'Synthetic logistics owner'}).eq('id',customer.id));
 await rpc('accept_content_policy',{actor_user_id:customer.id,policy_version:'2026-10-09'});
 const shipmentInput={
   vehicleId:driverWorkspace.vehicles[0].id,originPlaceRef:origin.id,destinationPlaceRef:destination.id,passingPlaceRef:passing.id,
@@ -110,17 +110,48 @@ await expectCode(tracking.createProviderShipment(driver,{
   ...shipmentInput,additionalRecipientEmails:['tracking-party@example.test']
 }),/TRACKING_OWNER_SHARES_ACCESS/);
 await expectCode(tracking.createProviderShipment(driver,{...shipmentInput,customerEmail:'unknown-owner@example.test'}),/TRACKING_REGISTERED_OWNER_REQUIRED/);
+// A verified email alone must never make a personal account a tracking partner.
+await expectCode(tracking.createProviderShipment(driver,shipmentInput),/^TRACKING_REGISTERED_OWNER_REQUIRED$/);
+const team=await rpc('logistics_workspace_create',{
+  actor_user_id:customer.id,
+  command:{kind:'LOGISTICS_PROVIDER',name:'Synthetic Tracking Logistics',handle:'tracking-'+customer.id.slice(0,12)}
+});
+assert.ok(team.id);
 const created=await tracking.createProviderShipment(driver,shipmentInput);
 assert.ok(created.id && created.code);
 assert.equal(created.trackingCode,undefined);
-const session=await rpc('link_tracking_shipment',{actor_user_id:customer.id,target_shipment_id:created.id,target_workspace_id:null});
+const session=await rpc('link_tracking_shipment',{actor_user_id:customer.id,target_shipment_id:created.id,target_workspace_id:team.id});
 assert.equal(session.shipmentId,created.id);
+assert.equal(session.workspaceId,team.id);
 const owned={actor_user_id:customer.id,target_session_id:session.id};
-async function issueLink(allowLocation){
+async function issueLink(allowLocation,workspaceId=team.id){
   const pair={link_digest:randomBytes(32).toString('hex'),code_digest:randomBytes(32).toString('hex')};
-  const link=await rpc('issue_tracking_session_link',{...owned,...pair,command:{expiresInDays:7,allowLocation}});
+  const link=await rpc('issue_tracking_session_link',{...owned,...pair,command:{expiresInDays:7,allowLocation,workspaceId}});
   return {id:link.id,pair};
 }
+await expectCode(issueLink(false,randomUUID()),/^TRACKING_SESSION_CHANGED$/);
+// This team received the shipment by email before it had any approvals.
+// Check the RPC directly so a disabled button cannot hide an issuance bug.
+const initial=await rpc('tracking_session_detail',owned);
+assert.equal(initial.teamLinkVerificationRequired,true);
+assert.equal(initial.capabilities.canIssueLink,false);
+await expectCode(issueLink(false),/^TRACKING_TEAM_VERIFICATION_REQUIRED$/);
+const expiresOn=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+for(const kind of ['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']){
+  const requestId=await rpc('submit_managed_verification',{actor_user_id:customer.id,command:{
+    subject_type:'BUSINESS_WORKSPACE',subject_id:team.id,verification_type:kind,
+    document_name:'Synthetic '+kind,original_name:'synthetic.pdf',mime_type:'application/pdf',
+    storage_path:`supabase://verification/verification/${fixtureKey}-${kind}.pdf`,expires_on:expiresOn
+  }});
+  await expectCode(issueLink(false),/^TRACKING_TEAM_VERIFICATION_REQUIRED$/);
+  await rpc('review_managed_verification',{actor_user_id:admin.id,request_id:requestId,
+    review_status:'APPROVED',review_note:'Synthetic fixture review of owner identity, freight services and address.'});
+}
+const ready=await rpc('tracking_session_detail',owned);
+assert.equal(ready.revision,initial.revision);
+assert.equal(ready.links.length,0);
+assert.equal(ready.capabilities.canIssueLink,true);
+assert.equal(ready.teamLinkVerificationRequired,undefined);
 const shared=await issueLink(true);
 const statusOnly=await issueLink(false);
 const guest=async link=>rpc('read_tracking_session_link',link.pair);
@@ -199,7 +230,8 @@ await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,'COMPLE
 await expectCode(rpc('approve_tracking_session_handover',{...owned,actor_user_id:driver.id}),/TRACKING_APPROVAL_FORBIDDEN/);
 await rpc('approve_tracking_session_handover',owned);
 assert.equal((await tracking.getProviderShipment(driver,created.id)).operational_status,'COMPLETED');
-assert.equal((await guest(shared)).shipment.current_location,null);
+assert.equal(await guest(shared),null);
+assert.deepEqual(await rpc('tracking_customer_access',{...owned,target_shipment_id:null,end_access:false}),{ended:true,canEnd:false});
 const reviewArgs={...owned,command:{rating:3,note:'Updates could have been clearer.',termsAccepted:true}};
 await rpc('review_tracking_session_provider',reviewArgs);
 await expectCode(rpc('review_tracking_session_provider',reviewArgs),/REVIEW_NOT_ALLOWED/);

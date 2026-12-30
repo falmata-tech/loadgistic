@@ -122,7 +122,7 @@ test('partner links survive sign-in and make only the confirmed workspace connec
   expect(checked(await service.from('account_connections').select('status').eq('requester_id',workspace)).map((row:{status:string})=>row.status)).toEqual(['ACCEPTED']);
 
   await receiver.getByTestId('auth-access-shell').getByRole('link',{name:'Manage partners',exact:true}).click();
-  await receiver.getByRole('button',{name:'Invite a logistics provider',exact:true}).click();
+  await receiver.getByRole('button',{name:'Invite a logistics team',exact:true}).click();
   const ask=await getLink(receiver,user.email);
   await page.goto(ask,{waitUntil:'domcontentloaded'});
   await expect(page.getByRole('button',{name:'Review invitation',exact:true})).toBeDisabled({timeout:20000});
@@ -158,17 +158,19 @@ test('partner links survive sign-in and make only the confirmed workspace connec
    await recovery.click();
    await expect(network.getByRole('heading',{name:'Your workspaces',exact:true})).toBeVisible({timeout:15000});
    const target=network.getByRole('article').filter({hasText:'Second invite workspace'});
+   const open=target.getByRole('button',{name:'Open Second invite workspace',exact:true});
+   await expect(open).toBeEnabled();
    const switching=network.waitForResponse(response=>new URL(response.url()).pathname==='/api/business-workspaces'&&response.request().method()==='POST');
-   await target.getByRole('button',{name:'Open',exact:true}).click();
+   await open.click();
    expect((await switching).status()).toBe(200);
    await expect(network).toHaveURL(url=>url.pathname==='/app/network'&&url.searchParams.get('workspace')===second,{timeout:25000});
    await expect(network.getByText('This selection is no longer available in this workspace.',{exact:true})).toHaveCount(0);
    expect(checked(await service.rpc('business_workspace_context',{actor_user_id:user.id})).selectedWorkspaceId).toBe(second);
   }finally{await network.close();}
 
-  await receiver.goto('/app/network');
+  await receiver.goto('/app/network',{waitUntil:'domcontentloaded',timeout:30_000});
   const requestCard=receiver.getByRole('article').filter({hasText:'Second invite workspace'});
-  await expect(requestCard.getByRole('button',{name:'Accept',exact:true})).toBeVisible();
+  await expect(requestCard.getByRole('button',{name:'Accept',exact:true})).toBeVisible({timeout:20_000});
   const decline=receiver.waitForResponse(response=>new URL(response.url()).pathname==='/api/account-connections'&&response.request().method()==='PATCH');
   await requestCard.getByRole('button',{name:'Decline',exact:true}).click();
   expect((await decline).status()).toBe(200);
@@ -191,7 +193,7 @@ test('partner links survive sign-in and make only the confirmed workspace connec
  }
 });
 
-test('a new logistics provider can resume an invitation after email verification and workspace setup',async({page,browser},info)=>{
+test('a new logistics team can resume an invitation after email verification and workspace setup',async({page,browser},info)=>{
  test.setTimeout(120000);
  const service=localAuditService(),handle=`${prefix}${randomUUID().slice(0,8)}`,email=`${handle}@example.test`;
  const hauler=await auditProvider(service,'invite-audit');
@@ -208,7 +210,7 @@ test('a new logistics provider can resume an invitation after email verification
   const policy=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/account/policy'&&response.request().method()==='GET',{timeout:30000});
   await page.goto('/app/network',{waitUntil:'domcontentloaded'});
   expect(await (await policy).json()).toMatchObject({accepted:true});
-  await page.getByRole('button',{name:'Invite a logistics provider',exact:true}).click();
+  await page.getByRole('button',{name:'Invite a logistics team',exact:true}).click();
   await guest.route(/\/api\/partner-invites$/,(route:Route)=>route.abort('timedout'),{times:1});
   await guest.goto(await getLink(page,email),{waitUntil:'domcontentloaded'});
   await expect(guest.locator('main').getByRole('alert')).toHaveText('Could not load invitations. Try again.');
@@ -281,7 +283,7 @@ test('Expo opens a transporter invitation and preserves it while starting busine
   checked(await service.rpc('business_workspace_select',{actor_user_id:user.id,target_workspace_id:current}));
   await localSupportLogin(page,hauler.id);
   await page.goto('/app/network',{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'Invite a logistics provider',exact:true}).click();
+  await page.getByRole('button',{name:'Invite a logistics team',exact:true}).click();
   const url=new URL(await getLink(page,email));
   const expoUrl='http://localhost:8084'+url.pathname;
   await page.route(/\/api\/partner-invites$/,(route:Route)=>route.abort('timedout'),{times:1});

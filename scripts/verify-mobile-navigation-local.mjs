@@ -27,7 +27,7 @@ try{
  const accountSection=app.getByRole('button',{name:'Account details',exact:true});
  await accountSection.click();assert.equal(await name.isVisible(),false);await shot(app,'mobile-workspace-grouped');
  await accountSection.click();assert.equal(await name.inputValue(),'Unsaved navigation review');
- await app.getByRole('button',{name:'Your driver photo',exact:true}).click();await wait(app.getByText('Help people recognize the driver behind the truck. Your photo may appear in public capacity and Featured.',{exact:true}));
+ await app.getByRole('button',{name:'Your driver photo',exact:true}).click();await wait(app.getByText('Your photo helps transport partners identify you.',{exact:true}));
  await app.getByRole('button',{name:'Your driver photo',exact:true}).click();
  await app.getByRole('button',{name:'Driver documents',exact:true}).click();
  await wait(app.getByRole('button',{name:'Submit a document',exact:true}));
@@ -42,7 +42,7 @@ try{
  await areas.getByRole('tab',{name:'Marketplace',exact:true}).click();await wait(search);assert.equal(await search.inputValue(),'Adama draft');
  await shot(app,'mobile-marketplace');
  await app.getByRole('button',{name:'Open menu',exact:true}).click();const menu=app.getByRole('dialog').last();await wait(menu);
- for(const duplicate of ['Home','Fleet','Network','Account','Capacity','Featured','About','Dashboard'])assert.equal(await menu.getByRole('button',{name:duplicate,exact:true}).count(),0);
+ for(const duplicate of ['Home','Fleet','Network','Account','Capacity','About','Dashboard'])assert.equal(await menu.getByRole('button',{name:duplicate,exact:true}).count(),0);
  assert.equal(await menu.getByRole('radio').count(),0);await shot(app,'mobile-menu');
  await menu.getByRole('button',{name:'Language',exact:true}).click();assert.equal(await menu.getByRole('radio').count(),5);
  await menu.getByRole('button',{name:'Close menu',exact:true}).click();

@@ -24,6 +24,7 @@ begin
     update profiles set role=(case when id=driver then 'DRIVER' when id=manager then 'TRANSPORTER' else 'SHIPPER' end)::user_role,active=true where id=actor;
     perform accept_content_policy(actor,'2026-10-09');
   end loop;
+  perform public.business_workspace_create(customer,jsonb_build_object('name','Tracking partner','kind','BROKER','handle','partner-'||left(customer::text,12)));
   insert into organizations(id,name,handle,type) values(org,'Local GPS fleet','travel309-'||manager,'TRANSPORT_COMPANY');
   insert into organization_members(user_id,organization_id,membership_role) values(manager,org,'OWNER'),(driver,org,'DRIVER');
   insert into drivers(user_id,organization_id,name,active) values(driver,org,'Local driver',true);

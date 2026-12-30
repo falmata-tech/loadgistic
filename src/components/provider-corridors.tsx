@@ -51,7 +51,7 @@ export function ProviderCorridors({vehicle}:{vehicle?:string}){
   }catch{setCheckRequired(true);setError(acknowledged.current?'Your change is saved. Refresh to load the updated details.':guidance);}
   finally{lock.current=false;setBusy(false);}
  }
- return <section id="preferred-corridors" className="card stack"><h2><Text message="Preferred routes"/></h2>
+ return <section id="preferred-corridors" className="stack" style={{marginBlockStart:16,paddingBlockStart:16,borderBlockStart:"1px solid var(--line)"}}><h2><Text message="Preferred routes"/></h2>
   {error&&<div className="alert error stack" role="alert"><span>{t(error)}</span><div><button className="button secondary small" disabled={busy} onClick={()=>{if(lock.current)return;lock.current=true;setBusy(true);void checkSaved().catch(e=>setError(e.message)).finally(()=>{lock.current=false;setBusy(false);});}}><Text message="Refresh"/></button></div></div>}
   {checked&&<div className="alert stack">
    <span role="status"><Text message="The latest preferred routes are loaded."/></span>

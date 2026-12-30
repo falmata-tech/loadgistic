@@ -63,6 +63,9 @@ export function canonicalCapacityFilters(filters={}){
 }
 export function capacityFilterParams(params,{business=false}={}){
  const seen=new Set();for(const [key]of params){if(seen.has(key))fail();seen.add(key);}
+ // A single transporter link and a multi-transporter workspace filter have
+ // distinct scopes. The map also sends provider='' when showing everyone.
+ if(params.get('provider'))capacityProviderHandles([params.get('provider')]);
  const input={};
  for(const key of Object.keys(CAPACITY_FILTER_CHOICES)){
   const values=params.getAll(key);if(values.length>1)fail();input[key]=values[0]||'';
