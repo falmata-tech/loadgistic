@@ -79,6 +79,8 @@ test('customer-facing app and campaign copy excludes implementation and priority
   for(const claim of [/keep your customers informed/,/Licensed freight brokers and enterprise shippers/,/Fleet operators can organize vehicles, assign drivers/,/Capacity percentages are estimates/,/without location tracking/,/tracking ID and code/])assert.match(listing.fullDescription,claim);
   assert.ok(listing.fullDescription.length<=4000);
   assert.doesNotMatch(listing.fullDescription,/Open Market/i);
+  assert.match(candidate.fullDescription,/Verified logistics teams can send customers an expiring tracking link/);
+  assert.match(candidate.fullDescription,/at least three verified active vehicles, including the one carrying the load/);
   assert.equal(candidate.package,listing.package);
   assert.equal(candidate.appName,listing.appName);
   assert.ok(candidate.shortDescription.length<=80&&candidate.fullDescription.length<=4000&&candidate.releaseNotes.length<=500);

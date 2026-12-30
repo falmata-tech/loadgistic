@@ -180,6 +180,12 @@ test('native pending requests use the saved invitation state on return, without 
  h.unmount();
 });
 
+test('native in-transit shipments still show unloading as the next step',async()=>{
+ const h=screen(),tree=await ready(h);
+ assert.ok(nodes(tree).some(node=>node.type==='Copy'&&node.props.children.includes('Next')&&node.props.children.includes('UNLOADING')));
+ h.unmount();
+});
+
 test('native expired, cancelled and completed sessions never prompt another shipment step',async()=>{
  for(const [data,label] of [
   [{...view(),state:'PENDING_PROVIDER',requestExpired:true,tracking:null,shipmentId:null},'This tracking request has expired.'],
