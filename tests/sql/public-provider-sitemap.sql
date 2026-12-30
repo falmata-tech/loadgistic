@@ -46,8 +46,8 @@ begin
  then raise exception 'EXAMPLE_ACCOUNT_INDEXED';end if;
  set local role service_role;
  if public.directory_provider_handle(account_handle,null)->>'example' is distinct from 'true'
-  or not exists(select from public.transporter_directory_page('',account_handle,1,null) item
-                where item->>'handle'=account_handle and item->>'example'='true')
+  or not exists(select from public.transporter_directory_page('',account_handle,1,null) as listing(payload)
+                where listing.payload->>'handle'=account_handle and listing.payload->>'example'='true')
   or public.directory_provider_handle(account_handle,owner_id)->>'id' is distinct from provider_id::text
   or public.directory_provider_handle(account_handle,gen_random_uuid()) is not null
  then raise exception 'DEMO_AUDIENCE';end if;
@@ -64,8 +64,8 @@ begin
  set local role service_role;
  if public.directory_provider_handle(account_handle,null) is not null
   or exists(select from public.transporter_directory_page('',account_handle,1,null))
-  or not exists(select from public.transporter_directory_page('',account_handle,1,owner_id) item
-                where item->>'handle'=account_handle and item->>'example'='false')
+  or not exists(select from public.transporter_directory_page('',account_handle,1,owner_id) as listing(payload)
+                where listing.payload->>'handle'=account_handle and listing.payload->>'example'='false')
   or public.directory_provider_handle(account_handle,owner_id)->>'example' is distinct from 'false'
   or exists(select from public.demo_transporter_profile_images(array[account_handle]))
  then raise exception 'REAL_ACCOUNT_AUDIENCE';end if;
