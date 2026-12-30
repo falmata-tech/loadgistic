@@ -1,5 +1,13 @@
 # Current work and release status
 
+## December 30 — Pilot database fixture
+
+PR 66 validation exposed a missed reference in the isolated pilot ID
+conversion. Migration 399 stores first-vehicle order outside the public
+schema. The test generator now converts both keys, checks the original
+positions and restores constraint timing before testing the pilot. This
+changes no deployed SQL or customer data.
+
 ## December 30 — Directory access during deployment
 
 Scope contact resolution to the authenticated viewer. Retire the old

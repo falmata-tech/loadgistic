@@ -55,6 +55,11 @@ test('pilot SQL fixture refuses ordinary database names and stays registered on 
  const result=spawnSync(process.execPath,['scripts/demo-pilot-binding-test-sql.mjs'],{
   env:{...process.env,LOADGISTIC_TEST_DATABASE:'loadgistic_telematics_ci'},encoding:'utf8',timeout:5000});
  assert.equal(result.status,0);assert.match(result.stdout,/^begin;/);assert.match(result.stdout,/rollback;\n$/);
+ assert.match(result.stdout,/c\.conrelid='loadgistic_identity\.personal_vehicle_order'::regclass/);
+ const remap=result.stdout.indexOf('update loadgistic_identity.personal_vehicle_order');
+ assert.ok(remap>result.stdout.indexOf('set constraints all deferred;'));
+ assert.ok(result.stdout.indexOf('set constraints all immediate;',remap)>remap);
+ assert.match(result.stdout,/PILOT_PERSONAL_VEHICLE_ORDER_DRIFT/);
  assert.match(result.stdout,/PILOT_FIXTURE_GUARDS_NOT_RESTORED/);assert.match(result.stdout,/PILOT_REFUSAL_CHANGED_PUBLIC_FACTS/);
  for(const file of ['.github/workflows/ci.yml','.github/workflows/operations-proof.yml']){
   const workflow=readFileSync(file,'utf8'),step=workflow.slice(workflow.indexOf('      - name: Verify exact existing pilot bindings'),workflow.indexOf('      - name:',workflow.indexOf('      - name: Verify exact existing pilot bindings')+16));
