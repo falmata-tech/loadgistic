@@ -33,7 +33,7 @@ type Business={id:string;name:string;handle:string};
 
 type Reply={ok?:boolean;data?:unknown;error?:{code?:string}};
 export function TrackingSessionManager({sessionId,workspaceId,businesses=[],initialVehicleSearch='',initialVehicleId,onSessionRead,sharingOnly=false,providerOnly=false,directCustomer=false,active=true,onTaskBusyChange}:{initialVehicleSearch?:string;initialVehicleId?:string;sessionId:string;workspaceId?:string;businesses?:Business[];onSessionRead?:(session:TrackingSessionView)=>void;sharingOnly?:boolean;providerOnly?:boolean;directCustomer?:boolean;active?:boolean;onTaskBusyChange?:(busy:boolean)=>void}){
- const [requestStatus,setRequestStatus]=React.useState<TrackingRequestStatus|null>(null);
+ const [requestStatus,setRequestStatus]:[TrackingRequestStatus|null,(value:TrackingRequestStatus|null)=>void]=React.useState(null);
  const [task,setTask]=React.useState(null as 'progress'|'links'|'review'|null);
  const expirySelectId=React.useId(),ratingSelectId=React.useId();
  const {t}=useTranslation(),lock=React.useRef(false);
