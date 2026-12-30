@@ -202,6 +202,23 @@ test('cancelled Dispatch creation cannot prefill the next unrelated load',()=>{
 test('provider agreement never renders customer sharing, even with stale issue capability',async()=>{
  const h=harness();h.render({sessionId:id,sharingOnly:true,providerOnly:true});await settle();const tree=h.render();assert.equal(labelled(tree,'form','Create customer link'),undefined);assert.equal(labelled(tree,'button','Copy link'),undefined);assert.ok(labelled(tree,'p','No GPS reporting agreement yet.'));h.unmount();
 });
+test('a pending shipment shows a sent request only after the request service confirms it',async()=>{
+ const h=harness(),pending={...view(),state:'PENDING_PROVIDER',shipmentId:null,tracking:null,capabilities:{canIssueLink:false,canRevokeLink:false,canAcceptProvider:false,canManageRequest:true}};
+ h.port.request=async()=>reply(pending);
+ let tree=await ready(h);
+ const status=()=>find(tree,'span',node=>node.props.role==='status'&&node.props.className==='status').props.children[0].props.message;
+ assert.equal(status(),'Pending');
+ const requests=find(tree,'TrackingRequests');
+ for(const [state,label] of [['NOT_REQUESTED','Not assigned to a vehicle'],['REQUESTED','Request sent'],['DECLINED','Declined'],['WITHDRAWN','Withdrawn']]){
+  requests.props.onRequestStatusChange({sessionId:id,revision:pending.revision,status:state});
+  tree=h.render();assert.equal(status(),label);
+ }
+ h.unmount();
+ const expired=harness();expired.port.request=async()=>reply({...pending,requestExpired:true});
+ tree=await ready(expired);assert.equal(status(),'This tracking request has expired.');
+ assert.equal(find(tree,'TrackingRequests'),undefined);expired.unmount();
+});
+
 test('pending assignment uses its own capability when customer sharing is unavailable',async()=>{
  const h=harness();h.port.request=async()=>reply({...view(),state:'PENDING_PROVIDER',shipmentId:null,tracking:null,capabilities:{canIssueLink:false,canRevokeLink:false,canAcceptProvider:false,canManageRequest:true}});const tree=await ready(h);assert.ok(find(tree,'TrackingRequests'));assert.equal(labelled(tree,'button','Customer links'),undefined);h.unmount();
 });

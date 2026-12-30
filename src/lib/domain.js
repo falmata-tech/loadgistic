@@ -316,6 +316,7 @@ export function roleCanBrowseLoads(role) {
 
 export function statusLabel(value) {
   const labels = {
+    PROVIDER_PROFILE: 'Transporter profile',
     TO_PICKUP: 'Going to pickup',
     IN_TRANSIT: 'En route'
   };

@@ -1,5 +1,14 @@
 # Google Play listing review
 
+## December 30 review
+
+The updated description explains who can invite partners and share customer
+links. The five development captures still represent the right tasks.
+Replace all five with signed-in Play captures after installation. For
+Tracking, show an accepted load in progress, with the current stage and
+next action visible. Keep access codes, customer names and links out of
+the frame. Avoid the development overlay visible in the earlier captures.
+
 The [English draft](listing-en-US.copy.json) covers both audiences. Real profiles require sign-in, vehicle signals depend on partner access, and customers need a private link and separate code. Team Tracking remains available after sign-in. The [previous code 20 copy](../android-20/listing-en-US.copy.json) is preserved for comparison. The [older manifest](../../listing-en-US.json) predates code 20.
 
 Keep the existing [feature graphic](../../feature-graphic-1024x500.png) and app icon. The garage, driver, vehicles, route and available-space card still represent the product.

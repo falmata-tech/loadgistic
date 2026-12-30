@@ -36,7 +36,7 @@ import {WorkspaceAction,WorkspaceFact,WorkspaceTaskHeader,WorkspaceTaskPane} fro
 import {TrackingDetailTask} from './tracking-detail-task';
 import {useForegroundRefresh} from '../hooks/foreground-refresh';
 import {canKeepIssuedTrackingLink,canManageTrackingRequest,TRACKING_REFRESH_INTERVAL_MS,TRACKING_SESSION_REFRESH_INTERVAL_MS,trackingSessionIsActive,trackingSessionRefreshDelay} from '../../../../src/lib/tracking-refresh-policy.js';
-import {trackingSessionStatusMessage} from '../../../../src/lib/tracking-sessions/status';
+import {trackingManagerStatusMessage,type TrackingRequestStatus} from '../../../../src/lib/tracking-sessions/status';
 import {TrackingActivityButton} from './tracking-activity';
 import {TrackingCustomerAccess} from './tracking-customer-access';
 import {useTrackingActivityOpen} from '../hooks/tracking-activity-open';
@@ -49,6 +49,7 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  const account=useAccount(),{t,locale}=useLanguage(),path=`/api/tracking/sessions/${sessionId}`,query=useAccountQuery<unknown>(`${path}?view=manager&terms=1&proofCapture=1&activity=1${directCustomer?'&directLinks=1':'&teamLinks=1'}${workspaceId?`&workspaceId=${workspaceId}`:''}`);
  const [issued,setIssued]=useState<TrackingSessionIssue|null>(null),[days,setDays]=useState('7'),[allowLocation,setAllowLocation]=useState(false),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState(''),lock=useRef(false);
  const [rating,setRating]=useState(''),[reviewNote,setReviewNote]=useState(''),[reviewTerms,setReviewTerms]=useState(false);
+ const [requestStatus,setRequestStatus]=useState<TrackingRequestStatus|null>(null);
  const [pane,setPane]=useState('overview'),[relatedBusy,setRelatedBusy]=useState(false),relatedLock=useRef(false);
  const relatedChanged=useCallback((value:boolean)=>{relatedLock.current=value;setRelatedBusy(value);},[]);
  const [accessEnded,setAccessEnded]=useState(false);
@@ -187,11 +188,11 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
  const blocked=busy||relatedBusy;
  const current=data.tracking?.status;
  const next=current?trackingNextStatuses(current).find(value=>value!=='ISSUE'):null;
- const nextMessage=data.state==='PENDING_PROVIDER'?'Waiting for the transporter to connect.':current==='UNLOADING'?'Waiting for shipment owner approval':current==='ISSUE'?'Waiting for a transporter update.':next?statusLabel(next):'This shipment is closed.';
+ const nextMessage=data.state!=='CONNECTED'?null:current==='UNLOADING'?'Waiting for shipment owner approval':current==='ISSUE'?'Waiting for a transporter update.':next?statusLabel(next):null;
  return <View style={{flex:1}} testID="tracking-session-detail">
   <WorkspaceTaskPane active={active==='overview'} fill><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,paddingBottom:28,gap:12}}>
    <WorkspaceTaskHeader title={data.reference} subtitle={data.brokerReference?t('Your shipment reference')+' · '+data.brokerReference:undefined} backMessage="Tracking" disabled={blocked} onBack={leave}/>
-   <View style={{gap:5,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:12,backgroundColor:palette.surface}}><Text numberOfLines={2} style={{fontSize:14,lineHeight:20,color:palette.ink}}>{data.cargoSummary}</Text><Text style={{fontWeight:'700',color:palette.blue}}>{t('Current')} · {t(trackingSessionStatusMessage(data))}</Text><Copy>{t('Next')} · {t(nextMessage)}</Copy></View>
+   <View style={{gap:5,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:12,backgroundColor:palette.surface}}><Text numberOfLines={2} style={{fontSize:14,lineHeight:20,color:palette.ink}}>{data.cargoSummary}</Text><Text style={{fontWeight:'700',color:palette.blue}}>{t('Current')} · {t(trackingManagerStatusMessage(data,canRequest?requestStatus:null))}</Text>{nextMessage&&<Copy>{t('Next')} · {t(nextMessage)}</Copy>}</View>
    {feedback}
    {canRequest&&<Button message="Tracking requests" busy={busy} onPress={()=>openTask('request')}/>}
    {data.capabilities.canApprove&&<View style={{gap:8}}>{data.capabilities.canReadProof&&latestUnloading&&<PrivateFile label={t('Open proof')} load={async()=>trackingData(await account.request(`${path}/proof/${latestUnloading.id}?format=base64`),{parse:value=>value})}/>}<Button message="Approve unloading" busy={busy} disabled={uncertain} onPress={()=>void change('APPROVE')}/></View>}
@@ -216,7 +217,7 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
   <TrackingDetailTask active={active==='links'} title="Customer links" reference={data.reference} disabled={blocked} onBack={overview}>{feedback}{!uncertain&&!query.error&&<Button compact secondary message="Refresh Tracking" busy={busy||query.refreshing} onPress={()=>void refresh()}/ >}{canSeeCustomerLinks&&links}</TrackingDetailTask>
   <TrackingDetailTask active={active==='agreement'} title="Tracking agreement" reference={data.reference} backMessage="Shipment details" disabled={blocked} onBack={()=>openTask('details')}>{feedback}{hasAgreement&&agreement}</TrackingDetailTask>
   <TrackingDetailTask active={active==='review'} title={data.tracking?.review?'Your review':'Review your transporter'} reference={data.reference} disabled={blocked} onBack={overview}>{feedback}{canReview&&review}</TrackingDetailTask>
-  <TrackingDetailTask active={active==='request'} title="Tracking requests" reference={data.reference} disabled={blocked} onBack={overview}>{feedback}{canRequest&&<TrackingRequests key={data.id} sessionId={data.id} initialQuery={initialVehicleSearch} initialVehicleId={initialVehicleId} onBusyChange={relatedChanged}/>}</TrackingDetailTask>
+  <TrackingDetailTask active={active==='request'} title="Tracking requests" reference={data.reference} disabled={blocked} onBack={overview}>{feedback}{canRequest&&<TrackingRequests key={data.id} sessionId={data.id} initialQuery={initialVehicleSearch} initialVehicleId={initialVehicleId} onBusyChange={relatedChanged} onRequestStatusChange={setRequestStatus}/>}</TrackingDetailTask>
  </View>;
 }
 
@@ -272,7 +273,7 @@ function BusinessTrackingList({workspaceId,onCreate,onOpen}:BusinessTrackingSess
   <ErrorText message={error}/>
   {query.loading&&!query.data&&<LoadingSkeleton layout="list"/>}
   {data&&!data.sessions.length&&<><Copy message={reference?'No shipments match that reference.':'No Tracking sessions yet.'}/>{!reference?<PracticeEntry/>:null}</>}
-  {data?.sessions.map(session=><Button key={session.id} secondary label={`${session.brokerReference||session.reference} · ${session.cargoSummary} · ${t(trackingSessionStatusMessage(session))}`} onPress={()=>onOpen(session.id)}/>)}
+  {data?.sessions.map(session=><Button key={session.id} secondary label={`${session.brokerReference||session.reference} · ${session.cargoSummary} · ${t(trackingManagerStatusMessage(session))}`} onPress={()=>onOpen(session.id)}/>)}
   {data&&data.pageCount>1&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
    <Button compact secondary message="Previous" disabled={page===1||query.loading} onPress={()=>setPage(value=>value-1)}/>
    <Button compact secondary message="Next" disabled={page>=data.pageCount||query.loading} onPress={()=>setPage(value=>value+1)}/>

@@ -166,6 +166,35 @@ test('native detail starts with overview and presents links and review in focuse
  assert.equal(find(tree,'Button','Create customer link'),undefined);
  h.unmount();
 });
+test('native pending requests use the saved invitation state on return, without a duplicate next step',async()=>{
+ const h=screen(),pending={...view(),shipmentId:null,tracking:null,state:'PENDING_PROVIDER',capabilities:{...view().capabilities,canManageRequest:true}};
+ h.port.request=async()=>reply(pending);
+ let tree=await ready(h);
+ for(const [status,label] of [['NOT_REQUESTED','Not assigned to a vehicle'],['REQUESTED','Request sent'],['WITHDRAWN','Withdrawn']]){
+  find(tree,'Button','Tracking requests').props.onPress();tree=h.render();
+  find(tree,'TrackingRequests').props.onRequestStatusChange({sessionId:id,revision:pending.revision,status});
+  tree=openPane(h,tree,'progress');
+  assert.ok(nodes(tree).some(node=>node.type==='Text'&&node.props.children.includes(label)));
+  assert.equal(hasTranslatedCopy(tree,'Next'),false);
+ }
+ h.unmount();
+});
+
+test('native expired, cancelled and completed sessions never prompt another shipment step',async()=>{
+ for(const [data,label] of [
+  [{...view(),state:'PENDING_PROVIDER',requestExpired:true,tracking:null,shipmentId:null},'This tracking request has expired.'],
+  [{...view(),state:'CANCELLED',tracking:null,shipmentId:null},'Tracking cancelled'],
+  [{...view(),tracking:{...view().tracking,status:'COMPLETED'}},'Completed']
+ ]){
+  const h=screen();h.port.request=async()=>reply(data);
+  const tree=await ready(h);
+  assert.ok(nodes(tree).some(node=>node.type==='Text'&&node.props.children.includes(label)));
+  assert.equal(hasTranslatedCopy(tree,'Next'),false);
+  assert.equal(find(tree,'Button','Tracking requests'),undefined);
+  h.unmount();
+ }
+});
+
 test('native provider request authority stays independent from customer link issuance',async()=>{
  const h=screen();
  h.port.request=async()=>reply({...view(),shipmentId:null,tracking:null,state:'PENDING_PROVIDER',capabilities:{...view().capabilities,canIssueLink:false,canRevokeLink:false,canManageRequest:true,canReview:false}});

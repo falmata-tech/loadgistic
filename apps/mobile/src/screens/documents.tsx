@@ -25,15 +25,18 @@ export default function Documents({embedded=false,scope}:{embedded?:boolean;scop
  if (account.busy) return <Page embedded={embedded}><LoadingSkeleton layout="list" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
  const actorId=account.session.user.id;
+ const model=account.session.user.operatingModel;
+ const selfManaged=model==='SELF_MANAGED_DRIVER';
+ const vehicleGuide=model==='OWNER_OPERATOR'?customerLinkGuide.soloVehicle:customerLinkGuide.vehicle;
  const focused=embedded&&scope?.kind==='ENTITY';
  const refresh=!query.loading&&<Button secondary compact={focused} message="Refresh documents" busy={query.refreshing} onPress={() => {void query.reload();}}/>;
- return <Page embedded={embedded}>{!embedded&&<><Title message="Your documents"/><Copy message="Submit documents for review. Each review belongs to the workspace, driver or vehicle shown below."/></>}
+ return <Page embedded={embedded}>{!embedded&&<Title message="Your documents"/>}
+  {selfManaged?<Copy>{t(customerLinkGuide.selfManaged)}</Copy>:!embedded&&<Copy message="Submit documents for review. Each review belongs to the workspace, driver or vehicle shown below."/>}
   <ErrorText message={query.error}/>{!focused&&refresh}
   {query.loading&&!query.data&&<LoadingSkeleton layout="list"/>}
   {subjects.map(subject => <Card key={`${actorId}:${subject.kind}:${subject.id}`}>{!focused&&<><Title>{scope?.kind==='ACCOUNT'&&scope.includeDriver&&subject.kind==='PROVIDER_PROFILE'&&account.session!.user.role==='DRIVER'?account.session!.user.name:subject.name}</Title><Copy>{t(scope?.kind==='ACCOUNT'&&scope.includeDriver&&subject.kind==='PROVIDER_PROFILE'&&account.session!.user.role==='DRIVER'?'Driver':subject.kind === 'ORGANIZATION' ? 'Workspace' : subject.kind === 'VEHICLE' ? 'Vehicle' : subject.kind === 'DRIVER' ? 'Driver' : 'Transporter')}</Copy></>}
-   {subject.kind==='ORGANIZATION'?<Copy>{t(customerLinkGuide.fleetDocuments)}</Copy>:
-    subject.kind==='PROVIDER_PROFILE'?<Copy message="Profile verification is optional. Reviewed documents help partners assess your profile."/>:
-    subject.kind==='VEHICLE'?account.session?.user.operatingModel!=='SELF_MANAGED_DRIVER'&&<Copy>{t(account.session?.user.operatingModel==='OWNER_OPERATOR'?customerLinkGuide.soloVehicle:customerLinkGuide.vehicle)}</Copy>:
+   {selfManaged?null:subject.kind==='ORGANIZATION'?<Copy>{t(customerLinkGuide.fleetDocuments)}</Copy>:
+    subject.kind==='VEHICLE'?<Copy>{t(vehicleGuide)}</Copy>:
     <Copy message="Profile verification is optional. Reviewed documents help partners assess your profile."/>}
    {subject.badges.map((badge, index) => <Copy key={badge.type + index}>{t(labels[badge.type] || badge.type)}{badge.vehicleLabel ? ` · ${badge.vehicleLabel}` : ''}: {t(badge.verified ? 'Loadgistic reviewed' : badge.expired ? 'Expired' : 'Not reviewed')}{badge.expiresOn ? ' · '+t('Expires {date}.',{date:formatWeekdayDate(badge.expiresOn,locale)}) : ''}</Copy>)}
    <Submit subject={subject} reload={query.reloadConfirmed} />

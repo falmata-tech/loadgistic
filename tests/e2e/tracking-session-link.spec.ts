@@ -83,7 +83,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await page.getByRole('button',{name:'Create Tracking session',exact:true}).click();
   const createdResponse=await created;expect(createdResponse.status()).toBe(201);const pending=(await createdResponse.json()).data;sessionId=pending.id;
   expect(pending.state).toBe('PENDING_PROVIDER');expect(pending.shipmentId).toBeNull();expect(pending.tracking).toBeNull();expect(pending.route).toHaveLength(2);expect(pending.brokerReference).toBe(jobReference);
-  await expect(page.getByText('Waiting for the transporter to connect.',{exact:true})).toBeVisible({timeout:25000});
+  await expect(page.getByText('Not assigned to a vehicle',{exact:true})).toBeVisible({timeout:25000});
   const searchReference=page.getByRole('searchbox',{name:'Search by your shipment reference'});
   const backToSessions=page.getByRole('button',{name:'Back',exact:true});
   await expect(searchReference).toHaveCount(0);
@@ -103,11 +103,18 @@ test('broker creates a pending load and shares link/code before a provider conne
   await backToSessions.click();
   await expect(trackingResult).toBeFocused();
   await expect(searchReference).toHaveValue(jobReference);
+  const sessionPath=`/api/tracking/sessions/${sessionId}`;
+  const reopened=page.waitForResponse((response:PlaywrightResponse)=>{
+   const url=new URL(response.url());
+   return response.request().method()==='GET'&&url.pathname===sessionPath&&
+    url.searchParams.get('view')==='manager'&&url.searchParams.get('workspaceId')===workspaceId;
+  });
   await trackingResult.click();
+  expect((await reopened).status()).toBe(200);
   const requestHeading=page.getByRole('heading',{name:'Request a vehicle',exact:true});
   const refreshTracking=page.getByRole('button',{name:'Refresh Tracking',exact:true});
   await expect(requestHeading).toHaveCount(1);
-  const sessionPath=`/api/tracking/sessions/${sessionId}`;
+  await expect(requestHeading).toBeVisible();
   const wrongTeam=randomUUID();
   const staleView=await page.request.get(`${sessionPath}?view=manager&workspaceId=${wrongTeam}`);
   expect(staleView.status()).toBe(404);
@@ -160,6 +167,7 @@ test('broker creates a pending load and shares link/code before a provider conne
    await picker.getByRole('button',{name:/^Request tracking/}).click();
    const response=await submitted;expect(response.status()).toBe(200);
    expect((await response.json()).data).toMatchObject({status:'REQUESTED'});
+   await expect(page.getByText('Request sent',{exact:true})).toBeVisible();
    await expect(picker.getByText(/Requested vehicle/)).toContainText(truckNumber,{timeout:15000});
   };
   await picker.getByRole('button',{name:'Search',exact:true}).click();

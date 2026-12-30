@@ -11,6 +11,7 @@ import {useTrackingRequests,type SendTrackingRequest} from '@/lib/tracking-sessi
 import {Text,useTranslation} from './localization';
 import {PartialLoadWarning} from './partial-load-warning';
 import {requestStatusMessages} from '@/lib/tracking-sessions/requests';
+import type {TrackingRequestStatus} from '@/lib/tracking-sessions/status';
 import styles from './connect-tracking.module.css';
 
 const send:SendTrackingRequest=async(command)=>{
@@ -22,9 +23,13 @@ const send:SendTrackingRequest=async(command)=>{
  return data.data;
 };
 
-export function TrackingRequests({sessionId,initialQuery='',initialVehicleId}:{sessionId?:string;initialQuery?:string;initialVehicleId?:string}){
+export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onRequestStatusChange}:{sessionId?:string;initialQuery?:string;initialVehicleId?:string;onRequestStatusChange?:(status:TrackingRequestStatus|null)=>void}){
  const {locale,t}=useTranslation();
  const w=useTrackingRequests(send,sessionId,initialQuery,initialVehicleId);
+ const revision=w.target?.revision,status=w.target?.status;
+ React.useEffect(()=>{
+  onRequestStatusChange?.(sessionId&&revision!==undefined&&status?{sessionId,revision,status}:null);
+ },[onRequestStatusChange,sessionId,revision,status]);
  const message=w.target?.status?requestStatusMessages[w.target.status]:'';
  const [locationId,setLocationId]=React.useState('');
  const choices=w.target?.items.map(row=>{

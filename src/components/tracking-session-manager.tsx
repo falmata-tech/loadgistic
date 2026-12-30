@@ -20,7 +20,7 @@ import {TrackingAgreementDetails,type TrackingAgreementCommand} from './tracking
 import {TrackingContinuityStatus} from './tracking-continuity-status';
 import {normalizeHandlingNote,reportingWindowFromInput} from '@/lib/tracking-sessions/agreement-draft';
 import {canManageTrackingRequest,canKeepIssuedTrackingLink,trackingRefreshDelay,trackingSessionIsActive,trackingSessionRefreshDelay} from '@/lib/tracking-refresh-policy.js';
-import {newestTrackingSession,trackingSessionStatusMessage} from '@/lib/tracking-sessions/status';
+import {newestTrackingSession,trackingManagerStatusMessage,type TrackingRequestStatus} from '@/lib/tracking-sessions/status';
 import {supportForTrackingHref} from '@/lib/support/tracking-context';
 import type {TrackingTripDraft} from '@/lib/tracking-sessions/network-origin.js';
 import {ArrowLeft,ArrowRight,FileText,Link2,ListChecks,MessageSquare,RefreshCw,Search,Star} from 'lucide-react';
@@ -33,6 +33,7 @@ type Business={id:string;name:string;handle:string};
 
 type Reply={ok?:boolean;data?:unknown;error?:{code?:string}};
 export function TrackingSessionManager({sessionId,workspaceId,businesses=[],initialVehicleSearch='',initialVehicleId,onSessionRead,sharingOnly=false,providerOnly=false,directCustomer=false,active=true,onTaskBusyChange}:{initialVehicleSearch?:string;initialVehicleId?:string;sessionId:string;workspaceId?:string;businesses?:Business[];onSessionRead?:(session:TrackingSessionView)=>void;sharingOnly?:boolean;providerOnly?:boolean;directCustomer?:boolean;active?:boolean;onTaskBusyChange?:(busy:boolean)=>void}){
+ const [requestStatus,setRequestStatus]=React.useState<TrackingRequestStatus|null>(null);
  const [task,setTask]=React.useState(null as 'progress'|'links'|'review'|null);
  const expirySelectId=React.useId(),ratingSelectId=React.useId();
  const {t}=useTranslation(),lock=React.useRef(false);
@@ -201,7 +202,7 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
      <p className={styles.cargoPreview} title={data.cargoSummary}>{data.cargoSummary}</p>
     </div>
     <div className={styles.sessionStatus}>
-     <span className="status" role="status"><Text message={trackingSessionStatusMessage(data)}/></span>
+     <span className="status" role="status"><Text message={trackingManagerStatusMessage(data,canManageTrackingRequest(data)?requestStatus:null)}/></span>
      <button type="button" className="button secondary icon-button" aria-label={t('Refresh Tracking')} title={t('Refresh Tracking')} disabled={busy||refreshing} onClick={()=>void load()}><RefreshCw size={17} aria-hidden="true"/></button>
     </div>
    </header>
@@ -232,7 +233,7 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[],init
    {refreshing?<p role="status" className="sr-only"><Text message="Refreshing…"/></p>:null}
    {data.continuityTerms?.accepted?<div className={styles.ownerContinuity}><TrackingContinuityStatus key={`continuity:${data.id}`} session={data} compact/></div>:null}
    {data.capabilities.canApprove?<section className={styles.approvalPrompt} aria-label={t('Approve unloading')}><p><Text message="Check the unloading proof before approving. Your approval completes the shipment."/></p><div className={styles.actions}>{data.capabilities.canReadProof&&unloadingProof?<TrackingProofLink shipmentId={data.shipmentId||data.id} eventId={unloadingProof.id} endpoint={`${path}/proof/${unloadingProof.id}`} captureVerification={unloadingProof.proofCaptureVerification}/>:null}<button className="button" disabled={busy||uncertain} onClick={()=>void change('APPROVE')}><Text message="Approve unloading"/></button></div></section>:null}
-   {canManageTrackingRequest(data)?<TrackingRequests key={`request:${data.id}`} sessionId={data.id} initialQuery={initialVehicleSearch} initialVehicleId={initialVehicleId}/>:null}
+   {canManageTrackingRequest(data)?<TrackingRequests key={`request:${data.id}`} sessionId={data.id} initialQuery={initialVehicleSearch} initialVehicleId={initialVehicleId} onRequestStatusChange={setRequestStatus}/>:null}
    <div className={styles.sessionMap}><TrackingLocationMap compact showProgress={false} shipment={{route:data.route,location:data.tracking?.location||null,truck:null,status:data.tracking?.status||'CREATED',trackingMode:data.tracking?.trackingMode||'STATUS_ONLY',recordedStatuses:data.tracking?.events.map(event=>event.status)||[]}}/></div>
    {visibleTask?<TrackingDetailDialog title={task==='links'?'Customer links':task==='progress'?'Shipment progress':reviewTitle} closeLabel="Close" onClose={()=>setTask(null)} className={styles.taskDialog} closeOnBackground={false} busy={busy||refreshing}>
     {error?<p role="alert" className="alert error">{t(error)}</p>:null}
@@ -482,7 +483,7 @@ export function SessionList({workspaceId,canCreate=false,businesses=[],initialVe
    {sessions?.length===0&&!error?<p><Text message={reference?"No shipments match that reference.":"No Tracking sessions yet."}/></p>:null}
    <div ref={sessionRows} className={styles.sessionRows}>{sessions?.map(session=><button key={session.id} data-tracking-session={session.id} type="button" className={`card ${styles.sessionRow}`} onClick={()=>setSelected(session.id)}>
     <span className={styles.sessionIdentity}><strong>{session.brokerReference||session.reference}</strong>{session.brokerReference?<small>{session.reference}</small>:null}<span>{session.cargoSummary}</span></span>
-    <span className={styles.rowEnd}><span className="status"><Text message={trackingSessionStatusMessage(session)}/></span><ArrowRight size={17} aria-hidden="true"/></span>
+    <span className={styles.rowEnd}><span className="status"><Text message={trackingManagerStatusMessage(session)}/></span><ArrowRight size={17} aria-hidden="true"/></span>
    </button>)}</div>
    {pageCount>1?<div className={styles.actions}>
     <button className="button secondary" disabled={loading||page===1} onClick={()=>changePage(page-1)}><Text message="Previous"/></button>

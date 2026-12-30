@@ -1,5 +1,23 @@
 # Loadgistic handoff for the dedicated marketing agent
 
+## December 30 local preview · requesting a vehicle and sharing progress
+
+Show a logistics team opening an unassigned shipment. Choosing a vehicle
+and sending a request changes the status to **Request sent**. Wait for the
+transporter to accept before describing the vehicle as assigned.
+
+Use a verified logistics team for dispatch and for new customer links.
+Receiving a shipment alone does not unlock those actions. A Multi Fleet
+Operator can share directly only on a shipment without a logistics team.
+The owner needs current ID, business license and address approval, plus
+three verified active vehicles including the assigned vehicle. Keep links
+and access codes out of captures.
+
+A Solo Owner Operator can share the first active vehicle while driving it
+personally. Show the actual review status. Self-managed drivers can use
+one vehicle without completing optional profile and vehicle reviews.
+Neither account type can issue a direct customer link.
+
 ## December 27 local preview · from assignment to delivery
 
 Start on Home with a driver who has an active shipment. The vehicle marker

@@ -57,7 +57,7 @@ export default async function AdminSupportPage({searchParams}:{searchParams:Prom
       <div className="admin-support-heading"><div><h2 className="panel-heading"><ShieldCheck aria-hidden="true"/><Text message="Members"/></h2></div><WorkspaceTaskDialog title="Add member" triggerLabel="Add member" description="Members sign in with an email code." triggerClassName="button" icon={<Plus aria-hidden="true"/>}><TeamMemberForm/></WorkspaceTaskDialog></div>
       <div className={styles.teamRows}>{agents.items.map((agent:TeamMember)=><article className={styles.teamRow} key={agent.user_id} data-member-id={agent.user_id}>
         <div className={styles.teamIdentity}><span className={`live-dot ${agent.available&&agent.active?'':'off'}`}/><div><strong>{agent.name}</strong><small>{agent.email}</small></div></div>
-        <div className={styles.teamResponsibilities}>{responsibilities.filter(([key])=>agent[key]).map(([,label])=><span key={label}><Text message={label}/></span>)}</div>
+        <div className={styles.teamResponsibilities}>{responsibilityLabels(agent).map(label=><span key={label}><Text message={label}/></span>)}</div>
         <div className={styles.teamWorkload}><strong>{agent.open_count}</strong><small><Text message="Open chats"/></small></div>
         <StatusPill status={agent.active?'ACTIVE':'SUSPENDED'}/>
         <WorkspaceTaskDialog title="Edit member" triggerLabel="Edit member" description={agent.name}><TeamMemberForm agent={agent} agentPage={agents.page}/></WorkspaceTaskDialog>
@@ -73,6 +73,10 @@ type TeamMember={
  can_manage_customers:boolean;can_manage_operations:boolean;can_manage_trust:boolean;can_manage_billing:boolean;can_manage_support:boolean;can_manage_brokerage:boolean;
 };
 const responsibilities=[['can_manage_customers','Customers','canManageCustomers'],['can_manage_operations','Operations','canManageOperations'],['can_manage_trust','Trust','canManageTrust'],['can_manage_support','Support','canManageSupport']] as const;
+function responsibilityLabels(agent:TeamMember){
+ const labels=responsibilities.filter(([key])=>agent[key]).map(([,label])=>label);
+ return labels.length?labels:['Unassigned'] as const;
+}
 function TeamMemberForm({agent,agentPage}:{agent?:TeamMember;agentPage?:number}){
  const key=agent?.user_id||'new';
  return <form action={agent?`/api/admin/support-agents/${agent.user_id}`:'/api/admin/support-agents'} method="post" className={`stack ${styles.memberForm}`}>

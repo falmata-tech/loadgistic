@@ -140,6 +140,14 @@ test('business records use a neutral label and identify owners only on a confirm
  assert.doesNotMatch(owner,/Loadgistic|@synthetic-member/);
 });
 
+test('admin workspace details identify a transporter profile without implying public access',async()=>{
+ const record={id,view:'WORKSPACES',record_kind:'PROVIDER_PROFILE',type:'TRANSPORT_COMPANY',name:'Fleet',handle:'fleet',provider_handle:'fleet'};
+ const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'},getAdminOperationRecord:async()=>record}});
+ const tree=await page({params:Promise.resolve({view:'workspaces',id}),searchParams:Promise.resolve({kind:record.record_kind})});
+ assert.equal(statusLabel(all(tree,'StatusPill')[0].props.status),'Transporter profile');
+ assert.ok(all(tree,'dt').some(term=>text(term)==='Username'));
+ assert.equal(text(all(tree,'a').find(a=>a.props.href==='/@fleet')).trim(),'Transporter profile');
+});
 test('record rows open details without entering edit mode or offering destructive list commands',async()=>{
  const record={id,record_kind:'PROVIDER_PROFILE',name:'Long transporter name',workspace_name:'Fleet',role:'DRIVER',active:true,type:'TRANSPORT_COMPANY',make:'Make',model:'Model',platform_number:'LG-002',plate:'AA-002',owner_name:'Fleet',status:'PARTIAL',visibility:'PRIVATE_NETWORK',geometry:'ROUTE',provider_name:'Fleet',provider_handle:'fleet',driver_name:'Driver',code:'TRK-02',cargo_summary:'Freight',origin:'A',destination:'B',can_manage_capacity:true,can_manage_tracking:false};
  const expected={USERS:['user'],WORKSPACES:[],TRUCKS:['vehicle'],DRIVERS:['driver_permissions','driver'],TRACKING:[],CAPACITY:['capacity'],ROUTES:['provider_profile']};
@@ -429,6 +437,17 @@ test('team form retains separate permissions, email-code membership, account sta
  for(const form of [create,edit]){const max=all(form,'input').find(n=>n.props.name==='maxOpenConversations');assert.equal(max,undefined);assert.equal(form.props.method,'post');}
  assert.ok(all(tree,'TaskDialog').some(n=>n.props.description==='Members sign in with an email code.'));
  assert.equal(all(tree,'details').length,0);assert.equal(all(tree,'TaskDialog').length,2);
+});
+test('platform team shows unassigned only for members without current responsibilities',async()=>{
+ const items=[
+  {user_id:id,name:'Unassigned staff',active:true,open_count:0,can_manage_support:false},
+  {user_id:vehicle,name:'Team member',active:true,open_count:0,can_manage_support:true,can_manage_operations:true}
+ ];
+ const page=load('src/app/admin/support/page.tsx',{'@/lib/support.js':{listSupportAgents:async()=>({items,total:2,page:1,pageCount:1})}});
+ const tree=await page({searchParams:Promise.resolve({tab:'team'})});
+ const labels=member=>all(all(tree,'article').find(row=>row.props['data-member-id']===member),'span').map(text).filter(Boolean);
+ assert.deepEqual(labels(id),['Unassigned']);
+ assert.deepEqual(labels(vehicle),['Operations','Support']);
 });
 test('an empty Admin Support queue distinguishes no matches from no conversations',async()=>{
  const file='src/app/admin/support/page.tsx';

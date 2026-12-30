@@ -4,13 +4,14 @@ import {useCallback,useEffect,useState,type RefObject} from 'react';
 import {View} from 'react-native';
 import {useTrackingRequests,type SendTrackingRequest} from '../../../../src/lib/tracking-sessions/request-workflow';
 import {requestStatusMessages} from '../../../../src/lib/tracking-sessions/requests';
+import type {TrackingRequestStatus} from '../../../../src/lib/tracking-sessions/status';
 import {useAccount} from '../session/provider';
 import {AppLink} from './app-link';
 import {Button,Card,Copy,ErrorText,Field,Title} from './ui';
 import {PartialLoadWarning} from './partial-load-warning';
 import {useLanguage} from '../localization/provider';
 
-export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onBusyChange,refreshInboxRef}:{refreshInboxRef?:RefObject<null|(()=>void)>;sessionId?:string;initialQuery?:string;initialVehicleId?:string;onBusyChange?:(busy:boolean)=>void}){
+export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onBusyChange,refreshInboxRef,onRequestStatusChange}:{refreshInboxRef?:RefObject<null|(()=>void)>;sessionId?:string;initialQuery?:string;initialVehicleId?:string;onBusyChange?:(busy:boolean)=>void;onRequestStatusChange?:(status:TrackingRequestStatus|null)=>void}){
  const account=useAccount(),{t,locale}=useLanguage(),request=account.request;
  const send=useCallback<SendTrackingRequest>(async command=>{
   const path=command.action==='INBOX'?'/api/tracking/requests?terms=1':'/api/tracking/requests';
@@ -21,6 +22,10 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onB
   }finally{onBusyChange?.(false);}
  },[request,onBusyChange]);
  const w=useTrackingRequests(send,sessionId,initialQuery,initialVehicleId),[locationId,setLocationId]=useState('');
+ const revision=w.target?.revision,status=w.target?.status;
+ useEffect(()=>{
+  onRequestStatusChange?.(sessionId&&revision!==undefined&&status?{sessionId,revision,status}:null);
+ },[onRequestStatusChange,sessionId,revision,status]);
  const refresh=w.refresh;
  useEffect(()=>{
   if(!refreshInboxRef||sessionId)return;

@@ -1,6 +1,7 @@
 import {driverPreferredCoverage} from '../src/lib/trip-plan.ts';
 import {preferredCoverageGroupLabel} from '../src/lib/capacity-coverage-label.js';
 import {customerLinkGuide} from '../src/lib/tracking-sessions/customer-links.ts';
+import {verificationWorkspaceLocation,verificationWorkspacePath} from '../src/lib/workspace-form-navigation.js';
 import {capacityReadUnavailable} from '../src/lib/provider-capacity.js';
 import {documentReviewSummary} from '../src/lib/verification-summary.js';
 import {locationWarning} from '../apps/mobile/src/location/freshness.ts';
@@ -418,6 +419,40 @@ test('embedded documents retain eligible types and one canonical successful type
  find(tree,'input',node=>node.props.value==='VEHICLE_OPERATING_LICENSE').props.onChange();tree=view.render(ui.VerificationForm,props);assert.deepEqual(successfulTypes(tree),['VEHICLE_OPERATING_LICENSE']);assert.equal(find(tree,'DatePicker').props.required,true);assert.equal(find(tree,'input',node=>node.props.name==='relatedVehicleId').props.value,'truck');
  find(tree,'input',node=>node.props.value==='VEHICLE_OWNERSHIP').props.onChange();tree=view.render(ui.VerificationForm,props);assert.deepEqual(successfulTypes(tree),['VEHICLE_OWNERSHIP']);assert.equal(find(tree,'DatePicker'),undefined);assert.equal(find(tree,'input',node=>node.props.name==='relatedVehicleId'),undefined);
  const single=runtime(),one=single.compile('src/components/verification-form.tsx',{DatePicker:'DatePicker',FileCheck2:'FileCheck2',FileText:'FileText',Upload:'Upload',useRouter:()=>({refresh(){}})});tree=single.render(one.VerificationForm,{...props,subjects:[{...props.subjects[0],allowed_types:['VEHICLE_AUTHORIZATION']}]});assert.deepEqual(successfulTypes(tree),['VEHICLE_AUTHORIZATION']);assert.equal(find(tree,'input',node=>node.props.name==='verificationType').props.type,'hidden');assert.ok(find(tree,'Text',node=>node.props.message==='Permission to use vehicle'));assert.equal(find(tree,'DatePicker').props.required,true);
+});
+test('verification describes optional documents only for the self-managed vehicle, on web and mobile',async()=>{
+ const view=runtime();
+ const optional='Verification is optional for your profile and vehicle.';
+ for(const [model,expected] of [
+  ['SELF_MANAGED_DRIVER',optional],
+  ['OWNER_OPERATOR',customerLinkGuide.soloVehicle],
+  ['FLEET_TRANSPORTER',customerLinkGuide.vehicle],
+ ]){
+  const screen=view.compile('apps/mobile/src/screens/documents.tsx',{
+   documentSubjects:items=>items,useAccount:()=>({session:{user:{id:'owner',operatingModel:model}}}),
+   useAccountQuery:()=>({data:{subjects:[{id:'one',kind:'VEHICLE',allowedTypes:['VEHICLE_OWNERSHIP'],badges:[],pending:0,vehicles:[]}],requests:[]}}),
+  }).default;
+  const vehicle=view.render(screen,{embedded:true,scope:{kind:'ENTITY',subjectKind:'VEHICLE',id:'one'}});
+  assert.ok(find(vehicle,'Copy',node=>node.props.children.includes(expected)),model);
+  const web=view.compile('src/app/app/verification/page.tsx',{
+   requireUser:async()=>({id:'owner',provider_operating_model:model}),getVerificationCenter:async()=>({subjects:[]}),
+   verificationWorkspaceLocation,verificationWorkspacePath,paginateResults,PageHeader:'PageHeader',Flash:'Flash',Pagination:'Pagination',VerificationForm:'VerificationForm',
+  }).default;
+  for(const mode of ['status','submit']){
+   const page=await web({searchParams:Promise.resolve({view:mode})});
+   assert.ok(find(page,'Text',node=>node.props.message===(model==='FLEET_TRANSPORTER'?customerLinkGuide.fleetDocuments:expected)),model);
+  }
+ }
+});
+test('self-managed documents explain optional review once across profile and vehicle cards',()=>{
+ const view=runtime();
+ const subjects=['PROVIDER_PROFILE','VEHICLE'].map(kind=>({id:kind,kind,allowedTypes:[],badges:[],pending:0,vehicles:[]}));
+ const screen=view.compile('apps/mobile/src/screens/documents.tsx',{
+  documentSubjects:items=>items,useAccount:()=>({session:{user:{id:'owner',operatingModel:'SELF_MANAGED_DRIVER'}}}),
+  useAccountQuery:()=>({data:{subjects,requests:[]}}),
+ }).default;
+ const tree=view.render(screen);
+ assert.equal(nodes(tree).filter(node=>node.type==='Copy'&&node.props.children.includes(customerLinkGuide.selfManaged)).length,1);
 });
 test('nested mobile vehicle documents leave identification to the vehicle header',()=>{
  const view=runtime(),subject={id:'one',kind:'VEHICLE',name:'Isuzu NPR',allowedTypes:['VEHICLE_OWNERSHIP'],badges:[],pending:0,vehicles:[]};

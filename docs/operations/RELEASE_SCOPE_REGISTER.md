@@ -1,5 +1,28 @@
 # Release scope and decisions
 
+## December 30 — PR 66 follow-up for web and Android 1.4.5 (21)
+
+The December 29 decisions still apply. Reconcile against the previous
+PR head `b75d0e7d` and main `d67c0dfe`. Older worktrees and Android
+packages are historical. Keep migrations 365–399 together. Keep private
+reviewers, live reporters and customer records out of the example refresh.
+Check newly eligible Solo vehicles and their partner grants on a current
+restore before cutover. Keep the separate directory import outside the
+refresh until there is an exact roster and recovery plan.
+
+The tracking overview now distinguishes a pending shipment from a request
+sent to a transporter. Terminal shipments have no next step. Self-managed
+drivers can tell which reviews are optional. The platform team list names
+unassigned staff and the account detail uses the signed-in profile label.
+None of these changes grants permissions. The local example refresh covers
+the marketplace and the logistics directory.
+
+Recheck the Android export against the new lockfile. The updates to
+minimatch, node-forge and ua-parser-js and two transitive dependencies
+preserve the runtime exclusion checks. Repeat the signed-in Play captures,
+including Tracking, and verify the store description against the new link
+rules. No earlier package or approval packet identifies this candidate.
+
 ## December 29 — Verification for customer links and Solo vehicles
 
 This change supersedes the December 14 first-vehicle proof rule for Solo

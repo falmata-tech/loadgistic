@@ -1,5 +1,19 @@
 # Current work and release status
 
+## December 30 — Tracking requests and account verification
+
+The team tracking summary now reports a vehicle request only when the
+server confirms one for this shipment. After returning from search, the
+browser check waits for the selected shipment response before checking
+the vehicle controls. The driver document screen explains optional review.
+The platform team view explicitly shows unassigned staff. Admin account
+details use the same transporter profile wording as the directory.
+
+The Android lockfile updates address three newly flagged packages. The
+dependency review still checks the complete audit and exported runtime.
+The earlier unsigned Android package and CI results predate these changes.
+See the [release register](operations/RELEASE_SCOPE_REGISTER.md).
+
 ## December 29 — Verification and vehicle visibility
 
 A logistics team can receive a shipment before review. New customer links
