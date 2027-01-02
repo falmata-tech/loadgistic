@@ -91,3 +91,35 @@ export function beginFixtureTransit(session:string,buyer:string,provider:string,
 export function elapseFixtureWindow(session:string,buyer:string,provider:string,vehicle:string,proof:string){
  return fixtureMilestone(session,buyer,provider,vehicle,proof,true);
 }
+
+// A dedicated synthetic trip resumes while a reviewer has the decision open.
+// Run the real monitor rather than updating the case or mocking the reply.
+export function resumeReportingDuringReview(caseId:string){
+ requireContinuityBrowser(process.env.PLAYWRIGHT_BASE_URL||'');
+ identifiers(caseId);
+ targetSql(`begin; set local statement_timeout='15s'; do $$
+ declare resumed_at timestamptz; outcome jsonb;
+ begin
+  if exists(select from public.tracking_continuity_cases where id<>'${caseId}' and recovered_at is null and tracking_ended_at is null)
+   or exists(select from public.tracking_continuity_terms t join public.tracking_sessions s on s.id=t.session_id
+     join public.provider_shipments p on p.id=s.shipment_id
+     where t.state='ACCEPTED' and p.operational_status in('IN_TRANSIT','UNLOADING','ISSUE')
+       and s.id<>(select session_id from public.tracking_continuity_cases where id='${caseId}'))
+  then raise exception 'ANOTHER_CONTINUITY_CLOCK_ACTIVE';end if;
+  insert into public.telematics_positions(gateway_id,event_key,payload_digest,device_id,assignment_id,vehicle_id,
+    observed_at,received_at,valid,latitude,longitude,speed_kph,synthetic_transport)
+   select g.id,'408:'||c.id,repeat('d',64),d.id,a.id,c.vehicle_id,c.opened_at+interval '1 minute',
+      c.opened_at+interval '1 minute',true,9,38,20,'PROTOCOL'
+    from public.tracking_continuity_cases c
+    join public.telematics_device_assignments a on a.id=c.gps_assignment_id and a.vehicle_id=c.vehicle_id and a.ended_at is null
+    join public.telematics_devices d on d.id=a.device_id and d.gateway_device_id=306 and d.active
+    join public.telematics_gateways g on g.id=d.gateway_id and g.label='Local continuity browser fixture' and d.label=g.label
+    join public.tracking_sessions s on s.id=c.session_id and s.shipment_id=c.shipment_id
+    join auth.users u on u.id=s.owner_user_id and u.raw_app_meta_data->>'fixture_source'='loadgistic'
+      and u.raw_app_meta_data->>'fixture_key' like 'tracking-owner-%'
+    where c.id='${caseId}' and c.review_state='NEEDS_REVIEW' and c.recovered_at is null and c.tracking_ended_at is null
+    returning observed_at into strict resumed_at;
+  outcome:=public.evaluate_tracking_continuity(resumed_at+interval '1 minute',1);
+  if outcome->>'recovered' is distinct from '1' then raise exception 'CONTINUITY_FIXTURE_DID_NOT_RECOVER';end if;
+ end$$;commit;`);
+}

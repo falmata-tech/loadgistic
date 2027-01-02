@@ -48,7 +48,7 @@ customer accounts can open or hide separate private practice examples.
   new transporter register, then the business can find the account and connect.
   A transporter chooses each vehicle to share after accepting the relationship.
   Transport providers manage those shares in their own Manage partners workspace.
-  Dispatch Vehicles handles vehicle-level capacity, route and tracking actions.
+  Dispatch workflow handles vehicle-level capacity, route and tracking actions.
 - Open Tracking on a shared route carries its vehicle and route into the
   authorized workspace. Open Tracking from an accepted transporter starts with
   that partner. The shipment owner chooses a shipment and confirms a tracking
@@ -61,7 +61,7 @@ customer accounts can open or hide separate private practice examples.
 
 One application shell keeps public navigation available and adds role-appropriate
 menus after sign-in. Providers use Home tabs for their driving controls, managed
-vehicles and example inventory. Logistics providers open Dispatch Vehicles after
+vehicles and example inventory. Logistics providers open Dispatch workflow after
 sign-in. Group related management within the relevant record or Account;
 avoid turning every database resource into another menu item. Web desktop, phone
 web and Android preserve the same task structure, essential labels, icon meanings
@@ -75,9 +75,9 @@ above phone navigation rather than covering map controls or attribution. Native
 company details remain in About. FEAT-UIX-001 controls the current local candidate;
 the release checkpoint records publication separately.
 
-The homepage offers **Discover Transporters** and **Dispatch Vehicles**. The
-first helps people learn about transporters and their coverage. The second
-shows what a private dispatch network can look like. About explains the work
+The homepage lets logistics teams explore coverage in **Discover Transporters**,
+review connections in **Manage partners** and compare shared vehicles in
+**Dispatch workflow**. About explains the work
 of logistics providers and each type of transporter. Signup offers those two
 audiences and keeps invitations tied to their intended workspace. Use
 location-neutral phrasing in public positioning, metadata and campaign copy.

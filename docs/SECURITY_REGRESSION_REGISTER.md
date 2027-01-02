@@ -1,5 +1,76 @@
 # Security failures we must not repeat
 
+## NR-105 — An eligible offer can become temporarily unavailable
+
+A dedicated reservation or a review hold can start after another team
+sends a request. A rejected acceptance must leave the original work
+intact. Show both parties the temporary pause without exposing the cause.
+Keep the decision on the server. Suppress the action and reset location
+consent in the client during the pause. Exercise both parties, resumption
+and stale assignments in the vehicle-agreements, dispatch-vehicle-work
+and dispatch-shift SQL tests. Test private driver summaries separately
+with and without the brief query before changing public or shared views.
+
+## NR-104 — Shared devices and private dispatch
+
+Each unfinished GPS shipment protects the selected assignment. Recheck
+hardware changes when a command is claimed, including commands queued
+before acceptance. Never clear a sibling load's protection on completion.
+For new agreements, a supported device alarm and a late fix are distinct.
+Do not turn either event into a staff case without a valid referral.
+
+GPS area review requires the consenting terms revision, both Trust and
+Operations permissions, an active case and the same shipment, driver,
+vehicle and device. Recheck on each read. Only the fixed approximate area
+captured when referred may be returned. Never return customer pins or raw
+telemetry. Log successful reads. End access when eligibility ends.
+
+For dispatch, bind workload to the actor and verified team. Check current
+vehicle sharing and Tracking rights before counting records or returning
+references. Switching an operation does not change staff permissions.
+Regression coverage lives under tests/sql in trip-gps-lock, trip-device-alert,
+fleet-gps-consent, agreement-gps-interruptions, dispatch-vehicle-work and
+dispatch-groups, dispatch-shift, provider-tracking-history and
+driver-tracking-summary. Also run tests/admin-tracking-map-contract.test.mjs.
+
+A pending invitation must become stale across a change of driver, even
+if the original driver returns. Check uninterrupted assignment, current
+sharing and access at acceptance. The driver's home and transporter
+history can use same-city landmarks from authorized, unfinished work.
+Neither response can include raw stops, directions or coordinates. Keep
+the office vehicle preview at city level. Check that pickup and delivery
+time windows on pending offers disclose no private labels or pins. A
+shipment's dispatch type must never confer staff permission, change
+sharing, or reveal the team's group name.
+
+## NR-103 — Private interruptions and phone permissions
+
+The previous review queue treated a missed deadline as a referral.
+For new agreements, require a request from a current partner manager
+during agreed hours or the actual owner on a connected shipment. Scope
+the request to a specific interruption. Apply the filter before pagination,
+and enforce it again on decisions, including direct requests by staff.
+Keep phone authorization tied to the assignment and reject a vehicle
+hold even when a phone case reaches Trust. This is a local design change.
+The Tracking maintainer owns migrations 412–415.
+
+Run [work hours](../tests/sql/agreement-phone.sql),
+[trip reporting](../tests/sql/trip-interruption-report.sql) and
+[assigned phones](../tests/sql/phone-trip-continuity.sql) with the
+legacy GPS checks and the [mobile API checks](../tests/tracking-continuity-updates.test.mjs).
+Recheck older Android readers and genuine background fixes before rollout.
+
+## NR-102 — Stale trip evidence on a vehicle hold
+
+A local rollback-only test placed a hold after an earlier page had become
+stale because GPS reporting had resumed. The five-argument review command
+checked only the review state. A second case missed a 30-minute interruption
+when the next worker invocation followed a fresh report. No production case
+was inspected or changed. The Tracking maintainer owns migration 408.
+Run [trip evidence checks](../tests/sql/tracking-continuity-freshness.sql)
+before hosting the new reviewer. Verify current evidence on a stale decision,
+replay safety, and recovered interruptions on the actual target separately.
+
 ## NR-101 — Previous deployments retain unscoped directory access
 
 The legacy server resolves profiles without a viewer. Moving the new UI to

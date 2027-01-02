@@ -3,9 +3,9 @@ import {businessCapacitySearchPort} from './supabase';
 export async function businessSearchResult(request:Request,workspaceId:string){
  const actorId=await businessActor(request);await businessLimit(actorId,'capacity-search',90);
  const params=new URL(request.url).searchParams;
- // Search is independent of map filters. Old clients may submit other map
- // parameters, but only text/page influence this authorized profile search.
- if(params.getAll('q').length>1||params.getAll('page').length>1)throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');
+ // A group defines the dispatch roster. Ordinary vehicle filters still
+ // apply only after the user opens a transporter's vehicles on the map.
+ if(['q','page','dispatchGroup'].some(key=>params.getAll(key).length>1)||params.has('exampleGroup'))throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');
  const page=Number(params.get('page')||1);
- return businessCapacitySearchPort().search(actorId,workspaceId,params.get('q')||'',page);
+ return businessCapacitySearchPort().search(actorId,workspaceId,params.get('q')||'',page,params.get('dispatchGroup')??undefined);
 }

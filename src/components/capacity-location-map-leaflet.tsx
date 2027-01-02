@@ -18,17 +18,19 @@ import {capacityPositionSource,capacityPositionSourceLabel} from '@/lib/location
 import {CapacityRouteKey} from './capacity-route-key';
 import {capacityLeafletPaint} from '@/lib/capacity-route-style.js';
 import {OffsetSignalPolyline,SignalInspectionCamera,useSelectableCircle,type SignalPath} from '@/components/offset-signal-polyline';
+import {LocalOfferCircle} from './local-offer-circle';
 import type {CapacityMapSignal,CapacityLocationMapProps} from './capacity-location-map';
 
 type Point={lat:number;lng:number};type PlacePoint=Point&{label:string};type RegularSignal={id:string;geometry:'ROUTE'|'RADIUS';route_points:PlacePoint[];area_boundary:PlacePoint[];area_center_lat?:number;area_center_lng?:number;area_center_label?:string};
 
-function Bounds({center,radiusKm,routePoints,regularSignals,controlsAboveMap}:{center:Point|null;radiusKm:number;routePoints:PlacePoint[];regularSignals:RegularSignal[];controlsAboveMap:boolean}){
+function Bounds({center,local,radiusKm,routePoints,regularSignals,controlsAboveMap}:{center:Point|null;local:CapacityLocationMapProps["local"];radiusKm:number;routePoints:PlacePoint[];regularSignals:RegularSignal[];controlsAboveMap:boolean}){
  const map=useMap();
  // Map inputs are rebuilt as the reader opens. Keep the same camera when
  // only visibility or status changes, including background refreshes.
- const geometry=JSON.stringify([center?.lat,center?.lng,radiusKm,routePoints.map(p=>[p.lat,p.lng]),regularSignals.map(signal=>(signal.geometry==='RADIUS'?signal.area_boundary:signal.route_points).map(p=>[p.lat,p.lng]))]);
+ const geometry=JSON.stringify([center?.lat,center?.lng,radiusKm,local?.lat,local?.lng,local?.km,routePoints.map(p=>[p.lat,p.lng]),regularSignals.map(signal=>(signal.geometry==='RADIUS'?signal.area_boundary:signal.route_points).map(p=>[p.lat,p.lng]))]);
  React.useEffect(()=>{
   const bounds=center?L.latLng(center.lat,center.lng).toBounds(Math.max(radiusKm,5)*2200):L.latLngBounds([]);
+  if(local)bounds.extend(L.latLng(local.lat,local.lng).toBounds(local.km*2200));
   routePoints.forEach(point=>bounds.extend([point.lat,point.lng]));
   regularSignals.forEach(signal=>(signal.geometry==='RADIUS'?signal.area_boundary:signal.route_points).forEach(point=>bounds.extend([point.lat,point.lng])));
   if(!bounds.isValid())return;
@@ -114,7 +116,7 @@ function VehicleLocationRadius({center,radiusKm,onSelect}:{center:Point;radiusKm
  </Circle>;
 }
 
-export function CapacityLocationMapLeaflet({center=null,source,exampleSource,simulated=false,radiusKm,vehicle,
+export function CapacityLocationMapLeaflet({center=null,local,source,exampleSource,simulated=false,radiusKm,vehicle,
   routePoints=[],regularSignals=[],additionalRoutes=[],availabilityStatus='EMPTY',showLegend=true,
   showTruckLabel=true,controlsAboveMap=false,focusedSignal,focusedPreferredId,onSelectSignal}:CapacityLocationMapProps){
   const {t}=useTranslation();
@@ -140,7 +142,7 @@ export function CapacityLocationMapLeaflet({center=null,source,exampleSource,sim
   // A signal can open an empty editor on first use. Preserve the overview
   // when there is no saved geometry for that choice.
   const focus=focusedSignal==='LOCATION'?center&&focusedSignal:
-    focusedSignal==='CAPACITY'?currentPath&&focusedSignal:
+    focusedSignal==='CAPACITY'?(local||currentPath)&&focusedSignal:
     focusedSignal==='PLANNED'?plannedRouteCount>0&&focusedSignal:
     focusedSignal==='RECURRING'?regularSignals.length>0&&focusedSignal:null;
   const showLocation=center&&(!focus||focus==='LOCATION');
@@ -148,14 +150,15 @@ export function CapacityLocationMapLeaflet({center=null,source,exampleSource,sim
     focus==='PLANNED'?nextPaths.filter((_,index)=>additionalRoutes[index].kind==='leg'):
     focus==='RECURRING'?preferredPaths.filter((_,i)=>!focusedPreferredId||regularSignals[i].id===focusedPreferredId):[];
   const oneLane=activePaths.length===1;
-  const mapCenter=center||routePoints[0]||regularSignals.flatMap(signal=>signal.geometry==='RADIUS'?signal.area_boundary:signal.route_points)[0]||{lat:9.03,lng:38.74};
+  const mapCenter=center||local||routePoints[0]||regularSignals.flatMap(signal=>signal.geometry==='RADIUS'?signal.area_boundary:signal.route_points)[0]||{lat:9.03,lng:38.74};
   return <div className="capacity-location-map" data-focused-signal={focus||undefined} aria-label={center?t('Approximate vehicle location within {distance} km',{distance:radiusKm}):t('Capacity coverage')}>
     <MapContainer zoomControl={false} center={[mapCenter.lat,mapCenter.lng]} zoom={8} minZoom={2} maxZoom={13} scrollWheelZoom={false} dragging>
       <BaseMapTiles/>
       <MapZoomControls position={controlsAboveMap?'bottomright':'topleft'}/>
       <ResizeMap/>
-      <Bounds controlsAboveMap={controlsAboveMap} center={center} radiusKm={radiusKm} routePoints={[...routePoints,...additionalRoutes.flatMap(r=>r.route_points)]} regularSignals={regularSignals}/>
-      {focus&&<SignalInspectionCamera paths={activePaths} location={focus==='LOCATION'&&center?{center:[center.lat,center.lng],radiusKm}:undefined}/>}
+      <Bounds local={local} controlsAboveMap={controlsAboveMap} center={center} radiusKm={radiusKm} routePoints={[...routePoints,...additionalRoutes.flatMap(r=>r.route_points)]} regularSignals={regularSignals}/>
+      {focus&&<SignalInspectionCamera paths={activePaths} location={focus==='CAPACITY'&&local?{center:[local.lat,local.lng],radiusKm:local.km}:focus==='LOCATION'&&center?{center:[center.lat,center.lng],radiusKm}:undefined}/>}
+      {local&&(!focus||focus==='CAPACITY')?<LocalOfferCircle offer={local} events={select('CAPACITY','Local availability')}/>:null}
       {center&&showLocation?<VehicleLocationRadius center={center} radiusKm={radiusKm} onSelect={onSelectSignal?()=>onSelectSignal('LOCATION'):undefined}/>:null}
       {(!focus||focus==='CAPACITY')&&routePoints.length>=2?<OffsetSignalPolyline compactStroke={controlsAboveMap} eventHandlers={select('CAPACITY','Current route')} offset={oneLane?0:-6} positions={routePoints.map(point=>[point.lat,point.lng])} pathOptions={{className:'capacity-setting-current-route',...capacityLeafletPaint('current',0,oneLane),opacity:1}}><Tooltip className={currentTooltipClass}><Text message="Current route"/><br/><RouteStops labels={routePoints.map(point=>point.label)} kind="current"/></Tooltip></OffsetSignalPolyline>:null}
       {nextPaths.map((path,i)=>{
@@ -196,6 +199,7 @@ export function CapacityLocationMapLeaflet({center=null,source,exampleSource,sim
         </span>}
         <span className="privacy"><Text message="Approximate location radius"/></span>
       </>}
+      {local&&<span className="privacy"><Text message="Local availability"/></span>}
       {routePoints.length>=2&&<CapacityRouteKey kind="current"/>}
       {plannedRouteCount>0&&<CapacityRouteKey kind="leg"/>}
       {(regularSignals.some(signal=>signal.geometry==='ROUTE')||additionalRoutes.some(route=>route.kind!=='leg'))&&<CapacityRouteKey kind="regular"/>}

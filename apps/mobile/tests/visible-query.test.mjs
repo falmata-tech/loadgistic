@@ -31,3 +31,23 @@ test('frame storms share one read and throttle subsequent reads without losing t
  first.resolve(['initial']);await flush();assert.equal(count,1);
  await new Promise(resolve=>setTimeout(resolve,45));assert.equal(count,2);assert.deepEqual(saved,[['initial'],['latest']]);gate.close();
 });
+
+test('return to a native overview waits for layout and camera, skips hidden scenes and rechecks even when idle',async t=>{
+ const frames=new Map();
+ let id=0,reads=0;
+ const request=globalThis.requestAnimationFrame,cancel=globalThis.cancelAnimationFrame;
+ globalThis.requestAnimationFrame=fn=>{frames.set(++id,fn);return id;};
+ globalThis.cancelAnimationFrame=key=>frames.delete(key);
+ t.after(()=>{
+  if(request)globalThis.requestAnimationFrame=request;else delete globalThis.requestAnimationFrame;
+  if(cancel)globalThis.cancelAnimationFrame=cancel;else delete globalThis.cancelAnimationFrame;
+ });
+ const frame=()=>{const pending=[...frames.values()];frames.clear();for(const fn of pending)fn();};
+ const create=()=>createVisibleQuery(async()=>++reads,()=>{},0);
+ const hidden=create();hidden.afterLayout();hidden.settled();frame();await hidden.refresh();
+ assert.equal(reads,0);hidden.close();assert.equal(frames.size,0);frame();assert.equal(reads,0);
+ const moving=create();moving.afterLayout();frame();moving.moving();frame();
+ assert.equal(reads,0);moving.settled();assert.equal(reads,1);moving.close();
+ const idle=create();idle.afterLayout();frame();assert.equal(reads,1);
+ frame();assert.equal(reads,2);idle.close();
+});

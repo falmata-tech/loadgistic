@@ -13,7 +13,7 @@ const schema=z.array(z.object({
   city,
   coverage:line(120),
   bio:line(280),
-  vehicles:z.array(line(64)).min(1).max(13),
+  vehicles:z.array(line(64)).min(1).max(15),
   areas:z.array(city).min(1).max(8),
   lanes:z.array(z.object({from:city,to:city}).strict().refine(pair=>pair.from!==pair.to)).min(1).max(8)
 }).strict()).min(1).max(30);

@@ -14,7 +14,7 @@ test('introduction stays above a usable map across screen sizes and languages',a
   await page.setViewportSize({width,height});await page.locator('main').evaluate(el=>el.scrollTop=0);
   await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
   await expectWorkspaceIntro(page,'web');
-  await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch workflow'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.public-app-context')).toHaveCount(0);
   await expect(page.locator('.leaflet-container')).toBeVisible();
   const intro=await page.locator('[data-public-workspace]').boundingBox(),map=await page.locator('.public-map-shell').boundingBox();
@@ -73,7 +73,7 @@ test('the six guest tasks share one aligned header and preserve the active task'
  await page.setViewportSize(compact?{width:360,height:780}:{width:1300,height:845});
  let bounds:number[]|undefined;
  for(const [route,task] of [
-   ['/','Discover Transporters'],['/?view=partners','Manage partners'],['/?view=private','Dispatch Vehicles'],
+   ['/','Discover Transporters'],['/?view=partners','Manage partners'],['/?view=private','Dispatch workflow'],
    ['/for-transporters','Manage Fleet'],['/for-transporters?view=partners','Manage partners'],['/for-transporters/logistics-providers','Discover logistics providers']
  ]){
   await page.goto(route);

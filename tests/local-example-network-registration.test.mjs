@@ -88,3 +88,16 @@ test('directory-only fixtures stay out of authored shipments, grants and hosted 
  assert.match(workspaces,/public\.logistics_directory_page\('','',fixture_handle,false,null\)/);
  assert.doesNotMatch(read('../scripts/prepare-hosted-example-network.mjs'),/example-logistics-directory|network-directory-/);
 });
+
+test('local delivery run creates only the trusted broker’s two new accepted shipments once',()=>{
+ const run=sql.split('do $delivery_run$')[1];
+ assert.match(run,/to_regprocedure\('public\.tracking_manifests\(uuid,jsonb,jsonb\)'\) is null then return/);
+ assert.match(run,/x\.kind='broker' and loadgistic_identity\.is_example_subject\('BUSINESS',x\.workspace\)/);
+ assert.match(run,/v\.platform_number='LG-VEH-F0102'[\s\S]*public\.capacity_active_driver_id\(v\.id\)=assigned_driver/);
+ assert.match(run,/z\.workspace_id=office\.workspace and z\.actor_id=office\.actor and z\.request_id=any\(request_ids\)/);
+ assert.match(run,/if previous=2 then return;end if;[\s\S]*LOCAL_RUN_SCOPE_CHANGED[\s\S]*public\.create_tracking_session/);
+ assert.match(run,/public\.manage_tracking_request[\s\S]*public\.accept_tracking_request\(assigned_driver[\s\S]*public\.tracking_manifests\(office\.actor/);
+ assert.match(run,/public\.tracking_manifests\(assigned_driver,[\s\S]*LOCAL_RUN_PRIVATE_PROJECTION/);
+ assert.doesNotMatch(run,/\b(?:update|delete|truncate|insert|grant)\b|grant_account_capacity_access|issue_tracking_session_link|tracking_dispatch_access|QA405/i);
+ assert.doesNotMatch(read('../scripts/prepare-hosted-example-network.mjs'),/delivery_run|KR-4821|BL-4822/);
+});

@@ -1,6 +1,9 @@
+import {localCoverage} from '../map/local-coverage';
 import {RouteStops} from '../components/route-stops';
 import {locationWarning} from '../location/freshness';
 import {capacitySetupSteps,nextCapacitySetup} from '../../../../src/lib/capacity-setup.js';
+import {dispatchUpdateInput,type DispatchDraft} from '../api/dispatch-updates';
+import {DispatchUpdateFields,ReportedOperations} from '../components/dispatch-updates';
 import {capacityJourneyInput,capacityJourneyTime,capacityJourneyWindow} from '../../../../src/lib/capacity-journey.js';
 import {useTripTimeReached} from '../../../../src/lib/use-trip-time-reached';
 import {TripPlanEditor} from '../components/trip-plan';
@@ -12,9 +15,10 @@ import {capacitySharingMode,capacitySharingLabel} from '../../../../src/lib/capa
 import {useLanguage} from '../localization/provider';
 import {locationAreaLabel} from '../localization/location-copy';
 import {CAPACITY_LOAD_CHOICES,capacityLoadExplanation} from '../../../../src/lib/capacity-load-preferences';
+import {LOCAL_OFFER_HOURS,LOCAL_WORK_RADII} from '../../../../src/lib/local-availability.js';
 import {availableSpacePercent,currentRouteSchedule,emptyShipmentPreferenceLabel} from '../../../../src/lib/capacity-space-estimate.js';
 import {useCapacityLocation} from '../hooks/capacity-location';
-import {currentCapacityLocation,type CapacityTruck as Truck,type CapacityWorkspace as Workspace} from '../api/capacity';
+import {currentCapacityLocation,currentStopLabel,type CapacityTruck as Truck,type CapacityWorkspace as Workspace} from '../api/capacity';
 import {ApiError} from '../api/response';
 import {CoveragePreview} from '../components/coverage-preview';
 import {TrackingMap} from '../components/tracking-map';
@@ -29,9 +33,10 @@ import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAccountQuery } from '../hooks/account-query';
 import { useAccount } from '../session/provider';
 import { Page, Card, Title, Copy, Button, ErrorText, Field, palette, LoadingSpinner, LoadingSkeleton } from '../components/ui';
-import { emptyPlace } from '../components/place-picker';
+import { emptyPlace, PlacePicker } from '../components/place-picker';
 import { captureCapacityLocation } from '../location/capture';
 import { privacyRadii, type ApproximateFix } from '../location/privacy';
+import {phoneCapacityRadius} from '../location/foreground-capacity';
 import RegularService from './regular-service';
 import {WorkspaceSection} from '../components/workspace-section';
 import {workspaceCapabilities} from '../navigation/destinations';
@@ -65,24 +70,27 @@ export default function CapacityManagement({embedded=false,vehicleId:embeddedVeh
 type CapacityTask='CAPACITY'|'PLANNED'|'SHARING'|'ROUTES'|'LOCATION';
 function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canPublish,canRegular,canManageLocation,editingSection,onEdit,onCancel,onSaved,refresh,confirmRefresh}:{reviewEvent?:string;truck:Truck;showIdentity:boolean;active:boolean;canPublish:boolean;canRegular:boolean;canManageLocation:boolean;editingSection:CapacityTask|null;onEdit:(task:CapacityTask)=>void;onCancel:()=>void;onSaved:()=>void;refresh:()=>Promise<void>;confirmRefresh:()=>Promise<boolean>}) {
   const truck={...receivedTruck,location:currentCapacityLocation(receivedTruck)};
-  const {t}=useLanguage(),[saving,setSaving]=useState(false),[planning,setPlanning]=useState(false);
+  const {t,locale}=useLanguage(),[saving,setSaving]=useState(false),[planning,setPlanning]=useState(false);
   const editorScroll=useRef<ScrollView|null>(null);
   const automatic=useCapacityLocation(truck,Boolean(editingSection)||!active,refresh);
   const regular=useMemo(()=>(truck.regularServices||[]).filter(item=>item.vehicleId===truck.id&&item.driverId===truck.driverId).map(item=>({kind:item.geometry,places:item.geometry==='ROUTE'?item.route:item.boundary,partial:false})),[truck.id,truck.driverId,truck.regularServices]);
   const locationNotice=truck.location?locationWarning(truck.location.updatedAt):null;
   const mapLocation=truck.location?.coordinate?{latitude:truck.location.coordinate[1],longitude:truck.location.coordinate[0],radius:truck.location.radius,area:truck.location.area,updatedAt:truck.location.updatedAt,source:truck.publishedLocationSource,...(truck.locationIsDemo?{demo:true as const}:{})}:null;
+  const area=truck.current?.capacityAreaUntil?localCoverage(truck.current):null;
+  const areaEnded=useTripTimeReached(area?.until);
   const coverage=truck.current?.availabilityGeometry==='ROUTE'&&truck.current.status!=='OFF_DUTY'?{kind:'ROUTE' as const,places:truck.current.route,partial:truck.current.status==='PARTIAL'}:undefined;
   const canPlan=Boolean(canPublish&&truck.driverId&&truck.current&&truck.current.status!=='OFF_DUTY');
   const routeEnded=useTripTimeReached(canPlan&&coverage&&coverage.places.length>=2?truck.current?.journeyEndAt:null);
-  const hasMapSignals=Boolean(mapLocation||coverage||regular.length);
+  const hasMapSignals=Boolean(mapLocation||area||coverage||regular.length);
   const availableSpace=availableSpacePercent(truck.current?.status,truck.current?.availablePercent,truck.current?.availablePercentReportedAt);
   const markerSpace=mapLocation&&truck.current&&availableSpace!==null
     ?{percent:availableSpace,updated:localizedSavedUpdate(truck.current.updatedAt,t)}:undefined;
   const openLocation=active&&canManageLocation&&!editingSection?()=>onEdit('LOCATION'):undefined;
   const load=emptyShipmentPreferenceLabel(availableSpace,truck.current?.acceptedLoads);
+  const stops=currentStopLabel(truck.current);
   const capacityTone=capacityStatusPresentation[truck.current?.status as keyof typeof capacityStatusPresentation]??capacityStatusPresentation.OFF_DUTY;
-  const availability=!truck.current?t('No capacity published yet'):truck.current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
-  const planned=capacityCoverageLabel('current',coverage?.kind,coverage?.places);
+  const availability=!truck.current?t('No capacity published yet'):areaEnded?t('Availability ended'):truck.current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
+  const planned=area?'Local availability':capacityCoverageLabel('current',coverage?.kind,coverage?.places);
   const preferred=capacityCoverageLabel('preferred',regular[0]?.kind,regular[0]?.places);
   const regularTitle=preferred||'Preferred route';
   const plannedTitle='Planned route';
@@ -97,13 +105,14 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
       <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
         {!markerSpace&&<View style={{paddingHorizontal:10,paddingVertical:6,borderRadius:8,backgroundColor:capacityTone.soft}}><Text style={{fontSize:13,fontWeight:'700',color:capacityTone.text}}>{availability}</Text></View>}
         {truck.current&&<Text style={{fontSize:13,fontWeight:'600',color:palette.muted}}>{t(truck.externallyShareable===false?'Private vehicle':capacitySharingLabel(capacitySharingMode(truck.current.sharingMode,truck.current.visibility)))}</Text>}
-        {load?<Text style={{fontSize:13,fontWeight:'600',color:palette.ink}}>{t(load)}</Text>:null}
+        {(load||stops)?<Text style={{fontSize:13,fontWeight:'600',color:palette.ink}}>{[load&&t(load),stops&&t(stops)].filter(Boolean).join(' · ')}</Text>:null}
       </View>
       {locationNotice&&<Text style={{fontSize:13,color:palette.ink,fontWeight:'700'}}>{t(locationNotice)}</Text>}
+      {area?<Copy>{area.label} · {area.km}{t(' km')} · {areaEnded?t('Availability ended'):t('Available until {time} EAT',{time:currentRouteSchedule(null,area.until,locale).arrival})}</Copy>:null}
       <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
       <View testID="fleet-capacity-map" style={{height:390,position:'relative',borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:palette.border}}>
         <TrackingMap fill driverHome driverSpace={markerSpace} additionalRoutes={truck.current?.mapRoutes} regular={regular}
-          vehicleConfiguration={truck.configuration||'Vehicle'} location={mapLocation} coverage={coverage}
+          vehicleConfiguration={truck.configuration||'Vehicle'} location={mapLocation} coverage={coverage} workArea={area} onCapacityPress={canPublish?editCapacity:undefined}
           truckPressLabel="Set vehicle location" onTruckPress={mapLocation?openLocation:undefined} onLocationPress={mapLocation?openLocation:undefined}/>
         {!hasMapSignals&&<View pointerEvents="none" style={{position:'absolute',left:10,right:10,bottom:28,alignItems:'flex-start'}}><View style={{paddingHorizontal:12,paddingVertical:9,borderRadius:11,borderWidth:1,borderColor:palette.border,backgroundColor:'rgba(255,255,255,.96)'}}><Text style={{fontSize:13,fontWeight:'700',color:palette.ink}}>{t('No signal on the map yet')}</Text><Text style={{fontSize:12,lineHeight:18,color:palette.muted}}>{t('Add a location or publish capacity to see it here.')}</Text></View></View>}
         <DriverSignalRail
@@ -122,6 +131,7 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
         />
       </View>
       <Copy>{truck.location?`${locationAreaLabel(truck.location.area,t)} · ${t('{radius} km radius',{radius:truck.location.radius})}`:t('No driver location shared yet')}</Copy>
+      {!!truck.current?.operationsUntil&&!areaEnded&&<ReportedOperations saved={truck.current}/>}
       {truck.current?<Copy>{localizedSavedUpdate(truck.current.updatedAt,t)}</Copy>:null}
       {truck.location?<Copy>{localizedSavedUpdate(truck.location.updatedAt,t,'location')}</Copy>:null}
       {truck.canLocate&&(truck.selectedLocationSource===undefined||truck.selectedLocationSource==='MOBILE')&&truck.current&&truck.current.status!=='OFF_DUTY'&&<Copy message="Approximate location updates every 10 minutes while Capacity is open."/>}
@@ -136,7 +146,7 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
             <View style={{flex:1,minWidth:0,gap:3}}><Text accessibilityRole="header" style={{fontSize:18,lineHeight:24,fontWeight:'700',color:palette.ink}}>{t(taskTitle)}</Text><Text numberOfLines={2} style={{fontSize:12,color:palette.muted}}><Text style={truck.platformNumber?vehicleNumberStyle:undefined}>{truck.platformNumber||truck.plate}</Text>{truck.platformNumber||truck.plate?' · ':''}{truck.label}</Text></View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('Close capacity editor')} accessibilityState={{disabled:saving}} disabled={saving} onPress={close} style={{width:48,height:48,alignItems:'center',justifyContent:'center'}}><AppIcon name="close" color={palette.blue}/></Pressable>
           </View>
-          {editingSection==='CAPACITY'?<CapacityEditor persistentActions scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section="CAPACITY" showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={setSaving} onCancel={close} onSaved={onSaved}/>:<ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:14,paddingBottom:28}}>
+          {editingSection==='CAPACITY'?<CapacityEditor persistentActions showPlanShortcut={routeEnded||!canPlan} scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section="CAPACITY" showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={setSaving} onCancel={close} onSaved={onSaved}/>:<ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:14,paddingBottom:28}}>
             {editingSection==='PLANNED'&&canPlan&&<TripPlanEditor vehicle={truck.id} currentEndsAt={truck.current?.journeyEndAt} open showHeading={false} showClose={false} onOpenChange={close} onCurrent={editCapacity} onBusy={setSaving} onStart={onSaved} onUpdate={refresh}/>}
             {editingSection==='SHARING'&&truck.externallyShareable===false&&<Copy message="Sharing is paused until this vehicle is live and its required documents are verified."/>}
             {editingSection==='SHARING'&&<CapacityEditor scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} section="SHARING" showClose={false} truck={truck} canPublish={canPublish} onBusy={setSaving} onCancel={close} onSaved={onSaved}/>}
@@ -152,9 +162,9 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
 function TaskHeading({message,icon}:{message:string;icon:IconName}){const {t}=useLanguage();return <View style={{flexDirection:'row',alignItems:'center',gap:9}}><AppIcon name={icon} size={20} color={palette.blue}/><Text style={{fontSize:18,lineHeight:24,fontWeight:'800',color:palette.ink}}>{t(message)}</Text></View>;}
 function Choices({ value, options, onChange, busy, availability=false }: { availability?:boolean; value: string; options: [string, string][]; onChange: (value: string) => void; busy: boolean }) {
   const {t}=useLanguage();
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(([id, label]) => {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: availability?5:8 }}>{options.map(([id, label]) => {
     const tone=availability?capacityStatusPresentation[id as keyof typeof capacityStatusPresentation]:undefined;
-    return <Pressable key={id} accessibilityRole="radio" accessibilityLabel={t(label)} accessibilityState={{ checked: value === id, disabled: busy }} disabled={busy} onPress={() => onChange(id)} style={{ minHeight: 48, minWidth: 70, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: value === id ? '#155eef' : '#cbd5e1', backgroundColor: tone?.soft ?? (value === id ? '#155eef' : '#fff'), justifyContent: 'center' }}><Text style={{ color: tone?.text ?? (value === id ? '#fff' : '#0b1d3a'), fontWeight: '600' }}>{t(label)}</Text></Pressable>;
+    return <Pressable key={id} accessibilityRole="radio" accessibilityLabel={t(label)} accessibilityState={{ checked: value === id, disabled: busy }} disabled={busy} onPress={() => onChange(id)} style={{ minHeight: 48, minWidth: availability?58:70, paddingVertical: availability?8:12, paddingHorizontal:availability?5:12, flexGrow:availability?1:0, borderRadius: 12, borderWidth: 1, borderColor: value === id ? '#155eef' : '#cbd5e1', backgroundColor: tone?.soft ?? (value === id ? '#155eef' : '#fff'), justifyContent: 'center' }}><Text style={{ textAlign:'center', color: tone?.text ?? (value === id ? '#fff' : '#0b1d3a'), fontWeight: '600' }}>{t(label)}</Text></Pressable>;
   })}</View>;
 }
 export type CapacitySection='ALL'|'HOME'|'LOCATION'|'CAPACITY'|'SHARING';
@@ -162,7 +172,7 @@ type CapacitySaveCheck = {state:'checking'|'unavailable'|'denied'} | {state:'rev
 function completeJourneyTime(value:string) {
   try{return capacityJourneyTime(value);}catch{return '';}
 }
-export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,confirmRefresh,reviewEvent,truck:receivedTruck, canPublish, onSaved, onCancel, onBusy, onPlanningChange, section='ALL',showClose=true,showJourneyTimesInitially=false }: { persistentActions?:boolean;scrollRef?:RefObject<ScrollView|null>;refreshPlan?:()=>void;confirmRefresh:()=>Promise<boolean>;reviewEvent?:string;truck: Truck; canPublish: boolean; onSaved: () => void; onCancel: () => void; onBusy?: (busy: boolean) => void; onPlanningChange?:(open:boolean)=>void; section?:CapacitySection;showClose?:boolean;showJourneyTimesInitially?:boolean }) {
+export function CapacityEditor({ showPlanShortcut=true,persistentActions=false,scrollRef,refreshPlan,confirmRefresh,reviewEvent,truck:receivedTruck, canPublish, onSaved, onCancel, onBusy, onPlanningChange, section='ALL',showClose=true,showJourneyTimesInitially=false }: { showPlanShortcut?:boolean;persistentActions?:boolean;scrollRef?:RefObject<ScrollView|null>;refreshPlan?:()=>void;confirmRefresh:()=>Promise<boolean>;reviewEvent?:string;truck: Truck; canPublish: boolean; onSaved: () => void; onCancel: () => void; onBusy?: (busy: boolean) => void; onPlanningChange?:(open:boolean)=>void; section?:CapacitySection;showClose?:boolean;showJourneyTimesInitially?:boolean }) {
   const {t,locale}=useLanguage();
   const truck={...receivedTruck,location:currentCapacityLocation(receivedTruck)};
   const sourceUnavailable=truck.selectedLocationSource!==undefined&&truck.selectedLocationSource!=='GPS'&&truck.selectedLocationSource!=='MOBILE';
@@ -178,6 +188,17 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
     ||new Set(savedRoute.map(place=>place.placeRef)).size!==savedRoute.length;
   const show=(group:'CAPACITY'|'COVERAGE'|'SHARING'|'LOADS'|'LOCATION')=>all||section===group||(group==='COVERAGE'&&section==='SHARING'&&needsCoverage)||(section==='CAPACITY'&&(group==='CAPACITY'||group==='COVERAGE'||group==='LOADS'))||(home&&(group==='CAPACITY'||group==='COVERAGE'||group==='SHARING'||(group==='LOADS'&&advanced)||(group==='LOCATION'&&!truck.location)));
   const [status, setStatus] = useState(current?.status || 'EMPTY'), [loads, setLoads] = useState(current?.acceptedLoads || 'FTL');
+  const [local,setLocal]=useState(current?.availabilityGeometry==='RADIUS'&&Boolean(current.capacityAreaUntil));
+  const [updates,setUpdates]=useState<DispatchDraft>({});
+  const operations=dispatchUpdateInput(status,updates);
+  // Sharing grants are managed on the partner screen. Never republish a
+  // complete report (which would clear its updates) to change a grant.
+  const onlySharing=section==='SHARING'&&(status==='OFF_DUTY'||(!needsCoverage||local)&&
+    !(status==='PARTIAL'&&!current?.availablePercentReportedAt));
+  const localEnded=useTripTimeReached(current?.capacityAreaUntil);
+  const [area,setArea]=useState(()=>current?.areaCenter||emptyPlace());
+  const [workRadius,setWorkRadius]=useState(current?.workRadiusKm||10);
+  const [hours,setHours]=useState(4);
   const [openedReview]=useState(reviewEvent),[openedReport]=useState(current?.id??null);
   const [confirmSpace,setConfirmSpace]=useState(false);
   const [availablePercent,setAvailablePercent]=useState(current?.status==='PARTIAL'&&current.availablePercentReportedAt&&current.availablePercent!=null?String(current.availablePercent):'');
@@ -187,7 +208,7 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
   const [departure,setDeparture]=useState(capacityJourneyInput(current?.journeyStartAt));
   const [arrival,setArrival]=useState(capacityJourneyInput(current?.journeyEndAt));
   const [showJourneyTimes,setShowJourneyTimes]=useState(showJourneyTimesInitially);
-  const [multiPick, setMultiPick] = useState(current?.acceptsMultiPick || false), [multiDrop, setMultiDrop] = useState(current?.acceptsMultiDrop || false), [radius, setRadius] = useState(Math.min(20,truck.location?.radius || 10));
+  const [multiPick, setMultiPick] = useState(current?.acceptsMultiPick || false), [multiDrop, setMultiDrop] = useState(current?.acceptsMultiDrop || false), [radius, setRadius] = useState(phoneCapacityRadius(truck));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [locationSaved, setLocationSaved] = useState(false), [fix, setFix] = useState<ApproximateFix | null>(null);
   const [saveCheck,setSaveCheck] = useState<CapacitySaveCheck|null>(null);
   const running = useRef(false), active = useRef(false), generation = useRef(0);
@@ -221,18 +242,21 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
     setFix(captured); setLocationSaved(true);
   });
   const save = () => run(async () => {
-    if(saveCheck)return;
+    if(saveCheck||onlySharing)return;
+    if(!operations)throw new Error('Enter a whole number from 0 to 50.');
     const free=availablePercent.trim();
     if(status==='PARTIAL'&&(!/^[1-9][0-9]?$/.test(free)))throw new Error('Enter 1% to 99% of space still free.');
     if (status !== 'OFF_DUTY') {
       if(sourceUnavailable)throw new Error('Choose GPS or Phone');
       if (!truck.driver) throw new Error('Assign a driver before publishing this vehicle.');
       if (!truck.location && !locationSaved) throw new Error(truck.selectedLocationSource==='GPS'?'Waiting for the first GPS report':truck.canSetPhoneLocation ? 'Update the Capacity map location first.' : truck.canLocate ? 'Share this vehicle’s location first.' : 'Ask the assigned driver to share the vehicle location, then refresh.');
-      if (routeIncomplete) throw new Error('Choose the cities for the current route.');
-      if (routeHasDuplicates) throw new Error('Choose each city only once in this route or area.');
+      if(local&&!area.placeRef)throw new Error('Choose a service area and how long you are available.');
+      if (!local&&routeIncomplete) throw new Error('Choose the cities for the current route.');
+      if (!local&&routeHasDuplicates) throw new Error('Choose each city only once in this route or area.');
     }
     let journey={start:'',end:''};
-    const saveTimes=status!=='OFF_DUTY'&&show('COVERAGE');
+    const saveLocal=status!=='OFF_DUTY'&&local;
+    const saveTimes=status!=='OFF_DUTY'&&!local&&show('COVERAGE');
     if(saveTimes){
       try{journey=capacityJourneyWindow(departure,arrival);}
       catch(reason){
@@ -241,12 +265,17 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
           ?'Journey arrival must be at or after departure.':'Enter a valid journey date and time.');
       }
     }
+    if(Object.keys(operations).length&&journey.end&&Date.parse(journey.end)<=Date.now()){
+      setShowJourneyTimes(true);
+      throw new Error('Expected arrival has passed. Update your arrival time if you are still on this route.');
+    }
     try {
       const result:unknown=await account.request('/api/mobile/capacity', {
-        action:'PUBLISH',vehicleId:truck.id,expectedReportId:openedReport,status,acceptedLoads:status==='PARTIAL'?'PTL':loads,
-        ...(status==='PARTIAL'?{availablePercent:Number(free)}:{}),availabilityGeometry:'ROUTE',
+        action:'PUBLISH',vehicleId:truck.id,expectedReportId:openedReport,status,...operations,acceptedLoads:status==='PARTIAL'?'PTL':loads,
+        ...(status==='PARTIAL'?{availablePercent:Number(free)}:{}),availabilityGeometry:saveLocal?'RADIUS':'ROUTE',
+        ...(saveLocal?{capacityAreaCenterPlaceRef:area.placeRef,workRadiusKm:workRadius,capacityAreaHours:hours}:{}),
         ...(saveTimes?{journeyStartAt:journey.start||null,journeyEndAt:journey.end||null}:{}),
-        currentRoutePlaces:route.filter(place=>place.placeRef).map(place=>({placeRef:place.placeRef})),
+        currentRoutePlaces:local?[]:route.filter(place=>place.placeRef).map(place=>({placeRef:place.placeRef})),
         acceptsMultiPick:multiPick,acceptsMultiDrop:multiDrop,
         ...(status!=='OFF_DUTY'&&confirmSpace?{confirmSpace:true,...(openedReview?{capacityReviewEvent:openedReview}:{})}:{}),
       });
@@ -273,19 +302,32 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
   const journey=currentRouteSchedule(completeJourneyTime(departure),completeJourneyTime(arrival),locale);
   const journeySummary=[journey.departure?t('Departs {time} EAT',{time:journey.departure}):'',journey.arrival?t('Arrives {time} EAT',{time:journey.arrival}):''].filter(Boolean).join(' · ');
   const incompleteJourney=Boolean(departure&&!journey.departure||arrival&&!journey.arrival);
-  const saveAction=<Button message={section==='SHARING'?'Save sharing settings':'Save current capacity'} onPress={save} disabled={Boolean(saveCheck)||status!=='OFF_DUTY'&&sourceUnavailable} busy={busy}/>;
+  const saveAction=onlySharing?null:<Button message="Save current capacity" onPress={save} disabled={!operations||Boolean(saveCheck)||status!=='OFF_DUTY'&&sourceUnavailable} busy={busy}/>;
   if(saveCheck?.state==='denied')return <View style={{gap:16}}><ErrorText message={t('This vehicle is no longer available in your workspace.')}/><Button secondary message="Refresh" busy={busy} onPress={()=>run(checkSavedCapacity)}/>{showClose&&<Button secondary message="Close" busy={busy} onPress={onCancel}/>}</View>;
   const content=<View style={{ gap: 16 }}>
-    {!saveCheck&&canPublish&&truck.driverId&&current&&current.status!=='OFF_DUTY'&&(home||section==='CAPACITY'||all)?<TripPlanEditor open={showTrips} currentEndsAt={current.journeyEndAt} showHeading={!onPlanningChange} onOpenChange={open=>{setShowTrips(open);onPlanningChange?.(open);}} onBusy={onBusy} onStart={onSaved} onUpdate={refreshPlan} key={truck.id} vehicle={truck.id}/>:null}
+    {showPlanShortcut&&!saveCheck&&canPublish&&truck.driverId&&current&&current.status!=='OFF_DUTY'&&(home||section==='CAPACITY'||all)?<TripPlanEditor open={showTrips} currentEndsAt={current.journeyEndAt} showHeading={!onPlanningChange} onOpenChange={open=>{setShowTrips(open);onPlanningChange?.(open);}} onBusy={onBusy} onStart={onSaved} onUpdate={refreshPlan} key={truck.id} vehicle={truck.id}/>:null}
     {!showTrips&&<>
     {sourceUnavailable&&<Copy message="Choose GPS or Phone"/>}
     {truck.canLocate && phoneSelected && show('LOCATION') && <>{all&&<TaskHeading message="Vehicle location" icon="pin"/>}<Copy message={"Your exact position stays on your phone. Choose the approximate radius to share."}/><Choices value={String(radius)} options={privacyRadii.map(value => [String(value), `${value} km`])} busy={busy} onChange={value => { setRadius(Number(value)); setFix(null); }} /><Button message="Share vehicle location" onPress={locate} busy={busy} />{locationSaved && <Copy message={"Approximate location saved."}/>}</>}
     {fix&&!home&&show('LOCATION')&&<TrackingMap location={{latitude:fix.approximateLat,longitude:fix.approximateLng,radius:fix.locationPrecisionKm,area:'',updatedAt:''}}/>}
-    {canPublish && section!=='LOCATION' ? <>{show('CAPACITY')&&<><TaskHeading message="Current capacity" icon="truck"/><Choices availability value={status} options={[['EMPTY', 'Empty'], ['PARTIAL', 'Partial'], ['FULL','Full'], ['OFF_DUTY', 'Off Duty']]} busy={busy} onChange={setStatus} />{status!=='OFF_DUTY'&&<View style={{gap:7,paddingTop:10,borderTopWidth:1,borderColor:palette.borderSoft}}>{status==='EMPTY'?<><View style={{flexDirection:'row',alignItems:'center',gap:7}}><AppIcon name="boxes" size={17} color={palette.blue}/><Text style={{fontSize:14,fontWeight:'800',color:palette.ink}}>{t('Shipments accepted')}</Text></View><Choices value={loads} options={CAPACITY_LOAD_CHOICES} busy={busy} onChange={setLoads}/><Copy>{t(capacityLoadExplanation(loads))}</Copy></>:status==='PARTIAL'?spaceField:<Copy message="No space available on the current route."/>}</View>}</>}
+    {canPublish && section!=='LOCATION' ? <>{show('CAPACITY')&&<><TaskHeading message="Current capacity" icon="truck"/><Choices availability value={status} options={[['EMPTY', 'Empty'], ['PARTIAL', 'Partial'], ['FULL','Full'], ['OFF_DUTY', 'Off Duty']]} busy={busy} onChange={next=>{if(next==='FULL'||next==='OFF_DUTY')setUpdates({});setStatus(next);}} />
+       {status!=='OFF_DUTY'&&<View style={{gap:7,paddingTop:10,borderTopWidth:1,borderColor:palette.borderSoft}}>{status==='EMPTY'?<><View style={{flexDirection:'row',alignItems:'center',gap:7}}><AppIcon name="boxes" size={17} color={palette.blue}/><Text style={{fontSize:14,fontWeight:'800',color:palette.ink}}>{t('Shipments accepted')}</Text></View><Choices value={loads} options={CAPACITY_LOAD_CHOICES} busy={busy} onChange={next=>{setLoads(next);}}/><Copy>{t(capacityLoadExplanation(loads))}</Copy></>:status==='PARTIAL'?spaceField:<Copy message="No space available on the current route."/>}</View>}</>}
+      {status==='OFF_DUTY'&&onlySharing&&<AppLink href={`/network?view=vehicles&vehicle=${encodeURIComponent(truck.id)}`} message="Manage vehicle sharing" style={{color:'#155eef',fontWeight:'700',paddingVertical:12}}/>}
       {status !== 'OFF_DUTY' && <>
         {show('CAPACITY')&&(openedReview||status==='PARTIAL'&&current?.availablePercentReportedAt)?<View style={{flexDirection:'row',alignItems:'center',gap:10}}><Switch accessibilityLabel="I confirmed the available space" value={confirmSpace} onValueChange={setConfirmSpace} disabled={busy}/><Copy message="I confirmed the available space"/></View>:null}
-        {show('COVERAGE')&&<>
-          <TaskHeading message="Current route" icon="route"/>
+        {(!onlySharing&&(status==='EMPTY'||status==='PARTIAL'))&&
+          <DispatchUpdateFields draft={updates} change={setUpdates} invalid={!operations} busy={busy} saved={current}/>}
+        {!onlySharing&&show('COVERAGE')&&<>
+          <TaskHeading message="Where can you work?" icon="route"/>
+          <Choices value={local?'LOCAL':'ROUTE'} options={[[ 'ROUTE','Current route'],['LOCAL','Local availability']]} busy={busy} onChange={mode=>setLocal(mode==='LOCAL')}/>
+          {local?<View style={{gap:10}}>
+            <PlacePicker label={t('Service area center')} value={area} onChange={setArea} disabled={busy}/>
+            <TaskHeading message="Work radius" icon="pin"/>
+            <Choices value={String(workRadius)} options={LOCAL_WORK_RADII.map(km=>[String(km),km+t(' km')])} busy={busy} onChange={value=>setWorkRadius(Number(value))}/>
+            <TaskHeading message="Available for" icon="clock"/>
+            <Choices value={String(hours)} options={LOCAL_OFFER_HOURS.map(n=>[String(n),n===1?t('1 hour'):t('{hours} hours',{hours:n})])} busy={busy} onChange={value=>setHours(Number(value))}/>
+            <Copy message={current?.capacityAreaUntil&&!localEnded?'Saving restarts local availability.':'Starts when you save. Location privacy stays the same.'}/>
+          </View>:<>
           {status==='PARTIAL'&&routeIncomplete&&<Copy message="Partial capacity needs a route. Choose the cities below."/>}
           <Cities items={route} onChange={setRoute} minimum={2} label={t('Route city')} busy={busy}/>
           <Pressable accessibilityRole="button" accessibilityLabel={t('Journey times (optional)')} accessibilityState={{expanded:showJourneyTimes,disabled:busy}}
@@ -302,12 +344,13 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
           {showJourneyTimes?<JourneyTimeFields showHeading={false}
             departure={departure} arrival={arrival} onDeparture={setDeparture} onArrival={setArrival} disabled={busy}/>:null}
           {!home&&<CoveragePreview status={status==='PARTIAL'?'PARTIAL':'EMPTY'} kind="ROUTE" places={route}/>}
+          </>}
         </>}
         {home&&<Pressable accessibilityRole="button" accessibilityLabel={t('Stops')} accessibilityState={{expanded:advanced,disabled:busy}} disabled={busy} onPress={()=>setAdvanced(value=>!value)} style={{minHeight:46,paddingHorizontal:12,borderWidth:1,borderColor:palette.border,borderRadius:10,flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start'}}><AppIcon name="route" size={18} color={palette.blue}/><Text style={{fontWeight:'700',color:palette.ink}}>{t('Stops')}</Text><AppIcon name="chevronDown" size={17} color={palette.muted}/></Pressable>}
         {show('LOADS')&&<>
         <View style={{gap:6}}><View style={{flexDirection:'row',alignItems:'center',gap:7}}><AppIcon name="route" size={17} color={palette.blue}/><Text style={{fontWeight:'800',color:palette.ink}}>{t('Stops')}</Text></View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Copy message={"Multiple pickups"}/><Switch accessibilityLabel={t('Multiple pickups')} value={multiPick} onValueChange={setMultiPick} disabled={busy} /></View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Copy message={"Multiple drop-offs"}/><Switch accessibilityLabel={t('Multiple drop-offs')} value={multiDrop} onValueChange={setMultiDrop} disabled={busy} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Copy message={"Multiple pickups"}/><Switch accessibilityLabel={t('Multiple pickups')} value={multiPick} onValueChange={next=>{setMultiPick(next);}} disabled={busy} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Copy message={"Multiple drop-offs"}/><Switch accessibilityLabel={t('Multiple drop-offs')} value={multiDrop} onValueChange={next=>{setMultiDrop(next);}} disabled={busy} /></View>
         </View></>}{show('SHARING')&&<>
           <TaskHeading message="Who can see it?" icon="users"/>
           <Copy message="Only selected partners can see your private capacity and location updates."/>
@@ -323,7 +366,9 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
           <ErrorText message={t(canResume?'The saved report has not changed. Your draft is still here.':'Check the latest report before saving again. Close and reopen the editor to review it.')}/>
           <TaskHeading message="Latest published report" icon="truck"/>
           {!latestReport?<Copy message="No capacity published yet"/>:latestReport.status==='OFF_DUTY'?<Copy message="Off Duty"/>:<>
+            {!!latestReport.operationsUntil&&<ReportedOperations saved={latestReport}/>}
             {latestSpace===null?<Copy message="Available space not reported"/>:<Copy>{t('Available space: {percent}%',{percent:latestSpace})}</Copy>}
+            {latestReport.capacityAreaUntil?<Copy>{latestReport.areaCenter.label} · {latestReport.workRadiusKm}{t(' km')} · {t('Available until {time} EAT',{time:currentRouteSchedule(null,latestReport.capacityAreaUntil,locale).arrival})}</Copy>:null}
             {latestReport.route.length>1?<RouteStops compact kind="current" stops={latestReport.route.map(place=>place.label)}/>:null}
           </>}
           {canResume?<Button secondary message="Continue editing" onPress={()=>setSaveCheck(null)} busy={busy}/>:null}

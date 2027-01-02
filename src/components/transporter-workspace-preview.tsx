@@ -6,7 +6,8 @@ import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
 import {ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Gauge, List, Satellite, Settings2, Shield, Smartphone, UserRound, X} from 'lucide-react';
 import mapCard from './dispatch-vehicle-card.module.css';
-import {DriverWorkspacePreview} from './driver-workspace-preview';
+import {CapacityEditDialog} from './capacity-edit-dialog';
+import {CapacityTrial,DriverWorkspacePreview} from './driver-workspace-preview';
 import {PreviewVehicleSharing,TransporterPartnerPreview} from './preview-vehicle-sharing';
 import type {VehicleCardActions} from './public-capacity-map-leaflet';
 import {PublicCapacityMap} from './public-capacity-map';
@@ -110,7 +111,7 @@ function VehicleDetails({vehicle,onDriver}:{vehicle:PreviewVehicle;onDriver:()=>
   </>;
 }
 
-const titles = {vehicle:'Manage vehicle',driver:'Driver',roster:'Vehicle list',sharing:'Vehicle sharing',capacity:'Capacity signals'};
+const titles = {estimate:'Current capacity',vehicle:'Manage vehicle',driver:'Driver',roster:'Vehicle list',sharing:'Vehicle sharing',capacity:'Capacity signals'};
 type Panel = keyof typeof titles;
 
 export function TransporterWorkspacePreview() {
@@ -168,7 +169,7 @@ export function TransporterWorkspacePreview() {
           {compact&&<div className={styles.signalMenu}>{signals}</div>}
           <div className={styles.actions}>
             <button type="button" className="button secondary small" onClick={()=>setPanel('sharing')}><Shield aria-hidden="true"/><Text message="Vehicle sharing"/></button>
-            <Action label="Manage vehicle capacity" primary/>
+            <button type="button" className="button small" onClick={()=>setPanel('estimate')}><Text message="Manage vehicle capacity"/></button>
           </div>
         </div>
       </TrackingDetailDialog>}
@@ -213,7 +214,11 @@ export function TransporterWorkspacePreview() {
           {roster}
         </aside>}
       </div>
-      {panel&&panel!=='capacity'&&<TrackingDetailDialog key={panel} title={titles[panel]} closeLabel="Close" onClose={()=>setPanel(null)} className={styles.dialog}>
+      {panel==='estimate'&&selected&&<CapacityEditDialog title="Current capacity"
+        truck={selected.model+' · '+selected.number} busy={false} onClose={()=>setPanel('capacity')}>
+        <CapacityTrial space={selected.space} href="/login" onCancel={()=>setPanel('capacity')}/>
+      </CapacityEditDialog>}
+      {panel&&panel!=='capacity'&&panel!=='estimate'&&<TrackingDetailDialog key={panel} title={titles[panel]} closeLabel="Close" onClose={()=>setPanel(null)} className={styles.dialog}>
         {panel==='roster'?<>{roster}<Action label="Add vehicle"/></>:selected&&<div className={styles.details}>
           {panel==='driver'&&<button type="button" className={styles.back} onClick={()=>setPanel('vehicle')}><ArrowLeft aria-hidden="true"/><Text message="Manage vehicle"/></button>}
           {panel==='sharing'&&<button type="button" className={styles.back} onClick={()=>setPanel('capacity')}><ArrowLeft aria-hidden="true"/><Text message="Capacity signals"/></button>}

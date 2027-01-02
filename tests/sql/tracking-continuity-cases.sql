@@ -135,6 +135,10 @@ begin
     and not has_function_privilege('anon','create_managed_tracking_interruption_support_conversation(uuid,jsonb,uuid,uuid)','execute'),
     'Browser roles cannot call actor-id Support commands');
   perform pg_temp.continuity_denied(format('select tracking_continuity_review_queue(%L,1)', short_owner), 'FORBIDDEN');
+  perform pg_temp.continuity_ok(not exists (
+    select 1 from jsonb_array_elements(tracking_continuity_review_queue(admin_actor, 1)) row where row->>'id'=review_id::text
+  ), 'A Support question does not automatically refer a case to TRUST');
+  perform report_tracking_interruption(short_owner,short_session,review_id);
   perform pg_temp.continuity_ok(exists (
     select 1 from jsonb_array_elements(tracking_continuity_review_queue(admin_actor, 1)) row
     where row ->> 'id' = review_id::text and row ->> 'reportingWindowMinutes' = '30'
@@ -146,7 +150,7 @@ begin
   perform pg_temp.continuity_ok((evaluate_tracking_continuity(anchor + interval '31 min', 50) ->> 'opened')::int = 0,
     'Repeat sweep opened another case');
 
-  perform pg_temp.continuity_ok(review_tracking_continuity_case(admin_actor, review_id, 'NEEDS_REVIEW', 'HOLD', 'Reviewed the case evidence') = 'ON_HOLD',
+  perform pg_temp.continuity_ok(review_tracking_continuity_case(admin_actor, review_id, 'NEEDS_REVIEW', 'HOLD', 'Reviewed the case evidence', null, null) = 'ON_HOLD',
     'Authorized human review can hold new assignments');
   perform pg_temp.continuity_denied(format('select create_provider_tracking_with_recipients(%L,%L::jsonb)', driver,
     commands || jsonb_build_object('id', gen_random_uuid(), 'code', 'LGX-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)),
@@ -162,7 +166,8 @@ begin
   perform pg_temp.continuity_ok((result ->> 'recovered')::int = 1 and
     (select review_state from tracking_continuity_cases where id = review_id) = 'ON_HOLD',
     'Fresh fix recovers reporting without overruling a staff hold');
-  perform pg_temp.continuity_ok(review_tracking_continuity_case(admin_actor, review_id, 'ON_HOLD', 'RESTORE', 'Verified fresh GPS and support evidence') = 'RESTORED',
+  perform pg_temp.continuity_ok(review_tracking_continuity_case(admin_actor, review_id, 'ON_HOLD', 'RESTORE', 'Verified fresh GPS and support evidence',
+    (select recovered_at from tracking_continuity_cases where id = review_id), null) = 'RESTORED',
     'Authorized staff restores access');
   perform pg_temp.continuity_ok((select count(*) from tracking_continuity_case_reviews where case_id = review_id) = 2,
     'Retain both decision reasons');

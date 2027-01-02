@@ -75,6 +75,11 @@ test('broker creates a pending load and shares link/code before a provider conne
    await page.getByRole('combobox',{name:label,exact:true}).fill(query);
    await page.getByRole('option',{name:option}).first().click();
   }
+  const instructions='Meet at the north loading dock '+nonce;
+  await page.getByRole('button',{name:'Stop details · Pickup city',exact:true}).click();
+  const pickupStop=page.getByRole('dialog',{name:'Pickup city',exact:true});
+  await pickupStop.getByLabel('Driver instructions (optional)').fill(instructions);
+  await pickupStop.getByRole('button',{name:'Use this stop',exact:true}).click();
   const jobReference=`BROKER-${nonce}`;
   await page.getByLabel('Your shipment reference (optional)',{exact:true}).fill(jobReference);
   await page.getByLabel('Cargo',{exact:true}).fill(`Synthetic broker load ${nonce}`);
@@ -156,27 +161,32 @@ test('broker creates a pending load and shares link/code before a provider conne
   await expect(query).toBeEnabled();
   await query.fill(truckNumber);
   mark('BROKER_SEARCH_TRUCK');
-  const lookup=page.waitForResponse((response:PlaywrightResponse)=>{
-   const request=response.request();
-   return new URL(response.url()).pathname==='/api/tracking/requests'&&request.method()==='POST'
-    &&request.postDataJSON()?.action==='SEARCH'&&request.postDataJSON()?.query===truckNumber;
-  });
   const requestVehicle=async()=>{
+   // Every retry starts a new lookup. Wait for this vehicle before timing the
+   // separate selection write so a slow search cannot consume its response window.
+   const lookup=page.waitForResponse((response:PlaywrightResponse)=>{
+    const request=response.request();
+    return new URL(response.url()).pathname==='/api/tracking/requests'&&request.method()==='POST'
+     &&request.postDataJSON()?.action==='SEARCH'&&request.postDataJSON()?.query===truckNumber;
+   });
+   await picker.getByRole('button',{name:'Search',exact:true}).click();
+   expect((await lookup).status()).toBe(200);
+   const selectVehicle=picker.getByRole('button',{name:/^Request tracking/});
+   await expect(selectVehicle).toBeEnabled();
    const submitted=page.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname==='/api/tracking/requests'
     &&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='SELECT');
-   await picker.getByRole('button',{name:/^Request tracking/}).click();
+   await selectVehicle.click();
    const response=await submitted;expect(response.status()).toBe(200);
    expect((await response.json()).data).toMatchObject({status:'REQUESTED'});
    await expect(page.getByText('Request sent',{exact:true})).toBeVisible();
    await expect(picker.getByText(/Requested vehicle/)).toContainText(truckNumber,{timeout:15000});
   };
-  await picker.getByRole('button',{name:'Search',exact:true}).click();
-  expect((await lookup).status()).toBe(200);
   await requestVehicle();
   const options={baseURL:info.project.use.baseURL,viewport:page.viewportSize()!,isMobile:Boolean(info.project.use.isMobile),hasTouch:Boolean(info.project.use.hasTouch)};
   mark('GUEST_PENDING_OPEN');guestContext=await browser.newContext(options);const guest=await guestContext.newPage();
   await guest.clock.install();
   const shared=await openTrackingFixtureLink(guest,link);
+  expect(JSON.stringify(shared)).not.toContain(instructions);
   expect(shared.id).toBe(sessionId);expect(shared.state).toBe('PENDING_PROVIDER');expect(shared.brokerReference).toBeUndefined();expect(shared.tracking).toBeNull();await expect(guest.locator('.tracking-truck-marker')).toHaveCount(0);
   mark('PROVIDER_SIGN_IN');providerContext=await browser.newContext({...options,geolocation:{latitude:9.031234,longitude:38.741234,accuracy:3}});
   await providerContext.grantPermissions(['geolocation'],{origin:new URL(info.project.use.baseURL!).origin});
@@ -194,11 +204,9 @@ test('broker creates a pending load and shares link/code before a provider conne
   await page.bringToFront();
   await picker.getByRole('button',{name:'Refresh requests',exact:true}).click();
   await expect(picker.getByText('The transporter declined the request.',{exact:true})).toBeVisible({timeout:15000});
-  await picker.getByRole('button',{name:'Search',exact:true}).click();
   await requestVehicle();
   await picker.getByRole('button',{name:'Withdraw tracking request',exact:true}).click();
   await expect(picker.getByText('The tracking request was withdrawn.',{exact:true})).toBeVisible({timeout:15000});
-  await picker.getByRole('button',{name:'Search',exact:true}).click();
   await requestVehicle();
   await driver.bringToFront();
   const requestRefresh=driver.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname==='/api/tracking/requests'
@@ -220,6 +228,9 @@ test('broker creates a pending load and shares link/code before a provider conne
   expect(checked(await service.from('provider_shipments').select('assigned_vehicle_id,assigned_driver_user_id').eq('id',shipmentId).single())).toMatchObject({assigned_vehicle_id:vehicleId,assigned_driver_user_id:provider.id});
   mark('GUEST_CONNECTED_REFRESH');await guest.bringToFront();const refresh=guest.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}`);
   await guest.getByRole('button',{name:'Refresh updates',exact:true}).click();expect((await refresh).status()).toBe(200);
+  expect(await (await refresh).text()).not.toContain(instructions);
+  const locked=await guest.request.get('/api/tracking/stops?shipmentId='+shipmentId);
+  expect([401,403]).toContain(locked.status());
   await expect(guest.getByText('Waiting for the transporter to connect.',{exact:true})).toHaveCount(0);
   await expect(guest.getByRole('button',{name:'Shipment progress',exact:true})).toBeVisible();
   await expect(guest.getByRole('dialog',{name:'Status timeline',exact:true})).toHaveCount(0);
@@ -234,6 +245,12 @@ test('broker creates a pending load and shares link/code before a provider conne
   await expect(driver.getByRole('heading',{name:openedShipment.code,exact:true})).toBeVisible({timeout:30000});
   await expect(driver.locator('.page-header')).toContainText(`Synthetic broker load ${nonce}`);
   await expect(driver.getByRole('button',{name:'Add partner',exact:true})).toHaveCount(0);
+  await driver.getByRole('button',{name:'Shipment details',exact:true}).click();
+  const privateStops=driver.getByRole('dialog',{name:'Shipment details',exact:true});
+  await expect(privateStops.getByText(instructions,{exact:true})).toBeVisible();
+  await driver.screenshot({path:info.outputPath('driver-private-stops.png'),scale:'css'});
+  await driver.keyboard.press('Escape');
+  await expect(privateStops).toBeHidden();
   mark('PROVIDER_STATUS');
   await auditOpenTrackingProgress(driver);
   await expect(driver.locator('.tracking-control-panel')).toBeVisible();
@@ -245,6 +262,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   const destination=new URL(saved.headers().location,driver.url());
   expect(destination.pathname).toBe(`/app/provider-shipments/${shipmentId}`);
   expect(destination.searchParams.has('success')).toBe(true);
+  await driver.waitForURL(destination.href,{waitUntil:'domcontentloaded'});
   await expect(driver.locator('.alert.success')).toBeVisible({timeout:20000});
   expect(checked(await service.from('provider_shipments').select('operational_status').eq('id',shipmentId).single()).operational_status).toBe('TO_PICKUP');
   mark('VIEWER_STATUS');

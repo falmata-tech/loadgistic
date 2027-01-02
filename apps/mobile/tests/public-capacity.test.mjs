@@ -6,6 +6,24 @@ test('only available assigned trucks enter the projection; private contacts stay
  const page = parseCapacityPage({ items: [row('a', { contact_email: 'private@example.test' }), row('b', { status: 'FULL' }), row('c', { assigned_driver_first_name: '' })], hasMore: false });
  assert.equal(page.items.length, 1); assert.equal('contact_email' in page.items[0], false);
 });
+test('assignment availability is independent from exclusive visibility and only on private responses',()=>{
+ const raw=flag=>({items:[row('vehicle',{dispatch_unavailable:flag})],hasMore:false});
+ assert.equal(parseCapacityPage(raw(true)).items[0].dispatchUnavailable,undefined);
+ const [item]=parseCapacityPage(raw(true),true).items;
+ assert.equal(item.dispatchUnavailable,true);
+ assert.equal(item.exclusiveToWorkspace,undefined);
+ for(const flag of [false,undefined,1,'true'])assert.equal(parseCapacityPage(raw(flag),true).items[0].dispatchUnavailable,undefined);
+});
+test('only a private vehicle shows its current reservation independently of sharing',()=>{
+ const end=new Date(Date.now()+7*86400000).toISOString();
+ const read=(dedicated_until,privateNetwork=true,extra={})=>parseCapacityPage({
+  items:[row('vehicle',{dedicated_until,...extra})],hasMore:false,
+ },privateNetwork).items[0].dedicatedUntil;
+ assert.equal(read(end),end);
+ assert.equal(read(end,false),undefined);
+ assert.equal(read(end,true,{dispatch_unavailable:true}),undefined);
+ for(const bad of ['2035','invalid','2020-03-01T00:00:00Z',true,null,undefined])assert.equal(read(bad),undefined);
+});
 test('exclusive sharing uses only the literal private workspace flag',()=>{
  const raw=exclusive_to_workspace=>({items:[row('vehicle',{exclusive_to_workspace,account_is_demo:true})],hasMore:false});
  assert.equal(parseCapacityPage(raw(true)).items[0].exclusiveToWorkspace,undefined);
@@ -72,6 +90,25 @@ test('search is encoded; insecure external endpoints and embedded credentials fa
  assert.throws(() => capacityUrl('http://example.com', ''));
  assert.throws(() => capacityUrl('https://user:password@loadgistic.com', ''));
 });
+test('guest dispatch groups apply on every page and exclude private or out-of-group fallback rows',async()=>{
+ const configs=['Courier car','Pickup truck','Medium Box Truck','Cargo van','Courier motorcycle','Heavy Box Truck'];
+ for(const [group,indices] of [['express',[0,3,4]],['depot',[2,3,5]],['freight',[1,2,3,5]],['',[0,1,2,3,4,5]]]){
+  const calls=[];
+  let visible=[];
+  await loadCapacity('https://loadgistic.com','',new AbortController().signal,items=>{visible=items;},async raw=>{
+   const params=new URL(raw).searchParams;
+   assert.equal(params.get('exampleGroup'),group||null);
+   assert.equal(params.has('dispatchGroup'),false);
+   assert.equal(params.get('provider'),'approved');
+   calls.push(params.get('cursor'));
+   const items=configs.map((configuration,index)=>row('v'+index,{account_is_demo:true,cargo_configuration:configuration}));
+   return Response.json({items:[row('private',{cargo_configuration:'Cargo van'}),...items.slice(calls.length===1?0:3,calls.length===1?3:6)],
+    hasMore:calls.length===1,nextCursor:calls.length===1?'second':null});
+  },{provider:'approved'},group);
+  assert.deepEqual(calls,[null,'second']);
+  assert.deepEqual(visible.map(vehicle=>vehicle.id),indices.map(index=>'v'+index),group);
+ }
+});
 test('all cursor pages load automatically and duplicate rows collapse', async () => {
  let calls = 0, result;
  await loadCapacity('https://loadgistic.com', '', new AbortController().signal, items => result = items, async (_url, options) => {
@@ -136,4 +173,42 @@ test('guest partner profile checks one exact public vehicle page with credential
   });
   assert.equal(result,expected);assert.equal(calls,1);
  }
+});
+
+test('only the signed-in network projects a current local work area and it has no route or trip photo identity',async()=>{
+ const offer={availability_geometry:'RADIUS',capacity_area_center_label:'Adama',capacity_area_center_lat:8.54,
+  capacity_area_center_lng:39.26,work_radius_km:10,capacity_area_until:'2099-01-01T04:00:00Z',current_route_id:'route-not-for-local'};
+ const page=(privateAccess,extra)=>parseCapacityPage({items:[row('a',{...offer,...extra})],hasMore:false},privateAccess).items[0];
+ assert.equal(page(false).localArea,undefined);
+ assert.equal(page(true,{matched_preferred:true}).localArea,undefined);
+ assert.equal(page(true,{current_signal_geometry_visible:false}).localArea,undefined);
+ const signal=page(true);
+ assert.deepEqual(signal.localArea,{label:'Adama',lat:8.54,lng:39.26,km:10,until:offer.capacity_area_until});
+ assert.equal(signal.currentRouteId,'');assert.deepEqual(signal.currentPoints,[]);
+ const {signalPaths}=await import('../src/map/capacity-geometry.ts');
+ const [privacy,work]=signalPaths(signal,11);
+ assert.equal(privacy.kind,'location');assert.equal(work.kind,'current');
+ assert.deepEqual(work.points[0],work.points.at(-1));assert.notDeepEqual(work.points[0],privacy.points[0]);
+});
+
+test('operational signals only accompany current dispatch reads for authorized private groups',async()=>{
+ const {dispatchUpdateRow,dispatchUpdateInput}=await import('../src/api/dispatch-updates.ts');
+ const {dispatchSignal}=await import('../../../src/lib/dispatch-signals.js');
+ const now=Date.now(),operations_until=new Date(now+180000).toISOString();
+ const read=(extra={},privateNetwork=true)=>parseCapacityPage({hasMore:false,items:[row('v',{
+  dispatch_operation:'LOCAL',depot_stage:'READY',pickup_slots:0,operations_until,...extra})]},privateNetwork).items[0];
+ const active=read();
+ assert.equal(dispatchSignal(dispatchUpdateRow(active),'',now).code,'closed');
+ assert.equal(dispatchSignal(dispatchUpdateRow(active),'',now+180000).reported,false);
+ assert.equal(dispatchSignal(dispatchUpdateRow(read({dispatch_operation:'TERMINAL'})),'',now).code,'READY');
+ for(const denied of [read({},false),read({dispatch_operation:'GENERAL'}),read({matched_preferred:true}),
+   read({map_position_only:true}),read({dispatch_unavailable:true}),read({current_signal_geometry_visible:false})]){
+  assert.equal(denied.pickupSlots,undefined);
+  assert.equal(denied.depotStage,undefined);
+  assert.equal(dispatchSignal(dispatchUpdateRow(denied)),null);
+ }
+ assert.deepEqual(dispatchUpdateInput('EMPTY',{pickup:''}),{});
+ assert.deepEqual(dispatchUpdateInput('PARTIAL',{pickup:'0'}),{pickupSlots:0});
+ assert.deepEqual(dispatchUpdateInput('EMPTY',{pickup:'50',depot:'READY'}),{pickupSlots:50,depotStage:'READY'});
+ for(const status of ['OFF_DUTY','FULL'])assert.deepEqual(dispatchUpdateInput(status,{pickup:'5',depot:'READY'}),{});
 });

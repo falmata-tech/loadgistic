@@ -26,7 +26,7 @@ import {displayStatus} from '@/lib/ui';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {AdminRecordDocuments} from '@/components/admin-record-documents';
 import {adminUsernames,getAdminAccountOverview,getAdminRecordDocuments} from '@/lib/platform-admin/account';
-import {adminAccountPageKeys,adminAccountPagePattern,adminAccountReturnPath,adminOperationListReturnPath,adminRelatedRecordReturnPath} from '@/lib/admin-account-navigation.js';
+import {adminAccountPageKeys,adminAccountPagePattern,adminAccountReturnPath,adminOperationListReturnPath,adminRelatedRecordReturnPath,trackingReviewReturnPath} from '@/lib/admin-account-navigation.js';
 import {AdminBrokerWork} from '@/components/admin-broker-work';
 import {RecordTaskDialog} from '@/components/record-task-dialog';
 import trackingStyles from '@/components/admin-tracking-detail.module.css';
@@ -68,7 +68,7 @@ function factsFor(record:any){
   if(record.view==='TRUCKS')return [['Owner',record.owner_name],['Cargo configuration',record.cargo_configuration],['Plate',record.plate],['Assigned Driver',record.driver_name],['Capacity',displayStatus(record.capacity_status)],['Visibility',record.capacity_visibility==='PRIVATE_NETWORK'?'Private capacity':displayStatus(record.capacity_visibility)],['Reported area',record.location_area],['Capacity updated',date(record.capacity_updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='DRIVERS')return [['Email',record.email],['Phone',record.phone],['Fleet transporter',record.owner_name],['Assigned vehicle',record.platform_number],['Capacity updates',record.can_manage_capacity?'Allowed':'Not allowed'],['Tracking updates',record.can_manage_tracking?'Allowed':'Not allowed']];
   if(record.view==='TRACKING')return [['Cargo',record.cargo_summary],['Route',`${record.origin} → ${record.destination}`],['Transporter',record.provider_name],['Vehicle',record.platform_number],['Driver',record.driver_name],['Tracking mode',record.tracking_mode==='LOCATION_AND_STATUS'?'Location and status updates':record.tracking_mode==='STATUS_ONLY'?'Status only':displayStatus(record.tracking_mode)],['Expected pickup',record.expected_pickup_date&&<DisplayDate value={record.expected_pickup_date}/>],['Expected delivery',record.expected_delivery_date&&<DisplayDate value={record.expected_delivery_date}/>],['Updated',date(record.updated_at)]];
-  if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Dispatch Vehicles':record.visibility==='PUBLIC_MARKET'?'Example Network':displayStatus(record.visibility)],['Coverage',record.availability_geometry==='ROUTE'?<Text message="Current route"/>:record.availability_geometry==='RADIUS'?<Text message="Area"/>:null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
+  if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Dispatch workflow':record.visibility==='PUBLIC_MARKET'?'Example Network':displayStatus(record.visibility)],['Coverage',record.availability_geometry==='ROUTE'?<Text message="Current route"/>:record.availability_geometry==='RADIUS'?<Text message="Area"/>:null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='ROUTES')return [['Transporter',record.owner_name],['Type',record.geometry==='RADIUS'?'Preferred area':'Preferred route'],['Geometry',record.geometry==='RADIUS'?'Area':'Route'],['Service',record.geometry==='RADIUS'?<Text message="Area around {place}" values={{place:record.origin}}/>:`${record.origin} → ${record.destination}`],['Added',date(record.created_at)]];
   return [];
 }
@@ -127,9 +127,10 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
   const recordPath=`/admin/operations/${view.toLowerCase()}/${record.id}`;
   const relatedOrigin=adminRelatedRecordReturnPath(query.returnTo);
   const relatedReturn=relatedOrigin?.split('?')[0]===recordPath?null:relatedOrigin;
-  const listHref=accountReturn||inventoryReturn||relatedReturn||`/admin/operations?view=${view}`;
+  const reviewReturn=view==='TRACKING'&&query.returnTo&&hasPlatformPermission(user,'TRUST')?trackingReviewReturnPath(query.returnTo):null;
+  const listHref=reviewReturn||accountReturn||inventoryReturn||relatedReturn||`/admin/operations?view=${view}`;
   const returningToAppeals=new URLSearchParams(inventoryReturn?.split('?')[1]).get('panel')==='appeals';
-  const recordReturn=accountReturn||inventoryReturn||relatedReturn;
+  const recordReturn=reviewReturn||accountReturn||inventoryReturn||relatedReturn;
   const detailParams=new URLSearchParams();if(record.record_kind)detailParams.set('kind',record.record_kind);if(recordReturn)detailParams.set('returnTo',recordReturn);
   const events=Array.isArray(record.events)?record.events:[];
   // The bounded Driver projection joins exactly its employing organization.
@@ -137,7 +138,8 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
   const canOpenWorkspaces=hasPlatformPermission(user,PLATFORM_PERMISSIONS.CUSTOMERS);
   const recovery=view==='TRACKING'?await getTrackingRecovery(user,id):null;
   const appeals=view==='TRACKING'?await listProviderTrackingAppeals(user,id):[];
-  const trackingMap=view==='TRACKING'?await adminTrackingLocation(user,id):null;
+  const reviewCase=reviewReturn&&typeof query.reviewCase==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(query.reviewCase)?query.reviewCase:null;
+  const trackingMap=reviewCase?await adminTrackingLocation(user,id,reviewCase):view==='TRACKING'?await adminTrackingLocation(user,id):null;
   const documents=view==='TRUCKS'||view==='WORKSPACES'?await getAdminRecordDocuments(user,view,id,record.record_kind||'',query.documentPage):null;
   if(documents&&documents.page>1)detailParams.set('documentPage',String(documents.page));
   const returnTo=recordPath+(detailParams.size?'?'+detailParams:'');
@@ -147,7 +149,7 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
     if(path.split('?')[0]===origin.split('?')[0])return origin;
     return path+(path.includes('?')?'&':'?')+new URLSearchParams({returnTo:origin});
   }
-  const backAction=<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/><Text message={accountReturn?'Account':relatedReturn?'Back':returningToAppeals?'Unloading appeals':config.label}/></Link>;
+  const backAction=<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/><Text message={reviewReturn?'Tracking interruption reviews':accountReturn?'Account':relatedReturn?'Back':returningToAppeals?'Unloading appeals':config.label}/></Link>;
   const actions=RecordActions({record,returnTo,removeReturnTo:listHref,actorId:user.id});
   const management=view==='TRACKING'&&recovery?.actions?.length?<aside className="admin-operation-actions"><h2><Text message="Management"/></h2><TrackingRecoveryControls context={recovery} returnTo={returnTo} allowOperationsDateEdit/></aside>:null;
   const recordDetails=<><section className="admin-operation-record-card">
@@ -176,6 +178,7 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
           {appeals.length?<RecordTaskDialog title="Unloading appeals" reference={record.code}><section className="card">{appeals.map((appeal:any)=><article key={appeal.id}><p>{appeal.reason}</p><span className="status"><Text message={appeal.status}/></span>{appeal.status==='OPEN'?reviewAppeal(appeal):<p>{appeal.resolution_note}</p>}</article>)}</section></RecordTaskDialog>:null}
         </div>
       </Localized>
+      {reviewCase&&<p className="meta"><Text message={trackingMap?'Last GPS area at review request':'No GPS area is available for this review.'}/></p>}
       {trackingMap?<div className={trackingStyles.map}><TrackingLocationMap shipment={trackingMapData(trackingMap)} showProgress={false} compact/></div>:null}
     </div>;
   }

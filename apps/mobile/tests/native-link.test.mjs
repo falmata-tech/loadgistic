@@ -4,13 +4,55 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import queryString from 'query-string';
 import { normalizeNativeLink as normalize } from '../src/navigation/native-link.ts';
-import { customerAppLinkDestination,customerAppLinkHref,customerFleetSelection } from '../src/navigation/customer-app-link.ts';
+import { customerAppLinkDestination,customerAppLinkHref,customerFleetSelection,customerAppLinkTask } from '../src/navigation/customer-app-link.ts';
 import {memberSupportHref} from '../../../src/lib/support-history.js';
 import {networkLoginHref,networkPartnerSignupHref,networkPartnersIntent,networkProviderIntent} from '../../../src/lib/network-return-intent.js';
 
 const linkId='e5df8dc7-76cc-4c33-a5b4-bb09b221ddbd';
 const otherId='cf9cb5e1-1ddd-4df1-a5d3-98a8abbc6e44';
 const taskOf=path=>new URL(path,'https://loadgistic.com').searchParams.get('continue');
+
+test('group hints travel only with one scoped vehicle or route and never a partner-only task',()=>{
+ const base='/business-tracking?workspace='+linkId+'&vehicle=LG-VEH-01&vehicleId='+otherId;
+ for(const path of [base,base+'&route='+linkId]){
+  const grouped=path+'&dispatchGroup='+otherId;
+  assert.equal(normalize('https://loadgistic.com/app/business/tracking?'+grouped.split('?')[1]),customerAppLinkHref('/account',grouped));
+  assert.equal(normalize(grouped),grouped);
+  assert.equal(customerAppLinkTask(grouped),grouped);
+ }
+ for(const invalid of [base+'&dispatchGroup=foo',base+'&dispatchGroup='+otherId+'&dispatchGroup='+linkId,
+  '/business-tracking?workspace='+linkId+'&connection='+otherId+'&dispatchGroup='+linkId]){
+   assert.equal(normalize(invalid),'/link-unavailable');
+   assert.equal(customerAppLinkTask(invalid),'');
+ }
+});
+
+test('the shift assignment handoff survives a web link and rejects conflicting assignment contexts',()=>{
+ const path='/business-tracking?workspace='+linkId+'&vehicle=LG-VEH-01&vehicleId='+otherId+'&shiftId='+linkId;
+ assert.equal(normalize('https://loadgistic.com/app/business/tracking?'+path.split('?')[1]),customerAppLinkHref('/account',path));
+ assert.equal(normalize(path),path);
+ assert.equal(customerAppLinkTask(path),path);
+ for(const invalid of [path+'&dispatchGroup='+otherId,path+'&route='+otherId,path+'&shiftId='+linkId,
+  path.replace('vehicle=LG-VEH-01','report='+otherId),path.replace('shiftId='+linkId,'shiftId=bad')]){
+  assert.equal(normalize(invalid),'/link-unavailable');
+  assert.equal(customerAppLinkTask(invalid),'');
+ }
+});
+
+test('guest Dispatch links preserve public workflow choices independently of team groups',()=>{
+ for(const group of ['express','depot','freight'])for(const view of ['private','example']){
+  const path='/?view='+view+'&exampleGroup='+group+'&status=EMPTY';
+  assert.equal(normalize('https://loadgistic.com'+path),path);
+  assert.equal(normalize('https://loadgistic.com/browse/om'+path),path);
+ }
+ const path='/?view=private&exampleGroup=express';
+ for(const invalid of ['/?exampleGroup=express','/?view=directory&exampleGroup=depot',
+  '/?view=private&exampleGroup=',path+'-old',path+'&exampleGroup=freight',
+  path+'&partners=find',path+'&workspace='+linkId,path+'&dispatchGroup='+otherId,
+  path+'&workspace='+linkId+'&dispatchGroup='+otherId]){
+  assert.equal(normalize(invalid),'/link-unavailable');
+ }
+});
 
 test('translated web pages have the same mobile destinations as canonical pages',()=>{
  for(const locale of ['am','om','so']){
@@ -313,6 +355,8 @@ test('business Tracking links pass bounded selectors only to the authorized Trac
 
 test('customer HTTPS routes reach their exact native task and preserve validated record identity',()=>{
  const cases=[
+  [`/app/tracking/${linkId}?fromDispatch=${otherId}&vehicleId=${linkId}`,`/business-tracking-task?id=${linkId}&workspace=${otherId}&vehicleId=${linkId}`],
+  [`/app/tracking/${linkId}?vehicleId=${linkId}&dispatchGroup=${otherId}&fromDispatch=${otherId}`,`/business-tracking-task?id=${linkId}&workspace=${otherId}&vehicleId=${linkId}&dispatchGroup=${otherId}`],
   ['/app/business/tracking','/business-tracking'],['/app/business/tracking?page=3','/business-tracking?page=3'],
   [`/app/business/tracking/${linkId.toUpperCase()}?page=3&workspace=${otherId}`,`/business-shipment?page=3&workspace=${otherId}&id=${linkId}`],
   [`/app/tracking/${linkId.toUpperCase()}`,`/tracking-update?sessionId=${linkId}`],
@@ -347,6 +391,9 @@ test('customer HTTPS routes reach their exact native task and preserve validated
 
 test('customer links reject unrelated descendants and arbitrary continuations before sign-in',()=>{
  for(const path of [
+  `/app/tracking/${linkId}?fromDispatch=${linkId}`,`/app/tracking/${linkId}?vehicleId=${otherId}`,
+  `/app/tracking/${linkId}?fromDispatch=${linkId}&vehicleId=${otherId}&dispatchGroup=unknown`,
+  `/app/tracking/${linkId}?fromDispatch=${linkId}&vehicleId=${otherId}&vehicleId=${linkId}`,
   '/app/home?tab=unpublished','/app/provider-shipments/new','/app/fleet/drivers/new','/admin','/admin/operations','/staff',
   `/app/business/tracking/${linkId}/proof`,`/app/business/tracking/${linkId}?workspace=unknown`,
   `/app/tracking/${linkId}?sessionId=${otherId}`,`/app/tracking/${linkId}/proof`,`/app/tracking/${linkId}?code=private`,
@@ -399,6 +446,11 @@ test('post-login route is authorized by the selected audience and business works
  assert.equal(customerAppLinkDestination(driver,provider),provider);
  assert.equal(customerAppLinkDestination(driver,sessionLink),sessionLink);
  assert.equal(customerAppLinkDestination(business,sessionLink),sessionLink);
+ const dispatchLink=`/business-tracking-task?id=${otherId}&workspace=${linkId}&vehicleId=${otherId}`;
+ assert.equal(customerAppLinkDestination(business,dispatchLink),dispatchLink);
+ assert.equal(customerAppLinkDestination(driver,dispatchLink),'/link-unavailable');
+ assert.equal(customerAppLinkDestination(business,dispatchLink.replace('workspace='+linkId,'workspace='+otherId)),'/link-unavailable');
+ assert.equal(customerAppLinkDestination(business,dispatchLink+'&vehicle='+linkId),'/link-unavailable');
  assert.equal(customerAppLinkDestination(create({role:'CUSTOMER'}),sessionLink),'/link-unavailable');
  assert.equal(customerAppLinkDestination(create({...business.user,selectedBusinessWorkspace:{...original,permissions:{tracking:false}}}),sessionLink),customerAppLinkHref('/workspaces',sessionLink));
  assert.equal(customerAppLinkDestination(create({role:'RECEIVER',platformRole:'RECEIVER',selectedBusinessWorkspace:null,providerWorkspaceAvailable:false}),sessionLink),sessionLink);
@@ -413,6 +465,8 @@ test('post-login route is authorized by the selected audience and business works
  assert.equal(customerAppLinkDestination(create({...business.user,businessWorkspaces:[original]}),shipment),'/link-unavailable');
  const linkedRoute=`/business-tracking?workspace=${other.id}&route=${linkId}&vehicleId=${linkId}&vehicle=LG-VEH-01`;
  assert.equal(customerAppLinkDestination(business,linkedRoute),'/link-unavailable');
+ const groupOnly=linkedRoute.replace('route=','dispatchGroup=');
+ assert.equal(customerAppLinkDestination(business,groupOnly),'/link-unavailable');
  const linkedDetail=shipment+`&route=${linkId}&vehicleId=${linkId}&vehicle=LG-VEH-01`;
  assert.equal(customerAppLinkDestination(create({...business.user,selectedBusinessWorkspace:other}),linkedDetail),shipment);
  assert.equal(customerAppLinkDestination(business,`/business-shipment?id=${linkId}`),`/business-shipment?id=${linkId}&workspace=${original.id}`);
@@ -483,4 +537,14 @@ test('web campaign fields never become native actions or relax private links',()
   assert.equal(open(path+'?utm_source=ads'),'/link-unavailable');
  }
  assert.equal(open('/about?utm_source=ads&token=test'),'/link-unavailable');
+});
+
+test('saved dispatch group links require the original team and cannot be replayed into other views',()=>{
+ const group='a1111100-0000-4000-8000-000000000011',team='a1111100-0000-4000-8000-000000000012';
+ const path='/?view=private&dispatchGroup='+group+'&workspace='+team;
+ assert.equal(normalize(path),path);
+ for(const malformed of [path.replace('private','directory'),path.replace('private','example'),path.replace(group,'other'),
+  path+'&dispatchGroup='+group,path+'&dispatchGroupName=Secret',path+'&provider=some-fleet',path.replace('&workspace='+team,'')]){
+  assert.equal(normalize(malformed),'/link-unavailable',malformed);
+ }
 });

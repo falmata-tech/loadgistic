@@ -69,7 +69,7 @@ test('short Dispatch selection leaves the map usable and keeps partner actions s
   const key=page.getByRole('button',{name:'Map key',exact:true});
   const signals=page.getByRole('button',{name:'Capacity signals',exact:true});
   await expect(card).toBeVisible({timeout:45_000});
-  await expect(card.getByRole('link',{name:'Assign shipment',exact:true})).toHaveAttribute('href','/login?from=shared-capacity');
+  await expect(card.getByRole('button',{name:'Assign shipment',exact:true})).toHaveAttribute('aria-haspopup','dialog');
   await expect(card.getByRole('link',{name:'Call driver',exact:true})).toHaveAttribute('href','/login?from=shared-capacity');
   await expect(card.getByRole('link',{name:/Connect with Transporter|Add to Network|Transporter profile/})).toHaveCount(0);
   await expect(card.getByRole('button',{name:'Documents',exact:true})).toHaveCount(0);

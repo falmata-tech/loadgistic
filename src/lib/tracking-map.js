@@ -14,9 +14,13 @@ export function trackingRoute(value){
  const points=[];
  for(const value of source){const point=object(value),pair=point.coordinate;
   if(!text(point.placeRef)||!text(point.label)||!Array.isArray(pair)||pair.length!==2||!coordinate(pair[1],pair[0]))return[];
+  // A return or two private stops can share the same public locality. Its
+  // published name and center must still agree everywhere on this journey.
+  const previous=points.find(row=>row.placeRef===point.placeRef);
+  if(previous&&(previous.label!==point.label||previous.coordinate[0]!==pair[0]||previous.coordinate[1]!==pair[1]))return[];
   points.push({placeRef:point.placeRef,label:point.label,coordinate:[pair[0],pair[1]]});
  }
- return new Set(points.map(point=>point.placeRef)).size===points.length?points:[];
+ return points;
 }
 export function trackingMapLocation(value){
  const shipment=object(value);

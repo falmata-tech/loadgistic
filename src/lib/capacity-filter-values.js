@@ -1,8 +1,11 @@
+import {isExampleDispatchGroup,matchesExampleDispatchGroup} from './dispatch-examples.js';
 import {capacityJourneyWindow} from './capacity-journey.js';
 
 // FEAT-MKT-001: one bounded canonical value per OR group; groups remain ANDed.
 export const CAPACITY_FILTER_CHOICES=Object.freeze({
- vehicleCategory:Object.freeze(['Cargo van','Pickup truck','Pickup stake body','Mini Open Body Truck','Mini Stake Body Truck','Mini Box Truck','Light Stake Body Truck','Light Box Truck','Medium Stake Body Truck','Medium Box Truck','Heavy Rigid Stake Body Truck','Heavy Rigid Stake Body Truck + Trailer','Tractor + Dry Van Trailer']),
+ vehicleCategory:Object.freeze(['Courier motorcycle','Courier car','Cargo van','Pickup truck','Pickup stake body',
+  'Mini Open Body Truck','Mini Stake Body Truck','Mini Box Truck','Light Stake Body Truck','Light Box Truck',
+  'Medium Stake Body Truck','Medium Box Truck','Heavy Rigid Stake Body Truck','Heavy Rigid Stake Body Truck + Trailer','Tractor + Dry Van Trailer']),
  status:Object.freeze(['EMPTY','PARTIAL','FULL']),loadType:Object.freeze(['FTL','PTL']),
  stopOption:Object.freeze(['MULTI_PICK','MULTI_DROP']),freshness:Object.freeze(['FRESH','UPDATE_NEEDED']),
  locationSource:Object.freeze(['GPS','MOBILE'])
@@ -46,6 +49,10 @@ export function parseCapacityFilterValues(value,key){return capacityFilterValue(
 export function canonicalCapacityFilters(filters={}){
  const result=Object.fromEntries(Object.keys(CAPACITY_FILTER_CHOICES).map(key=>[key,capacityFilterValue(key,filters[key])]));
  if(filters.routeScope){if(!['CURRENT','PLANNED','PREFERRED'].includes(filters.routeScope))fail();result.routeScope=filters.routeScope;}
+ if(filters.dispatchGroup!==undefined&&filters.dispatchGroup!==null&&filters.dispatchGroup!==''){
+  if(typeof filters.dispatchGroup!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(filters.dispatchGroup))fail();
+  result.dispatchGroup=filters.dispatchGroup.toLowerCase();
+ }
  const providers=capacityProviderHandles(filters.providers);
  if(providers.length)result.providers=providers.join(',');
  result.minAvailablePercent=minimumAvailablePercent(filters.minAvailablePercent);
@@ -61,11 +68,22 @@ export function canonicalCapacityFilters(filters={}){
  if(result.loadType==='FTL'&&result.status==='PARTIAL')fail();
  return result;
 }
-export function capacityFilterParams(params,{business=false}={}){
+// Only the bounded guest roster gets illustrative vehicle groups. Intersect
+// with the user's explicit vehicle choices before pagination. An empty
+// intersection must never be passed to SQL as an unrestricted category.
+export function exampleVehicleCategories({exampleGroup,vehicleCategory}){
+ if(!isExampleDispatchGroup(exampleGroup)||!exampleGroup)fail();
+ const narrowed=capacityFilterValues('vehicleCategory',vehicleCategory);
+ const allowed=narrowed.length?narrowed:CAPACITY_FILTER_CHOICES.vehicleCategory;
+ return allowed.filter(choice=>matchesExampleDispatchGroup(exampleGroup,choice)).sort().join(',');
+}
+export function capacityFilterParams(params,{business=false,example=false}={}){
  const seen=new Set();for(const [key]of params){if(seen.has(key))fail();seen.add(key);}
  // A single transporter link and a multi-transporter workspace filter have
  // distinct scopes. The map also sends provider='' when showing everyone.
  if(params.get('provider'))capacityProviderHandles([params.get('provider')]);
+ const exampleGroup=params.get('exampleGroup');
+ if(exampleGroup!==null&&(!example||business||!isExampleDispatchGroup(exampleGroup)))fail();
  const input={};
  for(const key of Object.keys(CAPACITY_FILTER_CHOICES)){
   const values=params.getAll(key);if(values.length>1)fail();input[key]=values[0]||'';
@@ -73,7 +91,8 @@ export function capacityFilterParams(params,{business=false}={}){
  const minimum=params.getAll('minAvailablePercent');if(minimum.length>1)fail();
  input.routeScope=params.get('routeScope')||'';
  input.providers=params.get('providers')||'';
- if(!business&&(input.providers||input.routeScope==='PREFERRED'))fail();
+ input.dispatchGroup=params.get('dispatchGroup')||'';
+ if(!business&&(input.dispatchGroup||input.providers||input.routeScope==='PREFERRED'))fail();
  if(input.routeScope==='PREFERRED'){
   input.geometry=params.get('geometry')||'';
   const inactive=input.geometry==='RADIUS'
@@ -84,7 +103,8 @@ export function capacityFilterParams(params,{business=false}={}){
  input.minAvailablePercent=minimum[0]||'';
  input.departAfter=params.get('departAfter')||'';
  input.arriveBy=params.get('arriveBy')||'';
- return canonicalCapacityFilters(input);
+ const selections=canonicalCapacityFilters(input);
+ return exampleGroup?{...selections,exampleGroup}:selections;
 }
 export function capacityFilterRecord(record,options){
  const params=new URLSearchParams();

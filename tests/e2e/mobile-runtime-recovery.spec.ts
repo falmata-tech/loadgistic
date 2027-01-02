@@ -73,7 +73,7 @@ test('mobile link and code open one load, survive recoverable reads and clear on
 
 test('mobile private preview shows examples, sign-in and account creation alongside the public directory',async({page}:{page:Page})=>{
  await page.goto(preview+'/?view=private');
- await expect(page).toHaveURL(/view=private/);await expect(page.getByRole('tab',{name:'Dispatch Vehicles',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(page).toHaveURL(/view=private/);await expect(page.getByRole('tab',{name:'Dispatch workflow',exact:true})).toHaveAttribute('aria-selected','true');
  const title=page.getByRole('heading',{name:publicWorkspaceIntro.title,exact:true});
  const description=page.getByText(publicWorkspaceIntro.description,{exact:true});
  if(await page.evaluate(()=>innerWidth>=690)){await expect(title).toBeVisible();await expect(description).toBeVisible();}

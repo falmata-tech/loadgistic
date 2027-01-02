@@ -1,3 +1,4 @@
+import {dispatchEligibility} from '../src/api/dispatch-permission.ts';
 import * as nativeNetworkReturn from '../src/navigation/network-return.ts';
 import * as networkReturn from '../../../src/lib/network-return-intent.js';
 import {savedLaneFilters} from '../../../src/lib/broker-saved-lanes.js';
@@ -5,9 +6,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import * as exampleDispatch from '../../../src/lib/dispatch-examples.js';
 import * as discovery from '../src/api/discovery.ts';
 import * as searchContract from '../../../src/lib/transporter-search.js';
 import {capacityIntroduction,publicWorkspaceIntro} from '../../../src/lib/platform-copy.js';
+import * as trip from '../../../src/lib/dispatch-row-trip.ts';
 import * as capacityRefresh from '../src/map/capacity-refresh.ts';
 import * as navigation from '../src/navigation/destinations.ts';
 
@@ -19,7 +22,7 @@ const text=tree=>tree==null||typeof tree==='boolean'?'':typeof tree==='string'||
 const settle=async()=>{for(let index=0;index<10;index++)await Promise.resolve();};
 const payload=(title,page=1)=>({items:[{key:title,kind:'COMPANY',title,handle:'matching-company',description:'Public freight service',city:'Adama',capacityId:'',matchingTrucks:2}],total:24,page,hasMore:page===1,configurations:[]});
 
-function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[],business=false,account=false,emptyMap=false,initialFilters,showModeSwitch=false,exampleView=false,session=undefined,onPartnerBack=undefined,savedAccount={}}={}){
+function harness({guestGroup,guestScope=null,tripData={},labels={},width=390,brokerId=undefined,mode='open',verified=true,initialQuery='',blocked=[],business=false,account=false,emptyMap=false,initialFilters,showModeSwitch=false,exampleView=false,session=undefined,onPartnerBack=undefined,savedAccount={}}={}){
  const currentSession=session===undefined?(mode==='private'?{state:'ACTIVE',user:{role:'CUSTOMER'}}:null):session;
  const hooks=[],effects=[];let cursor=0,effectIndex=0,dirty=false,now=0,nextTimer=0,tree,focusCallback,focusCleanup;
  const timers=new Map(),requests=[],mapLoads=[],navigations=[],routerCalls=[],backHandlers=new Set();
@@ -33,12 +36,13 @@ function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[]
  native.BackHandler={addEventListener:(event,handler)=>{assert.equal(event,'hardwareBackPress');backHandlers.add(handler);return{remove:()=>backHandlers.delete(handler)};}};
  const request=(path,signal,scope)=>new Promise((resolve,reject)=>{requests.push({path,signal,scope,resolve,reject});signal.addEventListener('abort',()=>reject(new Error('Aborted')),{once:true});});
  const visitor={ready:true,snapshot:{foreground:true,capacity:verified?{startedAt:1}:null},controller:{request:(scope,path,_options,signal)=>request(path,signal,scope),touch:async()=>{},clear:async()=>{}}};
- const truck={id:'11111111-1111-4111-8111-111111111111',provider_handle:'chosen-company'};
+ const truck={id:'11111111-1111-4111-8111-111111111111',provider_handle:'chosen-company',handle:'chosen-company',
+  provider:'Chosen Company',truck:'Toyota',configuration:'Cargo van',currentVisible:true,currentPoints:[{label:'Addis Ababa'}],...tripData};
  const load=(...args)=>{mapLoads.push(args);args[typeof args[3]==='function'&&typeof args[2]!=='function'?3:2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadBusiness=(...args)=>{mapLoads.push(args);args[2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadAccount=(...args)=>{mapLoads.push(args);args[1](emptyMap?[]:[truck]);return Promise.resolve();};
  const imports={'../navigation/network-return':nativeNetworkReturn,'../../../../src/lib/network-return-intent.js':networkReturn,'../components/business-partners':{BusinessPartners:'BusinessPartners'},react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',Redirect:'Redirect',router:{navigate:href=>navigate('navigate',href),push:href=>navigate('push',href),replace:href=>navigate('replace',href)},useLocalSearchParams:()=>({view:mode}),useFocusEffect:callback=>react.useEffect(()=>{focusCallback=callback;focusCleanup=callback();return()=>focusCleanup?.();},[callback])},
-  '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:0})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked})},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:currentSession,busy:false,...savedAccount})},
+  '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:0})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked})},'../localization/provider':{useLanguage:()=>({t:message=>labels[message]||message})},'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:currentSession,busy:false,...savedAccount})},
   '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/app-link':{AppLink:'AppLink'},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://local.test',apiRequest:(path,{signal})=>request(path,signal)},'../api/discovery':discovery,
   '../api/business-workspaces':{loadBusinessCapacity:business?loadBusiness:()=>{throw Error('business-only loader used by visitor Capacity');},loadAccountCapacity:account?loadAccount:()=>{throw Error('account-only loader used by visitor Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
   '../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/dispatch-partners':{DispatchPartners:'DispatchPartners'},'../components/dispatch-vehicle-rows':{DispatchVehicleRows:'DispatchVehicleRows'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{MapLoadingBar:'MapLoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction,publicWorkspaceIntro},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
@@ -46,8 +50,17 @@ function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[]
  imports['../components/ui']={Title:'Title',Copy:'Copy',LoadingSkeleton:'LoadingSkeleton',palette:{blue:'#155eef',ink:'#0b1d3a',surface:'#fff',controlBorder:'#7b8da6',border:'#d7dfeb',borderSoft:'#e5eaf1',muted:'#526375'}};
  imports['../components/workspace-recovery']={WorkspaceRecovery:'WorkspaceRecovery'};
  imports['../components/practice-entry']={PracticeEntry:'PracticeEntry'};
+ imports['../components/fleet-shifts']={FleetShifts:'FleetShifts'};
+ imports['../components/example-dispatch-groups']={ExampleDispatchGroups:'ExampleDispatchGroups'};
+ const guestModule=ts.transpileModule(readFileSync(new URL('../src/components/guest-example-scope.tsx',import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const guest={};
+ new Function('require','exports',guestModule)(name=>name==='react'?{...react,createContext:()=>null,useContext:()=>guestScope}:
+  name==='../../../../src/lib/dispatch-examples.js'?exampleDispatch:imports[name],guest);
+ imports['../components/guest-example-scope']=guest;
  imports['../components/business-documents']={BusinessDocuments:'BusinessDocuments'};
  imports['../navigation/destinations']=navigation;
+ imports['../hooks/dispatch-permission']={useDispatchPermission:workspace=>({allowed:dispatchEligibility(workspace)==='manager'})};
+ imports['../../../../src/lib/dispatch-row-trip']=trip;
  imports['../map/capacity-refresh']=capacityRefresh;
  const header={};
  const headerModule=ts.transpileModule(readFileSync(new URL('../src/components/public-workspace-header.tsx',import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -55,9 +68,9 @@ function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[]
  imports['../components/public-workspace-header']=header;
  const source=ts.transpileModule(readFileSync(new URL('../src/screens/capacity.tsx',import.meta.url),'utf8')+'\nexports.TestCapacity=Capacity;',{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports={};new Function('require','exports','setTimeout','clearTimeout','requestAnimationFrame',source)(name=>{assert.ok(name in imports,'Unexpected dependency '+name);return imports[name];},exports,clock.setTimeout,clock.clearTimeout,callback=>callback());
- const props={initialQuery,onPartnerBack,initialMode:mode,initialFilters:initialFilters??{provider:'chosen-company',truck:truck.id,status:'EMPTY'},showModeSwitch,exampleView,...(business?{business:{workspaceId:'7c2cc023-fec4-418b-a594-9537ccffc34f',scopeKey:'synthetic-actor:synthetic-workspace',request:async()=>{}}}:{}),...(account?{account:{scopeKey:'synthetic-actor',request:async()=>{},networkHref:'/network'}}:{})};
+ const props={guestGroup,initialQuery,onPartnerBack,brokerId,initialMode:mode,initialFilters:initialFilters??{provider:'chosen-company',truck:truck.id,status:'EMPTY'},showModeSwitch,exampleView,...(business?{business:{workspaceId:'7c2cc023-fec4-418b-a594-9537ccffc34f',scopeKey:'synthetic-actor:synthetic-workspace',request:async()=>{}}}:{}),...(account?{account:{scopeKey:'synthetic-actor',request:async()=>{},networkHref:'/network'}}:{})};
  const render=()=>{for(let pass=0;pass<10;pass++){dirty=false;cursor=effectIndex=0;tree=exports.TestCapacity(props);for(const effect of effects)if(effect.pending){effect.pending=false;effect.cleanup?.();effect.cleanup=effect.create();}if(!dirty)return tree;}throw Error('Unsettled screen');};
- return{render,entry:()=>{cursor=0;return exports.default();},clock,requests,mapLoads,navigations,routerCalls,visitor,backHandlerCount:()=>backHandlers.size,pressBack:()=>[...backHandlers].at(-1)?.()??false,blur:()=>focusCleanup?.(),focus:()=>{focusCleanup=focusCallback?.();},close(){for(const effect of effects)effect.cleanup?.();}};
+ return{render,receiveGroup:group=>{props.guestGroup=group;return render();},entry:()=>{cursor=0;return exports.default();},clock,requests,mapLoads,navigations,routerCalls,visitor,backHandlerCount:()=>backHandlers.size,pressBack:()=>[...backHandlers].at(-1)?.()??false,blur:()=>focusCleanup?.(),focus:()=>{focusCleanup=focusCallback?.();},close(){for(const effect of effects)effect.cleanup?.();}};
 }
 const input=tree=>find(tree,node=>node.type==='TextInput');
 const results=tree=>find(tree,node=>node.type==='DiscoveryResults');
@@ -69,13 +82,13 @@ const submit=tree=>find(tree,node=>node.type==='Pressable'&&node.props.accessibi
 test('guest private Capacity entry preserves public history and does not request private data',async()=>{
  const view=harness({showModeSwitch:true,initialFilters:{status:'PARTIAL'}});try{
   view.render();await settle();const tree=view.render();
-  assert.equal(text(tree).includes(publicWorkspaceIntro.title),false);
-  assert.ok(find(tree,node=>node.type==='Text'&&node.props.accessibilityRole==='header'&&text(node)===publicWorkspaceIntro.mobile));
+  const titles=nodes(tree).filter(node=>node.type==='Text'&&node.props.accessibilityRole==='header');
+  assert.deepEqual(titles.map(text),[publicWorkspaceIntro.mobile]);
   assert.ok(!text(tree).includes(publicWorkspaceIntro.description));
   const tab=label=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel===label);
   assert.equal(text(tab('Manage partners')),'Partners');
   tab('Discover Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
-  tab('Dispatch Vehicles').props.onPress();
+  tab('Dispatch workflow').props.onPress();
   assert.deepEqual(view.routerCalls,[{method:'replace',href:'/?view=private'}],'selecting Private keeps the map route; only an explicit sign-in action opens authentication');
   assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);
  }finally{view.close();}
@@ -138,7 +151,7 @@ test('the signed-in example map keeps its workspace return',async()=>{
 });
 
 test('signed-in Capacity view switches replace the view instead of opening sign-in or duplicating history',async()=>{
- for(const [mode,label,href] of [['open','Dispatch Vehicles','/?view=private'],['private','Discover Transporters','/?view=directory']]){
+ for(const [mode,label,href] of [['open','Dispatch workflow','/?view=private'],['private','Discover Transporters','/?view=directory']]){
   const view=harness({mode,business:mode==='private',showModeSwitch:true,session:{user:{role:'CUSTOMER'}}});try{
    view.render();await settle();const tree=view.render();
    find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel===label).props.onPress();
@@ -328,6 +341,127 @@ test('private search remains behind its session and timeout is bounded and retry
 });
 
 
+test('the first guest map load honors a linked group, then the visitor can switch without affecting team membership',async()=>{
+ const guestScope={group:'freight',chooseGroup:value=>{guestScope.group=value;}};
+ const view=harness({mode:'private',session:null,showModeSwitch:true,initialFilters:{},guestScope,guestGroup:'express'});
+ try{
+  view.render();await settle();
+  assert.deepEqual(view.mapLoads.map(load=>load[6]),['express']);
+  assert.equal(guestScope.group,'express');
+  view.receiveGroup('depot');await settle();
+  assert.equal(guestScope.group,'depot');
+  view.blur();view.render();
+  guestScope.chooseGroup('freight');
+  assert.equal(find(view.render(),node=>node.type==='ExampleDispatchGroups').props.value,'freight');
+  view.focus();view.render();await settle();
+  assert.equal(guestScope.group,'freight','a retained page must not reapply its old URL on focus');
+  assert.equal(view.mapLoads.at(-1)[6],'freight');
+  find(view.render(),node=>node.type==='ExampleDispatchGroups').props.onSelect('');
+  view.render();await settle();
+  assert.equal(guestScope.group,'');
+  assert.deepEqual(view.mapLoads.map(load=>load[6]),['express','depot','freight','']);
+ }finally{view.close();}
+ const group='a1111100-0000-4000-8000-000000000011';
+ const team=harness({mode:'private',business:true,initialFilters:{dispatchGroup:group},guestScope,guestGroup:'depot'});
+ try{
+  team.render();await settle();
+  assert.equal(guestScope.group,'');
+  assert.equal(map(team.render()).props.dispatchGroup,group);
+  assert.equal(find(team.render(),node=>node.type==='ExampleDispatchGroups'),undefined);
+ }finally{team.close();}
+});
+
+test('guest group changes clear stale vehicle and roster state, and never search outside the group',async()=>{
+ const view=harness({mode:'private',session:null,showModeSwitch:true,initialFilters:{status:'EMPTY'}});
+ const picker=()=>find(view.render(),node=>node.type==='ExampleDispatchGroups');
+ const rows=()=>find(view.render(),node=>node.type==='DispatchVehicleRows');
+ try{
+  view.render();await settle();
+  assert.equal(picker().props.value,'');
+  const first=map(view.render());
+  first.props.onSelect(first.props.items[0]);
+  assert.ok(map(view.render()).props.selected);
+  picker().props.onSelect('express');view.render();await settle();
+  assert.equal(map(view.render()).props.selected,null,'also clear a van that belongs to both groups');
+  assert.equal(view.mapLoads.at(-1)[6],'express');
+  assert.deepEqual(view.mapLoads.at(-1)[5],{status:'EMPTY'});
+  assert.equal(map(view.render()).props.dispatchGroup,undefined);
+  find(view.render(),node=>node.props.accessibilityLabel==='Search vehicles').props.onPress();
+  edit(view.render(),'@chosen');view.render();view.clock.advance(1000);
+  assert.equal(rows().props.items.length,1);
+  rows().props.remember(128);
+  edit(view.render(),'outside');view.render();view.clock.advance(1000);
+  assert.equal(rows(),undefined);assert.ok(text(view.render()).includes('No matching available vehicles.'));
+  assert.equal(view.requests.length,0);
+  picker().props.onSelect('depot');view.render();await settle();
+  assert.equal(view.mapLoads.at(-1)[6],'depot');
+  assert.equal(input(view.render()),undefined);
+  find(view.render(),node=>node.props.accessibilityLabel==='Search vehicles').props.onPress();
+  assert.equal(input(view.render()).props.value,'');assert.equal(rows().props.readOffset(),0);
+  picker().props.onSelect('');view.render();await settle();
+  assert.equal(view.mapLoads.at(-1)[6],'');
+  assert.equal(picker().props.value,'');
+ }finally{view.close();}
+});
+
+test('empty guest group recovers from a retained incompatible vehicle filter without leaving the group',async()=>{
+ const initialFilters={vehicleCategory:'Pickup truck'},view=harness({mode:'private',session:null,showModeSwitch:true,initialFilters,emptyMap:true});
+ const picker=()=>find(view.render(),node=>node.type==='ExampleDispatchGroups');
+ const clear=()=>find(view.render(),node=>node.type==='Pressable'&&text(node).trim()==='Clear filters');
+ try{
+  view.render();await settle();
+  assert.equal(clear(),undefined);
+  picker().props.onSelect('express');view.render();await settle();
+  assert.deepEqual(view.mapLoads.at(-1)[5],initialFilters);
+  assert.equal(view.mapLoads.at(-1)[6],'express');
+  find(view.render(),node=>node.props.accessibilityLabel==='Vehicle filters').props.onPress();
+  const form=find(view.render(),node=>node.type==='DiscoveryFilters');
+  assert.equal(form.props.exampleGroup,'express');
+  assert.equal(form.props.initial.vehicleCategory,'Pickup truck');
+  form.props.onClose();
+  clear().props.onPress();view.render();await settle();
+  assert.equal(clear(),undefined);
+  assert.deepEqual(view.mapLoads.at(-1)[5],{});
+  assert.equal(view.mapLoads.at(-1)[6],'express');
+  assert.equal(picker().props.value,'express');
+ }finally{view.close();}
+});
+
+test('group searches find the planned cities shown in the list and the translated vehicle type',async()=>{
+ const id='a1111100-0000-4000-8000-000000000011';
+ const view=harness({mode:'private',business:true,initialFilters:{dispatchGroup:id,routeScope:'PLANNED'},
+  tripData:{matchedRoutes:['planned'],plannedLegs:[{routeId:'planned',points:[{label:'Batu'},{label:'Hawassa'}]}]},
+  labels:{'Cargo van':'Vaanii fe’umsaa'}});
+ const rows=term=>{edit(view.render(),term);return find(view.render(),node=>node.type==='DispatchVehicleRows');};
+ try{
+  view.render();await settle();
+  find(view.render(),node=>node.props.accessibilityLabel==='Search vehicles').props.onPress();
+  assert.equal(rows('Addis'),undefined,'a current route cannot substitute for the matched planned leg');
+  assert.equal(rows('Hawassa').props.items.length,1);
+  assert.equal(rows('vaanii').props.items.length,1);
+  assert.equal(rows('cargo van').props.items.length,1);
+  assert.equal(view.requests.length,0);
+  assert.equal(view.mapLoads.length,1);
+ }finally{view.close();}
+});
+
+test('real dispatch groups keep the assigned members and search inside the authorized list',async()=>{
+ const id='a1111100-0000-4000-8000-000000000011';
+ const view=harness({mode:'private',business:true,showModeSwitch:true,initialFilters:{dispatchGroup:id}});
+ try{
+  view.render();await settle();
+  const tree=view.render();
+  assert.equal(find(tree,node=>node.type==='ExampleDispatchGroups'),undefined);
+  assert.equal(view.mapLoads[0][4].dispatchGroup,id);
+  assert.equal(map(tree).props.dispatchGroup,id);
+  find(tree,node=>node.props.accessibilityLabel==='Search vehicles').props.onPress();
+  edit(view.render(),'Addis');view.render();view.clock.advance(1000);
+  assert.equal(find(view.render(),node=>node.type==='DispatchVehicleRows').props.items[0].provider,'Chosen Company');
+  assert.equal(view.requests.length,0);
+  assert.equal(view.mapLoads.length,1);
+ }finally{view.close();}
+});
+
 test('Android Back leaves a selected dispatch vehicle on its map before returning to another workspace',async()=>{
  const view=harness({width:390,mode:'private',session:null,showModeSwitch:true,initialFilters:{}});
  try{
@@ -407,7 +541,23 @@ test('signed-out Partners loads just its read-only roster and leaves an old visi
   assert.equal(find(tree,node=>node.type==='CapacityMap'),undefined);
   assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);
   assert.equal(find(tree,node=>node.props.accessibilityLabel==='Manage partners').props.accessibilityState.selected,true);
-  find(tree,node=>node.props.accessibilityLabel==='Dispatch Vehicles').props.onPress();
+  find(tree,node=>node.props.accessibilityLabel==='Dispatch workflow').props.onPress();
   assert.deepEqual(view.routerCalls,[{method:'replace',href:'/?view=private'}]);
+ }finally{view.close();}
+});
+
+test('narrow signed-in dispatch labels keep room for saved lanes and store only its team group ID',async()=>{
+ const view=harness({mode:'private',width:320,brokerId:'broker',business:true,showModeSwitch:true,
+  initialFilters:{originLabel:'Bole',destinationLabel:'Kera',dispatchGroup:'a1111100-0000-4000-8000-000000000011',dispatchGroupName:'City group'}});
+ try{
+  view.render();await settle();const tree=view.render();
+  for(const label of ['Search vehicles','Vehicle filters']){
+   const trigger=find(tree,node=>node.props.accessibilityLabel===label);
+   assert.equal(find(trigger,node=>node.type==='Text').props.numberOfLines,2);
+   assert.equal(find(trigger,node=>node.type==='AppIcon'),undefined);
+  }
+  const lane=find(tree,node=>node.type==='SavedLanes');
+  assert.equal(lane.props.filters.dispatchGroup,'a1111100-0000-4000-8000-000000000011');
+  assert.equal(lane.props.filters.dispatchGroupName,undefined);
  }finally{view.close();}
 });

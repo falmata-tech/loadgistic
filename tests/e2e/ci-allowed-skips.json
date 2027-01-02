@@ -242,6 +242,16 @@
       "project": "desktop-chromium"
     },
     {
+      "file": "mobile-private-entry.spec.ts",
+      "title": "Expo operations keep group, readiness and available space through list, map, assignment and Back",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-private-entry.spec.ts",
+      "title": "Expo visitor can explore a dedicated vehicle proposal without carrying demo details through sign-in",
+      "project": "desktop-chromium"
+    },
+    {
       "file": "mobile-tracking-map.spec.ts",
       "title": "Expo provider Tracking separates current status, route map, update, and vehicle details",
       "project": "desktop-chromium"

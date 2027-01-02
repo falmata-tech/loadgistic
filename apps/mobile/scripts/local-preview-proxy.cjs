@@ -8,7 +8,7 @@ const allowedPath = (value,method) => {
  try {
   const pathname=decodeURIComponent(value.split('?')[0]);
   if (pathname.includes('\\') || pathname.split('/').some(part=>part==='.'||part==='..')) return false;
-  return /^\/(?:api\/(?:mobile|public)\/|vehicle-configurations\/|marketing\/)/.test(pathname)||businessApiPathAllowed(value)||cargoPhotoApiPathAllowed(value,method)||trackingSessionApiPathAllowed(value,method)&&Boolean(method);
+  return /^\/(?:api\/(?:mobile|public)\/|vehicle-configurations\/|marketing\/)/.test(pathname)||businessApiPathAllowed(value,method)||cargoPhotoApiPathAllowed(value,method)||trackingSessionApiPathAllowed(value,method)&&Boolean(method);
  } catch { return false; }
 };
 function previewBackendPort(env=process.env){

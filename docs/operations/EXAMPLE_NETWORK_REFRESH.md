@@ -9,7 +9,7 @@ Run `npm run db:examples:refresh` on the existing local stack. A fresh
 team member, a fleet manager and a driver through the normal local sign-in flow.
 Check a Multi Fleet Operator, a Solo Owner Operator and a Self-Managed Driver in
 Discover Transporters. Check current and planned trips in the visitor preview
-and compare a granted and an ungranted vehicle in Dispatch Vehicles. Confirm
+and compare a granted and an ungranted vehicle in Dispatch workflow. Confirm
 that a new customer can start with an empty network. Only published preferred
 coverage belongs on a vehicle's directory card. Cargo-space photos belong to
 the current route and require the appropriate grant. Loading and unloading

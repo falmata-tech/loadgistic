@@ -1,16 +1,16 @@
 // Shared app-owned copy. Do not translate transporter records or recipient names.
 export const publicWorkspaceIntro = Object.freeze({
-  title: 'One freight platform for transporters and logistics teams',
-  description: 'Explore how transporters manage their fleets and share available cargo space so logistics teams can assign loads to vehicles and track deliveries.',
-  mobile: 'Move freight together on Loadgistic',
-  mobileDescription: 'Explore how transporters manage fleets and share cargo space while logistics teams assign and track shipments.',
+  title: 'Build your own freight network',
+  description: 'See how transporters manage their fleets and share space with partners they choose. Logistics teams assign and track deliveries, from a parcel across town to a full truckload.',
+  mobile: 'Build your own freight network',
+  mobileDescription: 'See how transporters manage vehicles and share space, and how logistics teams assign and track deliveries.',
 });
 
 export const capacityIntroduction = Object.freeze({
   title: 'Find freight transporters on your routes',
   webDescription: 'Compare fleets, drivers and service areas. Connect with transporters to see which vehicles have room for your customers’ freight.',
   searchDescription: 'Find fleet operators, owner operators and drivers. Compare their preferred routes and service areas, then build your transport network.',
-  privateTitle: 'Dispatch Vehicles',
+  privateTitle: 'Dispatch workflow',
   privatePreviewTitle: 'Find the right vehicle for your next load',
   privatePreviewDescription: 'Compare available space, routes and departure times. Sign in to dispatch vehicles your transporters share with you.',
 });
@@ -30,7 +30,7 @@ export const signupBenefits = Object.freeze({
 
 export const platformAbout = Object.freeze({
   title: 'About Loadgistic',
-  body: 'Loadgistic brings logistics teams and transporters together to match freight with available vehicles and follow each shipment from pickup to delivery.',
+  body: 'A driver with one van and a logistics team with dozens of customers can work together on Loadgistic. They agree on the work, choose what to share and follow each shipment from pickup to delivery.',
   searchDescription: 'Find transporters, manage a fleet and share available cargo space privately. Plan dispatch and track shipments with your partners on Loadgistic.',
   visualAlt: 'A dispatcher and a driver working beside a freight vehicle.',
   sections: [

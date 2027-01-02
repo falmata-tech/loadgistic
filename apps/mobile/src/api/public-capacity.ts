@@ -1,3 +1,6 @@
+import {operationSignals} from '../../../../src/lib/capacity-operations.js';
+import {localOffer,type LocalOffer} from '../../../../src/lib/local-availability.js';
+import {matchesExampleDispatchGroup,type ExampleDispatchGroup} from '../../../../src/lib/dispatch-examples.js';
 import {canonicalVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import { discoveryParams, type TruckFilters } from './discovery.ts';
 import { capacityLoadPreference, type CapacityLoadPreference } from '../../../../src/lib/capacity-load-preferences.js';
@@ -9,9 +12,10 @@ import {approximateLocationPlace} from '../../../../src/lib/place-labels.js';
 import {partialLoadOwnerStates} from '../../../../src/lib/partial-load-owners.js';
 export type SignalPoint = {latitude:number;longitude:number;label:string};
 export type RegularSignal = {geometry:'ROUTE'|'RADIUS';points:SignalPoint[]};
-export type CapacitySignal = {
+export type CapacitySignal = Partial<import('../../../../src/lib/capacity-operations.js').OperationSignals> & {
+  dispatchOperation?:'LOCAL'|'TERMINAL';mapPositionOnly?:boolean;
   authority?:TruckAuthority; id: string; vehicleId:string; provider: string; handle: string; driver: string;portrait:string;
-  truck: string; platformNumber?:string; status: 'EMPTY' | 'PARTIAL' | 'FULL'; accountIsDemo?:boolean; exclusiveToWorkspace?:boolean;
+  truck: string; platformNumber?:string; status: 'EMPTY' | 'PARTIAL' | 'FULL'; accountIsDemo?:boolean; exclusiveToWorkspace?:boolean; dispatchUnavailable?:boolean; dedicatedUntil?:string;
   driverPhone:string;providerPhone:string;driverKind:string;ownerDocumentsLabel:'Owner documents'|'Transporter documents';
   ownerBadges:PublicBadge[];driverBadges:PublicBadge[];truckBadges:PublicBadge[];
   acceptedLoads: CapacityLoadPreference | null; sharingMode: string;
@@ -21,7 +25,7 @@ export type CapacitySignal = {
   capacityAge: string; capacityConfirmationNeeded?:boolean;
   locationAge: string; locationIsLastReported?:boolean; locationPlace?:string;
   configuration:string; locationSource?:'GPS'|'MOBILE'|'EXAMPLE'|null;exampleLocationSource?:'GPS'|'MOBILE'|null;locationIsDemo?:boolean;
-  geometry:'ROUTE'|'RADIUS'|null; currentVisible:boolean; currentPoints:SignalPoint[];
+  localArea?:LocalOffer; geometry:'ROUTE'|'RADIUS'|null; currentVisible:boolean; currentPoints:SignalPoint[];
   currentRouteId?:string; matchedRoutes?:string[]; matchedPreferred?:boolean;
   plannedLegs?:{routeId?:string;reserved?:number|null;spaceUpdatedAt?:string;points:SignalPoint[];starts:string;ends:string;inquiries:boolean}[];
   precisionKm:number; regular:RegularSignal[];
@@ -74,10 +78,15 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
     if(row.location_source!=null&&!retired&&!locationSource)throw new Error('Invalid capacity response');
     const matchedPreferred=privateNetwork&&row.matched_preferred===true;
     const currentVisible=!matchedPreferred&&row.current_signal_geometry_visible!==false;
+    const operations=privateNetwork&&currentVisible&&row.map_position_only!==true&&row.dispatch_unavailable!==true&&
+      (row.dispatch_operation==='LOCAL'||row.dispatch_operation==='TERMINAL')?row.dispatch_operation:null;
+    const workArea=currentVisible&&privateNetwork?localOffer(row):null;
     const latitude=currentVisible&&locationSource?coordinate(row.location_lat,90):null,longitude=currentVisible&&locationSource?coordinate(row.location_lng,180):null;
     const locationPlace=locationSource&&latitude!==null&&longitude!==null?approximateLocationPlace(row.location_area):'';
     const exampleLocationSource=locationSource==='EXAMPLE'&&row.account_is_demo===true&&latitude!==null&&longitude!==null&&(row.example_location_source==='GPS'||row.example_location_source==='MOBILE')?row.example_location_source:null;
     items.push({ ...(row.authority?{authority:publicTruckAuthority(row.authority)}:{}),id,vehicleId:/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(text(row.vehicle_id))?text(row.vehicle_id):'', driver,portrait:publicAsset(row.assigned_driver_portrait_url), provider: text(row.provider_name), handle: text(row.provider_handle),
+      ...(operations?{dispatchOperation:operations,...operationSignals(row)}:{}),
+      ...(row.map_position_only===true?{mapPositionOnly:true}:{}),
       driverPhone:row.account_is_demo===true?'':publicPhone(row.assigned_driver_phone),
       providerPhone:row.account_is_demo===true?'':publicPhone(row.contact_phone),driverKind:text(row.driver_kind_label)||'Driver',
       ownerDocumentsLabel:row.provider_organization_id?'Transporter documents':'Owner documents',
@@ -85,6 +94,10 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
       platformNumber:/^LG-(TRK|VEH)-[A-Z0-9]+(-[A-Z0-9]+)*$/i.test(text(row.platform_number))?canonicalVehicleNumber(row.platform_number):'',
       truck: [text(row.vehicle_make), text(row.vehicle_model)].filter(Boolean).join(' '),
       status: row.status,accountIsDemo:row.account_is_demo===true,
+      ...(privateNetwork&&row.dispatch_unavailable!==true&&typeof row.dedicated_until==='string'
+        &&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(row.dedicated_until)
+        &&Date.parse(row.dedicated_until)>Date.now()?{dedicatedUntil:new Date(row.dedicated_until).toISOString()}:{}),
+      ...(privateNetwork&&row.dispatch_unavailable===true?{dispatchUnavailable:true}:{}),
       ...(privateNetwork&&row.exclusive_to_workspace===true?{exclusiveToWorkspace:true}:{}), sharingMode: text(row.sharing_mode), acceptedLoads: capacityLoadPreference(row.status, row.accepts_full_load, row.accepts_partial_load),
       availablePercent:row.available_percent_reported_at&&typeof row.available_percent==='number'&&Number.isInteger(row.available_percent)&&row.available_percent>=1&&row.available_percent<=99?row.available_percent:null,
       availablePercentReportedAt:publicDate(row.available_percent_reported_at),
@@ -95,13 +108,14 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
       capacityAge:text(row.capacity_updated_label), capacityConfirmationNeeded:row.capacity_confirmation_needed===true,
       locationAge:currentVisible&&locationSource?text(row.location_updated_label):'',locationIsLastReported:currentVisible&&row.location_is_last_reported===true,locationSource:currentVisible?locationSource:null,exampleLocationSource,
       ...(locationPlace?{locationPlace}:{}),
-      configuration:text(row.cargo_configuration),geometry:row.availability_geometry==='ROUTE'?'ROUTE':null,
+      configuration:text(row.cargo_configuration),geometry:row.availability_geometry==='ROUTE'?'ROUTE':workArea?'RADIUS':null,
+      ...(workArea?{localArea:workArea}:{}),
       journeyStartAt:currentVisible&&row.availability_geometry==='ROUTE'?publicDate(row.journey_start_at):'',
       journeyEndAt:currentVisible&&row.availability_geometry==='ROUTE'?publicDate(row.journey_end_at):'',
       currentVisible,matchedPreferred,
       currentPoints:currentVisible&&row.availability_geometry==='ROUTE'?points(row.current_route_points):[],
       precisionKm:typeof row.location_precision_km==='number'&&Number.isFinite(row.location_precision_km)&&row.location_precision_km>0?row.location_precision_km:20,
-      currentRouteId:currentVisible?routeIdentifier(row.current_route_id):'',
+      currentRouteId:currentVisible&&!workArea?routeIdentifier(row.current_route_id):'',
       matchedRoutes:currentVisible&&(privateNetwork||row.example_itinerary===true)&&Array.isArray(row.matched_routes)?row.matched_routes.filter((id:unknown)=>id==='current'||Boolean(routeIdentifier(id))):[],
       plannedLegs:!currentVisible||(!privateNetwork&&row.example_itinerary!==true)||!Array.isArray(row.planned_legs)||row.planned_legs.length!==1?[]:row.planned_legs.flatMap(raw=>{
        if(!raw||typeof raw!=='object')return [];
@@ -120,7 +134,7 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
   return { items, hasMore: page.hasMore, nextCursor };
 }
 
-export function capacityUrl(baseUrl: string, query: string, cursor = '', filters:TruckFilters = {}): string {
+export function capacityUrl(baseUrl: string, query: string, cursor = '', filters:TruckFilters = {}, exampleGroup:ExampleDispatchGroup=''): string {
   const base = new URL(baseUrl);
   if (base.username || base.password || base.search || base.hash) throw new Error('Invalid API URL');
   const octets = base.hostname.split('.').map(Number);
@@ -130,6 +144,7 @@ export function capacityUrl(baseUrl: string, query: string, cursor = '', filters
   const url = new URL('/api/public/capacity', base);
   url.search = discoveryParams(query,filters).toString();
   url.searchParams.set('exampleLocations','1');
+  if (exampleGroup) url.searchParams.set('exampleGroup',exampleGroup);
   if (cursor) url.searchParams.set('cursor', cursor);
   return url.toString();
 }
@@ -144,14 +159,14 @@ export async function hasPreviewDispatchVehicle(baseUrl:string, handle:string, s
 }
 
 export async function loadCapacity(baseUrl: string, query: string, signal: AbortSignal,
-  onPage: (items: CapacitySignal[]) => void, request: typeof fetch = fetch, filters:TruckFilters = {}): Promise<void> {
+  onPage: (items: CapacitySignal[]) => void, request: typeof fetch = fetch, filters:TruckFilters = {}, exampleGroup:ExampleDispatchGroup=''): Promise<void> {
   let cursor = ''; const seen = new Set<string>(); const items = new Map<string, CapacitySignal>();
   do {
-    const response = await request(capacityUrl(baseUrl, query, cursor, filters), { signal, credentials: 'omit', headers: { Accept: 'application/json' } });
+    const response = await request(capacityUrl(baseUrl, query, cursor, filters,exampleGroup), { signal, credentials: 'omit', headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error('Capacity is temporarily unavailable. Please try again.');
     const page = parseCapacityPage(await response.json());
     if (signal.aborted) throw new Error('Request cancelled');
-    for (const item of page.items) if(item.accountIsDemo===true)items.set(item.id, item);
+    for (const item of page.items) if(item.accountIsDemo===true&&matchesExampleDispatchGroup(exampleGroup,item.configuration))items.set(item.id, item);
     onPage([...items.values()]);
     if (!page.hasMore) return;
     cursor = page.nextCursor!;

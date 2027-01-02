@@ -11,6 +11,7 @@ import {parseConnectionsPage} from '../api/connections';
 import {useLanguage} from '../localization/provider';
 import {ActionLink} from './action-link';
 import {AppIcon} from './app-icon';
+import {DedicatedVehicles,agreementLabel} from './dedicated-vehicles';
 import {ConfirmationButton} from './confirmation-button';
 import {Button,Card,Copy,ErrorText,Field,LoadingSkeleton,palette} from './ui';
 
@@ -26,6 +27,7 @@ export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQu
  const [query,setQuery]=useState(initialQuery),[page,setPage]=useState(1),[result,setResult]=useState<AccountDirectoryPage|null>(null),
   [connectionPage,setConnectionPage]=useState<ReturnType<typeof parseConnectionsPage>|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),
   [busy,setBusy]=useState(true),[saving,setSaving]=useState(false),[refreshRequired,setRefreshRequired]=useState(false),[version,setVersion]=useState(0),[historyOpen,setHistoryOpen]=useState(false);
+ const [agreementPartner,setAgreementPartner]=useState<{id:string;name:string}|null>(null);
  const actionLock=useRef(false),pendingNotice=useRef(''),requestVersion=useRef(0);
  useFocusEffect(useCallback(()=>{
   if(!visible)return;
@@ -39,7 +41,15 @@ export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQu
      if(!Array.isArray(value?.items))throw Error('Could not load connections. Try again.');
      if(current())setResult(value);
     }else{
-     const value=parseConnectionsPage(await request(partnerApiPath(`/api/account-connections?page=${page}&transporterModel=1`,workspace)),page,8);
+     const roster=`/api/account-connections?page=${page}&transporterModel=1`;
+     let response;
+     try{response=await request(partnerApiPath(roster+'&agreements=1',workspace));}
+     catch(problem){
+      // Older servers reject the additional agreement summary flag.
+      if(!(problem instanceof ApiError&&problem.status===400&&current()))throw problem;
+      response=await request(partnerApiPath(roster,workspace));
+     }
+     const value=parseConnectionsPage(response,page,8);
      if(current())setConnectionPage(value);
     }
     if(current()){setRefreshRequired(false);if(pendingNotice.current){setNotice(pendingNotice.current);pendingNotice.current='';}}
@@ -90,6 +100,7 @@ export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQu
     const transporter=['ORGANIZATION','PROVIDER_PROFILE'].includes(partner.kind);
     const profile=workspace&&accepted&&transporter&&partner.handle;
     const shared=accepted&&transporter&&partner.handle&&account.session?.user.selectedBusinessWorkspace?.permissions.capacity;
+    const canAgree=accepted&&item.canManage&&(workspace?transporter:partner.kind==='BUSINESS'&&account.session?.user.ownsProviderAccount&&account.session.user.operatingModel!=='COMPANY_DRIVER');
     const tracking=workspace?.permissions.tracking&&accepted&&transporter;
     const share=accepted&&partner.kind==='BUSINESS'&&onShareVehicles;
     const identity=<View style={styles.head}>
@@ -118,12 +129,19 @@ export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQu
       {share&&<Pressable accessibilityRole="button" style={styles.share} disabled={locked} onPress={()=>share({id:item.id,name:partner.name})}>
        <Text style={[styles.shareText,locked&&styles.disabled]}>{t('Share vehicles')}</Text>
       </Pressable>}
-      {accepted&&item.canManage&&<ConfirmationButton inline message="Disconnect" disabled={locked} title="Disconnect?" detail="Vehicle access shared through this connection will stop." cancel="Keep connection" confirm="Disconnect" onConfirm={()=>{void save({action:'DECIDE',id:item.id,decision:'REVOKE'});}}/>}
+      {accepted&&item.canManage&&<View style={canAgree?[styles.actions,{width:'100%'}]:undefined}>
+       {canAgree&&<Pressable accessibilityRole="button" style={styles.share} disabled={locked} onPress={()=>setAgreementPartner({id:item.id,name:partner.name})}>
+       <Text style={[styles.shareText,locked&&styles.disabled]}>{t(agreementLabel(item.agreementStatus))}</Text>
+      </Pressable>}
+       <ConfirmationButton inline message="Disconnect" disabled={locked} title="Disconnect?" detail={item.agreementStatus?"Disconnecting ends all dedicated vehicle agreements.":"Vehicle access shared through this connection will stop."} cancel="Keep connection" confirm="Disconnect" onConfirm={()=>{void save({action:'DECIDE',id:item.id,decision:'REVOKE'});}}/>
+      </View>}
      </View>}
     </View>;
    })}</View>}
    {!!history.length&&<><Button compact secondary message={historyOpen?'Hide past requests':'Past requests'} onPress={()=>setHistoryOpen(!historyOpen)}/>{historyOpen&&history.map(item=><Card key={item.id}><View style={styles.head}><AppIcon name={item.account.kind==='BUSINESS'?'users':'truck'} size={23} color={palette.blue}/><View style={styles.identity}><Text style={styles.kind}>{t(item.status==='REVOKED'?'Disconnected':item.status==='DECLINED'?'Declined':'Cancelled')}</Text><Text style={styles.name}>{item.account.kind==='UNAVAILABLE'?t('Account unavailable'):item.account.name}</Text>{item.account.kind!=='UNAVAILABLE'&&<Text style={styles.handle}>{[item.account.handle?'@'+item.account.handle:'',t(partnerKindLabel(item.account))].filter(Boolean).join(' · ')}</Text>}</View></View></Card>)}</>}
   </>}
+  {visible&&agreementPartner&&active.some(row=>row.status==='ACCEPTED'&&row.id===agreementPartner.id&&row.canManage)?
+   <DedicatedVehicles key={agreementPartner.id} workspace={workspace} partner={agreementPartner} onDismiss={changed=>{setAgreementPartner(null);if(changed)requestRefresh();}}/>:null}
   {!!pagination&&pagination.pageCount>1&&<View style={styles.pager}><Button secondary message="Previous" disabled={locked||pagination.page===1} onPress={()=>changePage(pagination.page-1)}/><Text>{pagination.page} / {pagination.pageCount}</Text><Button secondary message="Next" disabled={locked||pagination.page>=pagination.pageCount} onPress={()=>changePage(pagination.page+1)}/></View>}
  </View>;
 }
@@ -134,7 +152,7 @@ const styles=StyleSheet.create({
  partnerIcon:{width:36,height:36,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:palette.blueSoft},
  nameRow:{flexDirection:'row',gap:5,alignItems:'center'},
  partnerName:{fontSize:16,lineHeight:21,fontWeight:'700',color:palette.ink,flexShrink:1},
- actions:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:6,minHeight:44},
+ actions:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:6,minHeight:44},
  share:{minHeight:44,minWidth:44,flexShrink:1,justifyContent:'center'},
  shareText:{fontWeight:'700',fontSize:13,lineHeight:17,color:palette.bluePressed},
  disabled:{opacity:.55},

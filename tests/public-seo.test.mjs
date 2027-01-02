@@ -2,9 +2,24 @@ import test from 'node:test';
 import {publicWorkspaceIntro} from '../src/lib/platform-copy.js';
 import assert from 'node:assert/strict';
 import {PUBLIC_SITE_ORIGIN,PUBLIC_SITEMAP_PATHS,SOCIAL_IMAGE,isDispatchQuery,isPublicLanding,isPublicSearchEnvironment,privatePageMetadata,publicPageMetadata,publicRobots,publicSitemap,searchRobots,seoResponseHeaders} from '../src/lib/seo.js';
-import {marketingLanguagePath,marketingLocalePage,marketingLocaleRewrites} from '../src/lib/i18n/marketing-routing.js';
+import {marketingLanguagePath,marketingLocalePage,marketingLocaleRewrites,shouldPersistMarketingLocale} from '../src/lib/i18n/marketing-routing.js';
 import {readFileSync} from 'node:fs';
 const production={NODE_ENV:'production',VERCEL_ENV:'production',APP_URL:'https://loadgistic.com'};
+test('only a document visit can persist the language of a translated URL',()=>{
+ const saves=(values,method='GET')=>shouldPersistMarketingLocale({method,headers:new Headers(values)});
+ assert.equal(saves({}),false);
+ assert.equal(saves({accept:'text/html,application/xhtml+xml,*/*;q=0.8'}),true);
+ assert.equal(saves({accept:'application/xhtml+xml'}),true);
+ for(const accept of ['text/x-component','*/*','application/json','text/html-fragment']){
+  assert.equal(saves({accept}),false);
+ }
+ assert.equal(saves({'sec-fetch-dest':'document'}),true);
+ for(const method of ['HEAD','POST'])assert.equal(saves({accept:'text/html'},method),false);
+ for(const headers of [
+  {rsc:'1'},{'next-router-prefetch':'1'},{'next-router-segment-prefetch':'/_tree'},
+  {'sec-fetch-dest':'empty'},{purpose:'prefetch'},{'sec-purpose':'Prefetch;prerender','sec-fetch-dest':'document'}
+ ])assert.equal(saves({accept:'text/html',...headers}),false,JSON.stringify(headers));
+});
 test('only the exact configured Production site permits search indexing',()=>{
  assert.equal(isPublicSearchEnvironment(production),true);
  assert.equal(isPublicSearchEnvironment({...production,CONTEXT:'production'}),true);
@@ -34,7 +49,7 @@ test('translated marketing pages have reciprocal self-canonicals outside install
   if(locale!=='en')assert.deepEqual(marketingLocalePage(marketingLanguagePath(path,locale)),{locale,path});
  }
  for(const path of ['/','/browse/en/about','/browse/om/private','/browse/am/track','/browse/ethiopia/not-public'])assert.equal(marketingLocalePage(path),null);
- const privateView=publicPageMetadata({path:'/',locale:'am',title:'Dispatch Vehicles',description:'Private preview',privateView:true,environment:production});
+ const privateView=publicPageMetadata({path:'/',locale:'am',title:'Dispatch workflow',description:'Private preview',privateView:true,environment:production});
  assert.equal(privateView.alternates.languages,undefined);assert.equal(privateView.alternates.canonical,null);
  const duplicative=publicPageMetadata({path:'/',locale:'so',title:'Discover',description:'Directory',query:{view:'directory'},environment:production});
  assert.equal(duplicative.robots.index,true);assert.equal(duplicative.alternates.canonical,PUBLIC_SITE_ORIGIN+'/browse/so');

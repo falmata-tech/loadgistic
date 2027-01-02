@@ -58,6 +58,10 @@ export async function withIncident(service:Service,inspect:(incident:Incident)=>
   const proof=await auditProof(service,agreement.shipmentId);
   try{
    const id=elapseFixtureWindow(agreement.sessionId,agreement.ownerId,agreement.providerId,agreement.vehicleId,proof.path);
+   const report=checked(await service.rpc('report_tracking_interruption',{
+    actor_user_id:agreement.ownerId,target_session_id:agreement.sessionId,target_case_id:id,
+   }));
+   expect(report.caseId).toBe(id);
    await inspect({id,reference:agreement.reference,vehicleNumber:agreement.vehicleNumber});
   }finally{
    checked(await service.storage.from('shipment-proof').remove([proof.path.slice('supabase://shipment-proof/'.length)]));

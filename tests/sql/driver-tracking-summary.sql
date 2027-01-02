@@ -61,8 +61,16 @@ begin
     owner_id,(case when n=2 then 'LOCATION_AND_STATUS' else 'STATUS_ONLY' end)::tracking_mode,
     transaction_timestamp()+make_interval(mins=>n),transaction_timestamp()+make_interval(mins=>n)
    from generate_series(1,111) n join place_catalog o on o.id=cities[1] join place_catalog d on d.id=cities[2];
+   -- A later booking must not push a current problem off the first page.
+   update provider_shipments set created_at=transaction_timestamp()+interval '1 day' where id=sid;
    result:=driver_tracking_summary(driver_id,truck,1);
+   if result#>>'{items,0,status}' is distinct from 'ISSUE' or
+     exists(select from jsonb_array_elements(result->'items') i where i->>'status'='CREATED' or i ?| array['due_day','priority'])
+     then raise exception 'HOME_WORK_PRIORITY';end if;
    second:=driver_tracking_summary(driver_id,truck,1000000);
+   if driver_tracking_summary_with_brief(driver_id,truck,1) is distinct from result
+    or driver_tracking_summary_with_brief(driver_id,truck,1000000) is distinct from second
+    then raise exception 'HOME_BRIEF_CHANGED_UNSCHEDULED_WORK';end if;
    if result->>'activeCount' is distinct from '7' or result->>'pageCount'<>'2' or second->>'page'<>'2'
     or jsonb_array_length(result->'items')<>5 or jsonb_array_length(second->'items')<>2
     or exists(select 1 from jsonb_array_elements(result->'items') a join jsonb_array_elements(second->'items') b on a->>'id'=b->>'id')
@@ -76,10 +84,14 @@ begin
   elsif scenario=4 then
    if driver_tracking_summary(owner_id,truck,1)->>'vehicleId' is not null then raise exception 'HOME_OTHER_DRIVER';end if;
    update driver_permissions set can_manage_tracking=false where user_id=driver_id;
+   if driver_tracking_summary_with_brief(driver_id,truck,1) is distinct from empty_result||'{"vehicleId":null}'::jsonb
+    then raise exception 'HOME_BRIEF_REVOKED';end if;
    if driver_tracking_summary(driver_id,truck,1) is distinct from empty_result||'{"vehicleId":null}'::jsonb
     then raise exception 'HOME_REVOKED';end if;
    update driver_permissions set can_manage_tracking=true where user_id=driver_id;
    update driver_vehicle_assignments set active=false where driver_user_id=driver_id and vehicle_id=truck;
+   if driver_tracking_summary_with_brief(driver_id,truck,1) is distinct from empty_result||'{"vehicleId":null}'::jsonb
+    then raise exception 'HOME_BRIEF_UNASSIGNED';end if;
    if driver_tracking_summary(driver_id,truck,1) is distinct from empty_result||'{"vehicleId":null}'::jsonb
     then raise exception 'HOME_UNASSIGNED';end if;
   end if;
@@ -88,6 +100,10 @@ begin
   or has_function_privilege('anon','public.driver_tracking_summary(uuid,uuid,integer)','EXECUTE')
   or not has_function_privilege('service_role','public.driver_tracking_summary(uuid,uuid,integer)','EXECUTE')
  then raise exception 'HOME_SUMMARY_GRANTS';end if;
+ if has_function_privilege('authenticated','public.driver_tracking_summary_with_brief(uuid,uuid,integer)','EXECUTE')
+  or has_function_privilege('anon','public.driver_tracking_summary_with_brief(uuid,uuid,integer)','EXECUTE')
+  or not has_function_privilege('service_role','public.driver_tracking_summary_with_brief(uuid,uuid,integer)','EXECUTE')
+ then raise exception 'HOME_BRIEF_GRANTS';end if;
  raise notice 'PASS Driver Home active tracking counts, scopes, dates, bounded pages, permissions and reassignment';
 end $test$;
 rollback;

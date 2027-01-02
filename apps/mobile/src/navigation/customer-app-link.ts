@@ -6,7 +6,7 @@ import {hasPersonalTrackingAccount,hasWorkspace,workspaceCapabilities} from './d
 export const customerLinkUnavailable='/link-unavailable';
 export const customerLinkUuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const fleetViews=new Set(['signals','details','documents','location']);
-const originKeys=['connection','report','route','vehicle','vehicleId'];
+const originKeys=['connection','report','route','vehicle','vehicleId','dispatchGroup','shiftId'];
 
 export function customerFleetSelection(id:unknown,view:unknown){
  if(typeof id!=='string'||!customerLinkUuid.test(id)||view!==undefined&&(typeof view!=='string'||!fleetViews.has(view)))return null;
@@ -55,6 +55,14 @@ export function customerAppLinkTask(value:unknown){
     if(typeof normalized==='string')params.set(key,key==='vehicle'?normalized:normalized.toLowerCase());
    }
   }
+ }else if(path==='/business-tracking-task'){
+  // A dispatch link opens a saved session. It is never a vehicle invitation
+  // or a source for a new shipment, even after an intervening sign-in.
+  if(!id||!workspace||!only('id','workspace','vehicleId','dispatchGroup'))return '';
+  const vehicle=params.get('vehicleId'),group=params.get('dispatchGroup');
+  if(!vehicle||!customerLinkUuid.test(vehicle)||group!==null&&!customerLinkUuid.test(group))return '';
+  params.set('vehicleId',vehicle.toLowerCase());
+  if(group)params.set('dispatchGroup',group.toLowerCase());
  }else if(path==='/business-account'){
   if(!only('workspace','view')||params.has('view')&&params.get('view')!=='documents')return '';
  }else if(path==='/tracking-update'){
@@ -118,16 +126,16 @@ export function customerAppLinkDestination(session:AccountSession,value:unknown,
  }
  if(path.startsWith('/business-')){
   const requested=url.searchParams.get('workspace');
-  const fromRoute=path==='/business-tracking'&&url.searchParams.has('route');
+  const fromVehicle=path==='/business-tracking-task'||path==='/business-tracking'&&url.searchParams.has('vehicleId');
   const eligible=(workspace:NonNullable<AccountSession['user']['selectedBusinessWorkspace']>)=>
-   (!requested||workspace.id===requested)&&(path==='/business-account'||workspace.permissions.tracking)&&(!fromRoute||workspace.permissions.capacity)
+   (!requested||workspace.id===requested)&&(path==='/business-account'||workspace.permissions.tracking)&&(!fromVehicle||workspace.permissions.capacity)
    &&(path!=='/business-account'||url.searchParams.get('view')!=='documents'||workspace.permissions.owner);
   if(user.role==='CUSTOMER'&&user.selectedBusinessWorkspace&&eligible(user.selectedBusinessWorkspace)){
    // A bare list can select a workspace without being interpreted as a route origin.
    if(path==='/business-tracking'&&!originKeys.some(key=>url.searchParams.has(key)))url.searchParams.delete('workspace');
    if(path==='/business-shipment'){
     url.searchParams.set('workspace',user.selectedBusinessWorkspace.id);
-    if(url.searchParams.has('route')&&!user.selectedBusinessWorkspace.permissions.capacity){
+    if(url.searchParams.has('vehicleId')&&!user.selectedBusinessWorkspace.permissions.capacity){
      for(const key of originKeys)url.searchParams.delete(key);
     }
    }

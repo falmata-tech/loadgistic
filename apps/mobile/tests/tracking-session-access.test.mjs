@@ -106,14 +106,23 @@ test('native tracking negotiation admits only the authenticated request and deta
  const detail='/api/tracking/sessions/'+id,requests='/api/tracking/requests';
  for(const [path,method] of [[detail,'GET'],[requests,'POST']]){
   assert.equal(trackingSessionApiPathAllowed(path+'?terms=1',method),true);
-  for(const query of ['?terms=2','?terms=true','?terms=1&terms=1','?terms=1&grant=anything'])assert.equal(trackingSessionApiPathAllowed(path+query,method),false);
+  for(const query of ['?terms=3','?terms=true','?terms=1&terms=1','?terms=1&grant=anything'])assert.equal(trackingSessionApiPathAllowed(path+query,method),false);
   assert.equal(trackingSessionApiPathAllowed(path+'?terms=1',method==='GET'?'POST':'GET'),false);
  }
+ assert.equal(trackingSessionApiPathAllowed(requests+'?terms=2','POST'),false);
+ const manager=detail+'?view=manager&terms=2&proofCapture=1&activity=1&teamLinks=1';
+ assert.equal(trackingSessionApiPathAllowed(manager,'GET'),true);
+ assert.equal(trackingSessionApiPathAllowed(manager,'POST'),false);
+ assert.equal(trackingSessionApiPathAllowed(manager+'&terms=1','GET'),false);
  const availability='/api/tracking/terms-availability';
  assert.equal(trackingSessionApiPathAllowed(availability,'GET'),true);
  for(const [suffix,method] of [['','POST'],['','DELETE'],['?terms=1','GET'],['?code=value','GET']])assert.equal(trackingSessionApiPathAllowed(availability+suffix,method),false);
  assert.equal(trackingSessionApiPathAllowed(detail+'/continuity','GET'),true);
- for(const [suffix,method] of [['','POST'],['','DELETE'],['?grant=secret','GET'],['?terms=1','GET']])assert.equal(trackingSessionApiPathAllowed(detail+'/continuity'+suffix,method),false);
+ assert.equal(trackingSessionApiPathAllowed(detail+'/continuity?v=2','GET'),true);
+ assert.equal(trackingSessionApiPathAllowed(detail+'/continuity?v=2','POST'),false);
+ assert.equal(trackingSessionApiPathAllowed(detail+'/continuity?v=3','GET'),false);
+ assert.equal(trackingSessionApiPathAllowed(detail+'/continuity','POST'),true);
+ for(const [suffix,method] of [['','DELETE'],['?grant=secret','GET'],['?terms=1','GET'],['?terms=1','POST']])assert.equal(trackingSessionApiPathAllowed(detail+'/continuity'+suffix,method),false);
  for(const path of ['/api/tracking/access?terms=1',detail+'/proof/'+other+'?terms=1','/api/tracking/sessions?terms=1'])assert.equal(trackingSessionApiPathAllowed(path),false);
  assert.throws(()=>guestTrackingSession({...view(),continuityTerms:{proposed:null,accepted:null,canPropose:false,canDecide:false}}));
 });

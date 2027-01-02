@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
+import {z} from 'zod';
 
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
 function load(path,ports){
@@ -53,4 +55,41 @@ test('canonical Tracking turns scoped missing records into page recovery and let
  assert.ok(nodes(valid).some(node=>node.type==='TrackingSessionManager'&&node.props.sessionId===sessionId));
  assert.ok(nodes(valid).some(node=>node.type==='Localized'&&node.props.as==='nav'&&node.props['aria-label']==='Tracking'));
  assert.ok(nodes(valid).some(node=>node.type==='Link'&&node.props.href==='/app/tracking'));
+});
+
+test('shipment breadcrumb restores the authorized dispatch vehicle and group only in the current team',async()=>{
+ const sessionId='11111111-1111-4111-8111-111111111111',workspaceId='22222222-2222-4222-8222-222222222222';
+ const vehicleId='33333333-3333-4333-8333-333333333333',groupId='44444444-4444-4444-8444-444444444444';
+ const workspace={id:workspaceId,permissions:{capacity:true,tracking:true}};
+ let session={id:sessionId,workspaceId,state:'CONNECTED',assignedVehicleId:vehicleId,assignedVehicleNumber:'LG-VEH-F0102'};
+ const reads=[];
+ const {default:page}=load('src/app/app/tracking/[sessionId]/page.tsx',{
+  requireUser:async()=>({id:'dispatcher',selected_business_workspace:workspace}),
+  trackingSessionId:z.string().uuid(),profileVehicleNumber,
+  trackingSessionService:()=>({detail:async(...args)=>{reads.push(args);return session;}}),
+  Text:'Text',Localized:'Localized',ArrowLeft:'ArrowLeft',styles:{},TrackingSessionManager:'TrackingSessionManager',Link:'Link',
+ });
+ const query={fromDispatch:workspaceId,vehicleId,dispatchGroup:groupId};
+ async function back(patch={}){
+  const tree=await page({params:Promise.resolve({sessionId}),searchParams:Promise.resolve({...query,...patch})});
+  const link=nodes(tree).find(node=>node.type==='Link'||node.type==='a');
+  if(link.props.href.startsWith('/?view=private'))assert.equal(link.type,'a');
+  return link.props.href;
+ }
+ const base='/?view=private&workspace='+workspaceId;
+ assert.equal(await back(),base+'&vehicle=LG-VEH-F0102&dispatchGroup='+groupId);
+ assert.deepEqual(reads,[['dispatcher',sessionId,true,false,false,'legacy',true]]);
+ assert.equal(await back({dispatchGroup:undefined}),base+'&vehicle=LG-VEH-F0102');
+ assert.equal(await back({dispatchGroup:[groupId,groupId]}),base+'&vehicle=LG-VEH-F0102');
+ assert.equal(await back({vehicleId:groupId}),base+'&dispatchGroup='+groupId);
+ assert.equal(await back({fromDispatch:groupId}),'/app/tracking');
+ assert.equal(await back({vehicleId:undefined}),'/app/tracking');
+ session={...session,assignedVehicleId:undefined,assignedVehicleNumber:undefined};
+ assert.equal(await back(),base+'&dispatchGroup='+groupId);
+ session={...session,workspaceId:groupId};
+ assert.equal(await back(),'/app/tracking');
+ session={...session,workspaceId};
+ workspace.permissions.capacity=false;
+ assert.equal(await back(),'/app/tracking');
+ assert.deepEqual(reads.at(-1),['dispatcher',sessionId]);
 });

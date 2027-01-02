@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {FREIGHT_EXAMPLE_REPLACEMENTS} from './freight-vehicle-catalog.mjs';
 
 const source='loadgistic';
 const adminKey='user-admin';
@@ -134,10 +135,11 @@ export function prepareProviderAuthorityFixtures(document,manifest,{now=new Date
   preparedPlans.add(plan);return plan;
 }
 
-export function fictionalOwnershipPdf({owner_user_id,vehicle_id}){
+export function fictionalOwnershipPdf({owner_user_id,vehicle_id,modelLabel=''}){
   const escape=value=>String(value).replace(/[^\x20-\x7e]/g,'?').replace(/[\\()]/g,'\\$&');
   const lines=['FICTIONAL LOCAL TEST EVIDENCE','NOT LEGAL OWNERSHIP PROOF',
     `Synthetic provider: ${owner_user_id}`,`Synthetic truck: ${vehicle_id}`,
+    ...(modelLabel?[`Fixture vehicle: ${modelLabel}`]:[]),
     'Only for disposable Loadgistic local workflow tests.'];
   const stream=`BT /F1 16 Tf 40 740 Td ${lines.map((line,index)=>`${index?'0 -28 Td ':''}(${escape(line)}) Tj`).join('\n')} ET\n`;
   const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -211,9 +213,61 @@ export async function confirmAuthorityFixtureReviews(client,url,plan,mapUuid){
   }
 }
 
-// This is an in-place refresh for the same authored local vehicles as the
-// full fixture importer. Preserve existing reviews, publication and grants.
-export async function refreshLocalFixtureVehicleAuthority(client,url,plan,mapUuid){
+// Only replace lost fictional fleet evidence. Personal exemptions, unreviewed
+// vehicles, declined proofs and other activity belong to the normal workflow.
+function fleetReplacements(plan,mapUuid,actor){
+  const rows=[];
+  for(const replacement of FREIGHT_EXAMPLE_REPLACEMENTS){
+    if(replacement.scope!=='local')continue;
+    const {key,expected,next}=replacement;
+    const vehicle=plan.tables.vehicles.find(row=>row.id===key);
+    if(!vehicle?.organization_id||vehicle.provider_profile_id||
+       (expected.make===next.make&&expected.model===next.model))continue;
+    const fact=plan.attestations.find(row=>row.vehicle_id===key);
+    const id=mapUuid(key);
+    if(!fact||replacement.vehicle_ids[0]!==id)throw new Error('LOCAL_AUTHORITY_FIXTURE_REPLACEMENT_MISMATCH');
+    const legacy=mapUuid('taxonomy-authority-'+key);
+    rows.push({key,id,actor,owner:mapUuid(fact.owner_user_id),organization:mapUuid(vehicle.organization_id),
+      number:replacement.platform_number,previous:expected,desired:next,
+      sources:{
+        [mapUuid(fact.source_request_id)]:authorityFixtureStoragePath(fact.source_request_id,key),
+        [legacy]:authorityFixtureStoragePath(legacy,id)
+      }});
+  }
+  return rows;
+}
+
+// Recheck the same facts under row locks after the exact catalogue write.
+// Substituting only make/model in the fingerprint preserves the old binding
+// to the plate and use basis. Never transfer a review to another vehicle.
+function replacementCandidates(bindings,quote){
+  return `select b, v.id, r.submitted_by, r.reviewed_by,
+    public.provider_vehicle_authority_identity(jsonb_populate_record(v,b->'desired')) as identity
+    from jsonb_array_elements(${quote(JSON.stringify(bindings))}::jsonb) b
+    join public.vehicles v on v.id=(b->>'id')::uuid and v.organization_id=(b->>'organization')::uuid
+    join public.provider_vehicle_authority_reviews a on a.vehicle_id=v.id and a.organization_id=v.organization_id
+    join public.verification_requests r on r.id=a.source_request_id and r.subject_id=v.id
+    where v.active and v.publication_status='LIVE' and v.provider_profile_id is null
+     and v.platform_number=b->>'number' and public.capacity_example_account(v.organization_id,null)
+     and (to_jsonb(v) @> (b->'previous') or to_jsonb(v) @> (b->'desired'))
+     and exists(select from public.organization_members m join auth.users u on u.id=m.user_id
+       where m.organization_id=v.organization_id and m.membership_role='OWNER' and m.user_id=r.submitted_by
+        and u.deleted_at is null and u.raw_app_meta_data->>'fixture_source'='loadgistic')
+     and r.subject_type='VEHICLE' and r.verification_type='VEHICLE_OWNERSHIP'
+     and r.status='APPROVED' and r.expires_on is null and r.reviewed_by=(b->>'actor')::uuid
+     and r.submitted_by=(b->>'owner')::uuid and r.review_note=${quote(reviewNote)}
+     and r.storage_path='supabase://verification/' || (b->'sources'->>r.id::text)
+     and a.fact_kind='OWNERSHIP' and a.reviewed_by=r.reviewed_by and a.review_note=r.review_note
+     and a.revoked_at is null and a.expires_on is null
+     and a.vehicle_identity_digest=public.provider_vehicle_authority_identity(jsonb_populate_record(v,b->'previous'))
+     and not exists(select from public.provider_vehicle_authority_reviews other where other.vehicle_id=v.id and other.id<>a.id)
+     and not exists(select from public.verification_requests other where other.id<>r.id
+       and ((other.subject_type='VEHICLE' and other.subject_id=v.id)
+         or (other.subject_type='PROVIDER_PROFILE' and other.related_vehicle_id=v.id))
+       and other.verification_type in ('VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE','VEHICLE_OWNERSHIP'))`;
+}
+
+export async function prepareLocalFixtureAuthorityRefresh(client,url,plan,mapUuid,database,quote){
   verifyClient(client,url);
   const actor=await verifyAdmin(client,plan,mapUuid);
   const expected=new Map(plan.tables.vehicles.map(vehicle=>[mapUuid(vehicle.id),vehicle]));
@@ -231,43 +285,54 @@ export async function refreshLocalFixtureVehicleAuthority(client,url,plan,mapUui
       .eq('user_id',mapUuid(profile.user_id)).neq('transporter_account_type',profile.transporter_account_type).select('id');
     if(failed||changed.length>1)throw new Error('LOCAL_AUTHORITY_FIXTURE_PROFILE_CHANGED');
   }
-  const active=data.filter(vehicle=>vehicle.active&&vehicle.publication_status==='LIVE');
-  const statuses=new Map();
-  for(let offset=0;offset<active.length;offset+=100){
-    const {data:rows,error:failed}=await client.rpc('provider_vehicle_authority_states',{
-      requested_vehicle_ids:active.slice(offset,offset+100).map(vehicle=>vehicle.id)
-    });
-    if(failed||rows?.length!==Math.min(active.length-offset,100))throw new Error('LOCAL_AUTHORITY_FIXTURE_STATES_FAILED');
-    for(const row of rows)statuses.set(row.vehicleId,row.authority);
-  }
-  let refreshed=0;
-  for(const fact of plan.attestations){
-    const vehicleId=mapUuid(fact.vehicle_id),state=statuses.get(vehicleId);
-    if(!state||state.externallyShareable||state.ownership.verified||state.permission.verified||state.operatingLicence.verified)continue;
-    const ownerId=mapUuid(fact.owner_user_id),requestId=mapUuid('taxonomy-authority-'+fact.vehicle_id);
-    const objectPath=authorityFixtureStoragePath(requestId,vehicleId);
+  const bindings=fleetReplacements(plan,mapUuid,actor);
+  const matches=JSON.parse(database(`select coalesce(jsonb_object_agg(id,identity),'{}')
+    from (${replacementCandidates(bindings,quote)}) eligible;`));
+  const pending=bindings.filter(row=>Object.hasOwn(matches,row.id));
+  if(!pending.length)return '';
+  for(const row of pending){
+    row.identity=matches[row.id];
+    if(!/^[a-f0-9]{64}$/.test(row.identity))throw new Error('LOCAL_AUTHORITY_FIXTURE_IDENTITY_MISMATCH');
+    row.request=mapUuid('catalogue-authority-'+row.key+'-'+row.identity);
+    const objectPath=authorityFixtureStoragePath(row.request,row.id);
+    row.storage='supabase://verification/'+objectPath;
+    const fact=plan.attestations.find(f=>f.vehicle_id===row.key);
+    const bytes=fictionalOwnershipPdf({...fact,modelLabel:row.desired.label});
     const bucket=client.storage.from('verification');
-    const stored=await bucket.upload(objectPath,fictionalOwnershipPdf(fact),{contentType:'application/pdf',upsert:true});
-    if(stored.error)throw new Error('LOCAL_AUTHORITY_FIXTURE_FILE_UPLOAD_FAILED');
-    const source={id:requestId,subject_type:'VEHICLE',subject_id:vehicleId,related_vehicle_id:null,
-      verification_type:'VEHICLE_OWNERSHIP',expires_on:null,document_name:'FICTIONAL local ownership test evidence',
-      storage_path:`supabase://verification/${objectPath}`,original_name:'fictional-local-ownership.pdf',mime_type:'application/pdf',
-      status:'APPROVED',submitted_by:ownerId,reviewed_by:actor,review_note:reviewNote,reviewed_at:new Date().toISOString()};
-    const created=await client.from('verification_requests').upsert(source,{onConflict:'id',ignoreDuplicates:true});
-    if(created.error)throw new Error('LOCAL_AUTHORITY_FIXTURE_SOURCE_FAILED',{cause:created.error});
-    const context=await client.rpc('managed_provider_authority_review_context',{actor_user_id:actor,requested_request_ids:[requestId]});
-    const row=context.data?.[0],vehicle=expected.get(vehicleId);
-    if(context.error||context.data?.length!==1||row?.vehicleId!==vehicleId||
-      row.providerId!==mapUuid(vehicle.organization_id||vehicle.provider_profile_id)||
-      row.providerKind!==(vehicle.organization_id?'ORGANIZATION':'PROVIDER_PROFILE')||
-      !row.supportedFacts?.includes('OWNERSHIP')||!/^[a-f0-9]{64}$/.test(row.contextRevision||'')){
-      throw new Error('LOCAL_AUTHORITY_FIXTURE_CONTEXT_MISMATCH');
+    let file=await bucket.download(objectPath);
+    if(file.error){
+      const stored=await bucket.upload(objectPath,bytes,{contentType:'application/pdf',upsert:false});
+      if(stored.error)throw new Error('LOCAL_AUTHORITY_FIXTURE_FILE_UPLOAD_FAILED');
+      file=await bucket.download(objectPath);
     }
-    const reviewed=await client.rpc('confirm_provider_vehicle_authority',{actor_user_id:actor,request_id:requestId,command:{
-      fact_kind:'OWNERSHIP',holder_basis:null,expires_on:null,review_note:reviewNote,context_revision:row.contextRevision
-    }});
-    if(reviewed.error||typeof reviewed.data!=='string')throw new Error('LOCAL_AUTHORITY_FIXTURE_REVIEW_FAILED',{cause:reviewed.error});
-    refreshed++;
+    if(file.error||!file.data||!bytes.equals(Buffer.from(await file.data.arrayBuffer()))){
+      throw new Error('LOCAL_AUTHORITY_FIXTURE_FILE_VERIFY_FAILED');
+    }
   }
-  return refreshed;
+  // A failure in the standard review RPC rolls back the request and the
+  // catalogue together. A retry reuses only the byte-verified private PDF.
+  return `
+do $local_authority$
+declare candidate record; request_id uuid; revision text;
+begin
+  for candidate in ${replacementCandidates(pending,quote)}
+    and to_jsonb(v) @> (b->'desired')
+    and public.provider_vehicle_authority_identity(v)=b->>'identity'
+    order by v.id for update of v,a,r loop
+    request_id:=(candidate.b->>'request')::uuid;
+    insert into public.verification_requests(id,subject_type,subject_id,verification_type,document_name,
+      storage_path,original_name,mime_type,status,submitted_by,reviewed_by,review_note,reviewed_at)
+    values(request_id,'VEHICLE',candidate.id,'VEHICLE_OWNERSHIP','FICTIONAL local ownership test evidence',
+      candidate.b->>'storage','fictional-local-ownership.pdf','application/pdf','APPROVED',
+      candidate.submitted_by,candidate.reviewed_by,${quote(reviewNote)},now());
+    revision:=public.managed_provider_authority_review_context(candidate.reviewed_by,array[request_id])->0->>'contextRevision';
+    perform public.confirm_provider_vehicle_authority(candidate.reviewed_by,request_id,
+      jsonb_build_object('fact_kind','OWNERSHIP','review_note',${quote(reviewNote)},'context_revision',revision));
+    if not exists(select from public.current_provider_vehicle_authority_rows a
+        where a.vehicle_id=candidate.id and a.source_request_id=request_id) then
+      raise exception 'LOCAL_AUTHORITY_FIXTURE_REVIEW_FAILED';
+    end if;
+  end loop;
+end $local_authority$;
+`;
 }

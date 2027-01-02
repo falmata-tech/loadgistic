@@ -25,7 +25,7 @@ export function VehicleRegistrationFields(){
     <div className="form-group full">
       <label htmlFor="vehicle-configuration"><Text message="Vehicle configuration"/></label>
       <select id="vehicle-configuration" name="vehicleKind" required value={vehicleKind} onChange={event=>setVehicleKind(event.target.value)}>
-        <option value="" disabled><Text message="Choose the vehicle body"/></option>
+        <option value="" disabled><Text message="Choose vehicle type"/></option>
         {FIXED_CONFIGURATIONS.map(item=><option value={item.name} key={item.name}><Text message={item.name}/></option>)}
         <option value={INTERCHANGEABLE_TRACTOR}><Text message="Interchangeable tractor"/></option>
       </select>

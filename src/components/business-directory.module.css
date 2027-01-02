@@ -126,7 +126,7 @@ a.knownLink:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px
 .connectionsList { background: var(--surface); border: 1px solid var(--record-line); border-radius: 12px; }
 .connectionsList:empty, .connectionActions:empty { display: none; }
 .connection + .connection { border-top: 1px solid var(--line); }
-.connection { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 10px 14px; }
+.connection { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) fit-content(65%); gap: 16px; padding: 10px 14px; }
 .connection header { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .connection header > svg { width: 36px; height: 36px; padding: 8px; flex: none; color: var(--blue); background: var(--blue-soft); border-radius: 10px; }
 .connection header > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -140,6 +140,9 @@ a.knownLink:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px
   .connectionActions { gap: 0 10px; }
   .connectionActions:has(.disconnect) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; }
   .connectionActions:has(> :nth-child(3)) { grid-template-columns: minmax(0,1.22fr) minmax(0,1fr) minmax(0,1fr); gap: 4px; }
+  .connectionActions:has(> :nth-child(4)) { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+  .connectionActions:has(> :nth-child(4)) .open:nth-child(2) { justify-self:end; }
+  .connectionActions:has(> :nth-child(4)) .open:nth-child(3) { justify-self:start; }
   .connectionActions .open, .disconnect { font-size: .8rem; line-height: 1.25; text-align: center; }
   .connectionActions .open:first-child { text-align: start; justify-self: start; }
   .disconnect { text-align: end; justify-self: end; }

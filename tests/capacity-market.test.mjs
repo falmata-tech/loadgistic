@@ -29,7 +29,7 @@ const settlementPoints=new Map(JSON.parse(fs.readFileSync(path.join(root,'resour
   .map(point=>[`osm:${point.type}/${point.id}`,{lat:point.lat??point.center?.lat,lng:point.lon??point.center?.lon}]));
 const canonicalPoint=reference=>settlementPoints.get(reference)||getPlaceCoordinate(String(reference).replace(/^builtin:/,''));
 const smallVehicleTypes=new Set([
-  'Cargo van','Pickup truck','Pickup stake body',
+  'Courier motorcycle','Courier car','Cargo van','Pickup truck','Pickup stake body',
   'Mini Open Body Truck','Mini Stake Body Truck','Mini Box Truck'
 ]);
 
@@ -73,8 +73,8 @@ test('compact freight leads a mixed market with vans, pickups, rigid trucks and 
   assert.equal(counts['Tractor + Container Trailer'],undefined);
   assert.equal(counts['Tractor + Dry Van Trailer'],6);
   assert.equal(counts['Tractor + Heavy Equipment Trailer'],undefined);
-  assert.equal(counts['Courier motorcycle'],undefined);
-  assert.equal(counts['Courier car'],undefined);
+  assert.equal(counts['Courier motorcycle'],2);
+  assert.equal(counts['Courier car'],2);
   assert.equal(tables.vehicles.filter(vehicle=>vehicle.trailer_interchangeable).every(vehicle=>
     /^(FAW J6P|Shacman X3000|Sinotruk HOWO)$/.test(`${vehicle.make} ${vehicle.model}`)
   ),true);
@@ -114,8 +114,7 @@ test('smaller vehicle signals include local and regional plans with saved availa
     for(const field of ['market_status','available_percent','accepts_full_load','accepts_partial_load'])assert.deepEqual(capacity[field],saved[field]);
     assert.equal(capacity.location_precision_km,discoveryByCapacity.get(capacity.id)?.location_precision_km??saved.location_precision_km,capacity.id);
     const vehicle=vehiclesById.get(capacity.vehicle_id);
-    if(!smallVehicleTypes.has(vehicle?.cargo_configuration)
-      &&vehicle?.cargo_configuration!=='Courier car')continue;
+    if(!smallVehicleTypes.has(vehicle?.cargo_configuration))continue;
     if(capacity.availability_geometry==='ROUTE'){
       const points=json(capacity.current_route_points_json);
       spans.push(points.slice(1).reduce((total,point,index)=>total+distanceBetweenKm(points[index],point),0));

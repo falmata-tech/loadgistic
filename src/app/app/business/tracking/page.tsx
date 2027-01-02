@@ -1,3 +1,4 @@
+import {dispatchAuthority} from '@/lib/tracking-sessions/dispatch-access';
 export const metadata={"title":"Business shipment tracking","description":"Keep your team informed about the shipments your business is coordinating.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
 import React from 'react';
@@ -22,15 +23,26 @@ import styles from '@/components/business-workspace.module.css';
 export const dynamic='force-dynamic';
 export default async function BusinessTrackingPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  const {user,workspace}=await requireBusinessWorkspace('tracking'),query=await searchParams;
- const origin=networkTrackingOrigin(query);
- let suggestion=null;
+ let origin=networkTrackingOrigin(query);
+ let suggestion=null,groupExpired=false;
  if(origin){
   if(origin.kind!=='invalid'&&origin.workspace===workspace.id){
-   const payload=(origin.kind==='vehicle'||origin.kind==='route')&&workspace.permissions.capacity
-    ?await listBusinessCapacity(user.id,workspace.id,origin.vehicle?{vehicle:origin.vehicle}:{truck:origin.report!})
-    :origin.kind==='partner'
-     ?{items:await accountDirectoryPort(undefined,{scope:{id:workspace.id,membershipRevision:workspace.membershipRevision}}).acceptedConnections(user.id)}:null;
-   suggestion=resolveNetworkTracking(origin,workspace,payload);
+   if(origin.kind==='partner'){
+    const items=await accountDirectoryPort(undefined,{scope:{id:workspace.id,membershipRevision:workspace.membershipRevision}}).acceptedConnections(user.id);
+    suggestion=resolveNetworkTracking(origin,workspace,{items});
+   }else if(workspace.permissions.capacity){
+    const target:Record<string,string>=origin.vehicle?{vehicle:origin.vehicle}:{truck:origin.report!};
+    const group=origin.dispatchGroup;
+    let payload=await listBusinessCapacity(user.id,workspace.id,group?{...target,dispatchGroup:group}:target);
+    // A group is a filter, never an access grant. Only an empty successful read
+    // may retry the same vehicle; keep the workspace, vehicle ID and route checks.
+    if(group&&!payload.filterError&&!payload.items.length){
+     payload=await listBusinessCapacity(user.id,workspace.id,target);
+     origin={...origin,dispatchGroup:undefined};
+     groupExpired=true;
+    }
+    if(!payload.filterError)suggestion=resolveNetworkTracking(origin,workspace,payload);
+   }
   }
   if(!suggestion){
    // Invalid or expired deep links must not bounce a tracking-only member
@@ -40,12 +52,13 @@ export default async function BusinessTrackingPage({searchParams}:{searchParams:
     <PageHeader icon={ClipboardCheck} title={<Text message="Tracking"/>} subtitle={workspace.name}/>
     <p role="status"><Text message="This selection is no longer available in this workspace."/></p>
     {origin.kind==='partner'?<Link className="button secondary" href={managePartnersHref('connections','',workspace.id)}><Text message="Manage partners"/></Link>
-      :canDispatch?<Link className="button secondary" href={'/?'+new URLSearchParams({view:'private',workspace:workspace.id})}><Text message="Dispatch Vehicles"/></Link>:null}
+      :canDispatch?<Link className="button secondary" href={'/?'+new URLSearchParams({view:'private',workspace:workspace.id})}><Text message="Dispatch workflow"/></Link>:null}
     <Link className="button" href="/app/business/tracking"><Text message="Tracking sessions"/></Link>
    </div>;
   }
  }
- const listQuery=businessTrackingListQuery(query,workspace.id);
+ const dispatch=await dispatchAuthority(user.id,workspace);
+ const listQuery=businessTrackingListQuery(groupExpired?{...query,dispatchGroup:undefined}:query,workspace.id);
  const personalTracking=<Link className={styles.personalTracking} href="/app/tracking?view=personal"><Text message="Shipments shared with my account"/><ArrowRight size={16} aria-hidden="true"/></Link>;
 
  // The main session list is independent of shipments another team shared.
@@ -53,11 +66,16 @@ export default async function BusinessTrackingPage({searchParams}:{searchParams:
   <SharedShipments actorId={user.id} workspaceId={workspace.id} listQuery={listQuery}/>
  </React.Suspense></>;
  const originBack=origin?.kind==='partner'?managePartnersHref('connections','',workspace.id):
-  origin?.kind==='vehicle'||origin?.kind==='route'?'/?'+new URLSearchParams({view:'private',workspace:workspace.id,...origin.vehicle?{vehicle:origin.vehicle}:{truck:origin.report||''}}):'';
- const back=originBack?<Link className="button secondary small" href={originBack}><ArrowLeft size={16} aria-hidden="true"/><Text message={origin?.kind==='partner'?'Manage partners':'Dispatch Vehicles'}/></Link>:undefined;
+  origin?.kind==='vehicle'||origin?.kind==='route'?'/?'+new URLSearchParams({
+   view:'private',workspace:workspace.id,...origin.vehicle?{vehicle:origin.vehicle}:{truck:origin.report!},
+   ...origin.dispatchGroup?{dispatchGroup:origin.dispatchGroup}:{}
+  }):'';
+ const back=originBack?<Link className="button secondary small" href={originBack}><ArrowLeft size={16} aria-hidden="true"/><Text message={origin?.kind==='partner'?'Manage partners':'Dispatch workflow'}/></Link>:undefined;
  return <div className="page tracking-detail-page tracking-owner-workspace"><PageHeader icon={ClipboardCheck} title={<Text message="Tracking"/>} subtitle={workspace.name} action={back}/>
+  {groupExpired&&<p className="meta" role="status"><Text message="The group filter no longer applies to this vehicle."/></p>}
   <BusinessTrackingSessions key={JSON.stringify([user.id,workspace.id,workspace.membershipRevision,origin])} initialVehicleSearch={suggestion?.query} initialTrip={suggestion?.trip} workspaceId={workspace.id}
-   canCreate={workspace.permissions.tracking&&workspace.permissions.team} sharedShipments={sharedShipments} initialShared={query.collection==='shared'}/>
+   canCreate={dispatch.allowed} canManageTeam={workspace.permissions.team} sharedShipments={sharedShipments} initialShared={query.collection==='shared'}/>
+  {dispatch.unavailable&&<p role="alert"><Text message="Could not load dispatch access."/></p>}
  </div>;
 }
 

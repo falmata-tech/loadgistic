@@ -4,6 +4,8 @@ import {marketingLocaleRewrites} from './src/lib/i18n/marketing-routing.js';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Keep metadata in the initial head so rapid navigation cannot strand old tags in the body.
+  htmlLimitedBots: /.*/,
   distDir: process.env.NEXT_DIST_DIR || '.next',
   turbopack: { root: process.cwd() },
   output: 'standalone',

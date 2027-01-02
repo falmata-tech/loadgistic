@@ -18,7 +18,10 @@ test('transporter search updates after a pause and applies identity only through
   const searches:string[]=[],mapRequests:string[]=[];
   page.on('request',(request:any)=>{const url=new URL(request.url());if(url.pathname==='/api/capacity-search')searches.push(url.search);if(url.pathname==='/api/public/capacity')mapRequests.push(url.search);});
   await page.goto('/?status=EMPTY');
-  const controls=page.locator('.capacity-map-controls');await expect(controls.getByRole('button')).toHaveCount(3);await expect(controls.getByRole('button',{name:'Use my location',exact:true})).toBeVisible();
+  const controls=page.locator('.capacity-map-controls');
+  await expect(controls.getByRole('button')).toHaveCount(4);
+  await expect(controls.getByRole('button',{name:'Dispatch groups · All vehicles',exact:true})).toBeVisible();
+  await expect(controls.getByRole('button',{name:'Use my location',exact:true})).toBeVisible();
   await expect(controls.getByRole('button',{name:'Search transporters',exact:true})).toBeEnabled();
   const people=page.getByRole('complementary',{name:'Transporter search'});
   await expect(people).toBeHidden();expect(searches).toEqual([]);

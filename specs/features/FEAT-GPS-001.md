@@ -751,3 +751,13 @@ the current provider's source, permission and privacy projections. Production
 secrets, firewall, DNS, hosted database registration, physical devices and public
 listeners require exact owner-reviewed operations and are not authorized by
 writing this deployment package.
+
+## December 31 · Dispatch operations and vehicle reporting
+
+An unfinished GPS load protects its selected hardware through handovers
+and all simultaneous shipments. Check queued commands again at claim.
+Treat fresh supported hardware alarms separately from location updates.
+Preserve prior terms. For eligible new GPS cases referred by the owner, an
+authorized reviewer with Trust and Operations may read a fixed approximate
+area with audit logging while the case and consent remain valid. Minimum
+radius is 10 km. No staff access to vehicle actuation is provided.

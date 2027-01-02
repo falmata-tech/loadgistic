@@ -16,6 +16,8 @@ export async function POST(request: Request) {
   try {
     const user = await mobileActor(request), parsed = capacityCommand.safeParse(await mobileBody(request));
     if (!parsed.success) {
+      if (parsed.error.issues.some(issue => issue.path[0] === 'pickupSlots' || issue.path[0] === 'depotStage'))
+        throw new MobileError(400, 'INVALID_INPUT', errorMessage(new Error('INVALID_CAPACITY_INPUT')));
       if (parsed.error.issues.some(issue => issue.path[0] === 'availablePercent'))
         throw new MobileError(400, 'INVALID_AVAILABLE_PERCENT', errorMessage(new Error('INVALID_AVAILABLE_PERCENT')));
       throw new MobileError(400, 'INVALID_INPUT', 'Check the capacity details and choose cities from the suggestions.');

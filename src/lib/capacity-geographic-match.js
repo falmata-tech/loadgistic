@@ -1,3 +1,5 @@
+import {localOffer} from './local-availability.js';
+import {distanceBetweenKm} from './domain.js';
 import {capacityJourneyWindow} from './capacity-journey.js';
 import {capacityRouteAlignmentMatch,capacityRoutePointMatch} from './route-matching.js';
 
@@ -28,11 +30,20 @@ export function capacityGeographicMatch(item,filters={},originPlace=null,destina
     if(item.matched_preferred!==true||!item.recurring_corridors?.length)return noMatch();
     return {matched:true,label:null,sources:[filters.geometry==='RADIUS'?'Preferred area':'Preferred route']};
   }
-  if(item.current_signal_geometry_visible===false||item.availability_geometry!=='ROUTE'||item.current_route_points?.length<2||!Array.isArray(item.current_route_points)||filters.geometry==='RADIUS')return noMatch();
+  const local=localOffer(item);
+  if(local&&Date.parse(local.until)<=Date.now())return noMatch();
+  if(!local&&(item.current_signal_geometry_visible===false||item.availability_geometry!=='ROUTE'||item.current_route_points?.length<2||!Array.isArray(item.current_route_points)||filters.geometry==='RADIUS'))return noMatch();
   const window=capacityJourneyWindow(filters.departAfter,filters.arriveBy);
   const statuses=String(filters.status||'').split(',').filter(Boolean);
+  if(local&&filters.routeScope!=='PLANNED'&&filters.geometry!=='ROUTE'&&!window.start&&!window.end
+   &&(!statuses.length||statuses.includes(item.status))
+   &&(!filters.minAvailablePercent||item.available_percent>=Number(filters.minAvailablePercent))
+   &&(!Array.isArray(item.matched_routes)||item.matched_routes.includes('current'))
+   &&[originPlace,destinationPlace,areaPlace].every(place=>!place||distanceBetweenKm(local,coordinate(place))<=local.km)){
+    return {matched:true,label:null,sources:['Local availability']};
+  }
   const routes=[];
-  if(filters.routeScope!=='PLANNED')routes.push({id:'current',points:item.current_route_points,status:item.status,free:item.available_percent,starts:item.journey_start_at,ends:item.journey_end_at});
+  if(!local&&filters.routeScope!=='PLANNED')routes.push({id:'current',points:item.current_route_points,status:item.status,free:item.available_percent,starts:item.journey_start_at,ends:item.journey_end_at});
   const leg=item.planned_legs?.[0];
   if(filters.routeScope!=='CURRENT'&&leg){
     const free=leg.reserved==null?null:100-leg.reserved;

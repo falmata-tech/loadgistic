@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {existsSync} from 'node:fs';
 import {dueNativeOperations,executeNativePushSchedule,config} from '../netlify/functions/native-push.mjs';
-import {dispatchTrackingContinuity} from '../src/lib/tracking-sessions/dispatch-continuity.js';
+import {dispatchTrackingContinuity,dispatchAgreementContinuity} from '../src/lib/tracking-sessions/dispatch-continuity.js';
 import {verifyManagedOperationsSignature,
   MANAGED_OPERATIONS_TIMESTAMP_HEADER,MANAGED_OPERATIONS_SIGNATURE_HEADER
 } from '../src/lib/managed-operations-auth.js';
@@ -11,7 +11,7 @@ const origin='https://loadgistic.example';
 const url=`${origin}/.netlify/functions/native-push`;
 const minute=value=>Date.UTC(2026,10,11,0,value);
 
-test('continuity is opt-in on the existing minute schedule and calls only the bounded database sweep',async()=>{
+test('continuity is opt-in on the existing minute schedule and calls both bounded database sweeps',async()=>{
   const calls=[];
   const createClient=()=>({rpc(name,args){
     calls.push([name,args]);
@@ -27,9 +27,18 @@ test('continuity is opt-in on the existing minute schedule and calls only the bo
 
   const local={LOADGISTIC_TRACKING_CONTINUITY_ENABLED:'true',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:55321'};
   const response=await executeNativePushSchedule(new Request(url),{now:minute(9),environment:local,
-    push:async()=>({enabled:false}),trackingContinuity:input=>dispatchTrackingContinuity({...input,createClient})});
+    push:async()=>({enabled:false}),trackingContinuity:input=>dispatchTrackingContinuity({...input,createClient}),
+    agreementContinuity:input=>dispatchAgreementContinuity({...input,createClient})});
   assert.equal(response.status,204);
-  assert.deepEqual(calls,[['sweep_tracking_continuity',{requested_limit:50}]]);
+  assert.deepEqual(calls,[['sweep_tracking_continuity',{requested_limit:50}],['sweep_agreement_continuity',{requested_limit:50}]]);
+  await assert.rejects(dispatchAgreementContinuity({environment:local,createClient:()=>({
+    rpc:()=>({abortSignal:async()=>({data:{opened:51,recovered:0,ended:0,busy:false}})})
+  })}),/STORE_UNAVAILABLE/);
+  const handled=[];
+  await executeNativePushSchedule(new Request(url),{now:minute(9),environment:local,
+    push:async()=>handled.push('push'),trackingContinuity:async()=>{throw Error('isolated trip failure');},
+    agreementContinuity:async()=>handled.push('shift')});
+  assert.deepEqual(handled,['push','shift']);
 });
 
 test('one published cron keeps existing push, email and operations cadences',()=>{

@@ -256,7 +256,7 @@ test('a verified broker chooses only the business username and opens the private
   expect(workspace).toMatchObject({actorId:id,membershipRole:'OWNER',handle});
   await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&!url.searchParams.has('partners')&&url.searchParams.get('workspace')===workspace.id);
   await expect(page.getByRole('dialog',{name:'Manage partners'})).toHaveCount(0);
-  const privateNetwork=page.getByRole('region',{name:'Dispatch Vehicles',exact:true});
+  const privateNetwork=page.getByRole('region',{name:'Dispatch workflow',exact:true});
   await expect(privateNetwork).toBeVisible();
   await expect(privateNetwork).toContainText('Submit all three business documents for review to activate your network.');
   await expect(privateNetwork).not.toContainText('Submit your freight broker licence to activate your network.');

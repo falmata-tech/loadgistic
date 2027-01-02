@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as discovery from '../src/api/discovery.ts';
+import * as dispatchExamples from '../../../src/lib/dispatch-examples.js';
+import {VEHICLE_CONFIGURATIONS} from '../../../src/lib/vehicle-configurations.ts';
 import * as journey from '../../../src/lib/capacity-journey.js';
 import * as filterPresentation from '../../../src/lib/capacity-filter-presentation.ts';
 import * as privatePhotoFilters from '../../../src/lib/business-capacity/photo-filter.js';
@@ -16,7 +18,7 @@ function component(path,dependencies){
  const react={useState:initial=>{const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],value=>{state[i]=typeof value==='function'?value(state[i]):value;}];},useRef:initial=>{const i=cursor++;if(!(i in state))state[i]={current:initial};return state[i];}};
  const sheets=[dependencies['./picker-sheet']?.PickerSheet,dependencies['./configuration-sheet']?.ConfigurationSheet].filter(Boolean);
  const jsx=(type,props)=>sheets.includes(type)?type(props):{type,props:props||{}},exports={};
- const imports={react,'react/jsx-runtime':{jsx,jsxs:jsx},'../../../../src/lib/business-capacity/photo-filter.js':privatePhotoFilters,...dependencies};
+ const imports={react,'../../../../src/lib/dispatch-examples.js':dispatchExamples,'react/jsx-runtime':{jsx,jsxs:jsx},'../../../../src/lib/business-capacity/photo-filter.js':privatePhotoFilters,...dependencies};
  const source=ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','exports',source)(name=>{assert.ok(name in imports,`unexpected dependency ${name}`);return imports[name];},exports);
  return{exports,render:(name,props)=>{cursor=0;return exports[name](props);}};
@@ -28,7 +30,7 @@ native.StyleSheet={create:styles=>styles};
 native.useWindowDimensions=()=>({width:320,height:640});
 const ui=Object.fromEntries(['Page','Title','Button','Copy','ErrorText'].map(name=>[name,name]));
 ui.palette={ink:'#0b1d3a',border:'#cbd5e1'};
-const common={'./dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},'./map-filter-sheet':{MapFilterSheet:'MapFilterSheet'},'./journey-time-fields':{JourneyTimeFields:'JourneyTimeFields'},'../../../../src/lib/capacity-journey.js':journey,'../theme/capacity-status-presentation':{capacityStatusPresentation},'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/discovery':discovery,'./ui':ui,'./app-icon':{AppIcon:'AppIcon'},'../../../../src/lib/capacity-filter-presentation':filterPresentation};
+const common={'./dispatch-groups':{DispatchGroups:'DispatchGroups'},'./dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},'./map-filter-sheet':{MapFilterSheet:'MapFilterSheet'},'./journey-time-fields':{JourneyTimeFields:'JourneyTimeFields'},'../../../../src/lib/capacity-journey.js':journey,'../theme/capacity-status-presentation':{capacityStatusPresentation},'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/discovery':discovery,'./ui':ui,'./app-icon':{AppIcon:'AppIcon'},'../../../../src/lib/capacity-filter-presentation':filterPresentation};
 
 function picker(name,language={}){
  const deps={...common,...language,
@@ -81,6 +83,24 @@ test('native pictured filter picker toggles several configurations without closi
  const renderSingle=()=>single.render('ConfigurationPicker',props());
  find(renderSingle(),node=>node.type==='Button').props.onPress();find(renderSingle(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Cargo van').props.onPress();
  assert.equal(value,'Cargo van');assert.ok(!nodes(renderSingle()).some(node=>node.type==='Modal'),'registration remains one configuration and closes after selection');
+});
+
+test('guest vehicle types follow the selected group, with one way to remove a prior conflicting choice',()=>{
+ const screen=component('../src/components/discovery-filters.tsx',{...common,'../location/capture':{captureNearbyLocation:async()=>{throw new Error('unused GPS');}},'./place-picker':{PlacePicker:'PlacePicker'},'./multiple-configuration-picker':{MultipleConfigurationPicker:'MultipleConfigurationPicker'}});
+ const initial={vehicleCategory:'Pickup truck'};
+ const render=(exampleGroup,privateBusiness=false)=>screen.render('DiscoveryFilters',{initial,exampleGroup,privateBusiness,configurations:VEHICLE_CONFIGURATIONS,onApply(){},onClose(){}});
+ const toggle=find(render('express'),node=>node.type==='Pressable'&&node.props.accessibilityLabel===presentation.groups.vehicle.label);
+ if(!toggle.props['aria-expanded'])toggle.props.onPress();
+ const picker=(...args)=>find(render(...args),node=>node.type==='MultipleConfigurationPicker').props;
+ const names=(...args)=>picker(...args).options.map(item=>item.name);
+ assert.deepEqual(names('express'),['Courier motorcycle','Courier car','Cargo van','Pickup truck']);
+ picker('express').onChange('');
+ assert.deepEqual(names('express'),['Courier motorcycle','Courier car','Cargo van']);
+ assert.equal(names('depot').includes('Pickup truck'),false);
+ assert.equal(names('depot').includes('Medium Box Truck'),true);
+ assert.equal(names('freight').includes('Courier car'),false);
+ assert.equal(names('express',true).length,VEHICLE_CONFIGURATIONS.length);
+ assert.equal(names('').length,VEHICLE_CONFIGURATIONS.length);
 });
 
 test('native option groups combine in a draft, preserve all document requirements and apply only on confirmation',()=>{
@@ -251,4 +271,25 @@ test('private filters distinguish current loads and future reservations without 
  choose('Vehicle availability','Any status');
  find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
  assert.equal(applied[1].routeScope,'PLANNED');assert.equal(applied[1].status,'');
+});
+
+test('group management is scoped to team filters and reset clears the group together with providers',()=>{
+ const screen=component('../src/components/discovery-filters.tsx',{...common,'../location/capture':{captureNearbyLocation:async()=>{throw new Error('unused GPS');}},'./place-picker':{PlacePicker:'PlacePicker'},'./multiple-configuration-picker':{MultipleConfigurationPicker:'MultipleConfigurationPicker'}}),applied=[];
+ const props={initial:{providers:'fleet-a'},configurations:[],onApply:value=>applied.push(value),onClose(){}};
+ const render=extra=>screen.render('DiscoveryFilters',{...props,...extra});
+ const team={privateBusiness:true,providerScope:{workspaceId:'local',request:async()=>({})}};
+ const trigger=tree=>nodes(tree).find(node=>node.props?.accessibilityLabel==='Dispatch groups');
+ assert.equal(trigger(render({})),undefined);
+ assert.equal(trigger(render({...team,onClearProfile(){}})),undefined);
+ trigger(render(team)).props.onPress();
+ const groups=find(render(team),node=>node.type==='DispatchGroups');
+ assert.equal(groups.props.workspaceId,'local');
+ groups.props.onSelect({id:'selected-group',name:'Local deliveries'});
+ const press=label=>find(render(team),node=>node.type==='Pressable'&&node.props.accessibilityLabel===label).props.onPress();
+ press('Show vehicles');
+ assert.equal(applied[0].dispatchGroup,'selected-group');
+ assert.equal(applied[0].providers,'fleet-a');
+ press('Reset vehicle filters');press('Show vehicles');
+ assert.equal(applied[1].dispatchGroup,undefined);
+ assert.equal(applied[1].providers,undefined);
 });

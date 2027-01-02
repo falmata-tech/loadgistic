@@ -43,4 +43,20 @@
   .member :global(.support-messages) { gap:8px; max-height:clamp(180px,calc(100dvh - 466px),460px); }
   .member :global(.support-message) { padding:9px; }
   .member :global(.support-close-action) { padding:0 10px 10px; }
+  /* The status and action share a row so the resolution can use the full width. */
+  .member :global(.support-close-result) {
+    display:grid;
+    grid-template-columns:20px minmax(0,1fr) fit-content(40%);
+    align-items:center;
+    gap:5px 8px;
+    padding:10px;
+  }
+  .member :global(.support-close-result > div) { display:contents; }
+  .member :global(.support-close-result > .button) {
+    grid-area:1 / 3;
+    min-width:0;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .member :global(.support-close-result small), .member :global(.support-close-result p) { grid-column:1 / -1; }
 }

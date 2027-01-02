@@ -118,7 +118,7 @@ test('managed import assigns every independent truck to its owning Driver',()=>{
   }
 });
 
-test('managed fixture policy replaces the former cars and non-freight trailers in place',()=>{
+test('managed fixture policy retains four parcel vehicles alongside the freight fleet',()=>{
   const fixture=JSON.parse(fs.readFileSync(path.join(root,'resources','fixtures','managed-market.json'),'utf8'));
   const users=assignFixtureDriverPortraits(fixture.tables.users);
   const assignments=ensureIndependentVehicleAssignments(
@@ -135,13 +135,13 @@ test('managed fixture policy replaces the former cars and non-freight trailers i
   const tractors=vehicles.filter(vehicle=>String(vehicle.cargo_configuration).startsWith('Tractor + '));
 
   assert.equal(vehicles.length,143);
-  assert.ok(replacements.every(row=>['Cargo van','Pickup truck'].includes(row.cargo_configuration)));
-  assert.equal((counts['Courier car']||[]).length,0);
-  assert.equal((counts['Courier motorcycle']||[]).length,0);
+  assert.ok(replacements.filter(row=>['Cargo van','Pickup truck'].includes(row.cargo_configuration)).length===8);
+  assert.equal((counts['Courier car']||[]).length,2);
+  assert.equal((counts['Courier motorcycle']||[]).length,2);
   assert.equal(tractors.length,6);
   assert.equal((counts['Cargo van']||[]).length+(counts['Pickup truck']||[]).length
     +(counts['Pickup stake body']||[]).length+(counts['Mini Open Body Truck']||[]).length
-    +(counts['Mini Stake Body Truck']||[]).length+(counts['Mini Box Truck']||[]).length,106);
+    +(counts['Mini Stake Body Truck']||[]).length+(counts['Mini Box Truck']||[]).length,102);
   assert.equal((counts['Light Box Truck']||[]).length+(counts['Light Stake Body Truck']||[]).length,18);
   assert.equal((counts['Medium Box Truck']||[]).length+(counts['Medium Stake Body Truck']||[]).length,9);
   assert.equal((counts['Heavy Rigid Stake Body Truck']||[]).length,2);

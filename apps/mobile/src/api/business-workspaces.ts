@@ -56,6 +56,12 @@ export async function loadBusinessCapacity(workspaceId:string,signal:AbortSignal
  let cursor='';const seen=new Set<string>(),items=new Map<string,CapacitySignal>();
  do{
   const params=discoveryParams('',filters);params.set('exampleLocations','1');
+  // Groups are private to this workspace. Never send them to the public,
+  // visitor or account map, and never silently widen an invalid selection.
+  if(filters.dispatchGroup){
+   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(filters.dispatchGroup))throw invalid();
+   params.set('dispatchGroup',filters.dispatchGroup);
+  }
   if(filters.photoPresent==='true')params.set('photoPresent','true');
   if(filters.photoMaxAgeHours)params.set('photoMaxAgeHours',filters.photoMaxAgeHours);
   if(cursor)params.set('cursor',cursor);

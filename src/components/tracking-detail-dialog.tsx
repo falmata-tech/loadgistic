@@ -4,7 +4,7 @@ import React from 'react';
 import {X} from 'lucide-react';
 import {Text,useTranslation} from '@/components/localization';
 
-export function TrackingDetailDialog({title,closeLabel,onClose,children,className='',closeOnBackground=true,returnFocusRef,busy=false,open=true}:{title:string;closeLabel:string;onClose:()=>void;children:React.ReactNode;className?:string;closeOnBackground?:boolean;returnFocusRef?:{current:HTMLElement|null};busy?:boolean;open?:boolean}){
+export function TrackingDetailDialog({title,closeLabel,onClose,children,leadingAction,className='',closeOnBackground=true,returnFocusRef,busy=false,open=true}:{title:string;closeLabel:string;onClose:()=>void;children:React.ReactNode;leadingAction?:React.ReactNode;className?:string;closeOnBackground?:boolean;returnFocusRef?:{current:HTMLElement|null};busy?:boolean;open?:boolean}){
   const dialog=React.useRef(null as HTMLDialogElement|null),close=React.useRef(onClose),titleId=React.useId();
   const {t}=useTranslation();close.current=onClose;
   React.useEffect(()=>{
@@ -29,7 +29,7 @@ export function TrackingDetailDialog({title,closeLabel,onClose,children,classNam
     const box=event.currentTarget.getBoundingClientRect();
     if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)onClose();
   }}>
-    <header><h2 id={titleId}><Text message={title}/></h2><button className="button secondary icon-button" type="button" aria-label={t(closeLabel)} disabled={busy} autoFocus onClick={onClose}><X aria-hidden="true"/></button></header>
+    <header>{leadingAction}<h2 id={titleId}><Text message={title}/></h2><button className="button secondary icon-button" type="button" aria-label={t(closeLabel)} disabled={busy} autoFocus onClick={onClose}><X aria-hidden="true"/></button></header>
     <div className="tracking-detail-dialog-content">{children}</div>
   </dialog>;
 }

@@ -22,6 +22,7 @@ function load(file,ports){
 function page(user){
  const calls=[];const feed={items:[],hasMore:false,nextCursor:null,pageSize:14};
  const module=load('src/app/(market)/page.tsx',{
+  dispatchAuthority:async(actor,team)=>{assert.equal(actor,user.id);assert.equal(team.id,user.selected_business_workspace.id);return {allowed:false,unavailable:false};},
   React:{Suspense:'Suspense'},NavigationLink:'NavigationLink',SurfaceSkeleton:'SurfaceSkeleton',
   ...networkReturn,PracticeEntry:'PracticeEntry',managePartnersHref,BusinessDocuments:'BusinessDocuments',TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicSiteIdentity:'PublicSiteIdentity',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
   getCurrentUser:async()=>user,getPrivateCapacityEntryUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,privatePhotoFilterValues,profileVehicleNumber,
@@ -106,6 +107,7 @@ test('public map and authorized business Private map retain their existing data/
  const privatePage=page(user),privateTree=await privatePage.module.default({searchParams:Promise.resolve({view:'private'})});
  assert.equal(privatePage.calls.length,1);assert.deepEqual(privatePage.calls[0].slice(0,3),['private',user.id,user.selected_business_workspace.id]);
  const feed=nodes(privateTree).find(value=>value.type==='PublicCapacityFeed');assert.equal(feed.props.apiPath,'/api/business-workspaces/synthetic-workspace/capacity');
+ assert.equal(feed.props.trackingAllowed,false);
  assert.equal(nodes(privateTree).some(value=>value.type==='PrivateCapacityEntry'),false);
  const denied=page({...user,selected_business_workspace:null});await assert.rejects(denied.module.default({searchParams:Promise.resolve({view:'private'})}),/REDIRECT:\/app\/business\/account/);
  assert.equal(denied.calls.some(value=>value[0]==='private'),false);

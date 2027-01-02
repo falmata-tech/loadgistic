@@ -84,7 +84,7 @@ function web({apiPath='/api/public/capacity',initialItems=[row('old')],loadError
  const document={visibilityState:'visible',addEventListener:(name,fn)=>{assert.equal(name,'visibilitychange');listeners.add(fn);},removeEventListener:(_name,fn)=>listeners.delete(fn)};
  const Component=componentPrefix('src/components/public-capacity-feed.tsx','CapacityFeedState',source=>source.startsWith('function useMyLocation'),
   '{items,selectedId,loading,error,loadWindow,explore,selectTruck,routeScope,photoFilter,photoFilterAvailable,changeRouteScope}',
-  {matchesProfileVehicle,profileVehicleNumber,React:runtime.react,useTranslation:()=>({t:message=>message}),window:{...time,addEventListener(){},removeEventListener(){}},document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,privatePhotoFilterAvailable,returnedFromProfile:origin=>origin==='capacity'?profileDeparture:null,requestAnimationFrame:fn=>fn()});
+  {matchesProfileVehicle,profileVehicleNumber,useDispatchReadings:rows=>rows,React:runtime.react,useTranslation:()=>({t:message=>message}),window:{...time,addEventListener(){},removeEventListener(){}},document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,privatePhotoFilterAvailable,returnedFromProfile:origin=>origin==='capacity'?profileDeparture:null,requestAnimationFrame:fn=>fn()});
  let props={apiPath,profileMap,preview,initial:{items:initialItems,loadError},query,search:{searchTerm:'',submittedSearch:null,drawerOpen:false,setDrawerOpen(){},pause(){}},onReset(){}};
  return {time,http,render(next){props={...props,...next};return runtime.render(Component,props);},visibility(value){document.visibilityState=value;for(const listener of listeners)listener();},close:()=>runtime.close()};
 }
@@ -161,7 +161,7 @@ test('web pauses hidden reads, aborts the old window and refreshes once on retur
 });
 
 test('web retains the selected private vehicle while its exclusive badge waits for a fresh read',async()=>{
- const initial={...row('old'),exclusive_to_workspace:true};
+ const initial={...row('old'),exclusive_to_workspace:true,dedicated_until:'2030-01-01T00:00:00Z'};
  const h=web({apiPath:'/api/business-workspaces/workspace/capacity',initialItems:[initial]});
  try{
   let state=h.render();state.selectTruck('old');state=h.render();
@@ -169,6 +169,7 @@ test('web retains the selected private vehicle while its exclusive badge waits f
   h.visibility('hidden');state=h.render();
   assert.equal(state.selectedId,'old');
   assert.equal(state.items[0].exclusive_to_workspace,false);
+  assert.equal(state.items[0].dedicated_until,undefined);
   h.visibility('visible');h.http.requests[0].reply(page([initial]));await settle();
   state=h.render();assert.equal(state.items[0].exclusive_to_workspace,true);
   state.loadWindow();h.http.requests[1].reply({},503);await settle();state=h.render();
@@ -304,6 +305,7 @@ test('old audience responses cannot clear or restore a newer authorized feed',as
 
 const nativeAccount=parseSession({accessToken:'synthetic.access',refreshToken:'synthetic.refresh',expiresAt:1800000000000,state:'ACTIVE',access:{granted:true,status:'FREE_ACCESS'},user:{id:'16000000-0000-4000-8000-000000000001',name:'Synthetic provider',email:'synthetic@example.test',role:'TRANSPORTER',platformRole:'TRANSPORTER',providerWorkspaceAvailable:true,businessWorkspaceEligible:true,businessWorkspaces:[],businessInvitations:[],selectedBusinessWorkspace:null,providerAccountName:'Synthetic provider',organizationName:null,businessName:null,operatingModel:'FLEET_TRANSPORTER',ownsProviderAccount:true,canManageFleet:true,drivesTruck:false,currentDriverId:null,currentDrivenVehicleId:null}});
 function native({session=null,legacyCapacityGrant=false}={}){
+ let exampleGroup='';
  const runtime=hooks(),time=clock(),http=transport(),appListeners=new Set();let focus=true;
  const AppState={currentState:'active',addEventListener:(_name,fn)=>{appListeners.add(fn);return{remove:()=>appListeners.delete(fn)};}};
  const useFocusEffect=callback=>runtime.react.useEffect(()=>focus?callback():undefined,[callback,focus]);
@@ -315,13 +317,35 @@ function native({session=null,legacyCapacityGrant=false}={}){
  const visitor={ready:true,snapshot:{foreground:true,capacity:legacyCapacityGrant?{startedAt:1}:null},controller:{}},blocked=[];
  const ports={...runtime.react,Platform:{OS:"android"},useFocusEffect,useWindowDimensions:()=>({width:390,height:844,scale:1,fontScale:1}),useLanguage:()=>({t:value=>value}),useAccount:()=>({session}),useVisitor:()=>visitor,useBlockedProviders:()=>({blocked}),
   addTransporterToNetworkHref,useForegroundRefresh:hookExports.useForegroundRefresh,emptySignals:[],capacityRefreshResult,currentCapacitySelection,pauseCapacityRefreshResult,
-  useTransporterSearch:()=>({input:'',cancel(){},state:null}),transporterSearchQuery:()=>null,
+  useDispatchPermission:()=>({allowed:false,loading:false,unavailable:false,reload(){}}),
+  useGuestDispatchGroup:enabled=>[enabled?exampleGroup:'',value=>{exampleGroup=value;}],
+  useTransporterSearch:()=>({input:'',cancel(){},clear(){},state:null}),transporterSearchQuery:()=>null,
   BackHandler:{addEventListener:()=>({remove(){}})},loadCapacity:(_origin,_query,signal,onPage)=>loader(signal,onPage),loadSharedCapacity:(_query,signal,onPage)=>loader(signal,onPage),
   loadBusinessCapacity:(_workspace,signal,onPage)=>loader(signal,onPage),loadAccountCapacity:(signal,onPage)=>loader(signal,onPage),apiOrigin:'https://local.test',fetch(){},ApiError,setTimeout:time.setTimeout,clearTimeout:time.clearTimeout};
- const Component=componentPrefix('apps/mobile/src/screens/capacity.tsx','Capacity',source=>source.startsWith('const resetResults'),'{items,selected,selection,selectMapSignal,refreshCapacity,loading,error,setFilters}',ports);
+ const Component=componentPrefix('apps/mobile/src/screens/capacity.tsx','Capacity',source=>source.startsWith('const resetResults'),'{items,selected,selection,selectMapSignal,refreshCapacity,loading,error,setFilters,chooseGroup}',ports);
  let props={initialQuery:'',initialMode:'open',initialFilters:{}};
  return {time,http,render(next){props={...props,...next};return runtime.render(Component,props);},focus(value){focus=value;},app(value){AppState.currentState=value;for(const listener of appListeners)listener(value);},close:()=>runtime.close()};
 }
+
+test('switching native dispatch groups starts one fresh read and replaces the previous refresh timer',async()=>{
+ const h=native();
+ try{
+  let state=h.render({initialMode:'private',showModeSwitch:true});
+  h.http.requests[0].reply(page([row('original')]));
+  await settle();state=h.render();state.selectMapSignal(state.items[0]);state=h.render();
+  h.time.advance(14950);
+  state.chooseGroup('express');state=h.render();
+  assert.equal(state.selected,null);
+  assert.equal(h.http.requests.length,2);
+  h.http.requests[1].reply(page([row('courier')]));
+  await settle();state=h.render();
+  assert.deepEqual(state.items.map(item=>item.id),['courier']);
+  h.time.advance(14999);await settle();h.render();
+  assert.equal(h.http.requests.length,2,'the old group cannot refresh this map');
+  h.time.advance(1);await settle();h.render();
+  assert.equal(h.http.requests.length,3);
+ }finally{h.close();}
+});
 
 test('native15s foreground refresh waits for complete cursor work and follows new publication identity',async()=>{
  const h=native();try{let state=h.render();assert.equal(h.http.requests.length,1);h.time.advance(15000);await settle();h.render();assert.equal(h.http.requests.length,1);h.http.requests[0].reply(page([row('old')],'next'));await settle();h.time.advance(15000);h.render();assert.equal(h.http.requests.length,2);h.http.requests[1].reply(page([]));await settle();state=h.render();state.selectMapSignal(state.items[0]);state=h.render();h.time.advance(15000);h.render();assert.equal(h.http.requests.length,3);h.http.requests[2].reply(page([row('new','vehicle-a',80)]));await settle();state=h.render();assert.deepEqual(state.items.map(item=>item.id),['new']);assert.equal(state.selected.id,'new');assert.equal(state.selected.availablePercent,80);assert.equal(state.selection.signal.id,'new');}finally{h.close();}
@@ -343,7 +367,7 @@ test('native background/blur pauses requests; resume reads once and privacy deni
 test('native keeps the selected private vehicle when its exclusive badge needs revalidation',async()=>{
  const session={...nativeAccount,user:{...nativeAccount.user,role:'CUSTOMER'}};
  const context={workspaceId:'workspace',scopeKey:session.user.id+':workspace',request(){}};
- const signal={...row('old'),exclusiveToWorkspace:true};
+ const signal={...row('old'),exclusiveToWorkspace:true,dedicatedUntil:'2030-01-01T00:00:00Z'};
  const h=native({session});
  try{
   h.render({initialMode:'private',business:context});
@@ -352,6 +376,7 @@ test('native keeps the selected private vehicle when its exclusive badge needs r
   assert.equal(state.selected.exclusiveToWorkspace,true);
   h.app('background');state=h.render();
   assert.equal(state.selected.id,'old');assert.equal(state.selected.exclusiveToWorkspace,undefined);
+  assert.equal(state.selected.dedicatedUntil,undefined);
   h.app('active');h.render();h.http.requests[1].reply(page([signal]));await settle();
   assert.equal(h.render().selected.exclusiveToWorkspace,true);
   h.time.advance(15000);h.render();h.http.requests[2].reply({},503);await settle();

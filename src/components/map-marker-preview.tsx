@@ -1,13 +1,13 @@
 'use client';
 
 import L from 'leaflet';
-import {Building2,Clock3,MapPin,MapPinned,Route,Satellite,Smartphone} from 'lucide-react';
+import {PackagePlus,Warehouse,Building2,Clock3,MapPin,MapPinned,Route,Satellite,Smartphone} from 'lucide-react';
 import {capacityHoverPlacement} from '@/lib/capacity-hover-placement.js';
 import {ExampleBadge} from './example-badge';
 import {Text} from './localization';
 import styles from './map-marker-preview.module.css';
 
-type DetailKind='route'|'area'|'location'|'fleet';
+type DetailKind='pickup'|'depot'|'route'|'area'|'location'|'fleet';
 type Identity={
  title:string;
  subtitle?:string;
@@ -24,7 +24,7 @@ type Space={
  confirmation?:boolean;
 };
 type Freshness={capacity?:string;location?:string;source?:string;phone?:boolean};
-const detailIcons={route:Route,area:MapPinned,location:MapPin,fleet:Building2};
+const detailIcons={pickup:PackagePlus,depot:Warehouse,route:Route,area:MapPinned,location:MapPin,fleet:Building2};
 
 // Only present fields supplied by the current map. Hover never loads a profile
 // or a second, potentially more privileged, record.

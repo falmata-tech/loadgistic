@@ -25,8 +25,14 @@ does not cover the native job. Use explicit synthetic fixture inputs matching
 fresh CI when testing demo-world database scenarios.
 Before the first full release CI, run the production web build locally with
 the existing metadata-restoring wrapper and a separate ignored output folder.
-Check that output path is ignored before building; prefer the task's `.local`
-directory and keep generated output out of the owned source manifest.
+Use an unused, ignored `.next-launch-<task>` directory beside the root
+`package.json` for `NEXT_DIST_DIR`. Confirm with `git check-ignore` first.
+Next reads the parent manifest to generate the standalone module format.
+A nested build under `.local` can compile cleanly and fail at server startup.
+Keep logs and screenshots in the task's `.local` directory. Check the
+generated standalone server entry directly with a loopback-only health
+request, matching static assets and local test configuration. Keep all
+generated output out of the owned source manifest.
 Development rendering and TypeScript do not exercise Webpack CSS compilation
 or production page generation. The early source check also compiles every CSS
 Module with the installed Next pipeline; keep its invalid-selector regression.

@@ -9,6 +9,22 @@ observability: [public_workspace_navigation, public_capacity_query, public_track
 rollout: Release the public capacity surface with retired-route redirects, purge fake local demand records, and require a backup plus operator approval before any destructive cloud purge.
 ---
 
+## Vehicle filters for sample routes
+
+Given approved routes across several vehicle types, when a visitor combines
+a vehicle filter with route or space filters, then return the same ordered
+vehicles, route matches and next page as the full authorized reader. Multiple
+vehicle types use OR. A blank vehicle filter leaves the eligible set intact.
+An excluded vehicle cannot reappear through a future leg.
+
+Migration 441 reduces work in `public_capacity_page` before the batches of
+twelve. The existing reader still checks authorization and all filters. Never
+discard a planned leg based on current space, location or time. Keep the
+19-vehicle visitor limit and private team access unchanged. For NR-08/13,
+check ordered cursor output, unmatched configurations and the unscoped
+5,000-vehicle timings. Apply after 440. For a regression restore the previous
+function definition with the same owner and grants. No data backfill.
+
 ## Guest Dispatch partners
 
 Migration 391 scopes both the guest map and partner list to the same managed

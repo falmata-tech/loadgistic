@@ -1,27 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import ts from 'typescript';
+import * as catalogue from '../src/lib/vehicle-configurations.ts';
 import {CAPACITY_FILTER_CHOICES,canonicalCapacityFilters} from '../src/lib/capacity-filter-values.js';
-const compiled=ts.transpileModule(readFileSync('src/lib/vehicle-configurations.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,catalogue={};
-new Function('exports',compiled)(catalogue);
-test('historical Courier car retains its artwork while the live catalog excludes it',()=>{
- assert.equal(catalogue.VEHICLE_CONFIGURATIONS.length,13);
- assert.equal(new Set(catalogue.VEHICLE_CONFIGURATIONS.map(item=>item.name)).size,13);
- assert.equal(catalogue.vehicleConfigurationImage('Courier car'),'/vehicle-configurations/courier-car.jpg');
- assert.ok(existsSync('public'+catalogue.vehicleConfigurationImage('Courier car')));
- assert.equal(catalogue.isTractorTrailerConfiguration('Courier car'),false);
- assert.equal(catalogue.isTrailerVehicleConfiguration('Courier car'),false);
- assert.ok(!catalogue.VEHICLE_CONFIGURATIONS.some(item=>item.name==='Courier motorcycle'));
- assert.deepEqual(new Set(CAPACITY_FILTER_CHOICES.vehicleCategory),new Set(catalogue.VEHICLE_CONFIGURATIONS.map(item=>item.name)));
+const couriers=['Courier motorcycle','Courier car'];
+test('both courier vehicles have their own artwork and are fixed-body choices in the shared catalog',()=>{
+ const names=catalogue.VEHICLE_CONFIGURATIONS.map(item=>item.name);
+ assert.equal(names.length,15);
+ assert.equal(new Set(names).size,names.length);
+ assert.deepEqual(names.slice(0,3),[...couriers,'Cargo van']);
+ assert.deepEqual(CAPACITY_FILTER_CHOICES.vehicleCategory,names);
+ for(const name of couriers){
+  const image='/vehicle-configurations/'+name.toLowerCase().replace(' ','-')+'.jpg';
+  assert.equal(catalogue.vehicleConfigurationImage(name),image);
+  assert.ok(existsSync('public'+image));
+  assert.equal(catalogue.isTractorTrailerConfiguration(name),false);
+  assert.equal(catalogue.isTrailerVehicleConfiguration(name),false);
+ }
+ assert.deepEqual(catalogue.TRACTOR_TRAILER_CONFIGURATIONS.map(item=>item.name),['Tractor + Dry Van Trailer']);
 });
 test('freight multi-filters compose with source, status and legacy API load choices without accepting aliases',()=>{
- assert.deepEqual(canonicalCapacityFilters({vehicleCategory:['Pickup truck','Cargo van','Pickup truck'],status:['EMPTY','PARTIAL'],loadType:'PTL',locationSource:'MOBILE,GPS'}),{vehicleCategory:'Cargo van,Pickup truck',status:'EMPTY,PARTIAL',loadType:'PTL',stopOption:'',freshness:'',locationSource:'GPS,MOBILE',minAvailablePercent:''});
- for(const name of ['Courier motorcycle','Cargo van,Courier motorcycle','Motorcycle','Courier Car','Courier bicycle','Courier car','Tractor + Container Trailer','Tractor + Heavy Equipment Trailer','Courier car,Unknown'])assert.throws(()=>canonicalCapacityFilters({vehicleCategory:name}),/INVALID_CAPACITY_FILTER/);
+ assert.deepEqual(canonicalCapacityFilters({vehicleCategory:[...couriers,'Pickup truck','Cargo van','Pickup truck'],status:['EMPTY','PARTIAL'],loadType:'PTL',locationSource:'MOBILE,GPS'}),{vehicleCategory:'Cargo van,Courier car,Courier motorcycle,Pickup truck',status:'EMPTY,PARTIAL',loadType:'PTL',stopOption:'',freshness:'',locationSource:'GPS,MOBILE',minAvailablePercent:''});
+ for(const name of ['Motorcycle','Courier Car','Courier bicycle','Tractor + Container Trailer','Tractor + Heavy Equipment Trailer','Courier car,Unknown'])assert.throws(()=>canonicalCapacityFilters({vehicleCategory:name}),/INVALID_CAPACITY_FILTER/);
 });
-test('the cargo van theme remains localized while theme keys and seven-day order stay stable',()=>{
- for(const locale of ['am','om']){
+test('courier types and cargo vans have localized vehicle labels',()=>{
+ for(const locale of ['am','om','so']){
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
-  for(const key of ['Cargo van','Cargo vans'])assert.ok(messages[key]&&messages[key]!==key);
+  for(const key of [...couriers,'Cargo van','Cargo vans'])assert.ok(messages[key]&&messages[key]!==key);
  }
 });

@@ -10,7 +10,7 @@ insert into example_logistics_directory select key,value from jsonb_each(current
 
 do $workspaces$
 declare k text; actor uuid; workspace uuid; reviewer uuid; fixture_handle text; verification uuid; document_type text; asset_key text;
-  listing jsonb; offering jsonb; saved jsonb;
+  listing jsonb; offering jsonb; saved jsonb; delivery_services text[];
   structured boolean:=to_regprocedure('public.logistics_public_profile_settings(uuid,uuid,boolean)') is not null;
   logistics_registration boolean:=to_regprocedure('public.logistics_workspace_create(uuid,jsonb)') is not null;
   logistics_directory boolean:=to_regprocedure('public.save_logistics_public_profile(uuid,uuid,bigint,boolean,text,text,text)') is not null;
@@ -49,7 +49,12 @@ begin
     end if;
     if not exists(select 1 from public.business_workspaces w where w.id=workspace and w.handle=fixture_handle and w.active)
       or not exists(select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.user_id=actor and m.active and m.role='OWNER') or exists(
-      select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.active and m.user_id<>actor)
+      select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.active and m.user_id<>actor
+      and not (k='broker' and m.role in ('ADMIN','STAFF') and exists(
+        select from auth.users member where member.id=m.user_id and member.deleted_at is null
+         and member.raw_app_meta_data->>'fixture_source'='loadgistic'
+         and member.raw_app_meta_data->>'local_example_role' in ('broker-dispatcher','broker-manager')
+         and member.email='network-'||(member.raw_app_meta_data->>'local_example_role')||'@loadgistic.local')))
       then raise exception 'LOCAL_EXAMPLE_WORKSPACE_MISMATCH %',k;end if;
     if listing is not null then
       if not public.business_logistics_provider_registration(workspace)
@@ -101,19 +106,42 @@ begin
         case when listing is not null then listing->>'coverage' when k='broker' then 'Addis Ababa, Adama and central routes' else 'Dire Dawa, Awash and eastern routes' end,null)
        from public.business_workspaces w where w.id=workspace;
     end if;
+    -- Extend only the original unedited service list for these two local fixtures.
+    delivery_services:='{}';
+    if structured and fixture_handle in ('kora-3pl','chilalo-3pl') then
+      if loadgistic_identity.valid_logistics_choices(array['Courier delivery'],'{}') then
+        delivery_services:=case when fixture_handle='kora-3pl' then array['Courier delivery','Local distribution']
+          else array['Local distribution'] end;
+      end if;
+    end if;
     -- Enrich only the untouched, already published local examples. Never
     -- undo a withdrawal, override an owner edit or infer lanes from loads.
     if structured and loadgistic_identity.is_example_subject('BUSINESS',workspace)
-      and (select count(*) from public.business_workspace_audit a where a.workspace_id=workspace
+      and ((select count(*) from public.business_workspace_audit a where a.workspace_id=workspace
           and a.action='PUBLIC_LOGISTICS_PROFILE_CHANGED')=1
+        or (cardinality(delivery_services)>0
+         and (select count(*) from public.business_workspace_audit a where a.workspace_id=workspace and a.action='PUBLIC_LOGISTICS_PROFILE_CHANGED')=2
+         and exists(select from loadgistic_identity.logistics_offerings o join public.business_workspaces w on w.id=o.workspace_id
+          where o.workspace_id=workspace and w.public_profile_coverage=listing->>'coverage'
+           and o.services=array['Third-party logistics']
+           and ((w.public_profile_bio=listing->>'bio' and o.vehicles=array(select jsonb_array_elements_text(listing->'vehicles')))
+             -- Exact pre-courier fixture. Any other bio or vehicle edit must survive.
+             or (fixture_handle='kora-3pl'
+              and w.public_profile_bio='We receive packaged household goods at our depot and split them into store orders. Our routes involve several drops, with returns collected on the last stop.'
+              and o.vehicles=array['Cargo van','Light Box Truck','Medium Box Truck']))
+           and (select jsonb_agg(c.origin order by c.ordinal) from loadgistic_identity.logistics_coverage c
+                where c.workspace_id=o.workspace_id and not c.lane)=listing->'areas'
+           and (select jsonb_agg(jsonb_build_object('from',c.origin,'to',c.destination) order by c.ordinal)
+                from loadgistic_identity.logistics_coverage c where c.workspace_id=o.workspace_id and c.lane)=listing->'lanes')))
       and exists(select from public.business_workspaces w where w.id=workspace and w.public_profile_published
          and w.kind='BROKER' and not w.review_workspace and w.public_profile_phone is null) then
       offering:=coalesce(listing,case when k='broker' then
        '{"service":"brokerage","vehicles":["Medium Box Truck","Medium Stake Body Truck"],"areas":["builtin:addis ababa"],"lanes":[{"from":"builtin:addis ababa","to":"builtin:adama"}]}'::jsonb
        else '{"service":"3pl","vehicles":["Light Box Truck","Cargo van"],"areas":["builtin:dire dawa"],"lanes":[{"from":"builtin:dire dawa","to":"builtin:awash"}]}'::jsonb end);
-      select public.save_logistics_public_profile(actor,workspace,w.version,true,w.public_profile_bio,w.public_profile_coverage,null,
+      select public.save_logistics_public_profile(actor,workspace,w.version,true,
+        case when fixture_handle='kora-3pl' then listing->>'bio' else w.public_profile_bio end,w.public_profile_coverage,null,
         array[case offering->>'service' when 'brokerage' then 'Freight brokerage' when 'forwarding' then 'Freight forwarding'
-          when '3pl' then 'Third-party logistics' end],
+          when '3pl' then 'Third-party logistics' end]||delivery_services,
         array(select jsonb_array_elements_text(offering->'vehicles')),
         array(select jsonb_array_elements_text(offering->'areas')),
         array(select lane->>'from' from jsonb_array_elements(offering->'lanes') lane),
@@ -136,6 +164,63 @@ begin
     end if;
   end loop;
 end $workspaces$;
+
+-- Invite the two controlled local colleagues only on their first visit.
+-- Preserve subsequent owner edits, including a revoked assignment grant.
+do $shift$
+declare office record; person record; login uuid; invitation jsonb; rev integer;
+begin
+ if to_regprocedure('public.tracking_dispatch_access(uuid,uuid,jsonb)') is null then return;end if;
+ select * into strict office from example_workspaces where kind='broker';
+ for person in select * from (values
+    ('broker-manager','ADMIN','Hanna','Tesfaye'),
+    ('broker-dispatcher','STAFF','Solomon','Ali')
+ ) as team(kind,member_role,given_name,family_name) loop
+   select id into strict login from auth.users
+   where email='network-'||person.kind||'@loadgistic.local' and deleted_at is null
+    and email_confirmed_at is not null and coalesce(banned_until<=now(),true)
+    and raw_app_meta_data->>'fixture_source'='loadgistic'
+    and raw_app_meta_data->>'local_example_role'=person.kind;
+   if exists(select from public.business_workspace_members m where m.user_id=login)
+    or exists(select from public.business_workspace_invitations i where i.workspace_id=office.workspace
+      and i.email='network-'||person.kind||'@loadgistic.local') then continue;end if;
+   update public.profiles set role='SHIPPER',active=true,first_name=person.given_name,last_name=person.family_name
+    where id=login and (role='SHIPPER' or not active) and account_deactivated_at is null;
+   if not found then raise exception 'LOCAL_SHIFT_PROFILE_CHANGED';end if;
+   perform public.accept_content_policy(login,'2026-10-09');
+   select public.business_workspace_command(office.actor,office.workspace,jsonb_build_object(
+     'action','INVITE','expectedVersion',w.version,'email','network-'||person.kind||'@loadgistic.local',
+     'role',person.member_role,'capacity',true,'tracking',true)) into strict invitation
+     from public.business_workspaces w where w.id=office.workspace;
+   perform public.business_workspace_accept_invitation(login,(invitation->>'invitationId')::uuid);
+   if person.member_role='STAFF' then
+    select m.revision into strict rev from public.business_workspace_members m where m.user_id=login and m.workspace_id=office.workspace;
+    perform public.tracking_dispatch_access(office.actor,office.workspace,
+      jsonb_build_object('userId',login,'revision',rev,'enabled',true,'expectedEnabled',false));
+   end if;
+   if loadgistic_tracking.can_dispatch(login,office.workspace) is not true then raise exception 'LOCAL_SHIFT_ACCESS_MISSING';end if;
+ end loop;
+end $shift$;
+
+-- 401+. Only the local Addis dispatch office gets a private address book.
+-- Resolve these fictional stops through the same catalogue and quota checks
+-- as dispatch, without creating a shipment, assigning a vehicle or granting access.
+do $tracking_stops$
+declare office record; saved jsonb; stops constant jsonb:='[
+  {"placeRef":"builtin:addis ababa","pin":{"label":"Merkato wholesale pickup","latitude":9.0328,"longitude":38.7371,"saveAs":"PICKUP"}},
+  {"placeRef":"builtin:addis ababa","pin":{"label":"Kera transfer yard","latitude":8.9902,"longitude":38.7494,"saveAs":"CONSOLIDATION"}},
+  {"placeRef":"builtin:addis ababa","pin":{"label":"Bole delivery bay","latitude":8.9975,"longitude":38.7898,"saveAs":"DELIVERY"}}
+]';
+begin
+  if to_regprocedure('public.tracking_saved_stops(uuid,uuid)') is null then return;end if;
+  select x.* into strict office from example_workspaces x
+   where x.kind='broker' and loadgistic_identity.is_example_subject('BUSINESS',x.workspace);
+  perform loadgistic_tracking.resolve_stops(office.workspace,stops);
+  saved:=public.tracking_saved_stops(office.actor,office.workspace);
+  if exists(select from jsonb_array_elements(stops) s
+    where not saved @> jsonb_build_array((s->'pin')||jsonb_build_object('placeRef',s->>'placeRef')))
+  then raise exception 'LOCAL_EXAMPLE_SAVED_STOP_MISSING';end if;
+end $tracking_stops$;
 
 do $operations$
 declare e jsonb; ids jsonb; v public.vehicles; c public.capacities; manager uuid; driver uuid; viewer record; relation jsonb;
@@ -222,3 +307,109 @@ begin
   end loop;
  end loop;
 end $operations$;
+
+-- 405+. A private, ordered morning run for the brokerage. The operations
+-- loop above has checked the bound owner, driver, vehicle and their grants.
+-- Fixed request IDs distinguish our two assignments from every manual job.
+-- On the next refresh keep deliberate changes, even if the team ungrouped
+-- the run, reassigned a shipment or finished a delivery.
+do $delivery_run$
+declare
+ office record; scenario jsonb; van uuid; assigned_driver uuid;
+ request_ids constant uuid[]:=array['d9aa0d1c-7e04-45bf-8715-6785488c5a1a','77e51559-e995-4069-bb98-f453a1cb8d64']::uuid[];
+ pickup uuid; destination uuid; previous integer; shipment_session uuid; response jsonb; entry record;
+ members jsonb:='[]'; published jsonb;
+begin
+ if to_regprocedure('public.tracking_manifests(uuid,jsonb,jsonb)') is null then return;end if;
+ select x.* into strict office from example_workspaces x
+  where x.kind='broker' and loadgistic_identity.is_example_subject('BUSINESS',x.workspace);
+ select e into strict scenario from jsonb_array_elements(current_setting('loadgistic.example_operations')::jsonb) e
+  where e->>'vehicle'='veh-public-fleet-01-2' and e->>'owner'='user-public-fleet-01'
+    and e->>'driver'='user-public-fleet-driver-002' and e->>'viewer'='broker';
+ van:=(scenario->'ids'->>'vehicle')::uuid;
+ assigned_driver:=(scenario->'ids'->>'driver')::uuid;
+ if not exists(select from public.vehicles v where v.id=van and v.platform_number='LG-VEH-F0102'
+    and public.capacity_example_account(v.organization_id,v.provider_profile_id)
+    and public.capacity_active_driver_id(v.id)=assigned_driver)
+ then raise exception 'LOCAL_RUN_VEHICLE_CHANGED';end if;
+
+ select count(*) into previous from loadgistic_tracking.stop_snapshots z
+  join public.tracking_sessions s on s.id=z.session_id and s.workspace_id=z.workspace_id and s.created_by=z.actor_id
+  where z.workspace_id=office.workspace and z.actor_id=office.actor and z.request_id=any(request_ids);
+ if previous=2 then return;end if;
+ if previous<>0 or exists(select from public.tracking_sessions s where s.workspace_id=office.workspace
+    and lower(s.broker_reference) in('kr-4821','bl-4822'))
+ then raise exception 'LOCAL_RUN_SCOPE_CHANGED';end if;
+
+ select id into strict pickup from loadgistic_tracking.saved_stops where workspace_id=office.workspace
+  and label='Merkato wholesale pickup' and latitude=9.0328 and longitude=38.7371 and save_as='PICKUP';
+ for entry in select * from (values
+   (1,'KR-4821','Kera transfer yard',8.9902,38.7494,'CONSOLIDATION','Kera Trading','Two cartons of printed packaging','09:00','10:30'),
+   (2,'BL-4822','Bole delivery bay',8.9975,38.7898,'DELIVERY','Bole Coffee House','Six boxes of roasted coffee','11:00','12:30')
+  ) stops(position,reference,landmark,lat,lng,kind,recipient,cargo,opens,closes) order by position
+ loop
+  select id into strict destination from loadgistic_tracking.saved_stops where workspace_id=office.workspace
+    and label=entry.landmark and latitude=entry.lat and longitude=entry.lng and save_as=entry.kind;
+  response:=public.create_tracking_session(office.actor,jsonb_build_object('workspaceId',office.workspace,
+    'clientRequestId',request_ids[entry.position],'brokerReference',entry.reference,
+    'cargoDescription',entry.cargo,'pickupDate',current_date+1,'deliveryDate',current_date+1,
+    'route',jsonb_build_array(
+     jsonb_build_object('placeRef','builtin:addis ababa','savedStopId',pickup,'windowStart','07:30','windowEnd','08:30'),
+     jsonb_build_object('placeRef','builtin:addis ababa','savedStopId',destination,'windowStart',entry.opens,'windowEnd',entry.closes)))||
+    case when exists(select from pg_attribute where attrelid='public.tracking_sessions'::regclass
+      and attname='dispatch_operation' and not attisdropped)
+     then '{"dispatchOperation":"LOCAL"}'::jsonb else '{}'::jsonb end);
+  shipment_session:=(response->>'id')::uuid;
+  response:=public.manage_tracking_request(office.actor,shipment_session,jsonb_build_object(
+   'action','SELECT','vehicleId',van,'driverId',assigned_driver,'revision',response->'revision'));
+  response:=public.accept_tracking_request(assigned_driver,shipment_session,(response->>'revision')::bigint,'{"trackingMode":"STATUS_ONLY"}');
+  if response->>'state' is distinct from 'CONNECTED' then raise exception 'LOCAL_RUN_ASSIGNMENT_FAILED';end if;
+  members:=members||jsonb_build_array(jsonb_build_object('sessionId',shipment_session,'recipient',entry.recipient));
+ end loop;
+ published:=public.tracking_manifests(office.actor,jsonb_build_object('workspaceId',office.workspace),
+   jsonb_build_object('action','CREATE','title','Addis morning deliveries','stops',members));
+ if published#>>'{manifests,0,stops,0,sessionId}' is distinct from members#>>'{0,sessionId}'
+    or published#>>'{manifests,0,stops,1,sessionId}' is distinct from members#>>'{1,sessionId}'
+    or published#>>'{manifests,0,stops,0,point,kind}' is distinct from 'PIN'
+    or published#>>'{manifests,0,stops,1,point,kind}' is distinct from 'PIN'
+    or public.tracking_manifests(assigned_driver,jsonb_build_object('shipmentId',published#>>'{manifests,0,stops,0,shipmentId}'),'{}')
+       #>>'{manifests,0,stops,1,recipient}' is distinct from 'Bole Coffee House'
+ then raise exception 'LOCAL_RUN_PRIVATE_PROJECTION';end if;
+end $delivery_run$;
+
+-- 411+. Example filters in the Addis logistics office use only existing
+-- private partner grants. Do not recreate a group the owner edited or deleted.
+do $dispatch_groups$
+declare office record; lane record; candidate uuid; group_key uuid; response jsonb;
+begin
+ if to_regprocedure('public.business_dispatch_groups(uuid,uuid,jsonb)') is null then return;end if;
+ select x.* into strict office from example_workspaces x
+  where x.kind='broker' and loadgistic_identity.is_example_subject('BUSINESS',x.workspace);
+ if exists(select from public.business_workspace_audit a where a.workspace_id=office.workspace
+    and a.action='DISPATCH_GROUP_CREATE') then return;end if;
+
+ for lane in select * from (values
+   ('veh-public-fleet-01-2','Addis deliveries','LOCAL'),
+   ('veh-public-owner-05','Semera to Kombolcha','SHARED')
+ ) t(fixture,title,operation) loop
+  select v.id into strict candidate
+  from jsonb_array_elements(current_setting('loadgistic.example_operations')::jsonb) e
+  join public.vehicles v on v.id=(e#>>'{ids,vehicle}')::uuid and v.active
+  where e->>'viewer'='broker' and e->>'vehicle'=lane.fixture
+    and public.capacity_example_account(v.organization_id,v.provider_profile_id)
+    and loadgistic_identity.dispatch_vehicle_grant(office.workspace,v.id) is not null;
+  if not loadgistic_tracking.dispatch_available(candidate,office.workspace)
+   or loadgistic_identity.hides_examples(office.actor) then continue;end if;
+  response:=public.business_dispatch_groups(office.actor,office.workspace,
+   jsonb_build_object('action','CREATE','name',lane.title,'vehicleIds',jsonb_build_array(candidate)) ||
+   case when exists(select from pg_attribute where attrelid='loadgistic_tracking.dispatch_groups'::regclass
+     and attname='operation' and not attisdropped) then jsonb_build_object('operation',lane.operation,'withOperation',true)
+   else '{}'::jsonb end);
+  select (item->>'id')::uuid into strict group_key from jsonb_array_elements(response->'groups') item
+    where item->>'name'=lane.title and item->'vehicleIds'=jsonb_build_array(candidate);
+  if (select array_agg(q.payload->>'vehicle_id') from public.business_capacity_filtered_page(
+     office.actor,office.workspace,null,null,12,jsonb_build_object('dispatch_group',group_key)) q)
+      is distinct from array[candidate::text]
+   then raise exception 'LOCAL_DISPATCH_GROUP_PROJECTION_MISMATCH';end if;
+ end loop;
+end $dispatch_groups$;

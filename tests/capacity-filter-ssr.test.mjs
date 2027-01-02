@@ -11,11 +11,12 @@ import * as filters from '../src/lib/capacity-filter-values.js';
 import {isPublicLanding,legacyDispatchQuery} from '../src/lib/seo.js';
 import * as privatePhotoFilters from '../src/lib/business-capacity/photo-filter.js';
 import {managePartnersHref} from '../src/lib/partner-workspace.js';
-function page({admin=false,actor=null,authError=null,capacityError=null,capacityWait=null,workspaceGranted=true}={}){
+function page({admin=false,actor=null,authError=null,capacityError=null,capacityWait=null,workspaceGranted=true,dispatchAuthority=async()=>({allowed:false,unavailable:false})}={}){
  const calls=[],authCalls=[],accessCalls=[];
  const source=readFileSync(new URL(admin?'../src/app/admin/capacity-network/page.tsx':'../src/app/(market)/page.tsx',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const node=(type,props)=>({type,props:props||{}}),imports={
+  '@/lib/tracking-sessions/dispatch-access':{dispatchAuthority},
   'react':{default:{Suspense:'Suspense'}},'@/components/navigation-link':{NavigationLink:'Link'},'@/components/loading-state':{SurfaceSkeleton:'SurfaceSkeleton'},
   'react/jsx-runtime':{jsx:node,jsxs:node},'@/components/public-workspace-header':{PublicWorkspaceHeader:'PublicWorkspaceHeader'},'@/components/localization':{Text:'Text',Localized:'Localized'},'@/components/flash':{Flash:'Flash'},
   '@/lib/auth':{getPrivateCapacityEntryUser:async()=>{authCalls.push('private entry');if(authError)throw authError;return actor;},getCurrentUser:async options=>{authCalls.push(options);if(authError)throw authError;return actor;},requireUser:async(roles,options)=>{authCalls.push({roles,options});if(authError)throw authError;return actor;}},
@@ -79,6 +80,18 @@ test('public and signed-in business Capacity preserve canonical area location an
  const business=page({actor}),businessFeed=find(await business.render({...area,view:'private'}));
  assert.equal(business.calls.length,1);for(const key of ['currentAreaPlaceRef','currentArea','currentAreaRadiusKm'])assert.equal(business.calls[0][key],area[key]);
  assert.equal(businessFeed.props.query.currentAreaPlaceRef,area.currentAreaPlaceRef);
+});
+test('private Capacity uses the current team dispatch grant, never a visitor grant',async()=>{
+ const workspace={id:'synthetic-business',membershipRevision:1,permissions:{capacity:true,tracking:true,team:false}};
+ const actor={id:'synthetic-staff',role:'CUSTOMER',active:true,selected_business_workspace:workspace};
+ const calls=[];
+ const dispatchAuthority=async(id,scope)=>{calls.push([id,scope.id]);return{allowed:true,unavailable:false};};
+ const query={view:'private'};
+ const visitor=find(await page({dispatchAuthority}).render(query));
+ assert.ok(!visitor.props.trackingAllowed);
+ assert.equal(find(await page({actor}).render(query)).props.trackingAllowed,false);
+ assert.equal(find(await page({actor,dispatchAuthority}).render(query)).props.trackingAllowed,true);
+ assert.deepEqual(calls,[[actor.id,workspace.id]]);
 });
 test('old Space needed links cannot leave an invisible map filter active',async()=>{
  const current=page(),feed=find(await current.render({view:'private',status:'PARTIAL',loadType:'FTL'}));
@@ -168,6 +181,28 @@ test('a map read failure renders the same map with in-place retry state',async()
  }
 });
 
+test('the signed-out shortlist stays separate from authenticated team groups and workspace changes',async()=>{
+ const dispatchGroup='11111111-1111-4111-8111-111111111111';
+ const query={view:'private',exampleGroup:'express'};
+ const guest=page();
+ const demo=find(await guest.render(query));
+ assert.equal(demo.props.showExampleGroups,true);
+ assert.equal(demo.props.query.exampleGroup,'express');
+ assert.equal(guest.calls[0].exampleGroup,'express');
+ const invalid=page();
+ assert.ok(find(await invalid.render({...query,exampleGroup:'invalid'})).props.initial.filterError);
+ assert.equal(invalid.calls.length,0);
+ const actor={id:'operator',role:'CUSTOMER',active:true,selected_business_workspace:{id:'active',permissions:{capacity:true}}};
+ const team=page({actor});
+ const feed=find(await team.render({...query,dispatchGroup,workspace:'active'}));
+ assert.ok(!feed.props.showExampleGroups);
+ assert.equal(feed.props.query.exampleGroup,undefined);
+ assert.equal(team.calls[0].exampleGroup,undefined);
+ assert.equal(team.calls[0].dispatchGroup,dispatchGroup);
+ assert.equal(find(await team.render({...query,dispatchGroup,workspace:'old'})),undefined);
+ assert.equal(team.calls.length,1);
+});
+
 test('an existing business can read its granted workspace without a personal username',async()=>{
  const current=page({actor:{id:'member',role:'CUSTOMER',active:true,username_chosen:false,selected_business_workspace:{id:'workspace',permissions:{capacity:true}}}});
  const feed=find(await current.render({view:'private'}));
@@ -247,4 +282,19 @@ test('slow dispatch data holds only the scoped map and empty-state actions, with
   assert.ok(nodes(await actions.type(actions.props)).some(node=>node.type==='PracticeEntry'));
   assert.equal(current.calls.length,1);
  }finally{release();}
+});
+
+test('leaving a partner vehicle preserves the team, group and proof criteria',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const dispatchGroup='22222222-2222-4222-8222-222222222222';
+ const actor={id:'member',role:'CUSTOMER',active:true,selected_business_workspace:{id,kind:'BROKER',membershipRevision:1,permissions:{capacity:true}}};
+ const current=page({actor});
+ const tree=await current.render({view:'private',workspace:id,provider:'partner',vehicle:'LG-VEH-F0102',dispatchGroup,routeScope:'CURRENT',photoMaxAgeHours:'24'});
+ const entries=value=>!value?[]:Array.isArray(value)?value.flatMap(entries):typeof value==='object'?[value,...entries(value.props?.children)]:[];
+ const path=entries(tree).find(node=>node.props?.['data-partner-scope']==='');
+ const reset=entries(path).find(node=>node.type==='Link'&&node.props.href.startsWith('/?'));
+ assert.ok(reset);
+ assert.deepEqual(Object.fromEntries(new URL(reset.props.href,'http://localhost').searchParams),{
+  view:'private',workspace:id,dispatchGroup,routeScope:'CURRENT',photoPresent:'true',photoMaxAgeHours:'24'
+ });
 });

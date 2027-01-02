@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {allowedTrackingFrameRequest} from '../src/lib/tracking-sessions/embed.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
@@ -6,7 +7,7 @@ import ts from 'typescript';
 import {z} from 'zod';
 import {createTrackingSessionCredentials,trackingSessionCredentialDigests,createSessionToken,providerTrackingRecipientDigest} from '../src/lib/security.js';
 import {issueTrackingLinkGrant,parseTrackingLinkGrant,trackingBrowserGrantId,TRACKING_LINK_GRANT_COOKIE,TRACKING_LINK_GRANT_MS} from '../src/lib/tracking-sessions/grant.js';
-import {trackingBrowserGrantHeader} from '../src/lib/tracking-sessions/client.ts';
+import {trackingBrowserGrantHeader,guestTrackingSession} from '../src/lib/tracking-sessions/client.ts';
 import {trackingMapLocation} from '../src/lib/tracking-map.js';
 import {trackingLogisticsContact} from '../src/lib/tracking-sessions/logistics-contact.js';
 import {mutationOriginAllowed} from '../src/lib/origin.js';
@@ -28,7 +29,7 @@ function compile(path,ports){
 const contracts=compile('src/lib/tracking-sessions/contracts.ts',{z,dateOnly});
 const requestSchemas=compile('src/lib/tracking-sessions/requests.ts',{z,id:contracts.trackingSessionId,...contracts});
 const {trackingSessionService,TrackingSessionError}=compile('src/lib/tracking-sessions/supabase.ts',{
- z,...contracts,...requestSchemas,trackingMapLocation,trackingLogisticsContact,createSupabaseAdminClient(){throw Error('Tests require an injected RPC port');}
+ z,...contracts,...requestSchemas,...compile('src/lib/tracking-sessions/manifests.ts',{z}),trackingMapLocation,trackingLogisticsContact,createSupabaseAdminClient(){throw Error('Tests require an injected RPC port');}
 });
 const body=compile('src/lib/business-workspaces/http.ts',{});
 const route=[{placeRef:'one',label:'Origin',coordinate:[38,9]},{placeRef:'two',label:'Via',coordinate:[39,10]},{placeRef:'three',label:'Destination',coordinate:[40,11]}];
@@ -69,7 +70,7 @@ test('Tracking grant is exact-session, signed, at most five minutes and bounded 
 test('Tracking creation/connect commands reject caller-selected authority and malformed credential/route inputs',()=>{
  const create={workspaceId:workspace,route:route.map(({placeRef})=>({placeRef})),cargoDescription:'Synthetic cargo',pickupDate:'',deliveryDate:'2026-11-19'};
  assert.equal(contracts.trackingSessionCreate.safeParse(create).success,true);
- for(const patch of[{actorId:actor},{canApprove:true},{shipmentId:id},{route:[{placeRef:'one'},{placeRef:'one'},{placeRef:'two'}]}])assert.equal(contracts.trackingSessionCreate.safeParse({...create,...patch}).success,false);
+ for(const patch of[{dispatchOperation:'SCHEDULE'},{dispatchOperation:null},{dispatchGroup:'private group'},{actorId:actor},{canApprove:true},{shipmentId:id},{route:[{placeRef:'one'},{placeRef:'one'},{placeRef:'two'}]}])assert.equal(contracts.trackingSessionCreate.safeParse({...create,...patch}).success,false);
  const connect={linkToken:credentials.linkToken,code:credentials.code,vehicleId:other,trackingMode:'STATUS_ONLY'};
  assert.equal(contracts.trackingSessionConnect.safeParse(connect).success,true);
  for(const patch of[{actorId:actor},{provider_location_consent:true},{latitude:9},{trackingMode:'UNRESTRICTED'}])assert.equal(contracts.trackingSessionConnect.safeParse({...connect,...patch}).success,false);
@@ -112,6 +113,48 @@ test('guest port strips manager/proof capability fields and revalidates exact se
  raw={...raw,id:actor};await assert.rejects(service.guest(credentials,id),/TRACKING_ACCESS_DENIED/);raw={...raw,id};
  await assert.rejects(service.guest(credentials,other),/TRACKING_ACCESS_DENIED/);
  raw={...raw,expiresAt:new Date(Date.now()-1).toISOString()};await assert.rejects(service.guest(credentials,id),/TRACKING_ACCESS_DENIED/);assert.equal(calls,5);
+});
+
+test('a dispatch brief accompanies a request without admitting pins, team group names or old-client fields',async()=>{
+ const draft={workspaceId:workspace,route:route.map(({placeRef})=>({placeRef})),cargoDescription:'Parcel',pickupDate:'',deliveryDate:'2027-02-01'};
+ for(const dispatchOperation of ['LOCAL','TERMINAL','FULL','SHARED','GENERAL']){
+  assert.equal(contracts.trackingSessionCreate.parse({...draft,dispatchOperation}).dispatchOperation,dispatchOperation);
+ }
+ const brief={dispatchOperation:'LOCAL',pickupWindow:{start:'00:00',end:'08:00'},deliveryWindow:{start:'12:00',end:'13:30'}};
+ const request={id,revision:1,reference:'Sample',cargo:'Parcel',broker:'Office',vehicle:'Car',route:route.map(({label})=>({label})),pickupDate:null,deliveryDate:'2027-02-01',...brief};
+ const h=httpRuntime(),service=trackingSessionService({rpc:async name=>({error:null,data:name==='incoming_tracking_requests_with_terms'?[{...request,privatePin:'hidden',groupName:'internal'}]:
+  name==='read_tracking_session_link'?{...rawGuest(),...brief}:{...rawManager(),...brief}})});
+ h.state.actor=actor;h.service.detail=service.detail;h.service.request=service.request;
+ const root='https://loadgistic.example/api/tracking/';
+ const read=async suffix=>(await (await h.run(new Request(root+'sessions/'+id+'?view=manager'+suffix),'DETAIL',{sessionId:id})).json()).data;
+ assert.equal((await read('&terms=2')).dispatchOperation,'LOCAL');
+ assert.equal(Object.hasOwn(await read(''),'dispatchOperation'),false);
+ assert.equal(Object.hasOwn((await service.guest(credentials)).session,'dispatchOperation'),false);
+ const response=await h.run(new Request(root+'requests?terms=1',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'INBOX'})}),'REQUEST');
+ assert.equal(response.status,200);
+ assert.deepEqual((await response.json()).data,[request]);
+ for(const pickupWindow of [{start:'09:15',end:'09:14'},{start:'21:00',end:'25:00'},{...brief.pickupWindow,label:'private'}])
+  assert.equal(requestSchemas.incomingResult.safeParse([{...request,pickupWindow}]).success,false);
+});
+
+test('pending dispatch exposes only a neutral pause and keeps decline and withdrawal available',async()=>{
+ const internal={reason:'Internal review',otherWorkspace:other,agreementId:workspace};
+ const pending={revision:2,status:'REQUESTED',selected:'Vehicle',items:[],acceptancePaused:true};
+ const incoming={id,revision:2,reference:'LGT-TEST',cargo:'Crates',broker:'Office',vehicle:'Vehicle',
+  route:route.map(({label})=>({label})),pickupDate:null,deliveryDate:'2027-02-01',dispatchOperation:'SHARED',acceptancePaused:true};
+ const service=trackingSessionService({rpc:async (name,fields)=>{
+  if(name==='incoming_tracking_requests_with_terms')return {error:null,data:[{...incoming,...internal}]};
+  if(name==='decline_tracking_request')return {error:null,data:true};
+  assert.equal(name,'manage_tracking_request');
+  if(fields.command.action==='WITHDRAW')return {error:null,data:{revision:3,status:'WITHDRAWN',selected:null,items:[]}};
+  return {error:null,data:{...pending,...internal}};
+ }});
+ assert.deepEqual(await service.request(actor,{action:'INBOX'},true),[incoming]);
+ assert.deepEqual(await service.request(actor,{action:'SEARCH',sessionId:id,query:''}),pending);
+ assert.equal(await service.request(actor,{action:'DECLINE',sessionId:id,revision:2}),true);
+ assert.deepEqual(await service.request(actor,{action:'WITHDRAW',sessionId:id,revision:2}),{revision:3,status:'WITHDRAWN',selected:null,items:[]});
+ assert.equal(requestSchemas.incomingResult.safeParse([{...incoming,acceptancePaused:'hidden'}]).success,false);
+ assert.equal(requestSchemas.targetResult.safeParse({...pending,acceptancePaused:1}).success,false);
 });
 
 test('only the negotiated transporter manager view receives direct link requirements and controls',async()=>{
@@ -371,7 +414,7 @@ test('new SQL sessions begin at revision0 and remain readable after their first 
  assert.equal(created.revision,0);assert.equal((await service.detail(actor,id)).revision,0);
 });
 
-function httpRuntime(){
+function httpRuntime(embeddedOrigins=''){
  const calls=[],state={actor:null,originAllowed:true,scopeAllowed:true,revoked:false,proofAllowed:true,afterProofRead:null};
  const consume=async(key,limit,windowMs)=>{calls.push(['limit',key,limit,windowMs]);return{allowed:key==='origin'?state.originAllowed:state.scopeAllowed,retryAfterSeconds:60};};
  const {checkOriginBeforeScopedLimit}=compile('src/lib/guest-rate-limit.js',{checkRateLimit:consume});
@@ -387,7 +430,7 @@ function httpRuntime(){
   createTrackingSessionCredentials:()=>createTrackingSessionCredentials(environment),trackingSessionCredentialDigests:digest,
   ...requestSchemas,issueTrackingLinkGrant,parseTrackingLinkGrant,trackingBrowserGrantHeader,trackingBrowserGrantId,TRACKING_LINK_GRANT_COOKIE,trackingSessionService:()=>service,
   privateFilePayload,privateDocumentHeaders,readPrivateUpload:async reference=>{calls.push(['privateFile',reference]);state.afterProofRead?.();return proofBytes;},
-  process:{env:{NODE_ENV:'production',APP_URL:'https://loadgistic.example'}}
+  allowedTrackingFrameRequest,process:{env:{NODE_ENV:'production',APP_URL:'https://loadgistic.example',LOADGISTIC_TRACKING_EMBED_ORIGINS:embeddedOrigins}}
  });
  const access=(value={linkToken:credentials.linkToken,code:credentials.code},headers={})=>new Request('https://loadgistic.example/api/tracking-sessions/access',{method:'POST',headers:{'content-type':'application/json',...headers},body:typeof value==='string'?value:JSON.stringify(value)});
  return{calls,state,service,proofBytes,run:trackingSessionHttp,access};
@@ -711,8 +754,9 @@ test('HTTP negotiates private terms only after account authentication; stale acc
  assert.equal((await h.run(post(body),'REQUEST')).status,200);
  assert.deepEqual(h.calls.at(-1),['request',actor,body,true]);
  assert.equal((await h.run(new Request('https://loadgistic.example/api/tracking/sessions/'+id+'?terms=1'),'DETAIL',{sessionId:id})).status,200);
- assert.deepEqual(h.calls.at(-1),['detail',actor,id,true,false,false,'legacy']);
- for(const code of ['TRACKING_TERMS_ACCEPTANCE_REQUIRED','TRACKING_GPS_REQUIRED','VEHICLE_TRACKING_REVIEW_HOLD']){
+ assert.deepEqual(h.calls.at(-1),['detail',actor,id,true,false,false,'legacy',false]);
+ for(const code of ['TRACKING_TERMS_ACCEPTANCE_REQUIRED','TRACKING_GPS_REQUIRED','VEHICLE_TRACKING_REVIEW_HOLD',
+  'TRACKING_USE_CONFLICT','TRACKING_USE_CONFIRMATION_REQUIRED','TRACKING_RELATED_CHANGED','TRACKING_HANDOVER_REQUIRED','TRACKING_HANDOVER_CHANGED']){
   h.service.request=async()=>{throw new TrackingSessionError(code);};
   const res=await h.run(post(body),'REQUEST');assert.equal(res.status,409);const denial=(await res.json()).error;assert.equal(denial.code,code);
   if(code==='VEHICLE_TRACKING_REVIEW_HOLD'){assert.match(denial.message,/continue active shipments/);assert.match(denial.message,/Contact Loadgistic Support/);}
@@ -764,4 +808,306 @@ test('only an authenticated GET can read the deployment capability, and a disabl
  const blocked=await h.run(new Request('https://loadgistic.example/api/tracking/requests',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'ACCEPT_TERMS',sessionId:id,termsRevision:2,revision:5})}),'REQUEST');
  assert.equal(blocked.status,409);const denial=(await blocked.json()).error;
  assert.equal(denial.code,'TRACKING_TERMS_UNAVAILABLE');assert.match(denial.message,/continue existing shipments/);
+});
+
+test('private stops support two doors in one locality, return trips and legacy city pairs',()=>{
+ const parse=route=>contracts.trackingSessionCreate.safeParse({workspaceId:workspace,clientRequestId:id,
+  cargoDescription:'Spare belts',pickupDate:'2027-01-01',deliveryDate:'2027-01-01',route}).success;
+ const a={placeRef:'builtin:addis ababa'},b={placeRef:'builtin:adama'};
+ const dock={...a,pin:{latitude:9.01,longitude:38.76,label:'Loading bay',saveAs:'CONSOLIDATION'},instructions:'Ring at the blue door',windowStart:'00:00',windowEnd:'12:00'};
+ const gate={...a,pin:{latitude:9.02,longitude:38.77,label:'Warehouse'}};
+ for(const route of [[a,b],[a,b,a],[dock,gate],[{...a,savedStopId:id},gate],[dock,b,gate]])assert.ok(parse(route));
+ for(const route of [[a,a],[a,gate],[dock,a],[dock,{...gate,pin:{...dock.pin,label:'Duplicate'}}],
+  [{...a,savedStopId:id},{...a,savedStopId:id}],[{...dock,savedStopId:id},b],
+  [{...dock,windowStart:'12:00'},b],[{...dock,windowStart:'9:00'},b],[{...dock,windowEnd:undefined},b],
+  [{...dock,pin:{...dock.pin,latitude:91}},b],[{...dock,pin:{...dock.pin,longitude:-190}},b],
+  [{...dock,pin:{...dock.pin,label:'  '}},b],[{...dock,pin:{...dock.pin,saveAs:'OWN'}},b],
+  [{...dock,instructions:'x'.repeat(301)},b],[{...a,workspaceId:other},b]])assert.equal(parse(route),false);
+});
+
+test('stop reads have distinct database scopes and reject malformed projections',async()=>{
+ const calls=[];
+ const row={placeRef:'builtin:addis ababa',placeLabel:'Addis Ababa',latitude:9,longitude:38.7,label:'Counter 2'};
+ const trip={...row,instructions:null,windowStart:'12:00',windowEnd:'13:30'};
+ const saved={...row,id,saveAs:'PICKUP'};
+ let data=[saved];
+ const service=trackingSessionService({rpc:async(name,args)=>{calls.push({name,args});return{data,error:null};}});
+ assert.deepEqual(await service.stops(actor,{workspaceId:workspace}),{stops:[saved]});
+ data=[trip,{...trip,label:null,latitude:null,longitude:null}];
+ assert.deepEqual(await service.stops(actor,{workspaceId:workspace,sessionId:id}),{stops:data});
+ assert.deepEqual(await service.stops(actor,{shipmentId:other}),{stops:data});
+ data=true;
+ assert.deepEqual(await service.removeStop(actor,{workspaceId:workspace,stopId:id}),{removed:true});
+ assert.deepEqual(calls,[
+  {name:'tracking_saved_stops',args:{actor_user_id:actor,target_workspace_id:workspace}},
+  {name:'tracking_session_stops',args:{actor_user_id:actor,target_workspace_id:workspace,target_session_id:id}},
+  {name:'tracking_shipment_stops',args:{actor_user_id:actor,target_shipment_id:other}},
+  {name:'remove_tracking_saved_stop',args:{actor_user_id:actor,target_workspace_id:workspace,target_stop_id:id}}
+ ]);
+ for(const bad of [{},{sessionId:id},{workspaceId:workspace,shipmentId:id},{shipmentId:id,actorId:actor}])
+  await assert.rejects(service.stops(actor,bad),/INVALID_TRACKING_INPUT/);
+ await assert.rejects(service.removeStop(actor,{workspaceId:workspace,stopId:id,actor}),/INVALID_TRACKING_INPUT/);
+ assert.equal(calls.length,4);
+ for(const bad of [{...trip,actor},{...trip,longitude:null},{...trip,windowEnd:null}]){
+  data=[bad];await assert.rejects(service.stops(actor,{shipmentId:other}),/TRACKING_UNAVAILABLE/);
+ }
+ data=false;
+ await assert.rejects(service.removeStop(actor,{workspaceId:workspace,stopId:id}),/TRACKING_UNAVAILABLE/);
+});
+
+test('stop API requires a signed-in account, unique scope, private caching and exact native routes',async()=>{
+ const h=httpRuntime(),path='/api/tracking/stops',base='https://loadgistic.example'+path;
+ const get=(query,headers)=>h.run(new Request(base+query,{headers}),'STOPS');
+ const team='?workspaceId='+workspace,session=team+'&sessionId='+id;
+ assert.equal((await get(team)).status,401);
+ h.state.actor=actor;
+ h.service.stops=async(who,scope)=>{assert.equal(who,actor);assert.deepEqual(scope,{sessionId:id,workspaceId:workspace});return {stops:[]};};
+ for(const header of [trackingBrowserGrantHeader,'x-loadgistic-tracking-grant']){
+  assert.equal((await get(session,{[header]:'guest'})).status,403);
+ }
+ assert.equal((await get(session+'&workspaceId='+other)).status,400);
+ const response=await get(session);
+ assert.equal(response.status,200);
+ assert.match(response.headers.get('cache-control'),/private, no-store/);
+ assert.deepEqual(await response.json(),{ok:true,data:{stops:[]}});
+ assert.equal((await h.run(new Request(base,{method:'DELETE',headers:{origin:'https://unrelated.example'}}),'STOPS')).status,403);
+ for(const suffix of [team,session,'?shipmentId='+id])assert.ok(trackingSessionApiPathAllowed(path+suffix,'GET'));
+ for(const suffix of ['',team+'&workspaceId='+other,team+'&shipmentId='+id,'?sessionId='+id,'?shipmentId='+id+'&anything=true'])
+  assert.equal(trackingSessionApiPathAllowed(path+suffix,'GET'),false);
+ assert.ok(trackingSessionApiPathAllowed(path,'DELETE'));
+ assert.equal(trackingSessionApiPathAllowed(path,'POST'),false);
+ assert.equal(trackingSessionApiPathAllowed(path+team,'DELETE'),false);
+});
+
+test('impossible same-day windows are rejected without forbidding overlap or overnight deliveries',()=>{
+ const pickup={placeRef:'builtin:adama',windowStart:'10:00',windowEnd:'12:00'};
+ const via={placeRef:'builtin:batu'};
+ const delivery={placeRef:'builtin:hawassa',windowStart:'09:00',windowEnd:'10:00'};
+ const valid=(end,dates={})=>contracts.trackingSessionCreate.safeParse({
+  workspaceId:workspace,cargoDescription:'Machine parts',pickupDate:'2027-01-01',deliveryDate:'2027-01-01',
+  route:[pickup,via,{...delivery,windowEnd:end}],...dates
+ }).success;
+ assert.equal(valid('09:30'),false);
+ assert.equal(valid('10:00'),false);
+ assert.equal(valid('10:01'),true);
+ assert.equal(valid('09:30',{pickupDate:''}),false);
+ // An open pickup day still works if no specific pickup hours were promised.
+ assert.equal(valid('09:30',{pickupDate:'',route:[{placeRef:pickup.placeRef},delivery]}),true);
+ assert.equal(valid('11:00',{pickupDate:'',route:[{...pickup,windowStart:'00:00'},delivery]}),false);
+ assert.equal(valid('09:30',{deliveryDate:'2027-01-02'}),true);
+});
+
+test('dispatch delegation checks the actor, workspace, revision and previous permission without trusting client flags',async()=>{
+ const calls=[],grant={userId:other,revision:4,enabled:true},command={...grant,expectedEnabled:false};
+ const view={canDispatch:true,members:[grant]};
+ const rpc=async(name,args)=>{calls.push({name,args});return {data:view,error:null};};
+ const service=trackingSessionService({rpc});
+ assert.deepEqual(await service.dispatchAccess(actor,workspace),view);
+ assert.deepEqual(await service.setDispatchAccess(actor,{workspaceId:workspace,...command}),view);
+ assert.deepEqual(calls,[{},command].map(value=>({name:'tracking_dispatch_access',args:{
+  actor_user_id:actor,target_workspace_id:workspace,command:value
+ }})));
+ for(const bad of [{actorId:id},{expectedEnabled:true},{revision:0},{revision:1.25},{enabled:1},{userId:''}]){
+  await assert.rejects(service.setDispatchAccess(actor,{workspaceId:workspace,...command,...bad}),/INVALID_TRACKING_INPUT/);
+ }
+ assert.equal(calls.length,2);
+ const h=httpRuntime(),path='/api/tracking/dispatch-access',url='https://loadgistic.example'+path,scope='?workspaceId='+workspace;
+ const read=(suffix,headers)=>h.run(new Request(url+suffix,{headers}),'DISPATCH_ACCESS');
+ assert.equal((await read(scope)).status,401);
+ h.state.actor=actor;
+ h.service.dispatchAccess=service.dispatchAccess;
+ h.service.setDispatchAccess=service.setDispatchAccess;
+ const response=await read(scope);
+ assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/);
+ assert.equal((await read(scope+'&workspaceId='+other)).status,400);
+ for(const header of [trackingBrowserGrantHeader,'x-loadgistic-tracking-grant'])assert.equal((await read(scope,{[header]:'guest'})).status,403);
+ const update=origin=>h.run(new Request(url,{method:'POST',headers:{origin,'content-type':'application/json'},
+  body:JSON.stringify({workspaceId:workspace,...command})}),'DISPATCH_ACCESS');
+ assert.equal((await update('https://unrelated.example')).status,403);
+ assert.equal((await update('https://loadgistic.example')).status,200);
+ assert.ok(trackingSessionApiPathAllowed(path+scope,'GET'));
+ assert.ok(trackingSessionApiPathAllowed(path,'POST'));
+ assert.equal(trackingSessionApiPathAllowed(path+scope,'POST'),false);
+ assert.equal(trackingSessionApiPathAllowed(path+scope+'&workspaceId='+id,'GET'),false);
+ assert.equal(trackingSessionApiPathAllowed(path,'GET'),false);
+});
+
+test('delivery runs require a signed-in actor and exactly one read scope, never customer links',async()=>{
+ const h=httpRuntime(),base='https://loadgistic.example/api/tracking/manifests',calls=[];
+ const data={canManage:true,candidates:[],manifests:[],page:1,candidatePage:1,hasMore:false,hasMoreCandidates:false};
+ const api=trackingSessionService({rpc:async(name,args)=>{calls.push({name,args});return {data,error:null};}});
+ Object.assign(h.service,{manifests:api.manifests,changeManifest:api.changeManifest});
+ const read=(query,headers)=>h.run(new Request(base+'?'+query,{headers}),'MANIFESTS');
+ const write=(command,extra={},query='')=>h.run(new Request(base+query,{method:'POST',headers:{'content-type':'application/json',origin:'https://loadgistic.example',...extra},body:JSON.stringify(command)}),'MANIFESTS');
+ const query='workspaceId='+workspace;
+ assert.equal((await read(query)).status,401);
+ h.state.actor=actor;
+ for(const bad of ['','shipmentId='+id+'&page=2',query+'&shipmentId='+id,query+'&'+query,query+'&actor='+other,query+'&page=0',query+'&candidatePage=50000',query+'&page=1&page=2',query+'&action=DISSOLVE']){
+  assert.equal((await read(bad)).status,400);
+ }
+ for(const header of [trackingBrowserGrantHeader,'x-loadgistic-tracking-grant'])assert.equal((await read(query,{[header]:'secret'})).status,403);
+ const run={action:'CREATE',workspaceId:workspace,title:'North docks',stops:[{sessionId:id,recipient:'Bay 1'},{sessionId:other,recipient:'Bay 2'}]};
+ for(const bad of [{...run,actorId:actor},{...run,stops:run.stops.slice(1)},{...run,stops:[run.stops[0],run.stops[0]]},
+  {...run,stops:Array.from({length:13},()=>({sessionId:randomUUID(),recipient:'a'}))},
+  {...run,title:' '},{...run,stops:[run.stops[0],{...run.stops[1],recipient:'Bad\nname'}]},
+  {action:'PLAN',workspaceId:workspace,manifestId:id,revision:2,sessionId:other,plan:'COMPLETE'},
+  {action:'DISSOLVE',workspaceId:workspace,manifestId:id,revision:0}]){
+  assert.equal((await write(bad)).status,400);
+ }
+ assert.equal((await write(run,{origin:'https://unrelated.example'})).status,403);
+ assert.equal((await write(run,{},'?'+query)).status,400);
+ assert.equal(calls.length,0);
+ const response=await read(query+'&page=2&candidatePage=1');
+ assert.equal(response.status,200);
+ assert.match(response.headers.get('cache-control'),/private, no-store/);
+ assert.equal((await write(run)).status,200);
+ assert.deepEqual(calls,[{name:'tracking_manifests',args:{actor_user_id:actor,scope:{workspaceId:workspace,page:2,candidatePage:1},command:{}}},
+  {name:'tracking_manifests',args:{actor_user_id:actor,scope:{workspaceId:workspace},command:{action:'CREATE',title:run.title,stops:run.stops}}}]);
+ assert.equal((await read('shipmentId='+other)).status,503,'a team projection cannot reach a driver');
+ data.canManage=false;
+ assert.equal((await read('shipmentId='+other)).status,200);
+ data.internalNote='hidden';
+ assert.equal((await read(query)).status,503,'undocumented fields must fail closed');
+});
+
+test('the customer widget needs a separate grant and cookie, rechecks each read and never falls back to an actor',async()=>{
+ const h=httpRuntime('https://partners.example'),frame={'x-loadgistic-tracking-widget':'1','sec-fetch-site':'same-origin'};
+ const url='https://loadgistic.example/api/tracking/';
+ h.state.actor=actor;
+ const disabled=httpRuntime();
+ assert.equal((await disabled.run(disabled.access(undefined,frame),'ACCESS')).status,401);
+ assert.deepEqual(disabled.calls,[]);
+ const unlock=await h.run(h.access(undefined,frame),'ACCESS');
+ assert.equal(unlock.status,200);
+ const reply=await unlock.json();
+ assert.deepEqual(Object.keys(reply.data).sort(),['expiresAt','id']);
+ assert.equal(reply.data.id,id);
+ assert.equal(h.calls.find(call=>call[0]==='guest')[3],undefined);
+ const setCookie=unlock.headers.get('set-cookie');
+ assert.match(setCookie,/^__Host-lg_tracking_widget=.+; Path=\/; HttpOnly; SameSite=None; Secure; Partitioned; Max-Age=\d+$/);
+ const cookie=setCookie.split(';')[0],tag=unlock.headers.get(trackingBrowserGrantHeader);
+ assert.equal(tag,trackingBrowserGrantId(cookie.slice(cookie.indexOf('=')+1)));
+ const valid={...frame,[trackingBrowserGrantHeader]:tag,cookie};
+ const detail=(headers,sessionId=id,query='')=>h.run(new Request(url+'sessions/'+sessionId+query,{headers}),'DETAIL',{sessionId});
+ for(const headers of [frame,{...valid,cookie:''},{...valid,cookie:cookie.replace('__Host-lg_tracking_widget',TRACKING_LINK_GRANT_COOKIE)},
+  {...valid,'sec-fetch-site':'cross-site'},{...valid,[trackingBrowserGrantHeader]:'stale'},{...valid,authorization:'Bearer account'},
+  {...valid,'x-loadgistic-tracking-grant':'native'}]){
+   assert.equal((await detail(headers)).status,401);
+ }
+ assert.equal((await detail(valid,other)).status,401);
+ assert.equal((await detail(valid,id,'?view=manager')).status,401);
+ assert.equal((await detail(valid)).status,200);
+ const record=action=>h.run(new Request(url+'activity',{method:'POST',headers:{...valid,'content-type':'application/json'},
+  body:JSON.stringify({action,sessionId:id,openId:other})}),'ACTIVITY');
+ assert.equal((await record('OPEN')).status,401);
+ assert.equal((await record('GUEST_OPEN')).status,200);
+ assert.equal(h.calls.filter(call=>call[0]==='guest').at(-1)[3],other);
+ h.state.revoked=true;
+ assert.equal((await detail(valid)).status,401);
+ assert.equal((await record('GUEST_OPEN')).status,401);
+ const logout=await h.run(new Request(url+'access',{method:'DELETE',headers:valid}),'LOGOUT');
+ assert.match(logout.headers.get('set-cookie'),/^__Host-lg_tracking_widget=; .+Partitioned; Max-Age=0$/);
+ assert.equal(h.calls.some(call=>['actor','detail','recordOpen','recordShare'].includes(call[0])),false);
+});
+
+test('phone terms require a source-aware client, legacy inbox and GPS receipts keep their strict shape',async()=>{
+ const h=httpRuntime();h.state.actor=actor;
+ const endpoint='https://loadgistic.example/api/tracking/';
+ const detail=async version=>(await (await h.run(new Request(endpoint+'sessions/'+id+'?view=manager&terms='+version),'DETAIL',{sessionId:id})).json()).data;
+ const inbox=async ()=>(await (await h.run(new Request(endpoint+'requests?terms=1',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'INBOX'})}),'REQUEST')).json()).data;
+ const old={accepted:{revision:1},proposed:{revision:2},canPropose:true,canDecide:false};
+ for(const reportingSource of ['GPS','PHONE']){
+  const terms={...old,reportingSource,accepted:{...old.accepted,reportingSource},proposed:{...old.proposed,reportingSource},phoneReady:false,phoneReportingActive:false,canDecline:false,lastPhoneReportAt:null};
+  const record={id,continuityTerms:terms};
+  h.service.detail=async(_actor,_id,enabled)=>{assert.equal(enabled,true);return record;};
+  h.service.request=async()=>[record];
+  assert.deepEqual(await detail(2),record);
+  const legacy=reportingSource==='GPS'?{id,continuityTerms:old}:{id};
+  assert.deepEqual(await detail(1),legacy);
+  assert.deepEqual(await inbox(),[legacy]);
+ }
+});
+
+test('only authenticated office actions can acknowledge a handover and retrieve its private context',async()=>{
+ const h=httpRuntime(),calls=[];
+ const path='/api/tracking/handovers',session='/api/tracking/sessions/'+id;
+ const dispatch={vehicleUse:'EXCLUSIVE',handoverFromId:other,priorReference:'Previous leg',priorCargo:'Private contents',handoverState:'ISSUE',handoverNote:'Missing package',canRecordHandover:true};
+ const command={workspaceId:workspace,sessionId:id,state:'RECEIVED',note:'All four bags received'};
+ const service=trackingSessionService({rpc:async(name,args)=>{
+  calls.push([name,args]);
+  if(name==='record_dispatch_handover')return {data:args.command,error:null};
+  if(name==='read_tracking_session_link')return {data:{...rawGuest(),...dispatch,onwardSessionId:other,relatedSessionId:other},error:null};
+  return {data:{...rawManager(),...(name==='tracking_session_dispatch_detail'?dispatch:{})},error:null};
+ }});
+ h.service.handover=service.handover;
+ h.service.detail=service.detail;
+ const submit=(value,headers={})=>h.run(new Request('https://loadgistic.example'+path,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(value)}),'HANDOVER');
+ assert.equal((await submit(command)).status,401);
+ h.state.actor=actor;
+ for(const key of ['x-loadgistic-tracking-grant',trackingBrowserGrantHeader])assert.equal((await submit(command,{[key]:'customer'})).status,403);
+ for(const change of [{state:'WAITING'},{note:' '},{note:'bad\nnote'},{actor_user_id:actor},{note:'a'.repeat(301)}]){
+  assert.equal((await submit({...command,...change})).status,400);
+ }
+ assert.deepEqual(calls,[]);
+ const res=await submit(command);
+ assert.equal(res.status,200);
+ assert.match(res.headers.get('cache-control'),/private, no-store/);
+ assert.deepEqual(await res.json(),{ok:true,data:{state:command.state,note:command.note}});
+ assert.deepEqual(calls.at(-1),['record_dispatch_handover',{actor_user_id:actor,target_workspace_id:workspace,target_session_id:id,command:{state:command.state,note:command.note}}]);
+ const read=async query=>(await (await h.run(new Request('https://loadgistic.example'+session+query),'DETAIL',{sessionId:id})).json()).data;
+ const query='?view=manager&terms=2&proofCapture=1&activity=1&dispatch=1&teamLinks=1';
+ assert.equal((await read(query)).priorCargo,dispatch.priorCargo);
+ assert.equal(calls.at(-1)[0],'tracking_session_dispatch_detail');
+ for(const suffix of ['?terms=2&dispatch=1','?view=manager&terms=1&dispatch=1','?view=manager&terms=2']){
+  assert.equal(Object.hasOwn(await read(suffix),'priorCargo'),false);
+ }
+ const guest=(await service.guest(credentials)).session;
+ assert.equal(guestTrackingSession(guest),guest);
+ for(const key of Object.keys({...dispatch,onwardSessionId:other,relatedSessionId:other})){
+  assert.equal(Object.hasOwn(guest,key),false);
+  assert.throws(()=>guestTrackingSession({...guest,[key]:dispatch[key]??other}));
+ }
+ assert.equal(trackingSessionApiPathAllowed(session+query,'GET'),true);
+ assert.equal(trackingSessionApiPathAllowed(session+'?dispatch=1','GET'),false);
+ assert.equal(trackingSessionApiPathAllowed(path,'POST'),true);
+ assert.equal(trackingSessionApiPathAllowed(path+'?workspaceId='+id,'POST'),false);
+ assert.equal(trackingSessionApiPathAllowed(path,'GET'),false);
+});
+
+test('parcel cargo preserves each leg operation and exact stop on the way to the dispatch RPC',async()=>{
+ const calls=[];
+ const service=trackingSessionService({rpc:async(name,args)=>{
+  calls.push([name,args]);
+  return {data:{...rawManager(),revision:0},error:null};
+ }},true);
+ const city={placeRef:'builtin:adama'};
+ const depot={placeRef:'builtin:dire dawa',pin:{label:'Depot',latitude:9.6,longitude:41.86}};
+ const shop={placeRef:depot.placeRef,pin:{...depot.pin,label:'Shop',longitude:41.87}};
+ for(const leg of [
+  {dispatchOperation:'GENERAL',vehicleUse:'SHARED',route:[{placeRef:'builtin:addis ababa'},city]},
+  {dispatchOperation:'TERMINAL',handoverFromId:id,route:[city,depot]},
+  {dispatchOperation:'LOCAL',handoverFromId:other,route:[depot,shop]},
+ ]){
+  const command={workspaceId:workspace,pickupDate:'2027-01-31',deliveryDate:'2027-02-01',cargoDescription:'Four parcels',...leg};
+  await service.create(actor,command);
+  assert.deepEqual(calls.at(-1),['create_tracking_session',{actor_user_id:actor,command}]);
+ }
+});
+
+test('vehicle use proposals do not inherit group labels and acceptance echoes the proposed term alongside continuity terms',async()=>{
+ const base={workspaceId:workspace,pickupDate:'',deliveryDate:'2027-02-01',route:route.map(({placeRef})=>({placeRef})),cargoDescription:'Four parcels'};
+ assert.deepEqual(contracts.trackingSessionCreate.parse({...base,dispatchOperation:'FULL'}),{...base,dispatchOperation:'FULL'});
+ const exclusive={...base,pickupDate:'2027-01-30',vehicleUse:'EXCLUSIVE',relatedSessionId:other};
+ assert.deepEqual(contracts.trackingSessionCreate.parse(exclusive),exclusive);
+ for(const change of [{vehicleUse:'SHARED'},{vehicleUse:undefined},{vehicleUse:'FULL'},{pickupDate:''},{handoverFromId:id}]){
+  assert.equal(contracts.trackingSessionCreate.safeParse({...exclusive,...change}).success,false);
+ }
+ const calls=[],service=trackingSessionService({rpc:async(name,args)=>{
+  calls.push([name,args]);
+  return {data:{...rawManager(),state:'CONNECTED',shipmentId:other,shipment:shipment()},error:null};
+ }},true);
+ const command={action:'ACCEPT',sessionId:id,revision:8,trackingMode:'LOCATION_AND_STATUS',termsRevision:3,vehicleUse:'EXCLUSIVE'};
+ assert.deepEqual(await service.request(actor,requestSchemas.requestCommand.parse(command)),{shipmentId:other});
+ assert.deepEqual(calls,[['accept_tracking_request',{actor_user_id:actor,target_session_id:id,requested_revision:8,
+    command:{trackingMode:'LOCATION_AND_STATUS',termsRevision:3,vehicleUse:'EXCLUSIVE'}}]]);
 });

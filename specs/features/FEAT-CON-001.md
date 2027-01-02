@@ -499,3 +499,185 @@ permissions and response fields stay unchanged. Run the capacity viewport,
 example isolation and private grant checks. Observe elapsed time separately
 from the number of records returned. For rollback restore the function body
 from 367 including the scope check introduced in 368. Keep all existing ACLs.
+
+## Dedicated vehicle dispatch — local candidate
+
+FEAT-CON-001, FEAT-TRK-001, FEAT-ENT-001, BASE-BE-001 and BASE-FE-001.
+Manage partners → Dedicated vehicles. The server endpoint
+`/api/vehicle-agreements` and the service-only `manage_vehicle_agreements`
+RPC scope the shared vehicle list and all decisions to one accepted connection.
+The logistics manager supplies the team and current membership revision.
+Actor identity comes from the signed-in session.
+
+- Given a shared vehicle on a verified team’s accepted connection, when one
+  manager proposes 1, 7 or 30 days, only the other account’s manager can
+  accept or decline within 48 hours. The author can withdraw. One proposal per
+  vehicle and partner can be open at a time. No reservation starts on proposal.
+- Given an eligible proposal, when the other manager accepts, exclusivity runs
+  from acceptance. Serialize against vehicle assignments and competing offers.
+  Reject activation while a different customer or team has an ongoing shipment.
+  Reject new conflicting requests and acceptance of older pending assignments,
+  including provider starts without this team. Continue existing shipments.
+- Given an active agreement, either manager can release it. Expiry, disconnect
+  or loss of the original vehicle grant ends its effect without restoring access
+  on a later share. The agreement never enables capacity or location access.
+  Keep proposal, decision, release and expiry evidence. No billing or penalties.
+- Given read-only staff, a driver without account authority, a different team,
+  stale revision, expired offer or withdrawn sharing, reject changes without
+  leaking competing partner names or shipment data. Recheck NR-96, 99 and 100.
+- Given an otherwise visible vehicle reserved by another team or on a
+  tracking hold, the team's private capacity page returns
+  `dispatch_unavailable: true`. The message **Unavailable for new shipments**
+  replaces assignment actions in the selected vehicle and route. Never identify
+  another team, its jobs or the cause. Refresh the selection when the hold
+  starts or ends. Existing authorized tracking and sharing are independent.
+  A missing flag alone cannot authorize a request.
+- Given a shipment transfer, exclude a replacement vehicle dedicated to
+  somebody else or on a tracking hold. A standalone transfer cannot use a
+  reserved replacement. Keep the current vehicle eligible for a driver change
+  subject to existing permissions. Recheck dispatch rules on save.
+- Apply migration 404 to local Loadgistic after 403. Test the signed-in client
+  and rollback-only SQL. Before hosted rollout rehearse against a backup and
+  check application coverage on existing clients. Roll back client exposure
+  independently. Keep database protections in place through the last agreement
+  and retain the history on rollback.
+
+### Work hours and optional GPS checks
+
+Given both managers explicitly agree to the same schedule, a real hardware GPS
+assignment and the enabled continuity service, check reports during that shift
+on East Africa Time weekdays or every day. Support overnight hours and start
+at the later of acceptance and shift opening. Declines, release and viewing
+remain available if checks are disabled. Do not turn on location sharing.
+
+Given an overdue report, create one review reference for the gap. Exclude
+phone, simulator, stale or late reports. Stop checking after the shift or the
+agreement ends. Recovery records a fresh fix without closing a human review.
+A missed deadline does not impose a penalty or suspend a vehicle. Partners see
+status and a reference, never coordinates or private investigation notes.
+Given a GPS fix observed after the deadline but before the next sweep, record
+a recovered gap once if its deadline was within the last ten minutes and the
+shift remains active. A fix at the deadline is on time. Only partner managers
+see the review cue on the relationship. Support decides whether to resolve it.
+Test migrations 406 through 409, the service-only sweep and disabled/enabled
+web and Expo clients locally before enabling new terms on any host. Keep enforcement and
+review running for existing commitments during a client rollback.
+
+## Private dispatch groups
+
+Given a verified logistics workspace shares vehicles with its transport partners
+When an owner or team administrator with capacity access organizes dispatch
+Then they may save up to 20 named groups of up to 50 vehicles, including
+overlap. Other capacity viewers can select groups. A group never changes
+sharing, tracking, assignments, partner agreements or driver access.
+
+Given a member's active grant or partner connection ends
+When a dispatcher searches, lists or filters the map
+Then remove that vehicle from the group even after a new connection or grant.
+Check the viewer's current workspace and example visibility on every read.
+Filter before ranking or paging map results. Do not admit another workspace's
+group or silently broaden a missing group to all vehicles. A stale update
+must fail without changing the list.
+
+The Logistics maintainer owns migration 411 and tests/sql/dispatch-groups.sql.
+Deploy the schema before the clients. Roll back by hiding group controls,
+revoking group management API access and preserving saved membership. Verify
+the named-group and ordinary map feeds separately during rollout.
+
+## Agreed hours and voluntary review (FEAT-TRK-001, FEAT-IAM-001)
+
+Given an assigned driver using a registered phone with current consent and a
+recent real report, when the driver opts in and both managers agree on the
+same phone, schedule and gap allowance, only reports from that driver and
+binding count. A device change or withdrawal stops future checks against
+that consent. No coordinates or extra collection are authorized.
+
+Given a newly recorded gap, when neither partner requests review, then
+retain its timestamps, any recovery and closure privately. Never enqueue
+a staff review or apply a restriction. When either current partner manager
+requests review of that specific gap, record who requested it once, make it
+visible to Trust and keep staff decisions private. Decline stale membership,
+a different agreement, closed access or attempted review of unreported gaps.
+Ship database changes before the new clients. On rollback disable new checks,
+retain evidence and the database gate, and never silently reactivate consent.
+
+## Independent services, groups and agreements
+
+Given a business offers more than one service, when editing its profile
+or filtering Discovery, accept freight brokerage, forwarding, third-party
+logistics, courier delivery and local distribution together. Service tags
+are optional. Grant no access or verification from a service tag.
+
+Given a dispatch group, when a member opens a vehicle or starts a request,
+keep the group as a private filter. Never require an operating mode on a
+driver's report. Earlier group defaults have no effect on new work.
+The office and driver decide vehicle use per shipment (FEAT-TRK-001).
+
+A dispatcher who selects a group sees the most relevant current facts
+in the map, list and new assignment. Pickup groups highlight additional
+pickup visits and offer to pin a delivery stop. Depot groups highlight
+the reported stage and offer a saved pickup stop. Direct freight keeps
+route and space visible. Full and shared use remain decisions on the
+shipment. Selecting a group never edits a report or creates a job.
+
+Group summaries count distinct eligible vehicles within the authorized
+result set. Show missing updates separately. Status filters narrow the
+list. A dispatcher chooses one vehicle before sending a request. There
+is no broadcast to the group or automatic reservation of a pickup.
+
+Visitors can try the same decisions within a managed example vehicle
+or partner. A preview may use illustrative readings on managed data.
+Sign-in is required before sending or saving changes. A one-trip
+handoff starts with a transporter.
+
+## Pending offers
+
+Given a pending offer and a later reservation for a different team or a
+tracking hold, when either side refreshes, return acceptancePaused only
+while blocked. Hide Accept, keep Decline and Withdraw, and reveal no other
+party or review reason. A reservation for the requesting team alone never
+pauses its own offer. After release, an unexpired and still eligible offer
+can resume. Changing drivers invalidates the offer independently.
+
+Migration 429 enriches the authorized pending request read and the inbox
+with terms. Existing write checks remain authoritative even with an old
+client or stale screen. Verify the pause by reading both sides after
+reservation, release, hold and withdrawal. Do not log offer details.
+Deploy the additive projection before clients. Older clients can ignore it.
+
+## January 1 · Dedicated status in Dispatch
+
+Given a private reader with capacity access for the team holding an
+accepted reservation, expose its current deadline only for a vehicle
+still shared through that agreement’s live connection and grant.
+A proposal grants nothing. No deadline goes to visitors or another
+workspace. Never expose the other team’s identity or contract.
+
+The selected vehicle shows the deadline in East Africa Time. A hold
+takes precedence. Drop the claim on expiry, on a failed refresh or when
+the workspace goes into the background until it is revalidated. Sharing
+visibility, per-shipment use, dispatch permission and dedicated time
+remain independent. Ending a reservation preserves active work.
+
+Deploy migration 438 before the client. Older clients ignore the new
+field. Roll back the view by removing the new deadline from presentation
+without removing the assignment guard or changing any agreed terms.
+
+## January 1 · Private fleet shifts (BASE-BE-001, BASE-FE-001, FEAT-FLT-001, FEAT-TRK-001, FEAT-MOB-001)
+
+Given a verified team with dispatch rights, when an authorized member plans
+one shift across dedicated vehicles from different transporters, then all
+selected reservations must still cover that window. Reject the batch on
+conflicts, overlap, expired authority or a hold. Plans carry a reporting
+point, operation, priority, optional pickup goal and instructions. They
+grant no tracking, telemetry, vehicle management or shipment rights.
+Given the assigned driver, when they confirm or report a problem, then
+authorized dispatchers and the owning fleet see the reply for that vehicle.
+A new assignment must never inherit the previous driver's answer. Given
+concurrent changes, when a stale edit arrives, then preserve the new answer.
+When a shift ends, the reservation closes or the underlying share disappears,
+hide the plan and refuse further action. Retain the history privately.
+Existing shipments and ordinary spot work remain independent. See NR-105.
+Deploy migration 439 before /api/fleet-shifts and both clients. Monitor
+denials and conflict counts without logging notes or locations. Roll back
+new entry points and commands together, retaining private records and ACLs.

@@ -496,6 +496,16 @@ h3 { margin: 0 0 8px; font-size: 1.06rem; }
 .permission-note span { color:var(--muted); font-size:.82rem; line-height:1.5; }
 .permission-note.warning { border-color:#e5c77c; background:#fff9e9; }
 .permission-note.warning > svg { color:#9a6700; }
+.tracking-agreement-details.stack, .tracking-agreement-details .stack { grid-template-columns:minmax(0,1fr); min-width:0; gap:10px; }
+.tracking-agreement-details :is(form,fieldset,textarea,input) { margin:0; min-width:0; max-width:100%; }
+.tracking-agreement-details :is(p,h4) { margin:0; overflow-wrap:anywhere; }
+.tracking-agreement-details > small { color:var(--muted); font-size:.875rem; line-height:1.45; }
+.tracking-agreement-details .actions { display:flex; flex-wrap:wrap; gap:8px; }
+.tracking-agreement-details .actions .button { flex:1 1 auto; }
+@media (max-width:540px) {
+  .tracking-agreement-details .stack { gap:8px; }
+  .tracking-agreement-details textarea { min-height:60px; height:4rem; }
+}
 .tracking-agreement-dates { display:flex; flex-wrap:wrap; gap:8px 24px; margin:0; }
 .tracking-agreement-dates dt { color:var(--muted); font-size:.82rem; }
 .tracking-agreement-dates dd { margin:0; font-weight:600; }
@@ -2611,7 +2621,7 @@ body:has(>.public-workspace-nav)>main.section{padding:34px 0}body:has(>.public-w
 .capacity-signal-dialog .segmented-control button[aria-pressed="true"]{border-color:#155eef;background:#f3f5f7;color:#526375;box-shadow:inset 0 0 0 1px #155eef}
 .capacity-signal-dialog .segmented-control button:focus-visible{outline:3px solid #155eef;outline-offset:2px}
 .capacity-signal-dialog .segmented-control button strong{font-size:.8rem}.capacity-signal-dialog .segmented-control button small{font-size:.67rem;line-height:1.3}
-.capacity-signal-dialog .capacity-status-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.capacity-signal-dialog .capacity-status-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .capacity-signal-dialog .capacity-visibility-choices,.capacity-signal-dialog .geometry-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .capacity-signal-dialog .capacity-visibility-choices button{display:grid;gap:4px;text-align:left}
 .capacity-signal-dialog .geometry-choice button{display:grid;justify-items:start;gap:5px;text-align:left}
@@ -3338,15 +3348,16 @@ html:not(:lang(en)) :is(.button,.nav-link,.mobile-nav a,.public-mobile-nav a){wh
 .capacity-document-filters input[type=checkbox]{width:19px;min-height:19px;height:19px}
 .capacity-result-panel{min-width:0}.capacity-result-count{margin:0 0 12px;color:var(--muted);font-size:.84rem}
 .capacity-result-list{display:grid;gap:12px}.capacity-result-card{background:white;border:1px solid #d7dfeb;border-radius:16px;padding:14px;min-width:0;border-left:4px solid #d7dfeb}
-.capacity-result-card header{display:flex;gap:10px;align-items:center}.capacity-result-card h3{font-size:1rem;line-height:1.3;margin:3px 0;overflow-wrap:anywhere}
-.capacity-result-card header small{font-size:.72rem;font-weight:700;color:#526375}.capacity-result-icon{display:grid;place-items:center;width:38px;height:38px;flex-shrink:0;border-radius:10px;background:#eaf1ff;color:#155eef}
-.capacity-result-icon svg{width:21px}.capacity-result-card p{font-size:.82rem;line-height:1.45;margin:8px 0;overflow-wrap:anywhere}.capacity-result-identifier{font-size:.72rem;color:#526375}
-.capacity-result-card.kind-owner_operator{border-left-color:#ad7726}.kind-owner_operator .capacity-result-icon{background:#fff4df;color:#8a601d}
-.capacity-result-card.kind-self_managed_driver{border-left-color:#d7dfeb}.kind-self_managed_driver .capacity-result-icon{border-radius:50%}
-.capacity-result-card.kind-company_driver{border-left-color:#61758d}.kind-company_driver .capacity-result-icon{border-radius:50%;background:#edf1f6;color:#506880}
-.capacity-result-city{display:flex;align-items:center;gap:6px}.capacity-result-city svg{width:15px;height:15px}
+.capacity-result-card header>div,.capacity-result-summary{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:3px 8px}
+.capacity-result-card h3{font-size:1rem;line-height:1.3;margin:3px 0;overflow-wrap:anywhere}
+.capacity-result-card header small{font-size:.72rem;font-weight:700;color:#526375}
+.capacity-result-card p{font-size:.82rem;line-height:1.45;margin:8px 0 0;overflow-wrap:anywhere}
+.capacity-result-identifier{display:block;overflow-wrap:anywhere;font-size:.75rem;color:#526375}
+.capacity-result-summary span{display:flex;align-items:center;gap:4px;overflow-wrap:anywhere;font-size:.8rem}
+.capacity-result-summary svg,.capacity-result-actions svg{flex:none;width:15px;height:15px}
 .capacity-result-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.capacity-result-card footer{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e5eaf1;margin-top:10px;padding-top:4px}.capacity-result-card footer a{min-height:44px;display:flex;align-items:center;gap:4px;font-size:.8rem;font-weight:700}.capacity-result-card footer svg{width:15px}
+.capacity-result-actions{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #e5eaf1;margin-bottom:8px}
+.capacity-result-actions a{display:flex;align-items:center;gap:4px;min-height:44px;font-size:.8rem;font-weight:700;overflow-wrap:anywhere}
 .capacity-result-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}.capacity-result-pagination .button{padding:8px}.capacity-result-empty{display:grid;gap:12px;padding:16px 4px;font-size:.9rem}
 .capacity-drawer-scroll>.capacity-search-controls{position:sticky;top:0;z-index:2;flex-shrink:0;margin:0;padding:0;border:0;box-shadow:none}.capacity-drawer-actions{grid-template-columns:1fr auto}
 @media(max-width:760px){.capacity-filter-dialog{max-height:calc(100dvh - 20px)}.capacity-result-card{padding:12px}.capacity-result-pagination{font-size:.8rem}}
@@ -3427,6 +3438,7 @@ html:not(:lang(en)) :is(.button,.nav-link,.mobile-nav a,.public-mobile-nav a){wh
 .map-info-bubble:focus-visible{outline:3px solid #0b1d3a;outline-offset:-3px}
 .capacity-truck-map-marker.vehicle-image-marker .vehicle-marker-image .vehicle-marker-load{max-width:calc(100% - 8px);min-width:0;min-height:18px;white-space:normal;text-align:center;line-height:1.15;bottom:3px;padding:2px 4px;font-size:.58rem}
 .capacity-truck-map-marker.vehicle-image-marker.selected:is(.empty,.partial,.full) .vehicle-marker-image{outline:2px solid var(--capacity-selection);outline-offset:5px;box-shadow:0 0 0 5px #fff}
+.vehicle-marker-space.dispatch-mark{display:inline-flex;align-items:center;justify-content:center;gap:2px;color:var(--capacity-empty-text)}
 .vehicle-marker-space{position:absolute;z-index:3;right:-3px;bottom:0;display:grid;place-items:center;min-width:28px;min-height:20px;padding:1px 4px;border:1px solid var(--capacity-partial);border-radius:6px;background:#fff;color:#0b1d3a;box-shadow:0 1px 4px #0b1d3a26;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;pointer-events:none}
 .capacity-info-card{position:absolute;z-index:1200;left:12px;bottom:12px;width:min(350px,calc(100% - 142px));max-height:min(240px,36%);display:flex;flex-direction:column;border:2px solid var(--signal-color);border-radius:12px;background:#fff;box-shadow:0 4px 16px #0b1d3a26;overflow:hidden;color:#0b1d3a;pointer-events:auto}
 .capacity-info-card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding-left:12px;flex:none;border-bottom:1px solid #e5eaf1}
@@ -3592,6 +3604,7 @@ dialog.capacity-info-card::backdrop{background:rgb(23 44 70 / 22%)}
 .date-picker { position:relative; min-width:0; }
 .date-picker-validation { position:absolute; width:1px!important; height:1px!important; padding:0!important; opacity:0; pointer-events:none; }
 .date-picker-trigger { display:flex; align-items:center; gap:.6rem; text-align:left; width:100%; min-height:48px; padding:.7rem; background:#fff; border:1px solid var(--border,#cbd5e1); border-radius:10px; color:var(--ink,#0b1d3a); }
+.date-picker-caption { display:block; color:var(--muted); font-size:.78rem; font-weight:650; line-height:1.35; }
 .date-picker-trigger svg { width:20px; flex-shrink:0; color:#155eef; }
 .date-picker-dialog { width:min(540px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); overflow:auto; padding:16px; border:1px solid #cbd5e1; border-radius:20px; color:#0b1d3a; background:#fff; box-shadow:0 15px 60px #0b1d3a26; }
 .date-picker-dialog::backdrop { background:#0b1d3a38; }
@@ -4291,6 +4304,25 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 }
 
 .capacity-map-controls[aria-hidden="true"] { visibility:hidden; }
+/* A map status must leave the toolbar and its filter recovery action reachable. */
+.capacity-drawer-workbench .public-map-shell > .public-feed-overlay.empty {
+  top:clamp(68px,34%,150px); left:50%; right:auto; transform:translateX(-50%);
+  width:fit-content; max-width:min(25rem,calc(100% - 32px)); padding:6px 12px;
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 8px;
+  font-size:.8125rem; line-height:1.4; color:var(--ink);
+}
+.capacity-drawer-workbench .public-map-shell > .public-feed-overlay.empty a {padding-inline:0}
+@media(min-width:761px) {
+  .capacity-drawer-workbench .public-map-shell > .public-feed-overlay.error {top:clamp(68px,34%,150px)}
+}
+@media(max-width:620px) {
+  .capacity-map-controls .capacity-filter-trigger { position:relative; }
+  .capacity-map-controls .capacity-filter-trigger > span {
+    position:absolute; display:grid; right:-2px; top:-3px;
+    width:auto; min-width:17px; height:17px; padding:0 4px;
+    background:#155eef; color:white; pointer-events:none;
+  }
+}
 /* Keep the map in context when browsing. Give a short viewport or keyboard
    the full workspace and keep the search action reachable above the list. */
 .capacity-people-drawer.is-open .capacity-drawer-scroll { padding-top:0; gap:8px; }
@@ -4481,3 +4513,28 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 @media (max-height:500px) and (min-width:600px) and (max-width:960px) {
   body .unified-capacity-workspace.public-market-introduced { grid-template-rows:auto minmax(160px,1fr); }
 }
+
+/* Switch work coverage without changing vehicle location or load preferences. */
+.capacity-signal-form .local-capacity-mode,
+.capacity-signal-form .local-capacity-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+}
+.capacity-signal-form .local-capacity-mode button {
+  min-height: 44px;
+  padding: .45rem;
+  font-size: .875rem;
+  white-space: normal;
+}
+.capacity-signal-form .local-capacity-mode button[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--blue-soft);
+  border-color: currentColor;
+}
+.local-capacity-fields > :is(div,p) { grid-column: 1/-1; }
+.local-capacity-fields .form-group { min-width: 0; }
+.local-capacity-fields select { width: 100%; }
+fieldset.local-capacity-route { min-width: 0; border: 0; padding: 0; margin: 0; }
+fieldset.local-capacity-route:not([hidden]) { display: grid; gap: .75rem; }
+fieldset.local-capacity-route[hidden] { display: none; }

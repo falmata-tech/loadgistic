@@ -12,6 +12,7 @@ type Props = {
   changeHandlingNote: (value: string) => void;
   disabled: boolean;
   alwaysOpen?: boolean;
+  phone?: boolean;
 };
 
 export function TrackingAgreementFields(props: Props) {
@@ -22,8 +23,8 @@ export function TrackingAgreementFields(props: Props) {
         onValueChange={props.changeInclude} disabled={props.disabled} />
     </View>}
     {(props.alwaysOpen || props.include) && <>
-      <Copy message="The transporter must agree and use GPS. If GPS stops reporting, this window sets when we open a review." />
-      <Field message="Minutes without a GPS update" value={props.windowValue} keyboardType="number-pad"
+      <Copy message={props.phone?'The assigned driver and shipment owner must agree. Missed reports are saved privately.':'GPS stays assigned until delivery ends. Both parties see gaps and alerts. If the shipment owner requests review, authorized staff can see the last approximate area.'} />
+      <Field message={props.phone?'Minutes without a phone update':'Minutes without a GPS update'} value={props.windowValue} keyboardType="number-pad"
         maxLength={10} onChangeText={props.changeWindow} editable={!props.disabled} />
       <Field message="Handling or handover instructions (optional)" value={props.handlingNote} multiline
         maxLength={maximumHandlingNoteLength} onChangeText={props.changeHandlingNote} editable={!props.disabled} />

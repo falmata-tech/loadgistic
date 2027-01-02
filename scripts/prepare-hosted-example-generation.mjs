@@ -16,7 +16,7 @@ const json=value=>quote(JSON.stringify(value))+'::jsonb';
 const sqlFile=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const statuses=new Set(['PARTIAL','FULL','EMPTY','OFF_DUTY']);
-const reportColumns=('availability_geometry movement_scope current_route_points_json origin destination current_route_origin current_route_destination corridor origin_place_ref current_origin_place_ref origin_lat current_origin_lat origin_lng current_origin_lng destination_place_ref current_destination_place_ref destination_lat current_destination_lat destination_lng current_destination_lng local_place_ref local_place_label local_center_lat local_center_lng local_radius_km work_radius_km capacity_area_center_place_ref capacity_area_center_label capacity_area_center_lat capacity_area_center_lng capacity_area_boundary_json route_instance_id updated_at expires_at location_lat location_lng location_updated_at location_area location_place_ref location_source example_location_source available_percent_reported_at travel_date current_route_date journey_start_at journey_end_at available_again_date').split(' ');
+const reportColumns=('availability_geometry movement_scope current_route_points_json origin destination current_route_origin current_route_destination corridor origin_place_ref current_origin_place_ref origin_lat current_origin_lat origin_lng current_origin_lng destination_place_ref current_destination_place_ref destination_lat current_destination_lat destination_lng current_destination_lng local_place_ref local_place_label local_center_lat local_center_lng local_radius_km work_radius_km capacity_area_center_place_ref capacity_area_center_label capacity_area_center_lat capacity_area_center_lng capacity_area_boundary_json capacity_area_until route_instance_id updated_at expires_at location_lat location_lng location_updated_at location_area location_place_ref location_source example_location_source available_percent_reported_at travel_date current_route_date journey_start_at journey_end_at available_again_date').split(' ');
 const fields=reportColumns.map(quote).join(',');
 const catalogFields='platform_number make model label category cargo_configuration trailer_interchangeable supported_trailer_configurations'.split(' ');
 const catalogProjection=alias=>'jsonb_build_object('+catalogFields.map(k=>quote(k)+','+alias+'.'+k).join(',')+')';
@@ -193,7 +193,8 @@ function checkedBefore(plan,receipt){
 // Keep the approved packet pinned even if more migrations land while it is reviewed.
 // A high watermark alone misses skipped migrations, including the single-trip constraint.
 const firstReleaseMigration=365;
-const requiredSchema=400;
+// Retain the previous directory and single-trip safeguards for refresh and recovery.
+const requiredSchema=441;
 const hashState=alias=>stateDigest(`jsonb_build_array(${alias}.report_digest,${alias}.protected_digest,${alias}.catalog,${alias}.trip,${alias}.preview)`);
 const scopeCompare=(alias,entry)=>`(${alias}.vehicle_id,${alias}.organization_id,${alias}.profile_id,${alias}.owner_id,${alias}.driver_id,${alias}.assignment_id,${alias}.audience,${alias}.active,${alias}.publication_status::text,${alias}.status,${alias}.sharing_mode,${alias}.report_visibility,${alias}.available_percent,${alias}.location_precision_km)
  is not distinct from ((${entry}#>>'{ids,vehicle}')::uuid,(${entry}#>>'{ids,organization}')::uuid,(${entry}#>>'{ids,profile}')::uuid,(${entry}#>>'{ids,owner}')::uuid,

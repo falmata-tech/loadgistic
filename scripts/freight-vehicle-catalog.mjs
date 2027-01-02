@@ -37,22 +37,15 @@ function entry(suffix,number,expected,next){
  const key='veh-public-'+suffix;
  return {key,platform_number:'LG-VEH-'+number,vehicle_ids:[localUuid(key),pilotUuid(key)],expected,next};
 }
-const hostedSmall=[
- ['fleet-01-2','F0102','Toyota','Vitz',van,'Toyota','Hiace'],
- ['fleet-02-14','F0214','Toyota','Vitz',van,'Ford','Transit'],
- ['fleet-02-5','F0205','Toyota','Vitz',pickup,'Toyota','Hilux'],
- ['fleet-03-2','F0302','Bajaj','Boxer',van,'Nissan','NV200',motorcycle],
- ['fleet-04-15','F0415','Toyota','Corolla',van,'Ford','Transit'],
- ['fleet-04-3','F0403','Toyota','Corolla',van,'Toyota','Hiace'],
- ['fleet-05-15','F0515','Toyota','Corolla',van,'Nissan','NV200'],
- ['fleet-05-3','F0503','Suzuki','Dzire',pickup,'Isuzu','D-Max'],
- ['fleet-05-9','F0509','Toyota','Corolla',van,'Toyota','Hiace'],
- ['fleet-06-12','F0612','Toyota','Corolla',van,'Ford','Transit'],
- ['fleet-06-2','F0602','Suzuki','Dzire',pickup,'Toyota','Hilux'],
- ['fleet-06-9','F0609','Toyota','Vitz',van,'Nissan','NV200'],
- ['fleet-07-6','F0706','Suzuki','Dzire',pickup,'Isuzu','D-Max'],
- ['fleet-08-9','F0809','Toyota','Corolla',van,'Ford','Transit']
-];
+// Restore a small local parcel fleet without touching customer registrations,
+// reviewer vehicles or hosted records. The previous van/pickup is the only
+// accepted before-image when upgrading an existing local database.
+const restoredLocal={
+ 'owner-01':identity('Toyota','Vitz',car),
+ 'owner-11':identity('Honda','Fit',car),
+ 'fleet-02-3':identity('Bajaj','Boxer',motorcycle),
+ 'fleet-06-3':identity('TVS','HLX 150',motorcycle)
+};
 const hostedTractors=[
  ['owner-02','O02',equipment,'Sinotruk','HOWO'], ['owner-03','O03',dry,'Sinotruk','HOWO'],
  ['owner-08','O08',dry,'FAW','J6P'], ['owner-13','O13',equipment,'FAW','J6P'],
@@ -60,9 +53,11 @@ const hostedTractors=[
 ];
 const exact=(scope,plan)=>({...plan,scope,vehicle_ids:[scope==='local'?localUuid(plan.key):pilotUuid(plan.key)]});
 export const FREIGHT_EXAMPLE_REPLACEMENTS=Object.freeze([
- ...cars.map(([key,num,make,model,type,nextMake,nextModel])=>exact('local',entry(key,num,identity(make,model,car),identity(nextMake,nextModel,type)))),
+ ...cars.map(([key,num,make,model,type,nextMake,nextModel])=>{
+   const freight=identity(nextMake,nextModel,type);
+   return exact('local',restoredLocal[key]?entry(key,num,freight,restoredLocal[key]):entry(key,num,identity(make,model,car),freight));
+ }),
  ...tractors.map(([key,num,type,make,model])=>exact('local',entry(key,num,identity(make,model,type,'Tractor',retiredTrailers),identity(make,model,dry,'Tractor',[dry])))),
- ...hostedSmall.map(([key,num,make,model,type,nextMake,nextModel,old=car])=>exact('hosted',entry(key,num,identity(make,model,old),identity(nextMake,nextModel,type)))),
  ...hostedTractors.map(([key,num,type,make,model])=>exact('hosted',entry(key,num,identity(make,model,type,'Tractor',retiredTrailers),identity(make,model,dry,'Tractor',[dry]))))
 ]);
 
@@ -74,7 +69,7 @@ export function freightExampleReplacement(vehicle){
  const matches=state=>Object.entries(state).every(([key,value])=>JSON.stringify(vehicle[key])===JSON.stringify(value));
  const plan=plans.find(row=>row.platform_number===canonicalVehicleNumber(vehicle.platform_number)&&(matches(row.expected)||matches(row.next)));
  if(!plan){
-   const retired=[car,motorcycle,container,equipment];
+   const retired=[container,equipment];
    if(plans.length||retired.includes(vehicle.cargo_configuration)||vehicle.supported_trailer_configurations?.some(value=>retired.includes(value)))
      throw Error('EXAMPLE_FREIGHT_IDENTITY_CHANGED:'+vehicle.key);
    return null;

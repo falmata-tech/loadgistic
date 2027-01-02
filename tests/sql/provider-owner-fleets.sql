@@ -120,12 +120,25 @@ begin
  history_id:=publish_provider_capacity(owner_id,capacity_command);
  perform pg_temp.fleet_assert((select id=history_id and coalesce(market_status,status::text)='EMPTY'
   from capacities where vehicle_id=first_truck order by updated_at desc,id desc limit 1),'actual_assignment_then_publish_is_latest');
+ perform pg_temp.fleet_assert(exists(select from jsonb_array_elements(provider_capacity_workspace(owner_id)->'vehicles') v
+  where v->>'id'=first_truck::text and v->>'duty_configuration_available'='true'),'authorized_duty_configuration');
+ begin
+  update public.capacities set updated_by=other_owner where id=history_id;
+  perform pg_temp.fleet_assert(exists(select from jsonb_array_elements(provider_capacity_workspace(owner_id)->'vehicles') v
+   where v->>'id'=first_truck::text and v->>'duty_configuration_available'='false'),'foreign_publisher_not_a_saved_configuration');
+  raise sqlstate 'Z0440';
+ exception when sqlstate 'Z0440' then null;end;
  select count(*) into before_history from capacities where vehicle_id=first_truck;
  perform update_fleet_driver_access(owner_id,access); -- no pair change: preserve current signal
  perform pg_temp.fleet_assert((select count(*)=before_history from capacities where vehicle_id=first_truck),'same_assignment_keeps_signal');
  perform update_fleet_driver_access(owner_id,access||jsonb_build_object('driver_user_id',employee));
  perform pg_temp.fleet_assert(capacity_active_driver_id(first_truck)=employee and capacity_active_driver_id(second_truck) is null,'one_current_pair_after_reassignment');
  perform pg_temp.fleet_assert((select coalesce(market_status,status::text)='OFF_DUTY' from capacities where vehicle_id=first_truck order by updated_at desc,id desc limit 1),'changed_pair_off_duty');
+ perform pg_temp.fleet_assert(exists(select from jsonb_array_elements(provider_capacity_workspace(employee)->'vehicles') v
+  where v->>'id'=first_truck::text and v->>'duty_configuration_available'='false')
+  and exists(select from jsonb_array_elements(provider_capacity_workspace(employee)->'capacities') c
+   where c->>'vehicle_id'=first_truck::text and c->>'status'='OFF_DUTY' and c->>'id'<>history_id::text),
+  'new_driver_receives_only_current_pair_configuration');
  perform pg_temp.fleet_assert(exists(select 1 from capacities where id=history_id) and not exists(select 1 from capacity_access_grants where vehicle_id=first_truck and audience_type='EMAIL'),'capacity_history_without_retired_email_access');
  perform pg_temp.fleet_assert(not exists(select 1 from jsonb_array_elements(provider_capacity_workspace(owner_id)->'vehicles') v
   where v->>'id'=first_truck::text and v->'driver_location' is not null and v->'driver_location'<>'null'::jsonb),'old_phone_location_not_relabelled');

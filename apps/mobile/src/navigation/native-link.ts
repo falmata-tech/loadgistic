@@ -5,6 +5,7 @@ import {initialPrivateCapacityFilters,privateCapacityLinkFields} from '../api/di
 import {customerAppLinkHref,customerAppLinkTask,customerLinkUuid} from './customer-app-link.ts';
 import {logisticsHandle} from '../api/logistics-directory.ts';
 import {criteriaKeys,logisticsDirectoryFilters,logisticsDirectoryPath} from '../../../../src/lib/logistics-directory-links.ts';
+import {isExampleDispatchGroup} from '../../../../src/lib/dispatch-examples.js';
 import {isMarketingAttribution} from '../../../../src/lib/marketing-attribution.js';
 import {marketingLocalePage} from '../../../../src/lib/i18n/marketing-routing.js';
 // This runs before Router's query parser. Do not log incoming URLs: they may
@@ -50,7 +51,14 @@ function customerWebsiteLink(route:string,params:URLSearchParams){
  if(alias)return customerAppLinkHref('/account',alias+(params.size?'?'+params:''));
  const lastSlash=route.lastIndexOf('/'),parent=route.slice(0,lastSlash),id=route.slice(lastSlash+1);
  if(parent==='/app/tracking'){
-  if(params.size||!uuid.test(id))return unavailable;
+  if(!uuid.test(id))return unavailable;
+  if(params.size){
+   const workspace=params.get('fromDispatch'),vehicleId=params.get('vehicleId');
+   if(!workspace||!vehicleId||params.size!==(params.has('dispatchGroup')?3:2))return unavailable;
+   const context=new URLSearchParams({id,workspace,vehicleId});
+   if(params.has('dispatchGroup'))context.set('dispatchGroup',params.get('dispatchGroup')!);
+   return customerAppLinkHref('/account','/business-tracking-task?'+context);
+  }
   return customerAppLinkHref('/account','/tracking-update?'+new URLSearchParams({sessionId:id}));
  }
  const record=recordAliases.get(parent);
@@ -235,8 +243,9 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       route='/business-tracking';
       if(entries.length){
         const fields=entries.map(([key])=>key);
-        const keys=fields.slice().sort().join(',');
-        if(!['connection,workspace','report,route,vehicleId,workspace','route,vehicle,vehicleId,workspace','report,vehicleId,workspace','vehicle,vehicleId,workspace'].includes(keys))return unavailable;
+        if(new Set(fields).size!==fields.length||fields.includes('dispatchGroup')&&(fields.includes('connection')||fields.includes('shiftId')))return unavailable;
+        const keys=fields.filter(key=>key!=='dispatchGroup').sort().join(',');
+        if(!['connection,workspace','report,route,vehicleId,workspace','route,vehicle,vehicleId,workspace','report,vehicleId,workspace','vehicle,vehicleId,workspace','shiftId,vehicle,vehicleId,workspace'].includes(keys))return unavailable;
         for(const [key,value] of entries){
           if(key==='vehicle'){const number=profileVehicleNumber(value);if(!number)return unavailable;params.set(key,number);}
           else{if(!uuid.test(value))return unavailable;params.set(key,value.toLowerCase());}
@@ -251,13 +260,18 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       params.set('id', entries[0][1]);
     } else if (route === '/' && entries.length) {
       if(new Set(entries.map(([key])=>key)).size!==entries.length)return unavailable;
-      const privateMap=url.searchParams.get('view')==='private';
+      const view=url.searchParams.get('view');
+      const exampleGroup=url.searchParams.get('exampleGroup');
+      if(exampleGroup!==null&&(!exampleGroup||!isExampleDispatchGroup(exampleGroup)||
+       !['private','example'].includes(view||'')||entries.some(([key])=>['workspace','dispatchGroup','partners','partnerQuery'].includes(key))))return unavailable;
+      const privateMap=view==='private'||Boolean(exampleGroup);
       if(privateMap&&entries.some(([key])=>privateCapacityLinkFields.has(key))){
         // Screen and incoming link validate the same predicates. Permissions are checked on every read.
         initialPrivateCapacityFilters(Object.fromEntries(entries),true);
       }
       for(const [key,value]of entries){
         if(key==='q'&&value.length<=120)params.set('q',value);
+        else if(key==='exampleGroup'&&exampleGroup)params.set(key,exampleGroup);
         else if(key==='view'&&value==='partners'&&entries.length===1)params.set('view',value);
         else if(key==='view'&&['private','directory','example'].includes(value))params.set('view',value);
         else if(key==='workspace'&&url.searchParams.get('view')==='private'&&uuid.test(value))params.set(key,value.toLowerCase());

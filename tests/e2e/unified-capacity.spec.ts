@@ -12,7 +12,7 @@ test('Capacity choices lead to the public map and account sign-in',async({page},
   await expect(choice.getByRole('link',{name:'Discover Transporters'})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('region',{name:'Discover Transporters'})).toBeVisible();
   await page.screenshot({path:info.outputPath('public-capacity.png')});
-  await choice.getByRole('link',{name:'Dispatch Vehicles'}).click();
+  await choice.getByRole('link',{name:'Dispatch workflow'}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private',{timeout:30_000});
   await expect(page.getByTestId('private-capacity-entry')).toBeVisible({timeout:30_000});
   await page.getByTestId('public-session-action').locator('a[href="/login?from=shared-capacity"]').click();
@@ -68,7 +68,7 @@ test('signed-out Private Network entry is readable at narrow phone width in Amha
     await page.goto('/');
     await page.locator('.language-picker select:visible').selectOption(locale);
     const views=page.getByRole('navigation',{name:messages['Capacity views'],exact:true});
-    const entry=views.getByRole('link',{name:messages['Dispatch Vehicles'],exact:true});
+    const entry=views.getByRole('link',{name:messages['Dispatch workflow'],exact:true});
     await expect(entry).toHaveAttribute('href','/?view=private');
     const compactLabel=entry.getByText(messages.Dispatch,{exact:true});
     await expect(compactLabel).toBeInViewport({ratio:1});

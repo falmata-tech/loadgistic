@@ -35,7 +35,7 @@ export default async function ProviderShipmentsPage({searchParams}:{searchParams
     <div className="tracking-list provider-shipment-list">{shipments.map((shipment:any)=><Link href={`${historyPath}/${shipment.id}?${currentParams}`} className="tracking-row" key={shipment.id}>
       <div className="tracking-row-icon"><PackageCheck aria-hidden="true"/></div>
       <div><strong>{shipment.code}</strong>{isDemoTrackingShipment(shipment.id)?<DemoTrackingLabel/>:null}<div className="meta">{shipment.cargo_summary}</div></div>
-      <div><div className="route"><MapPin aria-hidden="true"/>{shipment.origin}<span>→</span>{shipment.destination}</div><div className="meta"><CalendarClock aria-hidden="true"/><Text message=" Updated "/><DisplayDate value={shipment.updated_at} time/></div></div>
+      <div><div className="route"><MapPin aria-hidden="true"/>{shipment.origin}{shipment.destination!==shipment.origin&&<><span>→</span>{shipment.destination}</>}</div><div className={`meta ${styles.updated}`}><CalendarClock size={15} aria-hidden="true"/><span><Text message=" Updated "/><DisplayDate value={shipment.updated_at} time/></span></div></div>
       <div><strong>{shipment.platform_number}</strong><div className="meta">{shipment.driver_name}</div></div>
       <StatusPill status={shipment.operational_status}/><ArrowRight aria-hidden="true"/>
     </Link>)}</div>
@@ -47,7 +47,7 @@ export default async function ProviderShipmentsPage({searchParams}:{searchParams
     </Localized>:null}
   </>;
   return <div className={`page ${styles.history}`}>
-    <PageHeader icon={ClipboardList} title={<Text message="Tracking"/>} subtitle={<Text message="Share private shipment updates with logistics teams and customers."/>} action={mayCreate?<Link className="button" href="/app/provider-shipments/new"><CirclePlus aria-hidden="true"/><Text message="Start Tracking"/></Link>:undefined}/>
+    <PageHeader icon={ClipboardList} title={<Text message="Tracking"/>} subtitle={<Text message="Review requests and update shipments from pickup to delivery."/>} action={mayCreate?<Link className="button" href="/app/provider-shipments/new"><CirclePlus aria-hidden="true"/><Text message="Start Tracking"/></Link>:undefined}/>
     <Flash error={query.error} success={query.success}/>
     <div className={styles.body}>
       {mayCreate&&workspace.vehicles?.length&&!history.reference?<TrackingRequests/>:null}

@@ -135,6 +135,19 @@ begin
  if not public.capacity_example_account(fleet_id,null) or preview->>'example_itinerary' is distinct from 'true'
   or jsonb_array_length(preview->'planned_legs') is distinct from 1
  then raise exception 'EXAMPLE_DISPATCH_PREVIEW_CHANGED';end if;
+ -- The planned-route shortlist may remove an incompatible vehicle before
+ -- expansion, but must keep all approved matches across selected categories.
+ if not exists(
+  select from public.public_capacity_page(jsonb_build_object(
+    'vehicle_ids',jsonb_build_array(vehicle_a),'example_itineraries',true,
+    'route_scope','PLANNED','vehicle_category','Cargo van, Mini Box Truck,Mini Box Truck'))
+  where payload->>'vehicle_id'=vehicle_a::text and payload->'planned_legs'=preview->'planned_legs'
+ ) then raise exception 'PLANNED_CATEGORY_MATCH_MISSING';end if;
+ if exists(
+  select from public.public_capacity_page(jsonb_build_object(
+    'vehicle_ids',jsonb_build_array(vehicle_a),'example_itineraries',true,
+    'route_scope','PLANNED','vehicle_category','Cargo van'))
+ ) then raise exception 'PLANNED_CATEGORY_MISMATCH';end if;
  perform public.set_provider_capacity_sharing(owner_id,vehicle_a,'PRIVATE');
  if exists(select from public.example_market_vehicle_ids() as exposed where exposed.vehicle_id=vehicle_a)
   or exists(select from public.authored_example_route_snapshots() as exposed where exposed.vehicle_id=vehicle_a)

@@ -1,5 +1,23 @@
 # Local development and test setup
 
+## Rehearse a dispatch shift locally
+
+After applying the local migrations and running `npm run db:examples:refresh`,
+sign in using a separate browser profile for each role. Request an email
+code and open the matching message in [local Mailpit](http://127.0.0.1:55324/).
+
+| Role | Local email | Task |
+| --- | --- | --- |
+| Logistics team owner | network-broker@loadgistic.local | Manage team roles and dispatch access |
+| Workspace admin | network-broker-manager@loadgistic.local | Group vehicles and check the team’s dispatch access |
+| Dispatcher | network-broker-dispatcher@loadgistic.local | Check work on LG-VEH-F0102 and send a request |
+| Fleet owner | owner-01@providers.loadgistic.test | Review driver permissions and capacity |
+| Assigned driver | driver-002@providers.loadgistic.test | Accept the request and open Active shipments |
+
+The two office staff fixtures are local only. Subsequent refreshes keep
+intentional access changes. Use the owner's Team controls to restore
+permissions after testing a revocation. See the [dispatch pilot](operations/DISPATCH_PILOT.md).
+
 ## Current Mac candidate workspace — November14
 
 The original checkout and its existing edits are preserved. Candidate work is

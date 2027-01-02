@@ -11,6 +11,7 @@ export type CapacityMapSignal='CAPACITY'|'LOCATION'|'RECURRING'|'PLANNED';
 
 export type CapacityLocationMapProps = {
   center?:Point|null;
+  local?:import("@/lib/local-availability.js").LocalOffer|null;
   source?:unknown;
   exampleSource?:unknown;
   simulated?:boolean;

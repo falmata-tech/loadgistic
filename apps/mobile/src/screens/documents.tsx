@@ -14,7 +14,7 @@ import { Choices } from '../components/choices';
 import { DocumentUploadView } from '../components/document-upload-view';
 import { FilePicker, PrivateFile, uploadBody, useFileSelection } from '../components/private-file';
 import {SubmittedDocuments} from '../components/submitted-documents';
-const labels: Record<string, string> = { IDENTITY: 'National ID', BUSINESS_LICENSE: 'Business license', BUSINESS_ADDRESS: 'Business address', DRIVER_IDENTITY: 'Driver license', VEHICLE_OWNERSHIP: 'Vehicle ownership', VEHICLE_OPERATING_LICENSE:'Vehicle operating licence', VEHICLE_AUTHORIZATION: 'Permission to use vehicle', VEHICLE_AUTHORITY: 'Ownership or permission to use', TRUCK_AUTHORIZATION: 'Permission to use vehicle' };
+const labels: Record<string, string> = { IDENTITY: 'National ID', BUSINESS_LICENSE: 'Business licence', BUSINESS_ADDRESS: 'Business address', DRIVER_IDENTITY: 'Driving licence', VEHICLE_OWNERSHIP: 'Vehicle ownership', VEHICLE_OPERATING_LICENSE:'Vehicle operating licence', VEHICLE_AUTHORIZATION: 'Permission to use vehicle', VEHICLE_AUTHORITY: 'Ownership or permission to use', TRUCK_AUTHORIZATION: 'Permission to use vehicle' };
 type Subject = { id: string; kind: string; name: string; allowedTypes: string[]; pending: number; vehicles: { id: string; label: string }[]; badges: { type: string; verified: boolean; expired: boolean; expiresOn: string | null; vehicleLabel: string }[] };
 type Request = { id: string; subjectId: string; subjectKind: string; name: string; type: string; status: string; submittedAt: string; expiresOn: string | null; note: string };
 type Center = { subjects: Subject[]; requests: Request[] };

@@ -13,33 +13,41 @@ import {Text,useTranslation} from './localization';
 import styles from './tracking-record.module.css';
 import {useTrackingOpen} from './tracking-activity';
 
-export function TrackingSessionGuest({initial,sessionId:resumeId,expiresAt:resumeExpiry,browserGrant,onClosed}:{initial?:Pick<TrackingSessionAccess,'session'|'expiresAt'>;sessionId?:string;expiresAt?:string;browserGrant:string;onClosed?:()=>void}){
+function grantHeaders(browserGrant:string,embedded:boolean){
+  const headers:Record<string,string>={[trackingBrowserGrantHeader]:browserGrant};
+  if(embedded)headers['x-loadgistic-tracking-widget']='1';
+  return headers;
+ }
+
+export function TrackingSessionGuest({initial,sessionId:resumeId,expiresAt:resumeExpiry,browserGrant,onClosed,embedded=false}:{embedded?:boolean;initial?:Pick<TrackingSessionAccess,'session'|'expiresAt'>;sessionId?:string;expiresAt?:string;browserGrant:string;onClosed?:()=>void}){
  const {t}=useTranslation(),id=initial?.session.id||resumeId||'',pending=React.useRef(null as AbortController|null),failures=React.useRef(0),ending=React.useRef(false);
  const deadline=React.useRef(Math.min(Date.parse(initial?.expiresAt||resumeExpiry||''),Date.now()+trackingAccessLifetimeMs));
  const [session,setSession]:[TrackingSessionView|null,(value:TrackingSessionView|null)=>void]=React.useState(initial?.session||null);
  const [busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[closed,setClosed]=React.useState(false),[visible,setVisible]=React.useState(true),[checkingAccess,setCheckingAccess]=React.useState(!initial);
  const [timelineOpen,setTimelineOpen]=React.useState(false);
+ const [couldNotOpen,setCouldNotOpen]=React.useState(false);
+ const opened=React.useRef(Boolean(initial));
  const close=React.useCallback(()=>{
   if(ending.current)return;ending.current=true;pending.current?.abort();setClosed(true);setSession(null);
  },[]);
  async function closeTracking(){
   close();
-  try{await fetch('/api/tracking/access',{method:'DELETE',headers:{[trackingBrowserGrantHeader]:browserGrant},signal:AbortSignal.timeout(5000)});}catch{}
+  try{await fetch('/api/tracking/access',{method:'DELETE',headers:grantHeaders(browserGrant,embedded),signal:AbortSignal.timeout(5000)});}catch{}
  }
  const load=React.useCallback(async(quiet=false)=>{
   if(ending.current||pending.current||!id||Date.now()>=deadline.current)return;
   const request=new AbortController();pending.current=request;if(!quiet){setBusy(true);setError('');}
   try{
-   const response=await fetch(`/api/tracking/sessions/${encodeURIComponent(id)}`,{cache:'no-store',headers:{accept:'application/json',[trackingBrowserGrantHeader]:browserGrant},signal:AbortSignal.any([request.signal,AbortSignal.timeout(20000)])});
-   if([401,403,404,410].includes(response.status)){if(!request.signal.aborted)close();return;}
+   const response=await fetch(`/api/tracking/sessions/${encodeURIComponent(id)}`,{cache:'no-store',headers:{accept:'application/json',...grantHeaders(browserGrant,embedded)},signal:AbortSignal.any([request.signal,AbortSignal.timeout(20000)])});
+   if([401,403,404,410].includes(response.status)){if(!request.signal.aborted){if(embedded&&!opened.current)setCouldNotOpen(true);close();}return;}
    const body=await response.json();if(!response.ok||body.ok!==true)throw Error();
    const value=guestTrackingSession(trackingSessionViewSchema.parse(body.data),id);
-   if(!request.signal.aborted&&Date.now()<deadline.current){setSession(value);setCheckingAccess(false);failures.current=0;setError('');}
+   if(!request.signal.aborted&&Date.now()<deadline.current){opened.current=true;setSession(value);setCheckingAccess(false);failures.current=0;setError('');}
   }catch{if(!request.signal.aborted){failures.current=Math.min(2,failures.current+1);setError('Could not refresh Tracking. Please try again.');}}
   finally{if(pending.current===request){pending.current=null;setBusy(false);}}
- },[id,browserGrant,close]);
+ },[id,browserGrant,embedded,close]);
  React.useEffect(()=>{if(!initial)void load();},[initial,load]);
- useTrackingOpen({sessionId:id},Boolean(session)&&!checkingAccess&&!closed,{[trackingBrowserGrantHeader]:browserGrant},Boolean(initial));
+ useTrackingOpen({sessionId:id},Boolean(session)&&!checkingAccess&&!closed,grantHeaders(browserGrant,embedded),Boolean(initial));
  const active=!session||trackingSessionIsActive(session);
  React.useEffect(()=>{
   if(closed)return;
@@ -67,7 +75,7 @@ export function TrackingSessionGuest({initial,sessionId:resumeId,expiresAt:resum
   }
   schedule();return()=>{stopped=true;window.clearTimeout(timer);};
  },[closed,visible,load,active]);
- if(closed)return <section className="stack" role="status"><Text message="This tracking view has closed. If the link no longer works, contact the sender."/>{onClosed?<button type="button" className="button" onClick={onClosed}><Text message="Enter code again"/></button>:null}</section>;
+ if(closed)return <section className="stack" role="status"><Text message={couldNotOpen?'Could not open tracking here. Try the private link in your browser.':'This tracking view has closed. If the link no longer works, contact the sender.'}/>{onClosed?<button type="button" className="button" onClick={onClosed}><Text message="Enter code again"/></button>:null}</section>;
  const tracking=session?.state==='CONNECTED'?session.tracking:null;
  const events=checkingAccess?[]:tracking?.events||[];
  return <section className={styles.sharedOverview} aria-busy={busy}>

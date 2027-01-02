@@ -26,10 +26,17 @@ export function BackgroundTracking({children}:PropsWithChildren){
   if(Platform.OS==='web'||!actorId||busy.current||AppState.currentState!=='active')return;
   if(!prompt&&Date.now()-last.current<60000)return;
   busy.current=true;last.current=Date.now();const version=generation.current;
+  let stage:'check'|'stop'|'report'='check';
   try{
    const result=await request('/api/mobile/shipments/location-leases') as {shipments:{shipmentId:string;radius:number}[]};
    if(version!==generation.current)return;
-   if(!result.shipments.length){await stopBackgroundTracking();setNeeded(false);setError('');return;}
+   if(!result.shipments.length){
+    stage='stop';
+    await stopBackgroundTracking();
+    if(version===generation.current){setNeeded(false);setError('');}
+    return;
+   }
+   stage='report';
    const allowed=await authorizeBackgroundLocation({
     current:()=>version===generation.current&&AppState.currentState==='active',
     read:()=>ConsentStorage.getItemAsync(backgroundConsentKey(actorId)),
@@ -39,7 +46,12 @@ export function BackgroundTracking({children}:PropsWithChildren){
     requestForeground:Location.requestForegroundPermissionsAsync,requestBackground:Location.requestBackgroundPermissionsAsync,
    },prompt);
    if(version!==generation.current||AppState.currentState!=='active')return;
-   if(!allowed){await stopBackgroundTracking();setNoticeActor(actorId);setNeeded(true);setError('');return;}
+   if(!allowed){
+    stage='stop';
+    await stopBackgroundTracking();
+    if(version===generation.current){setNoticeActor(actorId);setNeeded(true);setError('');}
+    return;
+   }
    // Enroll only for a shipment that uses phone location, before any OS capture.
    const phone=await preparePhoneLocation();if(!phone)throw Error('Phone location requires the installed app.');
    const identity=await locationInstallationIdentity(),stored=await readTrackingLeases(),next:TrackingLease[]=[],deviceId=identity.installationId;
@@ -54,7 +66,14 @@ export function BackgroundTracking({children}:PropsWithChildren){
    if(next.length!==stored.length||next.some(item=>!stored.some(previous=>previous.token===item.token&&previous.actorId===item.actorId)))await replaceTrackingLeases(next);
    for(const lease of stored.filter(item=>!next.some(current=>current.token===item.token)))await revokeTrackingLease(lease);
    await startBackgroundTracking({title:t('Loadgistic shipment tracking'),body:t('Sharing approximate location until unloading is approved')});setNeeded(false);setError('');
-  }catch{if(version===generation.current){setNoticeActor(actorId);setError('Location updates paused. Tap to retry.');}}
+  }catch{
+   if(version!==generation.current)return;
+   // A failed check can also happen to a driver with status-only jobs.
+   setNoticeActor(actorId);
+   setError(stage==='check'?'Couldn’t check shipment location sharing. Tap to retry.'
+     :stage==='stop'?'Couldn’t confirm location sharing stopped. Tap to retry.'
+     :'Location updates paused. Tap to retry.');
+  }
   finally{busy.current=false;}
  },[actorId,request,t]);
  useEffect(()=>{generation.current++;last.current=0;if(Platform.OS==='web')return;

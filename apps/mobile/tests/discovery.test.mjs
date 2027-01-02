@@ -1,11 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {VEHICLE_CONFIGURATIONS,vehicleConfigurationImage} from '../../../src/lib/vehicle-configurations.ts';
 import {discoveryParams,filterCount,changeSpace,changeAvailability,parseDiscovery,peopleSearchFilters,profileTruckFilters,initialCapacityIdentity,initialPrivateCapacityFilters} from '../src/api/discovery.ts';
 import { parseCapacityPage,loadCapacity,loadSharedCapacity } from '../src/api/public-capacity.ts';
 import {loadAccountCapacity,loadBusinessCapacity} from '../src/api/business-workspaces.ts';
 import { markerLocation,project,signalPaths,separateMarkers } from '../src/map/capacity-geometry.ts';
 const raw={id:'truck1',status:'EMPTY',assigned_driver_first_name:'Driver',location_lat:null,location_lng:null,availability_geometry:'ROUTE',current_route_points:[{lat:9,lng:38,label:'A'},{lat:10,lng:39,label:'B'}],recurring_corridors:[{geometry:'ROUTE',route_points:[{lat:8,lng:39,label:'C'},{lat:10,lng:39,label:'B'},{lat:9,lng:38,label:'A'}]}]};
 const parse=row=>parseCapacityPage({items:[row],hasMore:false}).items[0];
+test('courier vehicles keep the same pictures and filter keys from Discovery to Dispatch',async()=>{
+ const catalog=parseDiscovery({configurations:VEHICLE_CONFIGURATIONS,items:[],total:0,page:1,hasMore:false}).configurations;
+ const couriers=catalog.filter(item=>item.name.startsWith('Courier '));
+ assert.deepEqual(couriers,[
+  {name:'Courier motorcycle',image:'/vehicle-configurations/courier-motorcycle.jpg'},
+  {name:'Courier car',image:'/vehicle-configurations/courier-car.jpg'},
+ ]);
+ for(const {name,image} of couriers)assert.equal(vehicleConfigurationImage(name),image);
+ const filters={vehicleCategory:couriers.map(item=>item.name).join(',')};
+ const expected='Courier car,Courier motorcycle';
+ assert.equal(discoveryParams('',filters).get('vehicleCategory'),expected);
+ await loadSharedCapacity('',new AbortController().signal,()=>{},async path=>{
+  assert.equal(new URL(path,'https://loadgistic.com').searchParams.get('vehicleCategory'),expected);
+  return {items:[],hasMore:false,nextCursor:null};
+ },filters);
+});
 test('location source is one canonical multi-filter group on public and private maps',async()=>{
  const filters={locationSource:'MOBILE,GPS,MOBILE',vehicleCategory:'Pickup truck,Cargo van'};
  const urls=[];const response=async url=>{urls.push(String(url));return Response.json({items:[],hasMore:false,nextCursor:null});};
@@ -219,4 +236,30 @@ test('opening a private map link preserves the same route, estimate, permissions
  assert.throws(()=>initialPrivateCapacityFilters({vehicle:'invalid'},true));
  const clear=initialPrivateCapacityFilters({},true);assert.equal(filterCount(clear),0);
  for(const query of [{status:['PARTIAL','FULL']},{routeScope:'CURRENTLY'},{minAvailablePercent:'101'},{nearLat:'92',nearLng:'0'},{nearLng:'0'},{arriveBy:'2026-03-01T12:00',departAfter:'2026-03-02T00:00'},{provider:['two','providers']},{photoMaxAgeHours:'30'}])assert.throws(()=>initialPrivateCapacityFilters(query,true));
+});
+
+test('a dispatch group applies on every team capacity page and never escapes to another map or provider',async()=>{
+ const dispatchGroup='d1111100-0000-4000-8000-000000000011',filters={dispatchGroup,dispatchGroupName:'Local run',providers:'fleet-a'};
+ const calls=[],signal=new AbortController().signal;
+ await loadBusinessCapacity('team',signal,()=>{},async path=>{
+  calls.push(new URL(path,'https://local.test'));
+  return {items:[],hasMore:calls.length===1,nextCursor:calls.length===1?'next':null};
+ },filters);
+ assert.equal(calls.length,2);
+ for(const url of calls){
+  assert.equal(url.searchParams.get('dispatchGroup'),dispatchGroup);
+  assert.equal(url.searchParams.has('dispatchGroupName'),false);
+  assert.equal(url.searchParams.get('providers'),'fleet-a');
+ }
+ assert.equal(filterCount(filters),2);
+ const check=path=>{assert.ok(!path.includes('dispatchGroup'));return {items:[],hasMore:false,nextCursor:null};};
+ await loadAccountCapacity(signal,()=>{},async path=>check(path),filters);
+ await loadCapacity('https://local.test','',signal,()=>{},async path=>Response.json(check(String(path))),filters);
+ await loadSharedCapacity('',signal,()=>{},async path=>check(path),filters);
+ assert.equal(profileTruckFilters(filters,{handle:'fleet-b'}).dispatchGroup,undefined);
+ const workspace='d1111100-0000-4000-8000-000000000012';
+ assert.equal(initialPrivateCapacityFilters({dispatchGroup,workspace},true).dispatchGroup,dispatchGroup);
+ assert.throws(()=>initialPrivateCapacityFilters({dispatchGroup},true));
+ assert.throws(()=>initialPrivateCapacityFilters({dispatchGroup,workspace},false));
+ await assert.rejects(loadBusinessCapacity('team',signal,()=>{},async()=>assert.fail('invalid group did not fail closed'),{dispatchGroup:'not-a-uuid'}));
 });

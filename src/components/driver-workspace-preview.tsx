@@ -3,6 +3,7 @@
 import {ExampleBadge} from '@/components/example-badge';
 import React from 'react';
 import Link from 'next/link';
+import {useDispatchUpdates} from './capacity-dispatch-updates';
 import {DriverSignalTools} from './driver-signal-tools';
 import {currentRouteSchedule,plannedSpaceSummary} from '@/lib/capacity-space-estimate.js';
 import {localizedSavedUpdate} from '@/lib/i18n/update-label.js';
@@ -38,16 +39,17 @@ function JourneyTime({starts,ends}:{starts:string;ends:string}){
 
 // Only the authenticated editor can persist an estimate. Keep all draft
 // state inside this dialog so closing it restores the published example.
-function CapacityTrial({space,href,onCancel}:{space:number;href:string;onCancel:()=>void}){
+export function CapacityTrial({space,href,onCancel}:{space:number;href:string;onCancel:()=>void}){
   const [status,setStatus]:[keyof typeof statuses,(key:keyof typeof statuses)=>void]=React.useState(previewSpaceStatus(space));
-  const [estimate,setEstimate]=React.useState(String(space));
+  const [estimate,setEstimate]=React.useState(space>0&&space<100?String(space):'');
+  const updates=useDispatchUpdates(status);
   const valid=status!=='PARTIAL'||/^[1-9][0-9]?$/.test(estimate);
   const percent=status==='EMPTY'?100:status==='FULL'?0:Number(estimate);
   return <>
     <div className="capacity-signal-dialog-body">
       <div className={styles.choices}>
         {(Object.keys(statuses) as (keyof typeof statuses)[]).map(key=>
-          <button key={key} type="button" aria-pressed={status===key} onClick={()=>setStatus(key)}><Text message={statuses[key]}/></button>)}
+          <button key={key} type="button" aria-pressed={status===key} onClick={()=>{if(key==='FULL'||key==='OFF_DUTY')updates.clear();setStatus(key);}}><Text message={statuses[key]}/></button>)}
       </div>
       {status==='PARTIAL'&&<div className={styles.percent}>
         <label htmlFor="preview-space"><Text message="Available space"/></label>
@@ -59,11 +61,12 @@ function CapacityTrial({space,href,onCancel}:{space:number;href:string;onCancel:
         {status==='OFF_DUTY'?<Text message="Off Duty hides this vehicle from capacity maps."/>:valid?<Text message="Available space: {percent}%" values={{percent}}/>:<Text message="Enter 1% to 99% of space still free."/>}
         {status!=='OFF_DUTY'&&valid&&<meter min="0" max="100" value={percent} aria-hidden="true"/>}
       </div>
+      {updates.fields}
     </div>
     <footer className="capacity-signal-dialog-footer">
       <button className="button secondary" type="button" onClick={onCancel}><Text message="Cancel"/></button>
-      {valid?<Link className="button" href={href}><Text message="Publish capacity"/></Link>
-        :<button type="button" className="button" disabled><Text message="Publish capacity"/></button>}
+      {valid&&updates.valid?<Link className="button" href={href}><Text message="Sign in to publish"/></Link>
+        :<button type="button" className="button" disabled><Text message="Sign in to publish"/></button>}
     </footer>
   </>;
 }

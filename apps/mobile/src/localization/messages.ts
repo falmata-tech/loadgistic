@@ -8,8 +8,21 @@ const workflowMessages=(column:number):Messages=>Object.fromEntries(workflows.ma
 // Native-only navigation/copy. Shared web messages are loaded separately.
 export const nativeMessages:Record<Locale,Messages>={
  en:{},
- so:{...somaliMessages,...navigationMessages.so},
+ so:{
+  "Couldn’t check shipment location sharing. Tap to retry.":"Lama hubin karin wadaagista goobta shixnadda. Taabo si aad mar kale isugu daydo.",
+  "Couldn’t confirm location sharing stopped. Tap to retry.":"Lama xaqiijin in wadaagista goobtu joogsatay. Taabo si aad mar kale isugu daydo.",
+  "Update from this phone":"Taleefankan ka cusboonaysii",
+  "Allow location access to update from this phone.":"Oggolow goobta si aad taleefankan uga cusboonaysiiso.",
+  "Allow location for Loadgistic in your phone settings, then try again.":"Dejinta taleefanka u oggolow Loadgistic inuu helo goobtaada, dabadeed mar kale isku day.",
+  'Choose work hours longer than the reporting interval.':'Dooro saacado shaqo oo ka dheer inta u dhexaysa warbixinnada.','The driver will see this instruction. Shipment progress and proof stay separate.':'Darawalku wuu arki doonaa tilmaantan. Halka xamuulku marayo iyo caddayntiisu isma beddelayaan.',...somaliMessages,...navigationMessages.so},
  am:{
+  "Couldn’t check shipment location sharing. Tap to retry.":"የጭነቱ አካባቢ እየተጋራ መሆኑን መፈተሽ አልተቻለም። እንደገና ለመሞከር ይንኩ።",
+  "Couldn’t confirm location sharing stopped. Tap to retry.":"የአካባቢ መረጃ መጋራት መቆሙን ማረጋገጥ አልተቻለም። እንደገና ለመሞከር ይንኩ።",
+  "Update from this phone":"ከዚህ ስልክ አዘምን",
+  "Allow location access to update from this phone.":"ከዚህ ስልክ ለማዘመን የአካባቢ መረጃ ፈቃድ ይስጡ።",
+  "Allow location for Loadgistic in your phone settings, then try again.":"በስልክዎ ቅንብር ውስጥ Loadgistic የአካባቢ መረጃ እንዲያገኝ ይፍቀዱና እንደገና ይሞክሩ።",
+  'Choose work hours longer than the reporting interval.':'ከሪፖርት መላኪያ ክፍተቱ የሚረዝም የሥራ ጊዜ ይምረጡ።',
+  'The driver will see this instruction. Shipment progress and proof stay separate.':'አሽከርካሪው ይህን መመሪያ ያያል። የጭነቱ ሂደት እና ማስረጃ አይቀየሩም።',
  "Enter a YouTube video link or clear the field to remove the cover video.":"የዩቲዩብ ቪዲዮ ማገናኛ ያስገቡ። የሽፋን ቪዲዮውን ለማስወገድ መስኩን ባዶ ይተዉ።",
  "Cover video":"የሽፋን ቪዲዮ",
  "Play cover video":"የሽፋን ቪዲዮውን አጫውት",
@@ -75,6 +88,13 @@ export const nativeMessages:Record<Locale,Messages>={
   'Your chat':'የእርስዎ ውይይት',
  },
  om:{
+  "Couldn’t check shipment location sharing. Tap to retry.":"Bakki feʼumsaa qoodamaa jiraachuu mirkaneessuun hin dandaʼamne. Irra deebiʼii yaaluuf tuqi.",
+  "Couldn’t confirm location sharing stopped. Tap to retry.":"Bakka qooduun dhaabbachuu mirkaneessuun hin dandaʼamne. Irra deebiʼii yaaluuf tuqi.",
+  "Update from this phone":"Bilbila kanaan haaromsi",
+  "Allow location access to update from this phone.":"Bilbila kanaan haaromsuuf bakka kee akka arginu hayyami.",
+  "Allow location for Loadgistic in your phone settings, then try again.":"Qindaaʼina bilbilaa keessatti Loadgistic bakka kee akka argatu hayyamiitii irra deebiʼi.",
+  'Choose work hours longer than the reporting interval.':'Yeroo hojii giddugala gabaasaa caalaa dheeraa filadhaa.',
+  'The driver will see this instruction. Shipment progress and proof stay separate.':'Konkolaachisaan qajeelfama kana ni arga. Adeemsii fi ragaan feʼumsaa hin jijjiiraman.',
  "Enter a YouTube video link or clear the field to remove the cover video.":"Hidhaa viidiyoo YouTube galchi. Viidiyoo fuula jalqabaa haquuf iddoo kana duwwaa dhiisi.",
  "Cover video":"Viidiyoo fuula jalqabaa",
  "Play cover video":"Viidiyoo fuula jalqabaa taphachiisi",

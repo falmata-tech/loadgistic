@@ -23,7 +23,8 @@ export function businessFailure(error:unknown):Response {
  }
  return businessJson({error:{code:'BUSINESS_UNAVAILABLE',message:'This workspace is temporarily unavailable. Please try again.'}},503);
 }
-const messages:Record<string,string>={SAVED_LANE_LIMIT:'Remove a saved lane before adding another.',SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',INVALID_ORIGIN:'Use this app to save changes.',
+const messages:Record<string,string>={
+ FLEET_SHIFT_CONFLICT:'Review the current shifts and reservation times before trying again.',SAVED_LANE_LIMIT:'Remove a saved lane before adding another.',SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',INVALID_ORIGIN:'Use this app to save changes.',
  INVALID_BUSINESS_INPUT:'Check the information and try again.',ACCOUNT_HANDLE_UNAVAILABLE:'That username is already in use. Choose another.',INVALID_ACCOUNT_HANDLE:'Choose a valid handle using lowercase letters, numbers, underscores or hyphens.',BUSINESS_FORBIDDEN:'You do not have access to this workspace.',BUSINESS_IDENTITY_REQUIRED:'This account cannot access a logistics workspace.',
  BUSINESS_CITY_REQUIRED:'Choose a city or town',
  LOGISTICS_PROVIDER_SIGNUP_ONLY:'New workspaces are for logistics teams. Update the app to create a logistics workspace.',

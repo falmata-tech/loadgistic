@@ -1,12 +1,13 @@
 export type CapacityFilterKey='vehicleCategory'|'status'|'loadType'|'stopOption'|'freshness'|'locationSource';
-export type CapacityFilterGroups=Record<CapacityFilterKey,string> & {minAvailablePercent:string} & Partial<Record<'routeScope'|'departAfter'|'arriveBy'|'providers'|'geometry',string>>;
+export type CapacityFilterGroups=Record<CapacityFilterKey,string> & {minAvailablePercent:string;exampleGroup?:import('./dispatch-examples.js').ExampleDispatchGroup} & Partial<Record<'routeScope'|'departAfter'|'arriveBy'|'providers'|'dispatchGroup'|'geometry',string>>;
 export const MAX_CAPACITY_PROVIDERS:32;
 export function capacityProviderHandles(value:unknown):string[];
 export const CAPACITY_FILTER_CHOICES:Readonly<Record<CapacityFilterKey,readonly string[]>>;
 export function capacityFilterValues(key:CapacityFilterKey,value:unknown):string[];
 export function capacityFilterValue(key:CapacityFilterKey,values:unknown):string;
 export function parseCapacityFilterValues(value:unknown,key:CapacityFilterKey):string|null;
-export function canonicalCapacityFilters(filters?:Partial<Record<CapacityFilterKey|'minAvailablePercent'|'routeScope'|'departAfter'|'arriveBy'|'providers'|'geometry',unknown>>):CapacityFilterGroups;
-export function capacityFilterParams(params:URLSearchParams,options?:{business?:boolean}):CapacityFilterGroups;
-export function capacityFilterRecord(record:Record<string,unknown>,options?:{business?:boolean}):CapacityFilterGroups;
+export function canonicalCapacityFilters(filters?:Partial<Record<CapacityFilterKey|'minAvailablePercent'|'routeScope'|'departAfter'|'arriveBy'|'providers'|'dispatchGroup'|'geometry',unknown>>):CapacityFilterGroups;
+export function capacityFilterParams(params:URLSearchParams,options?:{business?:boolean;example?:boolean}):CapacityFilterGroups;
+export function capacityFilterRecord(record:Record<string,unknown>,options?:{business?:boolean;example?:boolean}):CapacityFilterGroups;
+export function exampleVehicleCategories(filters:{exampleGroup?:string;vehicleCategory?:string}):string;
 export function capacityCompatibilityParams(input:Record<string,string|string[]|undefined>):URLSearchParams;

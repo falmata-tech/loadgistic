@@ -24,6 +24,7 @@ import { useAccount } from '../session/provider';
 import { Page, Card, Title, Copy, Field, Button, ErrorText, palette, LoadingSkeleton } from '../components/ui';
 import {AppIcon} from '../components/app-icon';
 import {FleetDevices,TruckLocationSource} from '../components/fleet-devices';
+import {FleetShifts} from '../components/fleet-shifts';
 import {FleetDispatchMap,type FleetMapCamera} from '../components/fleet-dispatch-map';
 type Truck = ManagedTruck&{driverId?:string|null;locationSource?:'GPS'|'MOBILE'|null;locationUpdatedAt?:string|null;capacityStatus?:string|null;sharingMode?:string|null;externallyShareable?:boolean};
 type VehicleChoice = Pick<Truck,'id'|'make'|'model'|'platformNumber'|'plate'>;
@@ -275,6 +276,7 @@ function TruckWorkspace({truck,data,reload,loadError,initialTab='DETAILS',onAssi
  return <><WorkspaceTaskHeader title={`${truck.make} ${truck.model}`} subtitle={[truck.platformNumber||truck.plate,t(truck.configuration)].filter(Boolean).join(' · ')} backMessage="Back to vehicles" hardwareBack disabled={blocked||sourceBusy} onBack={()=>{if(!blocked&&!sourceBusy)onBack();}}/><ErrorText message={loadError}/><WorkspaceTabs balanced compact value={tab} items={[{id:'DETAILS',message:'Details'},{id:'SIGNALS',message:'Capacity'},{id:'DOCUMENTS',message:'Documents'},...(data.canManage?[{id:'LOCATION',message:'Location source'}]:[])]} onChange={setTab}/>
   <WorkspaceTaskPane active={tab==='SIGNALS'}><CapacityManagement embedded vehicleId={truck.id} active={tab==='SIGNALS'}/></WorkspaceTaskPane>
   <WorkspaceTaskPane active={tab==='DETAILS'}><Card>
+   {data.canManage&&tab==='DETAILS'&&!loadError&&!blocked&&<FleetShifts scope={{vehicleId:truck.id}}/>}
    {data.canManageDrivers&&!blocked&&!sourceBusy?
     <WorkspaceAction icon="user" label={truck.driver||t('No driver assigned')} detail={t(truck.driverId?'Assigned driver':'Manage drivers')} onPress={onAssignment}/>
     :<WorkspaceFact message="Driver" value={truck.driver||t('No driver assigned')}/>}

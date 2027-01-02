@@ -32,3 +32,23 @@ test('two different signals cannot be spliced to invent one transport route',()=
  assert.equal(capacityGeographicMatch(truck,options,p(c),p(b)).matched,false);
  assert.equal(capacityGeographicMatch({...truck,current_signal_geometry_visible:false,recurring_corridors:[]},options,p(a),p({lat:9.1,lng:38.1})).matched,false);
 });
+
+test('a private local offer covers both requested stops, independent of its driver position and future route',()=>{
+ const inTown={center_lat:9.02,center_lng:38.74};
+ const another={center_lat:9.05,center_lng:38.73};
+ const outside={center_lat:9.15,center_lng:38.74};
+ const item={availability_geometry:'RADIUS',capacity_area_center_label:'Addis Ababa',
+  capacity_area_center_lat:9.03,capacity_area_center_lng:38.74,work_radius_km:10,
+  capacity_area_until:'2099-01-01T00:00:00.000Z',status:'PARTIAL',available_percent:40,
+  current_route_points:[],location_lat:9.15,location_lng:38.74,
+  planned_legs:[{route_id:'later',route_points:[a,b],reserved:5}]};
+ assert.deepEqual(capacityGeographicMatch(item,{routeScope:'CURRENT'},inTown,another).sources,['Local availability']);
+ assert.equal(capacityGeographicMatch(item,{routeScope:'CURRENT'},another,inTown).matched,true);
+ assert.equal(capacityGeographicMatch(item,{routeScope:'CURRENT',destinationRadiusKm:200},another,outside).matched,false);
+ assert.equal(capacityGeographicMatch(item,{routeScope:'CURRENT',minAvailablePercent:41},inTown).matched,false);
+ assert.equal(capacityGeographicMatch(item,{routeScope:'CURRENT',departAfter:'2098-01-01T01:00:00.000Z'},inTown).matched,false);
+ assert.equal(capacityGeographicMatch(item,{routeScope:'PLANNED',minAvailablePercent:90}).matched,true);
+ for(const change of [{capacity_area_until:'2000-01-01T00:00:00Z'},{capacity_area_until:null},{current_signal_geometry_visible:false},{work_radius_km:999}]){
+  assert.equal(capacityGeographicMatch({...item,...change},{routeScope:'CURRENT'},inTown).matched,false);
+ }
+});

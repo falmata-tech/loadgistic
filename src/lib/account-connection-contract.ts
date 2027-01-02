@@ -7,7 +7,7 @@ export const accountConnectionAccount=z.object({
 }).strict();
 export const accountConnectionSchema=z.object({
  id:z.string().uuid(),status:z.enum(['PENDING','ACCEPTED','DECLINED','CANCELLED','REVOKED']),
- direction:z.enum(['INCOMING','OUTGOING']),canManage:z.boolean(),
+ direction:z.enum(['INCOMING','OUTGOING']),canManage:z.boolean(),agreementStatus:z.enum(['ACTIVE','INCOMING','OUTGOING','REVIEW']).optional(),
  account:z.union([accountConnectionAccount,z.object({
   kind:z.literal('UNAVAILABLE'),id:z.null(),name:z.literal('Unavailable account'),handle:z.null(),managerName:z.null(),city:z.null()
  }).strict()]),createdAt:z.string(),updatedAt:z.string()

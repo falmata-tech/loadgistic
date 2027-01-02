@@ -38,7 +38,7 @@ export function useSheetViewport(onMap=false,mapSurface?:RefObject<View|null>){
 
 export function MapFilterSheet({title,closeLabel,onClose,onBack,testID,backdropTestID,onMap=true,mapSurface,icon='filters',children}:{
  mapSurface?:RefObject<View|null>;
- title:string;closeLabel:string;onClose:()=>void;onBack?:()=>void;testID:string;backdropTestID?:string;onMap?:boolean;icon?:'filters'|'route';children:ReactNode;
+ title:string;closeLabel:string;onClose:()=>void;onBack?:()=>void;testID:string;backdropTestID?:string;onMap?:boolean;icon?:'filters'|'route'|'boxes';children:ReactNode;
 }){
  const {t}=useLanguage();
  const {animationType,wide,maxHeight}=useSheetViewport(onMap,mapSurface);

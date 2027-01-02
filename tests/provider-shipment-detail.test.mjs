@@ -14,6 +14,8 @@ function fixture(status='IN_TRANSIT'){
 }
 function page(shipment,user={id:actor,role:'DRIVER'},selfAssigned=true){
  const ports={
+  '@/components/delivery-runs':{AssignedRun:'DeliveryRun'},
+  '@/components/private-tracking-stops':{PrivateTrackingStops:'Directions'},
   '@/lib/tracking-sessions/customer-links':customerLinks,
   '@/components/customer-tracking-access':{CustomerTrackingAccess:'CustomerTrackingAccess'},
   '@/components/display-date':{DisplayDate:'Date'},'@/lib/ui':{displayStatus:value=>value},'@/lib/tracking-progress.js':{trackingNextStatuses,trackingIssueRecovery},'@/components/localization':{Text:'Text',Localized:'Localized'},'next/link':{default:'Link'},
@@ -24,6 +26,7 @@ function page(shipment,user={id:actor,role:'DRIVER'},selfAssigned=true){
 }
 test('provider overview contains map/current action while record data and proof stay in exact bounded tasks',async()=>{
  const tree=await page(fixture())({page:'2'}),tasks=nodes(tree).filter(value=>value.type==='Task');assert.deepEqual(tasks.map(value=>value.props.title),['Tracking update','Shipment details','Shipment progress']);
+ assert.equal(find(tasks[1],'Directions').props.shipmentId,id);
  const progress=find(tree,'Task',value=>value.props.title==='Tracking update'),control=find(progress,'Progress');assert.equal(control.props.task,true);assert.equal(control.props.focused,true);assert.equal(control.props.canCaptureProof,true);assert.equal(control.props.allowDeviceLocation,true);
  const details=find(tree,'Task',value=>value.props.title==='Shipment details');assert.ok(find(details,'Recovery',value=>value.props.context.revision==='exact-revision'));assert.ok(find(details,'Agreement',value=>value.props.providerOnly===true));assert.ok(find(details,'Activity',value=>value.props.shipmentId===id));assert.ok(find(details,'Link',value=>value.props.href==='/app/support?shipment='+id));assert.ok(text(details).includes('Email updates'));
  const timeline=find(tree,'Task',value=>value.props.title==='Shipment progress');assert.equal(find(timeline,'Proof').props.shipmentId,id);assert.equal(find(timeline,'Proof').props.eventId,'proof');assert.ok(text(timeline).includes('Loading and unloading proof apply to the whole shipment.'));
@@ -50,4 +53,51 @@ test('only unclaimed fleet loads offer a direct customer workflow while every au
  }
  const managed=await page({...fixture(),can_add_partner:false},{id:actor,role:'TRANSPORTER',owner:true,provider_operating_model:'FLEET_TRANSPORTER'})({});
  assert.equal(find(managed,'Agreement',n=>n.props.directCustomer),undefined);
+});
+
+
+// Render the actual stop switcher with an already-loaded, same-vehicle run.
+function assignedRun(props){
+ const sibling='20000000-0000-4000-8000-000000000003';
+ const run={id:'run',title:'Afternoon run',stops:[id,sibling].map((shipmentId,i)=>({
+  shipmentId,sessionId:String(i),recipient:'Recipient '+i,status:'IN_TRANSIT',
+ }))};
+ const state=[];let cursor=0;
+ const react={
+  useState(value){
+   const key=cursor++;
+   if(!(key in state))state[key]=value===null?{manifests:[run]}:value;
+   return [state[key],next=>{state[key]=next;}];
+  },
+  useRef:current=>({current}),useCallback:value=>value,useEffect(){},
+ };
+ const ports={
+  'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},react:{default:react},
+  'next/link':{default:'Link'},'./delivery-runs.module.css':{default:{}},
+  './localization':{Text:'Text',useTranslation:()=>({t:label=>label})},
+  './tracking-detail-dialog':{TrackingDetailDialog:'Dialog'},
+  './run-route-preview':{RoutePreview:'RoutePreview'},
+ };
+ const code=ts.transpileModule(readFileSync('src/components/delivery-runs.tsx','utf8'),
+  {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ const exports={};new Function('require','exports',code)(key=>ports[key]??{},exports);
+ const draw=()=>{cursor=0;return nodes(exports.AssignedRun(props));};
+ draw().find(row=>row.props?.['aria-haspopup']==='dialog').props.onClick();
+ const opened=draw();
+ assert.equal(opened.find(row=>row.type==='Link'),undefined);
+ opened.find(row=>row.type==='RoutePreview').props.onSelect(1);
+ return {sibling,link:draw().find(row=>row.type==='Link').props};
+}
+test('a driver changing assigned stops keeps the verified Home breadcrumb without copying arbitrary query values',async()=>{
+ for(const [from,shipment,home] of [
+  ['driver-home',fixture(),true],['driver-home',{...fixture(),assigned_driver_user_id:'other'},false],
+  ['driver-home',{...fixture(),assigned_vehicle_id:'different'},false],[undefined,fixture(),false],
+  ['https://example.test/',fixture(),false],[['driver-home','driver-home'],fixture(),false],
+ ]){
+  const tree=await page(shipment)({from});
+  assert.equal(find(tree,'Link').props.href,home?'/app/home':'/app/provider-shipments');
+  const {link,sibling}=assignedRun(find(tree,'DeliveryRun').props);
+  assert.equal(link.href,'/app/provider-shipments/'+sibling+(home?'?from=driver-home':''));
+  assert.equal(link.replace,home);
+ }
 });

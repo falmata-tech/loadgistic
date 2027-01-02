@@ -167,3 +167,132 @@ test('portrait session denials remain authorization errors for the account contr
  const {apiRequest}=nativeHttp(async()=>Response.json({error:{code:'SIGN_IN_REQUIRED',message:'Please sign in again.'}},{status:401}));
  await assert.rejects(apiRequest('/api/public/providers/road-team/image',{token:'old'}),{status:401,code:'SIGN_IN_REQUIRED'});
 });
+
+test('staff dispatch and private stops admit only scoped authenticated API shapes in Expo',async()=>{
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true});});
+ const token='synthetic-member-token',trackingGrant='synthetic-customer-code';
+ const base='/api/tracking/stops',dispatch='/api/tracking/dispatch-access',handover='/api/tracking/handovers';
+ const remove={method:'DELETE',body:{workspaceId:workspace,stopId:event}};
+ const grant={body:{workspaceId:workspace,userId:event,enabled:true,expectedEnabled:false,revision:2}};
+ const records=[
+  [base+'?workspaceId='+workspace,{}],
+  [base+'?sessionId='+event+'&workspaceId='+workspace,{}],
+  [base+'?shipmentId='+shipment,{}],
+  [base,remove],
+  [dispatch+'?workspaceId='+workspace,{}],
+  [dispatch,grant],
+  [handover,{body:{workspaceId:workspace,sessionId:shipment,state:'RECEIVED',note:'Checked'}}]
+ ];
+ for(const [path,options] of records){
+  const method=options.method||(options.body?'POST':'GET');
+  assert.equal(proxy.allowedPath(path,method),true);
+  await apiRequest(path,{token,...options});
+  assert.equal(calls.at(-1).options.method,method);
+  if(options.body)assert.deepEqual(JSON.parse(calls.at(-1).options.body),options.body);
+  await assert.rejects(apiRequest(path,options),/Invalid API path/);
+  await assert.rejects(apiRequest(path,{trackingGrant,...options}),/Invalid API path/);
+ }
+ for(const [path,options] of [[base+'?sessionId='+event,{}],[base+'?workspaceId='+workspace,remove],[base,{body:remove.body}],[dispatch,{}],[dispatch+'?workspaceId='+workspace,grant],[handover,{}],[handover+'?workspaceId='+workspace,grant]]){
+  assert.equal(proxy.allowedPath(path,options.method||(options.body?'POST':'GET')),false);
+  await assert.rejects(apiRequest(path,{token,...options}),/Invalid API path/);
+ }
+ assert.equal(calls.length,records.length);
+});
+
+test('delivery runs and dedicated vehicles require an account and only their scoped read/write paths',async()=>{
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true});});
+ const reader='/api/tracking/manifests',team=reader+'?workspaceId='+workspace,driver=reader+'?shipmentId='+shipment;
+ const agreement='/api/vehicle-agreements?connectionId='+event+'&page=1',business=agreement+'&workspaceId='+workspace+'&membershipRevision=1';
+ const token='private-member';
+ for(const [path,body] of [[reader,{action:'CREATE'}],[driver],[team],[team+'&page=1&candidatePage=2'],[agreement],[business],[business,{action:'PROPOSE'}]]){
+  await apiRequest(path,{token,body});
+  assert.equal(proxy.allowedPath(path,body?'POST':'GET'),true,path);
+  assert.equal(calls.at(-1).options.headers.Authorization,'Bearer private-member');
+  await assert.rejects(apiRequest(path,{body}),/Invalid API path/);
+  await assert.rejects(apiRequest(path,{trackingGrant:'synthetic.guest',body}),/Invalid API path/);
+ }
+ for(const bad of [team+'&workspaceId='+workspace,driver+'&workspaceId='+workspace,driver+'&page=1',team+'&page=0',
+  agreement+'&workspaceId='+workspace,business+'&page=1',agreement+'&unknown=1','/api/vehicle-agreements?connectionId=none&page=1']){
+  assert.equal(proxy.allowedPath(bad,'GET'),false,bad);
+  await assert.rejects(apiRequest(bad,{token}),/Invalid API path/);
+ }
+ await assert.rejects(apiRequest(driver,{token,body:{action:'CREATE'}}),/Invalid API path/);
+ await assert.rejects(apiRequest(agreement,{token,method:'DELETE'}),/Invalid API path/);
+ assert.equal(calls.length,7);
+});
+
+test('phone permission and shipment escalation routes are authenticated and case-scoped',async()=>{
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true});});
+ const consent='/api/tracking/phone-consent?vehicleId='+event,continuity='/api/tracking/sessions/'+shipment+'/continuity';
+ const token='private-member';
+ const manager='/api/tracking/sessions/'+shipment+'?view=manager&terms=2&proofCapture=1&activity=1&teamLinks=1&dispatch=1';
+ for(const url of [manager.replace('&terms=2',''),manager.replace('view=manager','view=guest'),manager+'&dispatch=1']){
+  assert.equal(proxy.allowedPath(url,'GET'),false);
+  await assert.rejects(apiRequest(url,{token}),/Invalid API path/);
+ }
+ for(const [path,body] of [[consent],[consent,{enabled:false,revision:shipment}],[continuity+'?v=2'],[continuity,{caseId:event}],[manager]]){
+  assert.equal(proxy.allowedPath(path,body?'POST':'GET'),true,path);
+  await apiRequest(path,{token,body});
+  assert.equal(calls.at(-1).options.headers.Authorization,'Bearer private-member');
+  await assert.rejects(apiRequest(path,{body}),/Invalid API path/);
+  await assert.rejects(apiRequest(path,{trackingGrant:'synthetic.guest',body}),/Invalid API path/);
+ }
+ for(const bad of [consent+'&vehicleId='+event,consent+'&enabled=1',consent+'abc',continuity+'?caseId='+event]){
+  assert.equal(proxy.allowedPath(bad,'POST'),false,bad);
+  await assert.rejects(apiRequest(bad,{token,body:{}}),/Invalid API path/);
+ }
+ assert.equal(calls.length,5);
+});
+
+test('dispatch groups are team-only with one bounded search and no mutation through a list URL',async()=>{
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true});});
+ const path='/api/business-workspaces/'+workspace+'/dispatch-groups',list=path+'?page=1&q=Adama',token='private-member';
+ for(const [url,body] of [[path,{action:'CREATE'}],[list],[path+'?page=2']]){
+  await apiRequest(url,{token,body});
+  assert.equal(proxy.allowedPath(url,body?'POST':'GET'),true);
+  await assert.rejects(apiRequest(url,{body}),/Invalid API path/);
+ }
+ for(const bad of [list+'&q=More',list+'&page=3',path+'?page=0',path+'?page=1&unknown=1',path+'?page=2&q=%00',path+'?page=2&q='+'x'.repeat(81)]){
+  assert.equal(proxy.allowedPath(bad,'GET'),false,bad);
+  await assert.rejects(apiRequest(bad,{token}),/Invalid API path/);
+ }
+ assert.equal(proxy.allowedPath(path,'GET'),false);
+ assert.equal(proxy.allowedPath(list,'POST'),false);
+ await assert.rejects(apiRequest(list,{token,body:{action:'CREATE'}}),/Invalid API path/);
+ assert.equal(calls.length,3);
+});
+
+test('vehicle assignments are available only to authenticated readers on the exact scope',async()=>{
+ const path='/api/business-workspaces/'+workspace+'/dispatch-groups/vehicles/'+shipment;
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true});});
+ const token='synthetic-team';
+ await apiRequest(path,{token});
+ await apiRequest(path+'?page=2',{token});
+ await assert.rejects(apiRequest(path+'?page=2'),/Invalid API path/);
+ await assert.rejects(apiRequest(path+'?page=2',{token,body:{}}),/Invalid API path/);
+ await assert.rejects(apiRequest(path+'?page=2&page=3',{token}),/Invalid API path/);
+ await assert.rejects(apiRequest(path),/Invalid API path/);
+ await assert.rejects(apiRequest(path,{token,body:{}}),/Invalid API path/);
+ await assert.rejects(apiRequest(path+'?workspace='+event,{token}),/Invalid API path/);
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].options.method,'GET');
+ assert.equal(calls[1].options.method,'GET');
+ assert.ok(calls[1].url.endsWith(path+'?page=2'));
+});
+
+test('only authenticated fleet shift reads and commands with one exact scope reach transport',async()=>{
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true});});
+ const token='synthetic-team',root='/api/fleet-shifts';
+ for(const path of [root+'?workspaceId='+workspace,root+'?vehicleId='+shipment]){
+  for(const body of [undefined,{action:'CANCEL',shiftId:event,revision:2}]){
+   assert.equal(proxy.allowedPath(path,body?'POST':'GET'),true);
+   await assert.rejects(apiRequest(path,{body}),/Invalid API path/);
+   await apiRequest(path,{token,body});
+  }
+ }
+ for(const query of ['','?workspaceId=bad','?vehicleId='+shipment+'&workspaceId='+workspace,'?vehicleId='+shipment+'&vehicleId='+event]){
+  assert.equal(proxy.allowedPath(root+query,'GET'),false);
+  await assert.rejects(apiRequest(root+query,{token}),/Invalid API path/);
+ }
+ assert.deepEqual(calls.map(row=>row.options.method),['GET','POST','GET','POST']);
+});

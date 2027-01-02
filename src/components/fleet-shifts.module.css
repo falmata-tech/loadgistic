@@ -1,0 +1,95 @@
+.trigger {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-width:44px; min-height:44px; cursor:pointer; padding:6px 10px;
+  border:1px solid var(--line); border-radius:10px; background:var(--surface);
+  color:var(--blue-dark); font:inherit; font-size:.82rem; line-height:1.2;
+}
+.trigger svg { color:var(--blue); flex:none; }
+.trigger b { padding:3px 6px; background:var(--blue-soft); border-radius:6px; }
+.trigger[data-fleet-shifts=driver] {
+  position:absolute; inset:auto auto 78px 10px; z-index:500; box-shadow:0 2px 8px #0b1d3a1f;
+  max-width:calc(100% - 125px); overflow-wrap:anywhere;
+}
+.trigger[data-fleet-shifts=fleet] { width:100%; justify-content:flex-start; }
+.trigger[data-fleet-shifts=fleet] b { margin-inline-start:auto; }
+.trigger[data-fleet-shifts=reservation] {
+  width:100%; padding:4px 8px; border-color:var(--record-line); background:var(--blue-soft);
+  gap:5px; text-align:start; font-size:.78rem; line-height:1.25; overflow-wrap:anywhere;
+}
+.trigger[data-fleet-shifts=reservation] span { flex:1; min-width:0; }
+.trigger[data-fleet-shifts=reservation] strong { color:var(--capacity-empty-text); max-width:32%; }
+.trigger[data-fleet-shifts=reservation]:is(:hover,:focus-visible) { border-color:var(--blue); }
+:global(.capacity-map-controls) > .trigger[data-fleet-shifts=dispatch] { position:relative; }
+.trigger[data-fleet-shifts=dispatch] b { position:absolute; top:-3px; right:-2px; color:white; background:var(--blue); }
+.trigger:is(:hover,:focus-visible), .row:is(:hover,:focus-visible) { border-color:var(--blue); }
+.dialog :is(button,a,input,select) { min-width:0; max-width:100%; }
+.dialog > header h2 { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.25; }
+.dialog > header button { flex:none; }
+.dialog .stack { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; font-size:.9rem; line-height:1.4; overflow-wrap:anywhere; }
+.dialog .stack:focus { outline:none; }
+.dialog p { margin:0; }
+.dialog button:not(:disabled) { cursor:pointer; }
+.dialog button:disabled { opacity:.62; }
+.dialog small, .window { color:var(--muted); font-size:.79rem; font-weight:500; }
+.dialog :is(.toolbar,.filters,.pager,.pair,.point,.state,.notice,.row,.selection,.footer) {
+ display:flex; align-items:center; gap:8px; min-width:0;
+}
+.toolbar, .pager { justify-content:space-between; flex-wrap:wrap; }
+.toolbar p { flex:1 0 60%; }
+.toolbar :global(.button) { white-space:normal; text-align:center; }
+.dialog .filters { flex-wrap:wrap; }
+.filters input { flex:1 1 180px; }
+.dialog .pair > * { flex:1; justify-content:center; text-align:center; white-space:normal; }
+.dialog .pair > button:not(:global(.button)), .filters button, .textAction {
+  min-height:44px; display:inline-flex; align-items:center; gap:6px;
+  font:inherit; font-weight:650; color:var(--blue-dark); border:1px solid var(--control-line);
+  border-radius:9px; padding:6px 9px; background:var(--surface);
+}
+.dialog .textAction { border:none; background:transparent; }
+.dialog svg { flex:none; }
+.rows, .info, .record, .fields, .columns, .times { display:grid; min-width:0; grid-template-columns:minmax(0,1fr); }
+.rows { gap:6px; }
+.dialog .row, .dialog .selection {
+ width:100%; border-radius:10px; padding:10px; background:var(--surface); border:1px solid var(--line);
+ color:var(--ink); font:inherit; text-align:start; justify-content:space-between;
+}
+.dialog .row:hover,.dialog .selection:hover { border-color:var(--blue); }
+.dialog .selection, .dialog button[aria-pressed=true]:not(:global(.date-picker-dialog) *) {
+ background:var(--blue-soft); color:var(--blue-dark); border-color:var(--blue);
+}
+.selection > .info { flex:1; }
+.dialog :is(.row,.point,.selection) > svg { color:var(--blue); }
+.check { display:grid; place-items:center; flex:none; border-radius:5px; width:21px; height:21px; border:1px solid var(--control-line); }
+[aria-pressed=true] > .check { color:white; border-color:var(--blue); background:var(--blue); }
+.info { gap:3px; }
+.info b, .dialog [role=alert], .dialog .state[data-status=ISSUE] { color:var(--red); }
+.dialog .state { gap:5px; justify-self:start; color:var(--muted); font-size:.8rem; font-weight:700; }
+.dialog .state[data-status=READY], .notice { color:var(--capacity-empty-text); }
+.record { gap:7px; padding:12px; border:1px solid var(--line); border-radius:10px; }
+.record .state { justify-self:stretch; margin-top:3px; border-top:1px solid var(--line); padding-top:8px; }
+.empty { display:grid; justify-items:center; gap:12px; padding:20px 8px; text-align:center; }
+.empty svg { color:var(--blue); }
+.footer { position:sticky; bottom:-1px; z-index:1; flex-direction:column; background:var(--surface); padding:6px 0; }
+.footer :global(.button) { width:100%; }
+.dialog .fields { padding:0; margin:0; border:none; gap:12px; }
+.dialog .fields > legend { padding:0; margin-bottom:6px; font-weight:750; }
+.columns,.times { gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); }
+.dialog label { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; min-width:0; font-weight:650; font-size:.86rem; }
+.dialog label > span { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.dialog :is(label,.filters) :is(input,select) {
+  min-height:44px; border:1px solid var(--control-line); border-radius:8px; padding:8px 10px;
+  width:100%; font:inherit; font-size:1rem; font-weight:500; color:var(--ink); background:var(--surface);
+}
+.times :global(.weekday-date-time) { border-radius:10px; padding:8px; background:var(--canvas); }
+.times :global(.weekday-date-time) > legend { float:left; margin:0; }
+.times :global(.clock-input) { padding:0; border:none; }
+.times :global(.clock-input) > legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.times :global(.clock-input-fields) { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) minmax(0,1.1fr); }
+.times :global(.clock-input-fields) > select { min-height:44px; padding-inline:4px; width:100%; }
+.times + small { margin-top:-8px; }
+@media (max-width:760px) {
+  :global(.capacity-map-controls) > .trigger[data-fleet-shifts=dispatch] { padding:0; width:44px; }
+  .trigger[data-fleet-shifts=dispatch] > strong { display:none; }
+  .trigger[data-fleet-shifts=driver] { bottom:100px; }
+  .dialog .stack { gap:10px; }
+}

@@ -41,6 +41,25 @@ test('tracking uses distinct numbered stops without permanent overlapping place 
  }
 });
 
+test('same-city shipments retain ordered roles, one city pin and no misleading line',()=>{
+ const city={placeRef:'A',label:'Addis Ababa, Ethiopia',coordinate:[38.7,9]};
+ const other={placeRef:'B',label:'Adama, Ethiopia',coordinate:[39.2,8.5]};
+ for(const route of [[city,city],[city,city,city],[city,other,city]]){
+  const local=route[1]===city;
+  const tree=nodes(TrackingLocationMap({shipment:{route,location:null,truck:null}}));
+  assert.equal(tree.filter(node=>node.type==='li').length,route.length);
+  assert.equal(tree.filter(node=>node.type==='strong'&&node.props.title===city.label).length,local?1:2);
+  const map=nodes(TrackingLocationMapLeaflet({route,location:null,truck:null}));
+  const stops=map.filter(node=>node.type==='MapCalloutMarker');
+  assert.equal(stops.length,local?1:2);
+  assert.deepEqual(stops[0].props.position,[9,38.7]);
+  assert.equal(stops[0].props.label,route.flatMap((stop,i)=>stop===city?[i+1]:[]).join(' · ')+'. '+city.label);
+  const lines=map.filter(node=>node.props.className==='tracking-planned-route');
+  assert.equal(lines.length,local?0:1);
+  if(!local)assert.deepEqual(lines[0].props.positions,[[9,38.7],[8.5,39.2]]);
+ }
+});
+
 test('Tracking names the authorized area and explains the exact published circle radius in caption and tooltips',()=>{
  for(const truck of [null,{configuration:'Box Truck'}]){
   const tree=renderLocation(' Around   Adama, Ethiopia ',{truck});

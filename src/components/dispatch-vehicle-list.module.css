@@ -11,3 +11,11 @@
 .status { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:2px; }
 .route { color:var(--ink); }
 .space { width:fit-content; color:#1245ac; font-weight:750; padding:2px 7px; border-radius:6px; background:var(--accent-soft,#eaf1ff); }
+
+.facets,.reading { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+.facets { padding:6px 0; }
+.facets button { display:flex; gap:6px; align-items:center; min-height:40px; font:inherit;
+ font-size:.81rem; font-weight:650; color:var(--ink); background:white; border:1px solid var(--control-line);
+ border-radius:10px; padding:6px 9px; cursor:pointer; overflow-wrap:anywhere; max-width:100%; }
+.facets button[aria-pressed=true] { background:var(--blue-soft); color:var(--capacity-empty-text); border-color:var(--blue); }
+.facets b { font-variant-numeric:tabular-nums; }

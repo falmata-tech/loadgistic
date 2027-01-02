@@ -1,7 +1,7 @@
 import type {BrowserAlertDelivery} from './browser-alert-delivery.js';
 
 type Client='web'|'expo-web';
-type Kind='PARTNER_REQUEST'|'SHIPMENT_REQUEST'|'PHOTO_REQUEST';
+type Kind='SHIFT_REQUEST'|'SHIFT_ISSUE'|'VEHICLE_OFFER'|'SHIFT_REVIEW'|'PARTNER_REQUEST'|'SHIPMENT_REQUEST'|'PHOTO_REQUEST';
 type Task={kind:Kind;id:string;workspaceId:string|null;updatedAt:string};
 type Scope={actorId:string;workspaceId:string|null};
 type TaskFeed=Scope&{items:Task[]};
@@ -15,6 +15,10 @@ type Subscription=Scope&{
 };
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const labels={
+ SHIFT_REQUEST:['New shift','Fleet shifts'],
+ SHIFT_ISSUE:['Issue reported','Fleet shifts'],
+ VEHICLE_OFFER:['Vehicle agreement','Manage partners'],
+ SHIFT_REVIEW:['Tracking interruption','Manage partners'],
  PARTNER_REQUEST:['Incoming request','Manage partners'],
  SHIPMENT_REQUEST:['Tracking requests','Open Tracking'],
  PHOTO_REQUEST:['New photo requested','Current trip photo'],
@@ -27,12 +31,13 @@ export function workspaceAlertSnapshot(input:unknown,scope:Scope):Task[]{
  const feed=input as TaskFeed;
  if(!feed||feed.actorId!==scope.actorId||feed.workspaceId!==scope.workspaceId||
     !uuid.test(scope.actorId)||scope.workspaceId!==null&&!uuid.test(scope.workspaceId)||
-    !Array.isArray(feed.items)||feed.items.length>3)throw Error('INVALID_TASK_ALERTS');
+    !Array.isArray(feed.items)||feed.items.length>6)throw Error('INVALID_TASK_ALERTS');
  const seen=new Set<Kind>();
  return feed.items.map(item=>{
   if(!item||typeof item.kind!=='string'||!Object.hasOwn(labels,item.kind)||seen.has(item.kind)||
      typeof item.id!=='string'||!uuid.test(item.id)||item.workspaceId!==scope.workspaceId||
-     scope.workspaceId!==null&&item.kind!=='PARTNER_REQUEST'||typeof item.updatedAt!=='string'||
+     scope.workspaceId===null&&item.kind==='SHIFT_ISSUE'||
+     scope.workspaceId!==null&&!['SHIFT_ISSUE','PARTNER_REQUEST','VEHICLE_OFFER','SHIFT_REVIEW'].includes(item.kind)||typeof item.updatedAt!=='string'||
      !/^\d{4}-\d{2}-\d{2}T/.test(item.updatedAt)||!Number.isFinite(Date.parse(item.updatedAt)))throw Error('INVALID_TASK_ALERTS');
   seen.add(item.kind);
   return {kind:item.kind,id:item.id,workspaceId:item.workspaceId,updatedAt:item.updatedAt};
@@ -43,8 +48,12 @@ export function workspaceAlertLabels(item:Task){return labels[item.kind];}
 export function workspaceAlertHref(item:Task,client:Client){
  const web=client==='web';
  switch(item.kind){
+  case 'SHIFT_ISSUE':return '/?view=private&workspace='+item.workspaceId;
+  case 'SHIFT_REQUEST':
   case 'PHOTO_REQUEST':return web?'/app/home':'/account?tab=capacity';
   case 'SHIPMENT_REQUEST':return web?'/app/provider-shipments':'/shipments';
+  case 'VEHICLE_OFFER':
+  case 'SHIFT_REVIEW':
   case 'PARTNER_REQUEST':return (web?'/app/network':'/network')+(item.workspaceId?'?workspace='+item.workspaceId:'');
  }
 }
@@ -69,7 +78,7 @@ export function createWorkspaceAlerts(scope:Subscription){
     for(const item of items){
      const time=Date.parse(item.updatedAt),latest=last.get(item.kind)??0;
      last.set(item.kind,Math.max(latest,time));
-     const id=item.kind+':'+item.id;
+     const id=item.kind+':'+item.id+(item.kind==='SHIFT_ISSUE'?':'+item.updatedAt:'');
      if(seen.has(id))continue;
      seen.add(id);if(seen.size>200)seen.delete(seen.values().next().value!);
      if(!ready||time<latest)continue;

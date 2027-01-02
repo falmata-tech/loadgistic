@@ -70,7 +70,7 @@ test('truck document alternatives submit private evidence and show only its revi
   await expect(owner).toBeVisible();
   const badges=owner.locator('.verification-badge');
   await expect(badges).toHaveCount(4);
-  for(const name of ['National ID','Driver license','Business License','Business Address']){
+  for(const name of ['National ID','Driving licence','Business licence','Business address']){
    const category=badges.filter({hasText:name});
    await expect(category.locator('summary')).toBeVisible();
    await expect(category.getByText('Not verified',{exact:true})).toBeVisible();
@@ -98,8 +98,8 @@ test('vehicle details show driver and vehicle evidence and link to account docum
  await page.goto(`/?view=private&truck=${truck.id}`,{waitUntil:'commit'});
  await (await dispatchVehicleDetails(page)).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click({timeout:45000});
  const profile=page.locator('#vehicle');
- await expect(profile.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toBeInViewport({timeout:30_000});
- const backUrl=new URL((await profile.getByRole('link',{name:'Dispatch Vehicles',exact:true}).getAttribute('href'))!,page.url());
+ await expect(profile.getByRole('link',{name:'Dispatch workflow',exact:true})).toBeInViewport({timeout:30_000});
+ const backUrl=new URL((await profile.getByRole('link',{name:'Dispatch workflow',exact:true}).getAttribute('href'))!,page.url());
  expect(backUrl.searchParams.get('view')).toBe('private');
  expect(backUrl.searchParams.get('workspace')).toBeTruthy();
  expect(backUrl.searchParams.get('vehicle')).toBe(new URL(page.url()).searchParams.get('vehicle'));
@@ -116,11 +116,11 @@ test('vehicle details show driver and vehicle evidence and link to account docum
  await page.getByRole('link',{name:'Transporter profile',exact:true}).click();
  await expect(page).toHaveURL(/\/@abyssinia-road-cargo-03\?from=dispatch$/,{timeout:20000});
  await expect(page.locator('.provider-profile-identity-meta [data-relationship="ACCEPTED"]')).toHaveText('Connected');
- await expect(page.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Dispatch workflow',exact:true})).toBeVisible();
  await auditOpenRecordTask(page,'Account documents');
  const documents=page.getByRole('dialog',{name:'Account documents',exact:true});
  await expect(documents.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible({timeout:50000});
- await expect(documents.getByText('Business License',{exact:true})).toBeVisible();
+ await expect(documents.getByText('Business licence',{exact:true})).toBeVisible();
  await documents.getByRole('button',{name:'Close',exact:true}).click();
  }finally{await viewer.cleanup();}
 });

@@ -101,7 +101,13 @@ test('Tracking link access keeps shared link-scoped limits while retired email r
   assert.doesNotMatch(shared,/verifySharedCapacityAccess|setSharedCapacitySession/);
   assert.match(linkAccess,/requestKey\(request,'tracking-unlock'\),originLimit:12,windowMs:10\*60_000,scopedLimit:5/);
   assert.match(linkAccess,/key:'tracking-unlock-link:'\+digests.linkDigest/);
-  assert.ok(linkAccess.indexOf('const rate=await checkOriginBeforeScopedLimit')<linkAccess.indexOf('await service.guest(rate.scope,undefined,rate.scope.openId)'));
+  const start=linkAccess.indexOf("if(operation==='ACCESS')");
+  const limiter=linkAccess.indexOf('const rate=await checkOriginBeforeScopedLimit',start);
+  const denied=linkAccess.indexOf("if(!rate.allowed||!rate.scope)return failure(429",start);
+  const read=linkAccess.indexOf('await service.guest(',start);
+  assert.ok(start>=0&&limiter>start&&denied>limiter&&read>denied,
+    'Both widget and direct unlocks must reject rate-limited attempts before the first guest lookup');
+  assert.match(linkAccess.slice(read),/^await service\.guest\(rate\.scope,/);
   assert.doesNotMatch(linkAccess,/tracking-unlock-email|tracking-otp-recipient/);
   for(const source of [trackingOtp,tracking,reviewUnlock,reviewSubmit]){
     assert.match(source,/POST=\(\)=>retiredTrackingAccess\(\)/);

@@ -9,7 +9,7 @@ const phone=z.string().trim().max(30).regex(/^\+[0-9 ().-]+$/).transform(value=>
 const savedPhone=z.string().regex(internationalPhone).nullable();
 const version=z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
-export const LOGISTICS_SERVICES=['Freight brokerage','Freight forwarding','Third-party logistics'] as const;
+export const LOGISTICS_SERVICES=['Freight brokerage','Freight forwarding','Third-party logistics','Courier delivery','Local distribution'] as const;
 export const LOGISTICS_VEHICLES=VEHICLE_CONFIGURATIONS.map(item=>item.name);
 const unique=(list:string[])=>new Set(list).size===list.length;
 function choices(options:readonly string[]){

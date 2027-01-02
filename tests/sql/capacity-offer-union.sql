@@ -164,8 +164,42 @@ begin
    'location_source','PRESERVE_DRIVER','sharing_mode','BOTH'));
   raise exception 'RETIRED_PLANNED_AREA_ACCEPTED';
  exception when others then if sqlerrm<>'PLANNED_ROUTE_REQUIRED' then raise;end if;end;
+ -- An explicit, time-limited local offer has no directional route or planned photo.
+ capacity_id:=publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',vehicle_id,'status','PARTIAL','available_percent',45,
+  'accepted_loads','PTL','availability_geometry','RADIUS','capacity_area_center_place_ref','builtin:addis ababa',
+  'work_radius_km',10,'capacity_area_hours',1,'location_source','PRESERVE_DRIVER','sharing_mode','BOTH','pickup_slots',0));
+ query:=jsonb_build_object('capacity_id',capacity_id);
+ if (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>1 then raise exception 'LOCAL_OFFER_PRIVATE';end if;
+ if not exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query)
+   where payload->'pickup_slots'='0'::jsonb and payload->>'operations_until'=payload->>'capacity_area_until'
+   and not payload?'depot_stage') then raise exception 'SHIFT_NOT_SHORTENING_READINESS';end if;
+ select payload into strict preferred_payload from public.business_capacity_rows(broker_id,workspace_id,null,null,100,query);
+ if preferred_payload->>'availability_geometry' is distinct from 'RADIUS' or preferred_payload->>'capacity_area_center_place_ref' is distinct from 'builtin:addis ababa'
+  or preferred_payload->>'work_radius_km' is distinct from '10' or preferred_payload->'current_route_points' is distinct from '[]'::jsonb
+  or preferred_payload->>'current_route_id' is not null or preferred_payload->>'capacity_area_until' is null then raise exception 'LOCAL_OFFER_MISSING';end if;
+ if not public.capacity_payload_matches(preferred_payload,'{"origin_lat":9.02,"origin_lng":38.74,"destination_lat":9.04,"destination_lng":38.77,"min_available_percent":45}')
+  or public.capacity_payload_matches(preferred_payload,'{"origin_lat":9.02,"origin_lng":38.74,"destination_lat":8.8,"destination_lng":38.77}')
+  or public.capacity_payload_matches(preferred_payload,'{"min_available_percent":46}')
+  or public.capacity_payload_matches(preferred_payload,'{"route_scope":"PLANNED"}')
+  or public.capacity_payload_matches(preferred_payload,jsonb_build_object('depart_after',now()))
+  or public.capacity_payload_matches(preferred_payload||jsonb_build_object('capacity_area_until',now()-interval '1 hour'),'{}')
+  then raise exception 'LOCAL_OFFER_MATCHING';end if;
+ if exists(select from public.public_capacity_page(query,null,null,100)) then raise exception 'LOCAL_OFFER_NOT_PUBLIC';end if;
+ perform set_provider_assigned_vehicle_duty(driver_id,jsonb_build_object('vehicle_id',vehicle_id,'on_duty',false));
+ capacity_id:=set_provider_assigned_vehicle_duty(driver_id,jsonb_build_object('vehicle_id',vehicle_id,'on_duty',true,
+   'location_source','DEVICE_OBSCURED','approximate_lat',9.01,'approximate_lng',38.73,'location_precision_km',5));
+ if not exists(select from capacities c where c.id=capacity_id and c.capacity_area_until=(preferred_payload->>'capacity_area_until')::timestamptz
+   and c.expires_at=c.capacity_area_until and c.work_radius_km=10 and c.available_percent=45 and c.current_route_points_json='[]')
+ then raise exception 'LOCAL_OFFER_DUTY_RENEWED';end if;
+ if (provider_capacity_workspace(owner_id)#>'{capacities,0}')?'operations_until' then raise exception 'READINESS_RENEWED_ON_DUTY';end if;
+ begin
+  perform publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',vehicle_id,'status','EMPTY','accepted_loads','BOTH','availability_geometry','RADIUS',
+  'capacity_area_center_place_ref','builtin:addis ababa','work_radius_km',10,'capacity_area_hours',24,'location_source','PRESERVE_DRIVER'));
+  raise exception 'UNBOUNDED_LOCAL_AVAILABILITY';
+ exception when others then if sqlerrm<>'INVALID_LOCAL_AVAILABILITY' then raise;end if;end;
+
  capacity_id:=publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',vehicle_id,'status','PARTIAL','available_percent',45,'accepted_loads','PTL',
-   'availability_geometry','ROUTE',
+   'availability_geometry','ROUTE','pickup_slots',4,'depot_stage','READY',
    'current_route_places','[{"place_ref":"builtin:addis ababa"},{"place_ref":"builtin:sebeta"}]'::jsonb,
    'location_source','PRESERVE_DRIVER','sharing_mode','BOTH'));
  if (select availability_geometry from capacities where id=capacity_id) is distinct from 'ROUTE' then raise exception 'PARTIAL_ROUTE_PUBLICATION_NOT_SAVED';end if;
@@ -182,6 +216,12 @@ begin
    then raise exception 'PARTIAL_ROUTE_CLUSTER';end if;
  if (select count(*) from account_capacity_filtered_page(broker_id,digest,null,null,100,query))<>1 then raise exception 'PARTIAL_ROUTE_ACCOUNT_PAGE';end if;
  if (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>1 then raise exception 'PARTIAL_ROUTE_BUSINESS_PAGE';end if;
+ if exists(select from public_capacity_page(query,null,null,14) r where to_jsonb(r)::text ~ '"(depot_stage|pickup_slots|operations_until)"')
+   or exists(select from capacity_search_public_rows(query,null,null,14) r where to_jsonb(r)::text ~ '"(depot_stage|pickup_slots|operations_until)"')
+   or exists(select from account_capacity_filtered_page(broker_id,digest,null,null,100,query) r where to_jsonb(r)::text ~ '"(depot_stage|pickup_slots|operations_until)"')
+   or not exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query)
+     where payload@>'{"pickup_slots":4,"depot_stage":"READY"}' and payload?'operations_until')
+   then raise exception 'READINESS_PRIVATE_TEAM_SCOPE';end if;
  profile_query:=query||jsonb_build_object('q','offer-'||organization_id);
  perform pg_temp.assert_public_profile_offer217(profile_query,1,'PARTIAL_PLANNED_ROUTE');
  perform pg_temp.assert_public_profile_offer217(profile_query||'{"status":"EMPTY"}',0,'STATUS_AND');
@@ -218,7 +258,7 @@ begin
   or preferred_payload->'current_route_points' is distinct from '[]'::jsonb
   or preferred_payload->'planned_legs' is distinct from '[]'::jsonb
   or preferred_payload->>'available_percent' is not null or preferred_payload->>'location_lat' is not null
-  or preferred_payload ? 'partial_load_owners'
+  or preferred_payload ?| array['partial_load_owners','depot_stage','pickup_slots','operations_until']
   or preferred_payload#>>'{recurring_corridors,0,id}' is distinct from route_id::text
  then raise exception 'PREFERRED_ROUTE_PROJECTION_INCLUDES_TRIP_OR_LOSES_COVERAGE';end if;
  if exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,preferred_query||'{"viewport":[38,8,39,10]}'))
@@ -303,7 +343,8 @@ begin
  then raise exception 'CURRENT_ROUTE_DIRECTION_LOST';end if;
  perform pg_temp.assert_public_profile_offer217(jsonb_build_object('capacity_id',capacity_id,'q','offer-'||organization_id,'geometry','ROUTE','origin_lat',9.350,'origin_lng',42.800,'destination_lat',9.296,'destination_lng',42.115,'origin_radius_km',5,'destination_radius_km',5,'direction_mode','DIRECT'),0,'PLANNED_DIRECTION_AND');
  query:=jsonb_build_object('capacity_id',capacity_id,'status','PARTIAL','area_lat',(route_first->>'lat')::double precision,'area_lng',(route_first->>'lng')::double precision,'area_radius_km',5);
- update capacities set updated_at=now()-interval '4 days',expires_at=now()-interval '3 days'
+ update capacities set updated_at=now()-interval '4 days',expires_at=now()-interval '3 days',
+  capacity_area_until=case when capacity_area_until is not null then now()-interval '4 days'+interval '4 hours' end
   where capacities.vehicle_id=fixture.vehicle_id and id<>capacity_id;
  update capacities set updated_at=now()-interval '2 days',expires_at=now()-interval '1 day' where id=capacity_id;
  if (select count(*) from public_capacity_page(query,null,null,14))<>1 then raise exception 'OLDER_PUBLIC_SIGNAL_DISAPPEARED';end if;

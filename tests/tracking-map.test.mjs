@@ -12,6 +12,16 @@ test('shipment map preserves the ordered three-city route and honest legacy endp
  assert.deepEqual(trackingRoute({...shipment,passing_place_ref:'a'}),[]);
  assert.deepEqual(trackingRoute({...shipment,origin_lat:0,origin_lng:0})[0].coordinate,[0,0]);
 });
+test('city projections preserve same-city stops and returns without passing private stop data',()=>{
+ const city={placeRef:'A',label:'Addis Ababa, Ethiopia',coordinate:[38.7,9]};
+ const other={placeRef:'B',label:'Adama, Ethiopia',coordinate:[39.2,8.5]};
+ const privateStop={...city,instructions:'Private gate',latitude:9.1,longitude:38.6};
+ assert.deepEqual(trackingRoute({route:[city,privateStop]}),[city,city]);
+ assert.deepEqual(trackingRoute({route:[city,other,privateStop]}),[city,other,city]);
+ assert.deepEqual(trackingRoute({route:[city,{...city,label:'Private gate'}]}),[]);
+ assert.deepEqual(trackingRoute({route:[city,{...city,coordinate:[39,9]}]}),[]);
+ assert.deepEqual(trackingRoute({...shipment,destination:shipment.origin,destination_place_ref:'a',destination_lat:9,destination_lng:38}).map(row=>row.placeRef),['a','b','a']);
+});
 test('only saved bounded approximate location survives active map projection',()=>{
  const location={location_area:'Reported area',location_lat:41,location_lng:-87,location_precision_km:20,created_at:'2026-10-13T10:00:00Z'};
  const input={tracking_mode:'LOCATION_AND_STATUS',operational_status:'UNLOADING',latest_location:location};

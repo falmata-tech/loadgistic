@@ -2,6 +2,7 @@ import {transporterKind,transporterKindLabel} from '../transporter-kind.js';
 import {publishedProviderContacts} from '../directory-contact.js';
 import {verificationBadgesFromApproved,truckDocumentBadges,publicVehicleAuthorityBadges} from '../verification-summary.js';
 import {formatWeekdayDate} from '../date-calendar.js';
+import {exampleVehicleCategories} from '../capacity-filter-values.js';
 import {capacityDatabaseFilters} from '../capacity-viewport.js';
 import {currentCapacityLinkFilters} from '../capacity-link.js';
 import {privatePhotoDatabaseFilters} from '../business-capacity/photo-filter.js';
@@ -24,23 +25,40 @@ function safeSearchToken(value){
   return /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(token)?token:'';
 }
 
-/** @param {string} query @param {string} normalized @param {number} [limit] @param {'city'} [scope] */
-export async function searchSupabasePlaces(query,normalized,limit=20,scope){
+/** @param {string} query @param {string} normalized @param {number} [limit] @param {'city'} [scope] @param {string|null} [placeRef] */
+export async function searchSupabasePlaces(query,normalized,limit=20,scope,placeRef){
   const boundedLimit=Math.max(1,Math.min(Number(limit)||20,50));
   const normalizedToken=safeSearchToken(normalized);
   const rawToken=safeSearchToken(query);
   const filters=[];
   if(normalizedToken)filters.push(`normalized_name.ilike.*${normalizedToken}*`);
   if(rawToken)filters.push(`alternate_names.ilike.*${rawToken}*`);
-  if(!filters.length)return [];
+  // An existing stop can refer to a center hidden by suggestion deduplication.
+  // Resolve that row by its original ID, with no fallback to a matching name.
+  if(placeRef!=null){
+    if(!placeRef.trim()||placeRef.length>150||/\p{Cc}/u.test(placeRef))return [];
+  }else if(!filters.length)return [];
   const client=createSupabaseAdminClient();
   let matches=client.from('place_catalog')
-    .select('id,name,normalized_name,alternate_names,place_type,latitude,longitude,population,wikidata_id,source,parent_name,country_name,country_code')
-    .or(filters.join(','));
+    .select('id,name,normalized_name,alternate_names,place_type,latitude,longitude,population,wikidata_id,source,parent_name,country_name,country_code');
+  matches=placeRef!=null?matches.eq('id',placeRef):matches.or(filters.join(','));
   if(scope==='city')matches=matches.in('place_type',['city','town']);
-  const {data,error}=await matches.limit(Math.max(100,boundedLimit*4));
+  const {data,error}=await matches.limit(placeRef!=null?1:Math.max(100,boundedLimit*4));
   if(error)throw new Error('SUPABASE_PLACE_SEARCH_FAILED',{cause:error});
   return projectSupabasePlaces(data,normalizedToken,boundedLimit,rawToken);
+}
+
+function samePlaceChoice(a,b){
+  if(a.country_code!==b.country_code)return false;
+  const distance=distanceBetweenKm(a,b);
+  if(distance===null)return false;
+  if(a.place_type===b.place_type)return distance<=2;
+  // Built-in centers call some OSM towns cities. Never join two landmarks,
+  // neighborhoods or OSM settlements merely because they have the same name.
+  const [builtin,osm]=String(a.id).startsWith('builtin:')?[a,b]:[b,a];
+  return distance<=1&&builtin.place_type==='city'&&osm.place_type==='town'
+    &&String(builtin.id).startsWith('builtin:')&&String(osm.id).startsWith('osm:')
+    &&(!builtin.wikidata_id||!osm.wikidata_id||builtin.wikidata_id===osm.wikidata_id);
 }
 
 function placeMatchRank(place,normalizedToken,aliasToken){
@@ -81,13 +99,10 @@ export function projectSupabasePlaces(data,normalizedToken,limit=20,rawToken='')
     const indexes=byLabel.get(key)||[];
     const alias=indexes.find(index=>{
       const peer=distinct[index];
-      if(peer.place_type!==place.place_type||peer.country_code!==place.country_code||!coordinates(peer)||!coordinates(place))return false;
-      const distance=distanceBetweenKm(peer,place);
-      return distance!==null&&distance<=2;
+      return coordinates(peer)&&coordinates(place)&&samePlaceChoice(peer,place);
     });
     if(alias!==undefined){
-      // Keep the existing catalog rows for saved references. Search yields one
-      // choice for nearby same-type aliases, preferring the OSM locality.
+      // Keep both catalog rows for saved references. Suggestions prefer OSM.
       if(String(distinct[alias].id).startsWith('builtin:')&&String(place.id).startsWith('osm:'))distinct[alias]=place;
       continue;
     }
@@ -157,6 +172,11 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
     ...(filters.vehicleIds!==undefined?{vehicle_ids:publicFleetVehicleIds(filters.vehicleIds)}:{}),
     provider_organization_id:filters.providerOrganizationId||null,provider_profile_id:filters.providerProfileId||null};}
   catch{return {items:[],hasMore:false,nextCursor:null,pageSize,filterError:'Map bounds are invalid. Move the map and try again.'};}
+  if(filters.exampleGroup){
+    const categories=exampleVehicleCategories(filters);
+    if(!categories)return {items:[],hasMore:false,nextCursor:null,pageSize};
+    query.vehicle_category=categories;
+  }
   const hasNear=query.near_lat!==null&&query.near_lng!==null;
   // Cluster the same bounded guest roster on the client. A separate aggregate
   // over all market records would reveal unrelated vehicles through counts.
@@ -260,7 +280,7 @@ export async function revokeSupabasePrivateCapacityAccess(user,grantId){
   if(error)throw managedCapacityError('SUPABASE_PRIVATE_CAPACITY_REVOKE_FAILED',error);
 }
 
-function projectPrivateCapacityRow(row,hasNear,nearLat,nearLng){
+function projectPrivateCapacityRow(row,hasNear,nearLat,nearLng,businessWorkspaceId){
   const recurring=(row.recurring_corridors||[]).map(signal=>({
     ...signal,geometry:signal.geometry==='RADIUS'?'RADIUS':'ROUTE',
     route_points:validPlacePoints(signal.route_points,signal.geometry==='RADIUS'?0:2),
@@ -274,7 +294,7 @@ function projectPrivateCapacityRow(row,hasNear,nearLat,nearLng){
   const capacityAge=capacityUpdatePresentation(row.updated_at);
   const locationAge=capacityUpdatePresentation(row.location_updated_at,{kind:'location'});
   const driverKind=row.provider_kind==='FLEET_TRANSPORTER'?'COMPANY_DRIVER':row.provider_kind;
-  return {...row,provider_kind:undefined,driver_documents:undefined,vehicle_documents:undefined,authorization_documents:undefined,
+  const item={...row,provider_kind:undefined,driver_documents:undefined,vehicle_documents:undefined,authorization_documents:undefined,
     recurring_corridors:recurring,current_route_points:validPlacePoints(row.current_route_points,row.availability_geometry==='ROUTE'?2:0),
     capacity_area_boundary:validPlacePoints(row.capacity_area_boundary,row.availability_geometry==='RADIUS'?3:0),
     driver_kind:driverKind,driver_kind_label:'Driver',
@@ -288,6 +308,13 @@ function projectPrivateCapacityRow(row,hasNear,nearLat,nearLng){
     accepts_full_load:Boolean(row.accepts_full_load),accepts_partial_load:Boolean(row.accepts_partial_load),
     accepts_multi_pick:Boolean(row.accepts_multi_pick),accepts_multi_drop:Boolean(row.accepts_multi_drop),
     current_signal_geometry_visible:currentGeometryVisible,near_center_distance_km:nearCenterDistance};
+  // A personal share never gets the team deadline, including on a team map.
+  if(Object.hasOwn(item,'dedicated_until')){
+    const until=typeof item.dedicated_until==='string'?Date.parse(item.dedicated_until):NaN;
+    if(businessWorkspaceId&&item.access_scope==='BUSINESS'&&until>Date.now())item.dedicated_until=new Date(until).toISOString();
+    else delete item.dedicated_until;
+  }
+  return item;
 }
 
 export async function listSupabaseAccountCapacity(actorId,emailDigest,filters={},options={}){
@@ -326,7 +353,7 @@ async function listSupabasePrivateCapacityProjection(audience,emailDigest,actorU
   const selected=rows.slice(0,pageSize);
   const ownerEvidence=await capacityOwnerEvidence(client,selected);
   const items=selected.map(row=>{
-    const item=projectPrivateCapacityRow(row,hasNear,nearLat,nearLng);
+    const item=projectPrivateCapacityRow(row,hasNear,nearLat,nearLng,businessWorkspaceId);
     const owner=ownerEvidence.get(row.provider_organization_id||row.provider_profile_id);
     const accountIsDemo=owner?.accountIsDemo===true;
     const match=capacityGeographicMatch(item,filters,originPlace,destinationPlace,areaPlace);

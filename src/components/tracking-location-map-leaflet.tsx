@@ -44,8 +44,11 @@ function FitShipment({route,location}:{route:TrackingRoutePoint[];location:Track
 
 export default function TrackingLocationMapLeaflet({route,location,locationLabel,radiusLabel,truck,onTruckClick}:{route:TrackingRoutePoint[];location:TrackingReportedLocation|null;locationLabel:string;radiusLabel:string;truck:TrackingPublicTruck|null;onTruckClick:()=>void}){
   const {t}=useTranslation();
-  const positions=route.map(point=>[point.coordinate[1],point.coordinate[0]] as [number,number]);
-  const byLongitude=route.map((_,i)=>i).sort((a,b)=>positions[a][1]-positions[b][1]);
+  // Keep the full stop order in the route card. The public map only knows
+  // city centers, so one callout represents every visit to that city.
+  const cities=route.filter((point,index)=>route.findIndex(row=>row.placeRef===point.placeRef)===index);
+  const positions=cities.map(point=>[point.coordinate[1],point.coordinate[0]] as [number,number]);
+  const byLongitude=cities.map((_,i)=>i).sort((a,b)=>positions[a][1]-positions[b][1]);
   const west=byLongitude[0],east=byLongitude[byLongitude.length-1];
   const publishedSource=locationSourceLabel(location?.source);
   const markerLabel=[locationLabel,radiusLabel,publishedSource?t(publishedSource):'',location?.demo===true?t('Example location'):''].filter(Boolean).join(' · ');
@@ -58,17 +61,19 @@ export default function TrackingLocationMapLeaflet({route,location,locationLabel
   return <div className="tracking-location-map"><MapContainer center={positions[0]} zoom={7} minZoom={2} maxZoom={13} scrollWheelZoom={false} attributionControl zoomControl={false}>
     <BaseMapTiles/>
     <MapZoomControls position="bottomright"/>
-    <FitShipment route={route} location={location}/>
-    <Polyline positions={positions} className="tracking-planned-route" pathOptions={{color:'#155eef',weight:4,dashArray:'9 8'}} interactive={false}/>
-    {route.map((point,index)=>{
-      // The card already names every stop. Keep adjacent stops legible even
-      // when their names are long or two stops share a city.
-      const last=index===route.length-1;
-      const spread:[number,number]=index===west?[-3,0]:index===east?[3,0]:[0,1];
-      const label=`${index+1}. ${point.label}`;
-      return <MapCalloutMarker key={`${point.placeRef}-${index}`} position={positions[index]} size={[28,28]}
+    <FitShipment route={cities} location={location}/>
+    {positions.length>1&&<Polyline positions={positions} className="tracking-planned-route" pathOptions={{color:'#155eef',weight:4,dashArray:'9 8'}} interactive={false}/>}
+    {cities.map((point,index)=>{
+      const visits=route.flatMap((stop,i)=>stop.placeRef===point.placeRef?[i+1]:[]);
+      const shared=visits.length>1;
+      const last=!shared&&visits[0]===route.length;
+      const spread:[number,number]=cities.length===1?[0,1]:index===west?[-3,0]:index===east?[3,0]:[0,1];
+      const numbers=visits.join(' · ');
+      const label=`${numbers}. ${point.label}`;
+      return <MapCalloutMarker key={point.placeRef} position={positions[index]} size={[28+(visits.length-1)*18,28]}
+        shape={shared?'rect':'round'} cornerRadius={14}
         className={markerStyles.stop} label={label} interactive spread={spread} tipColor={last?'#f2b01e':'#155eef'}
-        html={`<span class="tracking-city-marker ${last?markerStyles.delivery:markerStyles.pickup}">${index+1}</span>`}>
+        html={`<span class="tracking-city-marker ${last?markerStyles.delivery:markerStyles.pickup}">${numbers}</span>`}>
         <Tooltip direction="auto"><span className="tracking-city-label">{label}</span></Tooltip>
       </MapCalloutMarker>;
     })}

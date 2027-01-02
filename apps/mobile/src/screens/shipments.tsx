@@ -2,16 +2,17 @@ import {TrackingListTools} from '../components/tracking-list-tools';
 import {dateOnly} from '../../../../src/lib/date-calendar';
 import {DatePicker} from '../components/date-picker';
 import {useLanguage} from '../localization/provider';
-import { AppLink } from '../components/app-link';
+import {AppIcon} from '../components/app-icon';
+import {RouteStops} from '../components/route-stops';
 import { useCallback, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, Pressable, Text, View } from 'react-native';
 import {Switch} from '../components/branded-switch';
 import { Redirect, router, useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
 import { ApiError } from '../api/http';
 import { statusLabel, type TrackingWorkspace } from '../api/tracking';
-import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSkeleton } from '../components/ui';
+import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSkeleton, palette } from '../components/ui';
 import { Choices } from '../components/choices';
 import {PickerSheet} from '../components/picker-sheet';
 import {canonicalVehicleNumber} from '../../../../src/lib/vehicle-number.js';
@@ -63,7 +64,26 @@ export default function Shipments() {
   {query.data?.canManage&&!reference&&<TrackingRequests refreshInboxRef={refreshRequestsRef}/>}
   {query.data && !query.data.canManage && <Copy message={"Your fleet owner can enable Tracking access for you."}/>}
   {query.data?.canManage&&query.data.shipments.length===0&&<Copy message={reference?'No shipments match that reference.':'No shipments yet.'}/>}
-  {query.data?.shipments.map(item => <Card key={item.id}><Title>{item.origin} → {item.destination}</Title>{isDemoTrackingShipment(item.id)&&<TrackingDemoLabel/>}<Copy>{item.code} · {t(statusLabel(item.status))}</Copy><Copy>{item.truck} · {item.driver}</Copy><Copy>{item.cargo}</Copy><AppLink href={{ pathname: '/shipment-detail', params: { id: item.id } }} style={{ color: '#155eef', paddingVertical: 12 }} message={"Open shipment"}/></Card>)}
+  {query.data?.canManage&&query.data.shipments.map(item=>{
+   const stops=item.origin===item.destination?[item.origin]:[item.origin,item.destination];
+   const status=t(statusLabel(item.status));
+   const vehicle=[item.truck,item.driver].filter(Boolean).join(' · ');
+   return <Pressable key={item.id} accessibilityRole="link" accessibilityLabel={[t('Open shipment'),item.code,status,...stops,item.cargo,vehicle].filter(Boolean).join(' · ')}
+     onPress={()=>router.push({pathname:'/shipment-detail',params:{id:item.id}})}
+     style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:8,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:12,backgroundColor:pressed?palette.blueSoft:palette.surface})}>
+     <View style={{flex:1,minWidth:0,gap:4}}>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:8,rowGap:2}}>
+       <Text style={{fontSize:14,fontWeight:'800',color:palette.ink}}>{item.code}</Text>
+       <Text style={{fontSize:13,fontWeight:'700',color:palette.bluePressed}}>{status}</Text>
+      </View>
+      <RouteStops compact kind="current" stops={stops}/>
+      {!!item.cargo&&<Text numberOfLines={2} style={{color:palette.ink,fontSize:14,lineHeight:19}}>{item.cargo}</Text>}
+      {!!vehicle&&<Text style={{color:palette.muted,fontSize:13,lineHeight:18}}>{vehicle}</Text>}
+      {isDemoTrackingShipment(item.id)&&<TrackingDemoLabel/>}
+     </View>
+     <AppIcon name="next" color={palette.blue} size={19}/>
+    </Pressable>;
+  })}
   {pageCount>1&&<Card>
    <Copy>{t('Page {page} of {pages}',{page:currentPage,pages:pageCount})}</Copy>
    {currentPage>1&&<Button secondary message="Previous page" onPress={()=>setPage(currentPage-1)}/>}
@@ -130,7 +150,7 @@ function CreateTracking({ workspace, onClose,selectedVehicle,onCreated }: { work
   {passing.placeRef?<Button secondary message="Remove passing-through city" disabled={busy} onPress={()=>setPassing(emptyPlace())}/>:null}
   <PlacePicker label="Delivery city" value={destination} onChange={setDestination} disabled={busy} />
   <Field message="Cargo" value={cargo} onChangeText={setCargo} maxLength={500} editable={!busy} />
-  <Copy message={account.session?.user.operatingModel==='FLEET_TRANSPORTER'&&account.session.user.ownsProviderAccount?'Add a logistics team on Loadgistic now or later. Leave this blank for a direct shipment.':'Add a logistics team now or later. They can send tracking links to customers.'}/><Field message="Logistics team email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={!busy} />
+  <Copy message={account.session?.user.operatingModel==='FLEET_TRANSPORTER'&&account.session.user.ownsProviderAccount?'Enter the team’s registered email for this shipment only. Leave blank for a direct shipment.':'Add the team now or later for this shipment only. This does not share your vehicle for future work.'}/><Field message="Logistics team email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={!busy} />
   <DatePicker message="Expected pickup" value={pickup} onChange={setPickup} disabled={busy} /><DatePicker message="Expected delivery" value={delivery} onChange={setDelivery} required disabled={busy} />
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Switch accessibilityLabel="Include approximate location" value={location} onValueChange={setLocation} disabled={busy} /><View style={{flex:1}}><Copy message="Include approximate location"/></View></View>
   {location?<Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/>:<Copy message="Customers see shipment status updates without a location."/>}

@@ -1,5 +1,118 @@
 # Architecture Decisions
 
+## January 1 · Delegate planning for a reserved vehicle
+
+A group helps the dispatcher decide what to check. Membership can overlap.
+An accepted reservation allows that team to send a plan to the current
+driver, including drivers from different transporters in one batch.
+Use one time window within all selected reservations and store each
+vehicle's reply separately. A driver change invalidates the old answer.
+Keep the shipment decision, actual operating reports, location consent
+and fleet ownership separate. A dispatcher can ask for four pickups even
+when the driver has space for two. Never turn that request into a capacity
+reading or an acceptance. Keep dispatch notes out of public views and
+notification text.
+
+Use the same private endpoint and validation model for web and mobile.
+Confirm plan eligibility again at read and write time. When a plan is no
+longer available, fall back to the ordinary checks on the shipment. Stop
+showing the plan and the previous driver's answer.
+
+## January 1 · Agree vehicle use on each shipment
+
+One van might be exclusive for three bakery drops in the morning and carry
+two customers’ orders on the return trip. Keep the business's services,
+shared vehicle access, reported space, and the terms of a job independent.
+This lets a brokerage offer courier deliveries without changing staff
+permissions or the driver’s workspace. Dispatch groups are shortlists.
+Older shipment categories remain readable on earlier jobs only.
+
+Only the driver or an authorized manager reports the vehicle's capacity.
+A time-limited local area gives a courier a way to offer work before a route
+is known. The dispatcher proposes vehicle use and the driver accepts it.
+An exclusive trip can have related deliveries. Record a receipt before
+requesting the next vehicle on a linked handover. Each leg or recipient
+keeps its own customer access, reference and evidence.
+
+## December 31 · Earlier vehicle reporting and dispatch design (superseded)
+
+The dispatcher can choose a job type on each shipment. A vehicle can be
+doing two kinds of work in a single day. Keep group names private. Share
+the shipment type and scheduled pickup and delivery windows before the
+driver makes a decision. Open exact stop directions after acceptance.
+
+Each dispatch group describes the team's intended work. A vehicle can
+serve multiple groups. Drivers and authorized fleet managers retain the
+actual report. Keep work counts separate from load volume and isolate the
+team's shipments. Preserve the one-off transporter handoff. These choices
+follow the separation of [dispatch teams](https://support.onfleet.com/hc/en-us/articles/360047022552-Organization-Structure),
+[assigned work](https://kb.samsara.com/hc/en-us/articles/360041258291-View-Start-and-Complete-Routes)
+and [vehicle limits](https://developers.google.com/maps/documentation/route-optimization/concepts/load-demands-limits).
+We do not infer physical fit or automate acceptance.
+
+A reported GPS incident can grant limited area review within the agreed
+scope. Loadgistic controls assignments and new work in its own system.
+Keep vehicle controls outside staff tools. Hardware alarms depend on
+device support and power. See [device unplug detection](https://wiki.teltonika-gps.com/view/FMB122_Accelerometer_Features_settings)
+and [vehicle cybersecurity guidance](https://www.nhtsa.gov/sites/nhtsa.gov/files/2022-09/cybersecurity-best-practices-safety-modern-vehicles-2022-tag.pdf#page=19).
+
+## December 31 · Optional review of missed location updates
+
+A missing report has several possible causes. Save an interruption
+privately after the agreed window. Only an authorized request puts it in
+a new staff review. Either manager can request review for an active
+work-hours agreement. Only the actual shipment owner can request it
+for a connected shipment. Keep the policy and text of existing proposals.
+
+Phone consent is separate for work hours and each trip. A fresh report
+establishes readiness. The assignment and current phone authorization
+determine whether the agreement remains valid. Neither a change of device
+nor a second shipment inherits agreement. A phone interruption can never
+authorize a hold. See [pilot operations](operations/DISPATCH_PILOT.md).
+
+## December 31 · Relationships, groups and delivery runs
+
+One office can manage several freight services. Keep one set of shipment
+permissions. A single-job handoff uses the existing registered logistics
+team email and creates no connection. A connection and a vehicle grant
+support repeated work. An optional, time-limited agreement reserves new
+assignments on that vehicle for one team. Keep the original grant identity
+so restoring a revoked share cannot reactivate a previous commitment.
+
+A dispatch group is a private filter for vehicles a team can already see.
+It is independent of staff authorization, dedication and shipment history.
+Use a manifest to order accepted shipments on one vehicle. Preserve a
+separate owner, evidence, link, access history and decision for each stop.
+A retry or return is an instruction. Completion still needs shipment proof.
+
+GPS during shifts requires separate agreement. Treat missed reports as
+interruptions for review. Keep them separate from enforcement of an agreed
+trip condition. A recovered report is relevant to decisions made later.
+Revalidate authorization and current evidence on writes. Keep guest access
+limited to the individual shipment in both a browser tab and an approved
+embedded frame. The parent never needs to read the customer's code.
+
+## December 31 · Private stops and staff dispatch
+
+A logistics team can use two different doors in the same city without
+putting either door on a customer map. Preserve the catalog city on each
+route point. Save the pin, name, delivery window and driver instructions
+in a separate shipment snapshot. The team can reuse a named point, while
+times and instructions belong to one job. Customers get the existing
+city route and the location sharing agreed for the trip.
+
+A passing stop can represent a transfer yard. It carries no separate
+proof, custody transfer or recipient. Create separate shipments for
+consignments with different recipients or completion outcomes. Avoid
+inferring travel time from straight-line distance. Require feasible
+ordering of windows only when the dates establish a single day.
+
+Authorize assignment independently of workspace administration. A
+manager grants an eligible member permission at their current membership
+revision. Each write rechecks those permissions. A retry carries the same
+command ID and content. This covers an unknown response to a single
+request. It does not prevent two people entering the same job separately.
+
 ## December 29 · Evidence and access
 
 Keep receipt of an assigned shipment separate from authority to share it

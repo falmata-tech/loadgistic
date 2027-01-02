@@ -1,4 +1,6 @@
 import {capacityLocationSource,selectedCapacityLocation} from '../capacity-location-selection.js';
+import {DEPOT_STAGES,MAX_PICKUP_SLOTS,operationSignals} from '../capacity-operations.js';
+import {LOCAL_OFFER_HOURS,LOCAL_WORK_RADII,localOffer} from '../local-availability.js';
 import { z } from 'zod';
 import { mobileCatalogPlace } from './place-projection.js';
 import { capacityLoadPreference } from '../capacity-load-preferences.js';
@@ -26,6 +28,8 @@ export const capacityCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('PUBLISH'), vehicleId,expectedReportId:z.string().uuid().nullable().optional(),
     status: z.enum(['EMPTY', 'PARTIAL', 'FULL', 'OFF_DUTY']),
     availablePercent: z.number().int().min(1).max(99).optional(),
+    pickupSlots:z.number().int().min(0).max(MAX_PICKUP_SLOTS).optional(),
+    depotStage:z.enum(DEPOT_STAGES).optional(),
     confirmSpace:z.boolean().optional(),
     capacityReviewEvent:vehicleId.optional(),
     acceptedLoads: z.enum(['FTL', 'PTL', 'BOTH']), availabilityGeometry: z.enum(['ROUTE', 'RADIUS']),
@@ -33,10 +37,16 @@ export const capacityCommand = z.discriminatedUnion('action', [
     sharingMode: z.enum(['PUBLIC','PRIVATE','BOTH']).optional(),
     journeyStartAt: z.string().max(32).nullable().optional(), journeyEndAt: z.string().max(32).nullable().optional(),
     currentRoutePlaces: z.array(place).max(5), capacityAreaCenterPlaceRef: z.string().max(150).optional(),
+    workRadiusKm:z.number().int().refine(n=>LOCAL_WORK_RADII.includes(n)).optional(),
+    capacityAreaHours:z.number().int().refine(n=>LOCAL_OFFER_HOURS.includes(n)).optional(),
     capacityAreaBoundaryPlaces: z.array(place).max(5).optional(),
     acceptsMultiPick: z.boolean(), acceptsMultiDrop: z.boolean(),
   }).strict(),
 ]).superRefine((command,context)=>{
+  if(command.action==='PUBLISH'&&(command.pickupSlots!==undefined||command.depotStage!==undefined)
+    &&command.status!=='EMPTY'&&command.status!=='PARTIAL'){
+    context.addIssue({code:z.ZodIssueCode.custom,path:[command.pickupSlots!==undefined?'pickupSlots':'depotStage'],message:'INVALID_CAPACITY_INPUT'});
+  }
   if(command.action==='PUBLISH'&&command.availablePercent!=null&&command.status!=='PARTIAL'){
     context.addIssue({code:z.ZodIssueCode.custom,path:['availablePercent'],message:'Available space is only reported for Partial capacity.'});
   }
@@ -109,9 +119,11 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
         location:chosen,
         current: current ? {
           id:text(current.id), status: text(current.status), visibility: text(current.visibility), sharingMode: text(current.sharing_mode), exclusiveEmail: text(current.exclusive_email), exclusiveName: text(current.exclusive_name), updatedAt: text(current.updated_at),
+          ...operationSignals(current),
           availablePercent,availablePercentReportedAt:availablePercent!==null&&currentStatus==='PARTIAL'?reportedAt:'',
           acceptedLoads: capacityLoadPreference(current.status, current.accepts_full_load, current.accepts_partial_load),
-          availabilityGeometry: current.availability_geometry === 'ROUTE' ? 'ROUTE' : null,
+          availabilityGeometry: current.availability_geometry === 'ROUTE' ? 'ROUTE' : localOffer(current)?'RADIUS':null,
+          ...(localOffer(current)?{workRadiusKm:current.work_radius_km,capacityAreaUntil:current.capacity_area_until}:{}),
           journeyStartAt:text(current.journey_start_at),journeyEndAt:text(current.journey_end_at),
           mapRoutes:[
             ...list(current.planned_legs).slice(0,1).map(object).map(leg=>({

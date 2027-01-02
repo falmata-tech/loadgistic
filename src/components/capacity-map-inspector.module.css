@@ -451,6 +451,15 @@ dialog.driverReview[data-signal-review][open] {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Accommodate separate visibility, reservation and operation lines while
+   keeping all actions together and preserving the map above the card. */
+.compactInspector:has(> .cardSlot :is(.exclusiveBadge, [data-dispatch-status])) {
+  max-block-size: min(46dvh, 304px);
+}
+.compactInspector .cardSlot > header:has(> .exclusiveBadge) {
+  row-gap: 4px;
+}
+.compactInspector .exclusiveBadge { padding-block: 2px; }
 .compactInspector > .cardSlot { padding: clamp(4px, 1dvh, 8px) clamp(6px, 2.3vw, 10px); }
 /* Use a compact side pane when a landscape phone has room for two columns
    but cannot accommodate the same actions stacked below the map. */

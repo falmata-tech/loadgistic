@@ -61,7 +61,7 @@ export default async function DirectoryPage({searchParams}:{searchParams:Promise
  return <div className="page private-capacity-network">
   <PageHeader icon={Network} title={title} action={invite}/>
   <Flash error={query.error} success={query.success}/>
-  <AccountNetwork key={JSON.stringify([user.id,tab,term,query.view,query.vehicle])} discoveryLink={findTeams} canShareVehicles canBrowseBusinesses canViewPrivateCapacity={false} initialQuery={term||''} initialView={tab==='find'?'FIND':query.view==='vehicles'?'VEHICLES':'CONNECTIONS'}>
+  <AccountNetwork key={JSON.stringify([user.id,tab,term,query.view,query.vehicle])} discoveryLink={findTeams} ownsTransporter={capabilities.ownsProviderAccount} canShareVehicles canBrowseBusinesses canViewPrivateCapacity={false} initialQuery={term||''} initialView={tab==='find'?'FIND':query.view==='vehicles'?'VEHICLES':'CONNECTIONS'}>
    {vehicles.length?<VehicleSharingBoard vehicles={vehicles} connections={connections} initialVehicleId={query.vehicle} origin={tab==='connections'&&query.view==='vehicles'&&capabilities.ownsProviderAccount?query.returnTo:undefined}/>:<FleetSetupEmpty companyDriver={user.driver_kind==='COMPANY'} fleetOwner={capabilities.canManageFleet}/>}
   </AccountNetwork>
 </div>;

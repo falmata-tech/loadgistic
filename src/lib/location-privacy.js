@@ -14,6 +14,13 @@ export function nextCapacityPrivacyRadius(value){
  const radius=Number(value);return LOCAL_CAPACITY_PRIVACY_RADII_KM.includes(radius)?radius:radius===40?20:10;
 }
 
+// The source editor returns an epoch revision and a placeholder radius until
+// someone saves a source. Keep the last report's radius for that first edit.
+export function nextEditorPrivacyRadius(selection,reportedRadius) {
+  const initial=Date.parse(selection.revision)===0;
+  return nextCapacityPrivacyRadius(initial ? reportedRadius ?? selection.precisionKm : selection.precisionKm);
+}
+
 export function capacityPrivacyRadii(movementScope) {
   return movementScope==='LOCAL'
     ? LOCAL_CAPACITY_PRIVACY_RADII_KM

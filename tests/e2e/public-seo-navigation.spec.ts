@@ -57,13 +57,23 @@ test('public search metadata and the unified shell preserve useful server HTML',
 test('public marketing languages render reciprocal metadata and translated content before JavaScript',async({page,request})=>{
  test.setTimeout(90_000);
  const translations=JSON.parse(readFileSync('src/lib/i18n/messages/om.json','utf8'));
- const browserAgent={'user-agent':'Mozilla/5.0'};
+ const browserAgent={'user-agent':'Mozilla/5.0',accept:'text/html,application/xhtml+xml'};
  const defaultPage=await request.get('/about',{headers:{...browserAgent,'x-loadgistic-marketing-locale':'om','cookie':'loadgistic_language=en'}});
  const base=await defaultPage.text();expect(defaultPage.status()).toBe(200);
  expect(base).toMatch(/<html lang="en"/);expect(base).toContain(`>${platformAbout.title}<`);
  expect(base).toMatch(/rel="alternate" hreflang="om" href="https:\/\/loadgistic\.com\/browse\/om\/about"/i);
  const translated=await request.get('/browse/om/about',{headers:{...browserAgent,'cookie':'loadgistic_language=en'}});
  expect(translated.status()).toBe(200);
+ expect(translated.headers()['set-cookie']).toContain('loadgistic_language=om');
+ const background=await request.get('/browse/om/about',{headers:{
+  accept:'text/x-component',rsc:'1','next-router-prefetch':'1',cookie:'loadgistic_language=en'
+ }});
+ expect(background.status()).toBe(200);
+ expect(background.headers()['set-cookie']??'').not.toContain('loadgistic_language=');
+ const prefetched=await request.get('/browse/om/about',{headers:{...browserAgent,purpose:'prefetch',cookie:'loadgistic_language=en'}});
+ expect(prefetched.status()).toBe(200);
+ expect(await prefetched.text()).toMatch(/<html lang="om"/);
+ expect(prefetched.headers()['set-cookie']??'').not.toContain('loadgistic_language=');
  const html=await translated.text();expect(html).toMatch(/<html lang="om"/);
  expect(html).toContain(`>${translations[platformAbout.title].replaceAll("'",'&#x27;')}<`);
  expect(html).toMatch(/rel="canonical" href="https:\/\/loadgistic\.com\/browse\/om\/about"/);
@@ -76,4 +86,6 @@ test('public marketing languages render reciprocal metadata and translated conte
  await page.locator('.language-picker select').selectOption('en');
  await expect(page).toHaveURL(/\/about$/);await expect(page.locator('html')).toHaveAttribute('lang','en');
  await expect(page).toHaveTitle(platformAbout.title);
+ await page.reload();
+ await expect(page.locator('html')).toHaveAttribute('lang','en');
 });

@@ -205,8 +205,10 @@
     "owner": "Ismail Ali",
     "city": "builtin:jigjiga",
     "coverage": "Jigjiga, Harar and Dire Dawa",
-    "bio": "We receive packaged household goods at our depot and split them into store orders. Our routes involve several drops, with returns collected on the last stop.",
+    "bio": "We sort household goods at our depot for delivery to local shops. Couriers take small parcels. Vans and box trucks handle the larger orders.",
     "vehicles": [
+      "Courier motorcycle",
+      "Courier car",
       "Cargo van",
       "Light Box Truck",
       "Medium Box Truck"

@@ -13,7 +13,7 @@ export const CAPACITY_FILTER_PRESENTATION={
   nearbyDistance:{defaultKm:20,choices:kmChoices([5,10,20,50,100])},
   routeDistance:{defaultKm:50,choices:kmChoices([10,25,50,100,200])},
   locationSource:{label:'Location source',anyLabel:'Any location source',options:[['GPS','GPS device'],['MOBILE','Driver’s phone']] as const},
-  routeScope:{label:'Search by',options:[['','All routes'],['CURRENT','Current route'],['PLANNED','Planned route'],['PREFERRED','Preferred coverage']] as const},
+  routeScope:{label:'Search by',options:[['','Current and planned'],['CURRENT','Current availability'],['PLANNED','Planned route'],['PREFERRED','Preferred coverage']] as const},
   availableSpace:{label:'Available space',options:[['','Any amount'],['25','25% or more'],['50','50% or more'],['75','75% or more']] as const},
   privatePhoto:{label:'Current trip photo',options:[['','Any photo status'],['present','With photo'],['12','Within 12 hours'],['24','Within 24 hours'],['72','Within 3 days'],['168','Within 7 days']] as const},
   stops:{label:'Stops',anyLabel:'Any stop pattern',options:[['MULTI_PICK','Multiple pickups'],['MULTI_DROP','Multiple drop-offs']] as const},
@@ -22,7 +22,7 @@ export const CAPACITY_FILTER_PRESENTATION={
   documents:{
     title:'Reviewed documents',
     groups:[
-      {key:'ownerDocs',label:'Company or owner',options:[['IDENTITY','National ID'],['BUSINESS_LICENSE','Business License'],['BUSINESS_ADDRESS','Business Address']] as const},
+      {key:'ownerDocs',label:'Company or owner',options:[['IDENTITY','National ID'],['BUSINESS_LICENSE','Business licence'],['BUSINESS_ADDRESS','Business address']] as const},
       {key:'driverDocs',label:'Driver documents',options:[['IDENTITY','National ID'],['DRIVER_IDENTITY','Driving licence']] as const},
       {key:'truckDocs',label:'Vehicle documents',options:[['VEHICLE_OWNERSHIP','Vehicle ownership'],['VEHICLE_AUTHORIZATION','Permission to use vehicle'],['VEHICLE_OPERATING_LICENSE','Vehicle operating licence']] as const},
     ],

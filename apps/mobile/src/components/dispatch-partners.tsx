@@ -6,6 +6,7 @@ import {usePublicQuery} from '../hooks/public-query';
 import {useLanguage} from '../localization/provider';
 import {AppIcon} from './app-icon';
 import {ExampleBadge} from './example-badge';
+import {PartnerReservationPreview} from './partner-reservation-preview';
 import {Button,Copy,LoadingSkeleton,palette} from './ui';
 
 // The preview has no invitation, connection or permission state of its own.
@@ -13,10 +14,12 @@ import {Button,Copy,LoadingSkeleton,palette} from './ui';
 export function DispatchPartners({blocked}:{blocked:string[]}){
  const {t}=useLanguage();
  const [search,setSearch]=useState('');
+ const [proposal,propose]=useState('');
  const {data,error,loading,reload}=usePublicQuery<DemoDispatchProvider[]>('/api/public/capacity/providers',demoDispatchProviders);
  const query=search.trim().toLowerCase();
  const items=data?.filter(item=>!blocked.includes(item.handle)&&
   (!query||(item.name+' @'+item.handle).toLowerCase().includes(query)))??[];
+ const partner=items.find(item=>item.handle===proposal);
  return <View testID="dispatch-partners" style={styles.workspace}>
   <View style={styles.search}>
    <AppIcon name="search" color={palette.muted} size={18}/>
@@ -42,15 +45,22 @@ export function DispatchPartners({blocked}:{blocked:string[]}){
         <AppIcon name="next" color={palette.muted} size={18}/>
        </Pressable>
       </Link>
-      <Link href={{pathname:'/',params:{view:'private',provider:item.handle}}} asChild push>
-       <Pressable accessibilityRole="link" accessibilityLabel={[t('Show vehicles on map'),item.name,count].join(' · ')} style={styles.vehicles}>
-        <AppIcon name="map" color={palette.blue} size={18}/><Text style={styles.count}>{count}</Text>
-        <AppIcon name="next" color={palette.blue} size={18}/>
+      <View style={styles.actions}>
+       <Link href={{pathname:'/',params:{view:'private',provider:item.handle}}} asChild push>
+        <Pressable accessibilityRole="link" accessibilityLabel={[t('Show vehicles on map'),item.name,count].join(' · ')} style={styles.vehicles}>
+         <AppIcon name="map" color={palette.blue} size={18}/><Text style={styles.count}>{count}</Text>
+        </Pressable>
+       </Link>
+       <Pressable accessibilityRole="button" accessibilityLabel={[t('Dedicated vehicles'),item.name].join(' · ')}
+        onPress={()=>propose(item.handle)} style={[styles.vehicles,styles.propose]}>
+        <AppIcon name="exclusive" color={palette.blue} size={17}/>
+        <Text style={styles.count}>{t('Dedicated vehicles')}</Text>
        </Pressable>
-      </Link>
+      </View>
      </View>;
     }}
    />}
+  {!!partner&&!error&&<PartnerReservationPreview key={partner.handle} partner={partner} close={()=>propose('')}/>}
  </View>;
 }
 
@@ -66,6 +76,8 @@ const styles=StyleSheet.create({
  name:{fontSize:16,lineHeight:21,fontWeight:'700',color:palette.ink},
  meta:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:5},
  handle:{fontSize:13,lineHeight:18,color:palette.muted},
- vehicles:{minHeight:44,paddingHorizontal:12,paddingVertical:6,flexDirection:'row',alignItems:'center',gap:8,borderTopWidth:1,borderColor:palette.borderSoft},
+ actions:{flexDirection:'row',borderTopWidth:1,borderColor:palette.borderSoft},
+ vehicles:{flex:1,minWidth:0,minHeight:48,paddingHorizontal:9,paddingVertical:7,flexDirection:'row',alignItems:'center',gap:5},
+ propose:{borderLeftWidth:1,borderColor:palette.borderSoft},
  count:{flex:1,fontSize:14,lineHeight:19,fontWeight:'700',color:palette.bluePressed},
 });

@@ -13,7 +13,7 @@ export async function GET(request:NextRequest){
  const user=accountView?await getCurrentUser({allowLimited:true}):null;
  if(accountView&&(!user||!['TRANSPORTER','DRIVER','CUSTOMER'].includes(user.role)))return NextResponse.json({error:'Sign in to search shared capacity.'},{status:401,headers});
  if(params.get('view')==='loadgistic')return retiredPlatformCapacityResponse();
- let selections;try{selections=capacityFilterParams(params);}catch{return NextResponse.json({error:'Check your search and vehicle filters.'},{status:400,headers});}
+ let selections;try{selections=capacityFilterParams(params,{example:!accountView});}catch{return NextResponse.json({error:'Check your search and vehicle filters.'},{status:400,headers});}
  const filters:Record<string,string>={...Object.fromEntries(params),...selections};
  if((filters.q||'').length>120)return NextResponse.json({error:'Search is too long.'},{status:400,headers});
  try{

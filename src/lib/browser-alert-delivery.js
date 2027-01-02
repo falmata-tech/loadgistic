@@ -2,7 +2,7 @@
 export function safeNotificationPath(value){
  if(typeof value!=='string'||value.length>160)return null;
  const id='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
- return new RegExp('^(?:/support(?:\\?view=WAITING|/'+id+')?|/app/support\\?conversation='+id+'|/app/tracking/'+id+'|/tracking-update\\?sessionId='+id+'|/app/provider-shipments|/shipments|/app/home|/account\\?tab=capacity|/(?:app/)?network(?:\\?workspace='+id+')?|/app/company-page|/profile|/app/capacity-update/'+id+'|/app/capacity-review/'+id+'|/manage-capacity\\?vehicleId='+id+'|/app/provider-shipments/'+id+'|/support-chat\\?id='+id+'|/shipment-detail\\?id='+id+')$','i').test(value)?value:null;
+ return new RegExp('^(?:/\\?view=private&workspace='+id+'|/support(?:\\?view=WAITING|/'+id+')?|/app/support\\?conversation='+id+'|/app/tracking/'+id+'|/tracking-update\\?sessionId='+id+'|/app/provider-shipments|/shipments|/app/home|/account\\?tab=capacity|/(?:app/)?network(?:\\?workspace='+id+')?|/app/company-page|/profile|/app/capacity-update/'+id+'|/app/capacity-review/'+id+'|/manage-capacity\\?vehicleId='+id+'|/app/provider-shipments/'+id+'|/support-chat\\?id='+id+'|/shipment-detail\\?id='+id+')$','i').test(value)?value:null;
 }
 export function createBrowserAlertDelivery(identity){
  let enabled=false,disposed=false,registration=null,key='',status='OFF';

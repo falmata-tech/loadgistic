@@ -7,6 +7,8 @@ import {Map,Camera,GeoJSONSource,Layer,type CameraRef,type MapRef} from './map-p
 import {mapStyle} from './map-style';
 import {trackingAreaGeometry,type TrackingArea} from '../location/tracking-area';
 import {Copy,ErrorText,palette} from './ui';
+import {workAreaGeometry} from '../map/local-coverage';
+import type {LocalOffer} from '../../../../src/lib/local-availability.js';
 import {canonicalRouteGeometry,coverageBounds,coverageGeometry} from '../map/coverage-preview';
 import {displaySignalLanes,type LngLat} from '../map/capacity-geometry';
 import {useLanguage} from '../localization/provider';
@@ -44,9 +46,9 @@ function pathPoints(shape:Feature<LineString|Polygon>){
  const coordinates=shape.geometry.type==='Polygon'?shape.geometry.coordinates[0]:shape.geometry.coordinates;
  return coordinates as LngLat[];
 }
-export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truckPressLabel='Vehicle details',onCapacityPress,onPlannedPress,onPreferredPress,onLocationPress,coverage,regular=[],additionalRoutes=[],fill=false,vehicleConfiguration,driverHome=false,driverSpace,driverFooter=0,focus,preferredIndex=0,compact=false}:{
+export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truckPressLabel='Vehicle details',onCapacityPress,onPlannedPress,onPreferredPress,onLocationPress,coverage,workArea,regular=[],additionalRoutes=[],fill=false,vehicleConfiguration,driverHome=false,driverSpace,driverFooter=0,focus,preferredIndex=0,compact=false}:{
  location?:TrackingArea|null;route?:TrackingRoutePoint[];truck?:TrackingPublicTruck|null;onTruckPress?:()=>void;truckPressLabel?:string;onCapacityPress?:()=>void;onPlannedPress?:()=>void;onPreferredPress?:(index:number)=>void;onLocationPress?:()=>void;
- additionalRoutes?:CapacityMapRoute[];coverage?:MapCoverage;regular?:MapCoverage[];fill?:boolean;vehicleConfiguration?:string;driverHome?:boolean;driverSpace?:{percent:number;updated:string};driverFooter?:number;focus?:DriverSignal|null;preferredIndex?:number;compact?:boolean;
+ additionalRoutes?:CapacityMapRoute[];coverage?:MapCoverage;workArea?:LocalOffer|null;regular?:MapCoverage[];fill?:boolean;vehicleConfiguration?:string;driverHome?:boolean;driverSpace?:{percent:number;updated:string};driverFooter?:number;focus?:DriverSignal|null;preferredIndex?:number;compact?:boolean;
 }){
  const {t}=useLanguage(),[error,setError]=useState(''),[zoom,setZoom]=useState(8);
  const interactive=Boolean(onCapacityPress||onPlannedPress||onPreferredPress||onLocationPress);
@@ -54,8 +56,14 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truc
  // Shipment Tracking never accepts a driver-home display filter.
  const choice=driverHome&&focus&&focus!=='SHARING'?focus:null;
  const geometry=useMemo(()=>location&&(!choice||choice==='LOCATION')?trackingAreaGeometry(location):null,[location,choice]);
- const planned=useMemo(()=>route.length>=2?coverageGeometry('ROUTE',route):null,[route]);
- const current=useMemo(()=>coverage&&(!choice||choice==='CAPACITY'||choice==='PHOTO')?coverageGeometry(coverage.kind,coverage.places):null,[coverage,choice]);
+ // A shipment has up to three ordered stops. Coalesce repeated public
+ // city centers on this map only. The detail view keeps every private pin.
+ const cities=useMemo(()=>route.filter((stop,index)=>route.findIndex(point=>point.placeRef===stop.placeRef)===index),[route]);
+ const planned=useMemo(()=>cities.length>=2?coverageGeometry('ROUTE',cities):null,[cities]);
+ const current=useMemo(()=>{
+  if(choice&&choice!=='CAPACITY'&&choice!=='PHOTO')return null;
+  return workArea?workAreaGeometry(workArea):coverage?coverageGeometry(coverage.kind,coverage.places):null;
+ },[coverage,workArea,choice]);
  const regularSignals=useMemo(()=>{
   let areas=0,corridors=0;
   return regular.flatMap((item,index)=>{
@@ -87,8 +95,12 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truc
  })),[regularSignals]);
  const frame=useMemo<[number,number,number,number]>(()=>{
   const bounds=[geometry,planned,current,...regularShapes,...extras.map(r=>r.shape)].filter(shape=>shape!==null).map(shape=>coverageBounds(shape));
+  if(cities.length===1){
+   const [lng,lat]=cities[0].coordinate;
+   bounds.push([lng-.04,lat-.04,lng+.04,lat+.04]);
+  }
   return bounds.length?[Math.min(...bounds.map(b=>b[0])),Math.min(...bounds.map(b=>b[1])),Math.max(...bounds.map(b=>b[2])),Math.max(...bounds.map(b=>b[3]))]:[32,3,49,15];
- },[geometry,planned,current,regularShapes,extras]);
+ },[geometry,planned,current,regularShapes,extras,cities]);
  const map=useRef<MapRef>(null),callouts=useCalloutViewport(map);
  const signalTap=useRef(0);
  const visibleSignals=useMemo<VisibleDriverPath[]>(()=>{
@@ -120,10 +132,11 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truc
  }
  const camera=useRef<CameraRef|null>(null),mapLoaded=useRef(false),mapReady=useRef(false),latestFrame=useRef(frame),fitRequest=useRef(0);
  const pendingFit=useRef<{frame:typeof frame;request:number;attempt:number}|null>(null);
- const routeCoordinates=planned?JSON.stringify(route.map(point=>point.coordinate)):'';
+ const routeCoordinates=cities.length?JSON.stringify(cities.map(point=>point.coordinate)):'';
  const layoutSize=useRef({width:0,height:0});
  const savedGeometry=driverHome?JSON.stringify([
   driverFooter,choice,choice==='REGULAR'&&preferredIndex,
+  workArea&&[workArea.lat,workArea.lng,workArea.km],
   coverage&&[coverage.kind,coverage.places.map(place=>place.coordinate)],
   ...regular.map(item=>[item.kind,item.places.map(place=>place.coordinate)]),
   ...additionalRoutes.map(item=>[item.kind,item.places.map(place=>place.coordinate)]),
@@ -189,9 +202,9 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truc
     <Layer id="tracking-area-fill" type="fill" paint={driverHome?capacityLocationAreaPaint.fill:{'fill-color':capacityMapColors.location,'fill-opacity':.1}}/>
     {!driverSignals&&<Layer id="tracking-area-outline" type="line" paint={{'line-color':capacityMapColors.location,'line-width':3,'line-dasharray':[2,2]}}/>}
    </GeoJSONSource>}
-   {route.map((point,index)=><MarkerCallout key={point.placeRef} id={`tracking-city-${index}`} lngLat={[point.coordinate[0],point.coordinate[1]]} size={[114,42]} shape="rect" faceSize={[114,40]} color={capacityMapColors.location} spread={index===0?[0,-1]:index===route.length-1?[0,1]:[-3,0]}>
+   {cities.map((point,index)=><MarkerCallout key={point.placeRef} id={`tracking-city-${index}`} lngLat={[point.coordinate[0],point.coordinate[1]]} size={[114,42]} shape="rect" faceSize={[114,40]} color={capacityMapColors.location} spread={index===0?[0,-1]:index===cities.length-1?[0,1]:[-3,0]}>
     <View accessible accessibilityLabel={point.label} style={{width:114,height:40,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:4,paddingHorizontal:5,borderWidth:1,borderColor:palette.borderSoft,borderRadius:6,backgroundColor:palette.surface}}>
-     <View style={{width:8,height:8,borderRadius:4,backgroundColor:index===route.length-1?palette.ink:capacityMapColors.shipmentRoute}}/><Text numberOfLines={2} style={{flexShrink:1,fontSize:11,fontWeight:'600',color:palette.ink}}>{point.label}</Text>
+     <View style={{width:8,height:8,borderRadius:4,backgroundColor:index===cities.length-1?palette.ink:capacityMapColors.shipmentRoute}}/><Text numberOfLines={2} style={{flexShrink:1,fontSize:11,fontWeight:'600',color:palette.ink}}>{point.label}</Text>
     </View>
    </MarkerCallout>)}
    {!truck&&!vehicleConfiguration&&source&&location&&geometry&&<MarkerCallout size={[30,30]} color={capacityMapColors.location} id="tracking-reported-area" insets={driverHome?driverCalloutInsets:undefined} lngLat={[location.longitude,location.latitude]}>

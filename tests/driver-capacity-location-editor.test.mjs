@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {parseDriverLocationSelection} from '../src/lib/telematics-workspace.ts';
+import {capacityPrivacyRadii,nextCapacityPrivacyRadius,nextEditorPrivacyRadius} from '../src/lib/location-privacy.js';
 
 const savedPhone={lat:9.03,lng:38.76,radius:5,area:'Around Addis Ababa',updatedAt:'2026-10-18T12:01:00Z'};
 const snapshot=(source='MOBILE')=>({vehicleId:'truck',source,precisionKm:5,revision:'2026-10-18T12:00:00Z',manualPoint:source==='MANUAL'?{latitude:40.015,longitude:-105.27}:null,canSetPhoneLocation:true});
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
 const button=(tree,message)=>nodes(tree).find(node=>node.type==='button'&&nodes(node.props.children).some(child=>child.props?.message===message));
 
-function editorHarness(source,onDuty,capture=async()=>savedPhone,override={},failRequest=()=>false){
+function editorHarness(source,onDuty,capture=async()=>savedPhone,override={},failRequest=()=>false,location=null){
  let slots=[],cursor=0;const effects=[],calls=[],saved=[];
  const changed=(a,b)=>!a||a.length!==b.length||a.some((value,index)=>value!==b[index]);
  const React={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),
@@ -21,18 +22,34 @@ function editorHarness(source,onDuty,capture=async()=>savedPhone,override={},fai
  const parsed=ts.createSourceFile('driver-capacity-location-editor.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const sourceCode=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))));
  const code=ts.transpileModule(sourceCode,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText;
- const exports={},ports={React,SurfaceSkeleton:"SurfaceSkeleton",localizedSavedUpdate,parseDriverLocationSelection,fetch:async(_url,options)=>{calls.push(options?.method||'GET');
+ const exports={},ports={React,DriverPhoneConsent:'DriverPhoneConsent',SurfaceSkeleton:"SurfaceSkeleton",localizedSavedUpdate,parseDriverLocationSelection,fetch:async(_url,options)=>{calls.push(options?.method||'GET');
    if(failRequest(calls.at(-1)))throw new DOMException('signal timed out','TimeoutError');
    return {ok:true,json:async()=>options?.method==='POST'?{ok:true,result:{revision:'2026-10-18T12:02:00Z'}}:{...snapshot(source),...override}};},
-  readDriverLocation:async()=>{calls.push('CAPTURE');return capture();},saveDriverLocation:async()=>{calls.push('PHONE_REPORT');return savedPhone;},
-  capacityPrivacyRadii:()=>[1,3,5,10,20],nextCapacityPrivacyRadius:value=>value||10,locationSourceLabel:()=>'',
+  readDriverLocation:async radius=>{calls.push('CAPTURE');return capture(radius);},saveDriverLocation:async()=>{calls.push('PHONE_REPORT');return savedPhone;},
+  capacityPrivacyRadii,nextCapacityPrivacyRadius,nextEditorPrivacyRadius,locationSourceLabel:()=>'',
   useTranslation:()=>({t:value=>value}),Text:'Text',ManualTruckLocation:'ManualTruckLocation',
   MapPinned:'MapPinned',Save:'Save',Smartphone:'Smartphone',exports};
  new Function(...Object.keys(ports),code)(...Object.values(ports));
- const props={vehicleId:'truck',location:null,publishedSource:null,onDuty,onBusyChange:()=>{},onSaved:(...values)=>saved.push(values),onCancel:()=>{}};
+ const props={vehicleId:'truck',location,publishedSource:null,onDuty,onBusyChange:()=>{},onSaved:(...values)=>saved.push(values),onCancel:()=>{}};
  return {calls,saved,render(){cursor=0;const tree=exports.DriverCapacityLocationEditor(props);while(effects.length)effects.shift()();return tree;}};
 }
 async function settle(){for(let i=0;i<20;i++)await Promise.resolve();}
+
+test('first source edit keeps report privacy while a deliberate source selection takes precedence',async()=>{
+ const report={...savedPhone,radius:20};
+ const first={revision:'1970-01-01T00:00:00+00:00',precisionKm:10};
+ for(const [selection,location,expected] of [[first,report,20],[first,null,10],[{precisionKm:3},report,3]]){
+  let captured;
+  const h=editorHarness(null,true,async radius=>{captured=radius;return {...savedPhone,radius};},selection,undefined,location);
+  h.render();await settle();let form=h.render();
+  assert.equal(nodes(form).find(node=>node.type==='select').props.value,expected);
+  assert.deepEqual(h.calls,['GET']);
+  button(form,'Use my phone').props.onClick();form=h.render();
+  await form.props.onSubmit({preventDefault(){}});
+  assert.equal(captured,expected);
+  assert.deepEqual(h.calls,['GET','CAPTURE','POST','PHONE_REPORT']);
+ }
+});
 
 test('explicit Off Duty phone Save persists an obscured fix for first owner publication',async()=>{
  const h=editorHarness('MOBILE',false);h.render();await settle();const form=h.render();

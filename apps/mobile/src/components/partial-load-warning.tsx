@@ -5,10 +5,11 @@ import {Copy,palette} from './ui';
 import {useLanguage} from '../localization/provider';
 import {partialLoadOwnerMessage,partialLoadOwnerSummary,partialLoadTrustMessage} from '../../../../src/lib/partial-load-owners.js';
 
-export function PartialLoadWarning({value,example=false,compact=false}:{value?:string|null;example?:boolean;compact?:boolean}){
+export function PartialLoadWarning({value,example=false,compact=false,reporter=false}:{value?:string|null;example?:boolean;compact?:boolean;reporter?:boolean}){
  const {t}=useLanguage(),[expanded,setExpanded]=useState(false);
  const message=partialLoadOwnerMessage(value,example);
  if(!message)return null;
+ if(reporter)return <Copy>{t(partialLoadOwnerSummary(value,example))}</Copy>;
  const details=<><Copy>{t(message)}</Copy><Copy>{t(partialLoadTrustMessage)}</Copy></>;
  if(!compact)return <View accessibilityLiveRegion="polite">{details}</View>;
  const summary=t(partialLoadOwnerSummary(value,example));

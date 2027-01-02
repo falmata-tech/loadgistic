@@ -25,7 +25,7 @@ export async function POST(request:NextRequest){
     if(asJson){
       const code=error instanceof Error?error.message:'';
       const status=['FORBIDDEN','VEHICLE_OWNER_INACTIVE','SUBSCRIPTION_ACCESS_REQUIRED'].includes(code)?403:
-        code.startsWith('INVALID_')?400:['SINGLE_TRUCK_LIMIT','TRUCK_CHANGE_REQUIRED','TRUCK_CHANGED','TRUCK_CHANGE_CONFIRMATION_REQUIRED','TRUCK_HAS_ACTIVE_TRACKING','NOT_INTERCHANGEABLE_TRACTOR','INCOMPATIBLE_TRAILER_CONFIGURATION'].includes(code)?409:500;
+        code.startsWith('INVALID_')?400:['SINGLE_TRUCK_LIMIT','TRUCK_CHANGE_REQUIRED','TRUCK_CHANGED','TRUCK_CHANGE_CONFIRMATION_REQUIRED','TRUCK_HAS_ACTIVE_TRACKING','AGREEMENT_GPS_LOCKED','GPS_DEVICE_HAS_ACTIVE_TRACKING','NOT_INTERCHANGEABLE_TRACTOR','INCOMPATIBLE_TRAILER_CONFIGURATION'].includes(code)?409:500;
       return NextResponse.json({error:errorMessage(error)},{status});
     }
     const replacement=text(form,'replaceVehicleId');

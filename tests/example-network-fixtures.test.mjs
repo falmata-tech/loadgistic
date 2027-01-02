@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {bindExampleNetwork,exampleFleetPreferences,exampleNetworkManifest,localExampleUuid} from '../scripts/example-network-fixtures.mjs';
+import {FREIGHT_EXAMPLE_REPLACEMENTS,freightExampleReplacement} from '../scripts/freight-vehicle-catalog.mjs';
 import {localExampleGenerationSql} from '../scripts/example-network-generation-local.mjs';
 
 test('the archived 17 partial and 13 empty reports receive only authored ordered planned stops',()=>{
@@ -52,4 +53,27 @@ test('local refresh adds one legacy fleet corridor without adding a hosted targe
   assert.equal(exampleFleetPreferences().has('veh-trans-2'),false);
   assert.equal(exampleNetworkManifest().operations.some(row=>row.vehicle==='veh-trans-2'),false);
   assert.match(sql,/v\.organization_id is distinct from \(e->>'preferredOrganization'\)::uuid/);
+});
+
+test('only four designated local couriers get short return legs and valid identities',()=>{
+  let rows;
+  localExampleGenerationSql({anchor:'2026-12-31T12:00:00Z',releaseId:'parcel-preview',quote:value=>{
+    if(value.startsWith('[{'))rows=JSON.parse(value);
+    return "'"+value.replaceAll("'","''")+"'";
+  }});
+  const couriers=FREIGHT_EXAMPLE_REPLACEMENTS.filter(plan=>plan.next.cargo_configuration.startsWith('Courier '));
+  assert.equal(couriers.length,4);
+  for(const plan of couriers){
+    assert.equal(plan.scope,'local');
+    const source={key:plan.key,platform_number:plan.platform_number,vehicle_id:plan.vehicle_ids[0]};
+    assert.deepEqual(freightExampleReplacement({...source,...plan.expected}).next,plan.next);
+    assert.deepEqual(freightExampleReplacement({...source,...plan.next}).next,plan.next);
+    assert.throws(()=>freightExampleReplacement({...source,...plan.next,model:'Changed'}),/IDENTITY_CHANGED/);
+    const row=rows.find(entry=>entry.vehicle===plan.key);
+    assert.equal(row.plans.length,1);
+    const [leg]=row.plans;
+    assert.deepEqual(leg.stops,[...row.current.stops].reverse());
+    assert.equal(leg.arrivalHour-leg.departureHour,2);
+  }
+  assert.equal(freightExampleReplacement({key:'other',cargo_configuration:'Courier motorcycle'}),null);
 });

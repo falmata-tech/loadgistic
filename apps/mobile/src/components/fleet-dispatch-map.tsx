@@ -13,7 +13,9 @@ import type {Feature,FeatureCollection,LineString,Point,Polygon} from 'geojson';
 import {vehicleConfigurationImage} from '../../../../src/lib/vehicle-configurations';
 import {capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,locationSourceLabel} from '../../../../src/lib/location-source.js';
 import {capacityRouteStyle} from '../../../../src/lib/capacity-route-style.js';
-import {availableSpacePercent,plannedSpaceSummary} from '../../../../src/lib/capacity-space-estimate.js';
+import {FleetShifts} from './fleet-shifts';
+import {ReportedOperations} from './dispatch-updates';
+import {availableSpacePercent,plannedSpaceSummary,routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
 import {capacityTripSummary} from '../../../../src/lib/capacity-trip-summary.js';
 import {nearestSignalPathIndex} from '../../../../src/lib/map-signal-offset.js';
 import {localizedSavedUpdate} from '../../../../src/lib/i18n/update-label.js';
@@ -22,7 +24,7 @@ import {useLanguage} from '../localization/provider';
 import {apiOrigin} from '../api/http';
 import {createVisibleQuery} from '../map/visible-query';
 import {signalFocus,focusBounds} from '../map/signal-focus';
-import {displaySignalLanes} from '../map/capacity-geometry';
+import {displaySignalLanes,radiusRing} from '../map/capacity-geometry';
 import {trackingAreaGeometry} from '../location/tracking-area';
 import {capacityStatusPresentation,capacityLocationAreaPaint} from '../theme/capacity-status-presentation';
 import {AppIcon,type IconName} from './app-icon';
@@ -85,10 +87,10 @@ function capacityLabel(vehicle:FleetMapItem,t:ReturnType<typeof useLanguage>['t'
  return t(vehicle.status?'Available space not reported':'No capacity published yet');
 }
 function fleetRouteKey(route:FleetMapRoute){
- return route.kind+':'+(route.id||JSON.stringify(route.stops.map(stop=>stop.coordinate)));
+ return route.kind+':'+(route.id||route.localArea?.until||JSON.stringify(route.stops.map(stop=>stop.coordinate)));
 }
 function fleetRouteLabel(route:FleetMapRoute){
- return route.geometry==='RADIUS'?'Preferred area':routeLabels[route.kind];
+ return route.localArea?'Local availability':route.geometry==='RADIUS'?'Preferred area':routeLabels[route.kind];
 }
 
 type FleetMapProps={
@@ -130,6 +132,7 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
  const callouts=useCalloutViewport(map),latestCamera=useRef<FleetMapCamera>(initialCamera??fallbackCamera);
  const beforeInspection=useRef<FleetMapCamera|null>(initialSelected?(initialCamera??fallbackCamera):null),clusterSequence=useRef(0),signalSequence=useRef(0),fittedInspection=useRef('');
  const pinSignature=useRef('');
+ const [mapReady,setMapReady]=useState(false);
  const [zoom,setZoom]=useState(initialCamera?.zoom??fallbackCamera.zoom);
  const [selected,setSelected]=useState(initialSelected),[cluster,setCluster]=useState<FleetCluster|null>(null),[listOpen,setListOpen]=useState(false),[pins,setPins]=useState<Pin[]>([]),[error,setError]=useState('');
  const [signal,setSignal]=useState<{vehicle:string;key:string}|null>(null);
@@ -164,7 +167,7 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
   const signals=active?.routes??[];
   const validPlan=signals.filter(route=>route.kind==='planned').length===1;
   return displaySignalLanes(signals.filter(route=>route.kind!=='planned'||validPlan).map(route=>{
-   const points=route.stops.map(stop=>stop.coordinate),closed=route.geometry==='RADIUS';
+   const points=route.localArea?radiusRing(route.localArea).slice(0,-1):route.stops.map(stop=>stop.coordinate),closed=route.geometry==='RADIUS';
    const kind=routeKinds[route.kind],routeIndex=kind!=='regular'?0:closed?areas++:routes++;
    const style=capacityRouteStyle(closed&&kind==='regular'?'area':kind,routeIndex);
    return {kind,key:fleetRouteKey(route),route,closed,routeIndex,style,points:closed?[...points,points[0]]:points};
@@ -193,7 +196,9 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
  const backKey=parentSignal??(memberPhone&&signalKey!=='signals'?'signals':undefined);
  if(openedKey&&!signalKey)setSignal(null);
  useLayoutEffect(()=>()=>{signalSequence.current++;},[paths,signalKey]);
- useEffect(()=>{
+ const inspectingVehicle=Boolean(active);
+ useLayoutEffect(()=>{
+  if(!mapReady||!callouts.value.focused||!viewport||inspectingVehicle||listOpen)return;
   const next=createVisibleQuery(async()=>renderedPins(await map.current?.queryRenderedFeatures({layers})||[]),values=>{
    const signature=JSON.stringify(values);
    if(signature!==pinSignature.current){
@@ -201,12 +206,10 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
    }
   });
   visible.current=next;
+  next.afterLayout();
   return()=>{next.close();visible.current=null;};
- },[]);
- useEffect(()=>{
-  clusterSequence.current++;
-  visible.current?.invalidate();
- },[data]);
+ },[mapReady,callouts.value.focused,viewport,inspectingVehicle,listOpen,data]);
+ useEffect(()=>{clusterSequence.current++;},[data]);
  const group=cluster?.data===data&&(!cluster.fan||cluster.fan.size===viewport&&pins.some(pin=>pin.id===cluster.fan?.key))?cluster:null;
  const fan=group?.fan;
  const grouped=group?group.ids.map(id=>byId.get(id)).filter((vehicle):vehicle is PositionedVehicle=>!!vehicle):[];
@@ -363,9 +366,9 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
   <SignalChoice row={groupSignals} label={t(locationTitle)} summary={groupSignals?active.location.area:undefined} icon="pin" color={palette.blue} onPress={()=>openSignal('location')}/>
   {routePaths.filter(path=>path.kind!=='regular'||!preferredKey).map(path=>{
    const {stops,kind}=path.route;
-   const summary=!groupSignals?undefined:path.route.geometry==='RADIUS'
+   const summary=!groupSignals?undefined:path.route.localArea?.label||(path.route.geometry==='RADIUS'
     ?stops.map(stop=>stop.label).join(' · ')
-    :[stops[0]?.label,stops.at(-1)?.label].filter(Boolean).join(kind==='preferred'?' ↔ ':' → ');
+    :[stops[0]?.label,stops.at(-1)?.label].filter(Boolean).join(kind==='preferred'?' ↔ ':' → '));
    return <SignalChoice key={path.key} row={groupSignals} label={t(fleetRouteLabel(path.route))} summary={summary} icon={routeIcons[kind]} color={path.style.color} onPress={()=>openRoute(path)}/>;
   })}
   {!!preferredKey&&<SignalChoice row={groupSignals} label={t('Preferred coverage')} icon="repeat" color={routeStyles.preferred.color} onPress={()=>openSignal(preferredKey)}/>}
@@ -376,6 +379,7 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
    {!inlineFocus&&<Text accessibilityRole="header" style={styles.routeTitle}>{t(detailTitle)}</Text>}
    {showLocation?<><Copy>{[active.location.area,sourceLabel&&t(sourceLabel)].filter(Boolean).join(' · ')}</Copy><Copy>{t('Within {distance} km',{distance:active.location.radiusKm})}</Copy>
     {!!active.location.updatedAt&&<Copy>{localizedSavedUpdate(active.location.updatedAt,t,'location')}</Copy>}</>:null}
+   {focusedRoute?.kind==='current'&&!!active.operationsUntil&&<ReportedOperations saved={active}/>}
    {showPhoto&&<CargoSpacePhoto vehicleId={active.id} assignedDriverId={active.driverId} expectedRouteId={currentRoute?.route.id} canRemove inSheet/>}
    {showPreferred&&preferredRoutes.map(path=>{
     const stops=path.route.stops.map(stop=>stop.label);
@@ -387,7 +391,8 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
    {focusedRoute?.kind==='current'&&<Text style={styles.capacity}>{capacityLabel(active,t)}</Text>}
    {focusedRoute?<>{focusedRoute.kind==='planned'?<Text style={styles.routeTitle}>{plannedSpaceSummary(focusedRoute.reserved,t)}</Text>:null}
     {!!tripTimes&&<Copy>{tripTimes}</Copy>}
-    {focusedRoute.geometry==='RADIUS'?<Copy>{focusedRoute.stops.map(point=>point.label).join(' · ')}</Copy>:<RouteStops compact kind={routeKinds[focusedRoute.kind]} routeIndex={activePath?.routeIndex} stops={focusedRoute.stops.map(point=>point.label)}/>}
+    {focusedRoute.localArea?<><Copy>{focusedRoute.localArea.label} · {focusedRoute.localArea.km}{t(' km')}</Copy>
+     <Copy>{t('Available until {time} EAT',{time:routeReportTime(focusedRoute.localArea.until,locale)})}</Copy></>:focusedRoute.geometry==='RADIUS'?<Copy>{focusedRoute.stops.map(point=>point.label).join(' · ')}</Copy>:<RouteStops compact kind={routeKinds[focusedRoute.kind]} routeIndex={activePath?.routeIndex} stops={focusedRoute.stops.map(point=>point.label)}/>}
     {focusedRoute.kind==='current'&&!!photoKey&&<Button compact secondary message="Current trip photo" onPress={()=>openSignal(photoKey)}/>}</>:null}
   </View>:signalChoices}
  </View>;
@@ -411,6 +416,7 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
   <View style={styles.inspectorHeader}>
    {!memberPhone&&!!detailTitle&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={()=>setSignal(backKey?{vehicle:active.id,key:backKey}:null)} style={styles.close}><AppIcon name="back" color={palette.blue}/></Pressable>}
    <View style={styles.identity}><View style={styles.nameRow}><Text accessibilityRole="header" style={styles.heading}>{active.title}</Text>{previewActions&&<ExampleBadge kind="vehicle"/>}</View>
+    {!!active.operationsUntil&&!detailTitle&&<ReportedOperations saved={active}/>}
     <Text style={styles.note}>{[active.number,active.driver||t('No driver assigned'),deviceLabel&&t(deviceLabel),!previewActions&&active.privateVehicle&&t('Private vehicle')].filter(Boolean).join(' · ')}</Text>
     <View style={styles.nameRow}>
      <Text style={styles.capacity}>{capacityLabel(active,t)}</Text>
@@ -421,6 +427,7 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
    </Link>}
    <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={restoreView} style={styles.close}><AppIcon name="close" color={palette.blue}/></Pressable>
   </View>
+  {!previewActions&&<FleetShifts scope={{vehicleId:active.id}}/>}
   <View style={styles.actions}>
    {previewActions?previewActions(active,showLocation?'location':focusedRoute?.kind,groupSignals?signalChoices:null):<>
    {!memberPhone&&canCall&&<View style={styles.actionItem}><AppLink href={`tel:${active.phone}`} message="Call driver" style={styles.call}/></View>}
@@ -493,7 +500,7 @@ export function FleetDispatchMap({vehicles,actorId,initialCamera,initialSelected
   }}/>}</View>}
   <View style={[wide?styles.wide:styles.stack,fillPage&&styles.fillPage]}>
    <MapCalloutViewport value={callouts.value}><View onLayout={callouts.onLayout} style={[styles.frame,mapSize,wide&&styles.flex]}>
-    <NativeMap ref={map} onPress={()=>{clusterSequence.current++;setCluster(null);}} mapStyle={mapStyle} attribution androidView="texture" style={styles.flex} onDidFailLoadingMap={()=>setError('The map could not load. Check your connection.')} onRegionIsChanging={regionMoving} onRegionDidChange={regionChanged} onDidFinishRenderingFrame={()=>{void visible.current?.refresh();}}>
+    <NativeMap ref={map} onPress={()=>{clusterSequence.current++;setCluster(null);}} mapStyle={mapStyle} attribution androidView="texture" style={styles.flex} onDidFinishLoadingMap={()=>setMapReady(true)} onDidFailLoadingMap={()=>setError('The map could not load. Check your connection.')} onRegionIsChanging={regionMoving} onRegionDidChange={regionChanged} onDidFinishRenderingFrame={()=>{void visible.current?.refresh();}}>
      <Camera ref={camera} initialViewState={initialViewState} maxZoom={19}/>
      <GeoJSONSource ref={source} id={sourceId} data={data} cluster clusterMaxZoom={17} clusterRadius={50}>
       <Layer id={layers[0]} type="circle" filter={['has','point_count']} paint={{'circle-radius':26,'circle-opacity':0}}/>

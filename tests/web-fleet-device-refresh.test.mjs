@@ -129,11 +129,11 @@ test('web list and device header describe report age without claiming TCP connec
 test('web receive-only commands omit engine help and actions; a capable synthetic locate sends the existing scoped request',async()=>{
  const writes=[],h=harness(async()=>response(workspace(1)));let device=reportDevice(),props=reportProps(device,[],async(...args)=>{writes.push(args);return true;}),tree=h.render('DeviceRow',props);
  button(tree,'Device commands').props.onClick();tree=h.render('DeviceRow',props);
- assert.equal(treeNodes(tree).some(node=>node.props?.message==='Engine control requires a separately checked safety installation.'),false);
+ assert.equal(treeNodes(tree).some(node=>node.props?.message==='Engine control is not enabled for this installation.'),false);
  for(const label of ['Request location','Restart GPS device','Reporting interval'])assert.equal(button(tree,label),undefined);
  assert.deepEqual(writes,[]);
  props={...props,device:{...device,synthetic:true,modelProfile:'SYNTHETIC_GT06',capabilities:['LOCATE','ENGINE_CUT']}};tree=h.render('DeviceRow',props);
- assert.ok(treeNodes(tree).some(node=>node.props?.message==='Engine control requires a separately checked safety installation.'));
+ assert.ok(treeNodes(tree).some(node=>node.props?.message==='Engine control is not enabled for this installation.'));
  await button(tree,'Request location').props.onClick();assert.equal(writes.length,1);assert.equal(writes[0][0],'COMMAND');assert.equal(writes[0][1].deviceId,device.id);assert.equal(writes[0][1].command,'LOCATE');assert.ok(writes[0][1].idempotencyKey);h.close();
 });
 
@@ -223,5 +223,19 @@ test('fleet inventory keeps paged reads without a vehicle filter',async()=>{
  const h=harness(async url=>{urls.push(url);return response({...workspace(urls.length),pageCount:2});});
  let state=h.render();await settle();state=h.render();state.setPage(2);h.render();await settle();
  assert.deepEqual(urls,['/api/fleet/devices?page=1','/api/fleet/devices?page=2']);
+ h.close();
+});
+
+test('locked GPS keeps its status visible without offering reassignment, reboot or interval changes',()=>{
+ const device=reportDevice({vehicleId:'vehicle',tripGpsLocked:true,capabilities:['LOCATE','REBOOT','REPORT_INTERVAL']});
+ const h=harness(async()=>response(workspace(1))),props=reportProps(device);
+ let tree=h.render('DeviceRow',props);
+ assert.equal(button(tree,'Change assignment'),undefined);
+ assert.ok(treeNodes(tree).some(node=>node.props?.message==='GPS assigned to active trips'));
+ button(tree,'Device commands').props.onClick();
+ tree=h.render('DeviceRow',props);
+ assert.ok(button(tree,'Request location'));
+ for(const label of ['Restart GPS device','Reporting interval'])assert.equal(button(tree,label),undefined);
+ assert.throws(()=>parseFleetDeviceWorkspace({...workspace(1),devices:[{...device,tripGpsLocked:'false'}]}));
  h.close();
 });

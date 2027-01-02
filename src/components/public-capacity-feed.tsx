@@ -2,6 +2,7 @@
 
 
 import {Text,Localized,useTranslation} from '@/components/localization';
+import {localOffer} from '@/lib/local-availability.js';
 import {networkTrackingHref} from '@/lib/tracking-sessions/network-origin.js';
 import {DateTimePicker} from './date-picker';
 import Link from 'next/link';
@@ -12,6 +13,7 @@ import {
   Clock3,
   ChevronDown,
   LocateFixed,
+  List,
   MapPinned,
   RefreshCw,
   Route,
@@ -24,6 +26,7 @@ import {
 import {matchesProfileVehicle,profileVehicleNumber} from '@/lib/vehicle-number.js';
 import {returnedFromProfile} from './profile-origin-navigation';
 import React from 'react';
+import {FleetShifts} from './fleet-shifts';
 import {useBlockedProviders} from './content-safety';
 import {loadCapacityMapWindow,reconcileCapacityMapWindow,capacityVehicleIdentity,currentCapacitySelection} from '@/lib/capacity-map-loading.js';
 import {BUSINESS_SEARCH_PRIVACY_KM,obscureCoordinate,isValidCoordinate} from '@/lib/location-privacy.js';
@@ -32,6 +35,10 @@ import {privatePhotoFilterAvailable} from '@/lib/business-capacity/photo-filter.
 import {CAPACITY_FILTER_DEFAULT_SECTIONS,CAPACITY_FILTER_PRESENTATION as filterPresentation,routeStatusChoices,initialCapacityQueryShape} from '@/lib/capacity-filter-presentation';
 import {CapacityConfigurationPicker} from './capacity-configuration-picker';
 import {CapacityMultiOptions} from './capacity-multi-options';
+import {DispatchGroups} from './dispatch-groups';
+import {DispatchExampleSelector} from './dispatch-example-selector';
+import {isExampleDispatchGroup,matchesExampleDispatchGroup} from '@/lib/dispatch-examples.js';
+import {DispatchVehicleWork} from './dispatch-vehicle-work';
 import {DispatchProviderFilter} from './dispatch-provider-filter';
 import { EthiopiaPlaceInput } from './ethiopia-place-input';
 import { PublicCapacityMap } from './public-capacity-map';
@@ -40,6 +47,7 @@ import { MapTruckDocuments, MapTruckIdentity } from './map-truck-details';
 import {LoadingIndicator} from './loading-state';
 import {CapacitySearchResults,CapacityDocumentFilters} from './capacity-search-results';
 import {TRANSPORTER_SEARCH_DELAY_MS,transporterSearchQuery} from '@/lib/transporter-search.js';
+import {useDispatchReadings} from './dispatch-readiness';
 import {DispatchVehicleList} from './dispatch-vehicle-list';
 import searchStyles from './transporter-search.module.css';
 
@@ -47,12 +55,16 @@ type FeedResult={items:any[];nextCursor:string|null;hasMore:boolean;pageSize:num
 type Point={lat:number;lng:number};
 type VisitorLocationState='idle'|'locating'|'ready'|'denied'|'timeout'|'unavailable'|'unsupported'|'insecure'|'outside'|'error';
 
-type FeedProps={trackingAllowed?:boolean;preview?:boolean;previewDispatchHref?:string;profileMap?:boolean;initial:FeedResult;query:Record<string,string>;searchPath?:string;apiPath?:string;searchApiPath?:string;ownSignalIds?:string[]};
+type FeedProps={trackingAllowed?:boolean;preview?:boolean;showExampleGroups?:boolean;previewDispatchHref?:string;profileMap?:boolean;initial:FeedResult;query:Record<string,string>;searchPath?:string;apiPath?:string;searchApiPath?:string;ownSignalIds?:string[]};
 type ProfileSearchControls={
   searchTerm:string;submittedSearch:string|null;drawerOpen:boolean;setDrawerOpen:React.Dispatch<React.SetStateAction<boolean>>;
   inputRef:React.RefObject<HTMLInputElement|null>;change:(value:string)=>void;clear:()=>void;submit:()=>void;pause:()=>void;
   compositionStart:()=>void;compositionEnd:(value:string)=>void;preventComposedEnter:(event:React.KeyboardEvent<HTMLInputElement>)=>void;
 };
+
+function workspaceForCapacity(apiPath=''){
+  return /^\/api\/business-workspaces\/([0-9a-f-]{36})\/capacity$/.exec(apiPath)?.[1]||'';
+}
 
 export function PublicCapacityFeed(props:FeedProps){
   const [resetVersion,setResetVersion]=React.useState(0);
@@ -79,10 +91,17 @@ export function PublicCapacityFeed(props:FeedProps){
   // Truck filters still reset map state and drafts. Profile search stays above
   // that boundary, with its request authority and exclusions owned separately.
   const queryKey=JSON.stringify(Object.entries(props.query).sort(([a],[b])=>a.localeCompare(b)));
-  return <CapacitySearchResults examplesOnly={props.preview===true} active={drawerOpen&&submittedSearch!==null} requestVersion={searchVersion} query={{q:submittedSearch||''}} mapQuery={props.query} view={props.apiPath==='/api/shared-capacity'?'private':props.apiPath==='/api/account-capacity'?'account':props.apiPath==='/api/admin/capacity-network'?'loadgistic':'open'} searchPath={props.searchPath||'/'} apiPath={props.searchApiPath} onProfileSelect={pauseSearch} render={profileResults=><CapacityFeedState key={`${queryKey}:${resetVersion}`} {...props} search={search} profileResults={profileResults} onReset={()=>setResetVersion((value:number)=>value+1)}/>}/>;
+  // A group scopes both the map and transporter search. The other criteria
+  // (space, time and location) apply only at the map destination.
+  const workspace=workspaceForCapacity(props.apiPath);
+  const mapQuery=workspace?{...props.query,workspace}:props.query;
+  const searchQuery:Record<string,string>={q:submittedSearch||''};
+  if(workspace&&props.query.dispatchGroup)searchQuery.dispatchGroup=props.query.dispatchGroup;
+  else if(props.showExampleGroups&&props.preview&&props.query.exampleGroup)searchQuery.exampleGroup=props.query.exampleGroup;
+  return <CapacitySearchResults examplesOnly={props.preview===true} active={drawerOpen&&submittedSearch!==null} requestVersion={searchVersion} query={searchQuery} mapQuery={mapQuery} view={props.apiPath==='/api/shared-capacity'?'private':props.apiPath==='/api/account-capacity'?'account':props.apiPath==='/api/admin/capacity-network'?'loadgistic':'open'} searchPath={props.searchPath||'/'} apiPath={props.searchApiPath} onProfileSelect={pauseSearch} render={profileResults=><CapacityFeedState key={`${props.apiPath||''}:${queryKey}:${resetVersion}`} {...props} search={search} profileResults={profileResults} onReset={()=>setResetVersion((value:number)=>value+1)}/>}/>;
 }
 
-function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,previewDispatchHref,profileMap=false,searchPath='/',apiPath='/api/public/capacity',ownSignalIds=[],onReset,search,profileResults}:FeedProps&{onReset:()=>void;search:ProfileSearchControls;profileResults:React.ReactNode}){
+function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,showExampleGroups=false,previewDispatchHref,profileMap=false,searchPath='/',apiPath='/api/public/capacity',ownSignalIds=[],onReset,search,profileResults}:FeedProps&{onReset:()=>void;search:ProfileSearchControls;profileResults:React.ReactNode}){
   const {t}=useTranslation();
   const {searchTerm,submittedSearch,drawerOpen,setDrawerOpen}=search;
   const [narrowSearch,setNarrowSearch]=React.useState(false);
@@ -94,17 +113,22 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   const focusedSearch=drawerOpen&&narrowSearch;
   // A link to the current unfiltered URL does not navigate. Reset local drafts
   // and the map explicitly in that case; other clears use the new query key.
-  function clearUnappliedFilters(){if(!Object.entries(query).some(([key,value])=>key!=='view'&&Boolean(value)))onReset();}
+  function clearUnappliedFilters(){if(!Object.entries(query).some(([key,value])=>!['view','exampleGroup'].includes(key)&&Boolean(value)))onReset();}
   const {blocked}=useBlockedProviders(),blockKey=JSON.stringify(blocked);
+  const guestGroups=showExampleGroups&&preview&&!profileMap&&apiPath==='/api/public/capacity';
+  const exampleGroup=guestGroups&&isExampleDispatchGroup(query.exampleGroup)?query.exampleGroup:'';
   const [allItems,setItems]=React.useState(initial.items);
   const clearExclusiveBadges=React.useCallback(()=>{
-    setItems((items:FeedResult['items'])=>items.some(item=>item.exclusive_to_workspace===true)
-      ?items.map(item=>item.exclusive_to_workspace===true?{...item,exclusive_to_workspace:false}:item)
+    setItems((items:FeedResult['items'])=>items.some(item=>item.exclusive_to_workspace===true||item.dedicated_until)
+      ?items.map(item=>item.exclusive_to_workspace===true||item.dedicated_until
+        ?{...item,exclusive_to_workspace:false,dedicated_until:undefined}:item)
       :items);
   },[]);
 
-  const items=React.useMemo(()=>allItems.filter((item:any)=>!blocked.includes(item.provider_handle)&&
-    (!profileMap||matchesProfileVehicle(item,query.provider,query.vehicle,preview))),[allItems,blockKey,profileMap,query.provider,query.vehicle,preview]);
+  const visibleRows=React.useMemo(()=>allItems.filter((item:any)=>!blocked.includes(item.provider_handle)&&
+    (!exampleGroup||matchesExampleDispatchGroup(exampleGroup,item.cargo_configuration))&&
+    (!profileMap||matchesProfileVehicle(item,query.provider,query.vehicle,preview))),[allItems,blockKey,profileMap,query.provider,query.vehicle,preview,exampleGroup]);
+  const items=useDispatchReadings(visibleRows,exampleGroup,Boolean(exampleGroup||query.dispatchGroup&&!preview&&!profileMap));
   const [loading,setLoading]=React.useState(profileMap);
   const [error,setError]=React.useState(initial.filterError||initial.loadError||'');
   const [selectedId,setSelectedId]:[string|null,(value:string|null)=>void]=React.useState(
@@ -137,6 +161,8 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   const [vehicleLimit,setVehicleLimit]=React.useState(vehicleListPageSize);
   const listOrigin=React.useRef(null as string|null);
   const browsingVehicles=!searchTerm.trim()&&!submittedSearch;
+  const grouped=Boolean(exampleGroup||query.dispatchGroup&&workspaceForCapacity(apiPath));
+  const rosterLabel=grouped?'Vehicle list':'Search transporters';
   function selectTruck(id:string|null,fromList=false){
     pendingLinkedTruck.current=false;
     selectedRef.current=id;
@@ -211,6 +237,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   }
   const [statusFilter,setStatusFilter]=React.useState(query.status||'');
   const [routeScope,setRouteScope]=React.useState(query.routeScope||'');
+  const [dispatchGroup,setDispatchGroup]=React.useState(query.dispatchGroup||'');
   const [providerFilter,setProviderFilter]=React.useState(query.providers||'');
   const [journeyChanged,setJourneyChanged]=React.useState(false);
   const preferred=routeScope==='PREFERRED';
@@ -427,7 +454,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   }
 
   const selectedHasDocuments=selected&&Boolean(selected.authority||selected.driver_verification_badges?.length||selected.truck_verification_badges?.length);
-  const businessWorkspaceId=/^\/api\/business-workspaces\/([0-9a-f-]{36})\/capacity$/.exec(apiPath)?.[1]||'';
+  const businessWorkspaceId=workspaceForCapacity(apiPath);
   const locationActionLabel=locationState==='locating'
     ?'Finding your location…'
     :locationState==='ready'
@@ -435,13 +462,23 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
       :['denied','timeout','unavailable','outside','error'].includes(locationState)
         ?'Retry location permission'
         :'Use my location';
-  const activeFilterCount=[query.routeScope,query.providers,query.ownerDocs,query.driverDocs,query.truckDocs,query.status,query.vehicleCategory,query.minAvailablePercent,query.locationSource,query.stopOption,query.freshness,query.photoPresent,
+  const activeFilterCount=[query.routeScope,query.dispatchGroup,query.providers,query.ownerDocs,query.driverDocs,query.truckDocs,query.status,query.vehicleCategory,query.minAvailablePercent,query.locationSource,query.stopOption,query.freshness,query.photoPresent,
     query.currentAreaPlaceRef||query.currentArea,query.originPlaceRef||query.origin,query.destinationPlaceRef||query.destination,query.departAfter,query.arriveBy,
     query.truckCityPlaceRef||query.truckCity||(query.nearLat&&query.nearLng)].filter(Boolean).length;
-  const clearSearchParams=new URLSearchParams(query);
-  ['q','provider','truck','cursor'].forEach(key=>clearSearchParams.delete(key));
-  const clearSearchHref=`${searchPath}${clearSearchParams.size?`?${clearSearchParams.toString()}`:''}`;
-  const clearFiltersHref=query.view==='private'?'/?view=private':searchPath;
+  // A return from assignment can target a vehicle by platform number
+  // without a partner handle. Releasing that focus keeps the team and filters.
+  const focused=Boolean(query.provider||query.truck||query.vehicle);
+  const view=query.view==='private'||query.view==='example'?query.view:'';
+  const context=new URLSearchParams();
+  if(view)context.set('view',view);
+  if(exampleGroup)context.set('exampleGroup',exampleGroup);
+  if(businessWorkspaceId)context.set('workspace',businessWorkspaceId);
+  const clearFiltersHref=context.size?`${searchPath}?${context}`:searchPath;
+  const unfocused=new URLSearchParams(context);
+  for(const [key,value] of Object.entries(query)){
+    if(value&&!['q','provider','truck','vehicle','cursor','workspace','view'].includes(key))unfocused.set(key,value);
+  }
+  const clearSearchHref=unfocused.size?`${searchPath}?${unfocused}`:searchPath;
   const hasSearch=Boolean(searchTerm||submittedSearch!==null);
   const locationNotice=locationFeedback||({
     denied:'Location permission is blocked. Enable location for this site in browser settings, then retry.',
@@ -455,7 +492,9 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
 
   const privateAccountMap=apiPath==='/api/account-capacity'||apiPath.startsWith('/api/business-workspaces/');
   const privateRouteFilters=privateAccountMap||apiPath==='/api/shared-capacity'||apiPath==='/api/public/capacity';
-  const feedback=overlayKind?<div className={`public-feed-overlay ${overlayKind}`} role={overlayKind==='loading'?undefined:overlayKind==='error'?'alert':'status'} aria-live={overlayKind==='loading'?undefined:overlayKind==='error'?'assertive':'polite'} data-testid="capacity-feed-state">{overlayKind==='error'?<><Text message={error}/>{initial.filterError?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:<button type="button" onClick={()=>void loadWindow()}><RefreshCw aria-hidden="true"/><Text message="Try again"/></button>}</>:overlayKind==='loading'?<LoadingIndicator label="Loading vehicles in this map area…"/>:overlayKind==='empty'?privateAccountMap&&activeFilterCount===0&&!query.truck&&!query.vehicle?<><Text message={query.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'}/> <Link href={businessWorkspaceId?'/?view=directory':'/app/network'}><Text message={businessWorkspaceId?'Discover Transporters':'Manage partners'}/></Link></>:<><Text message={query.routeScope==='PREFERRED'?'No vehicles match this preferred coverage.':'No matching available vehicles.'}/>{activeFilterCount>0?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:null}</>:locationNotice}</div>:null;
+  const clearGroupFilters=exampleGroup&&activeFilterCount>0
+    ?<Link href={clearFiltersHref} scroll={false}><Text message="Clear filters"/></Link>:null;
+  const feedback=overlayKind?<div className={`public-feed-overlay ${overlayKind}`} role={overlayKind==='loading'?undefined:overlayKind==='error'?'alert':'status'} aria-live={overlayKind==='loading'?undefined:overlayKind==='error'?'assertive':'polite'} data-testid="capacity-feed-state">{overlayKind==='error'?<><Text message={error}/>{initial.filterError?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:<button type="button" onClick={()=>void loadWindow()}><RefreshCw aria-hidden="true"/><Text message="Try again"/></button>}</>:overlayKind==='loading'?<LoadingIndicator label="Loading vehicles in this map area…"/>:overlayKind==='empty'?privateAccountMap&&activeFilterCount===0&&!query.truck&&!query.vehicle?<><Text message={query.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'}/> <Link href={businessWorkspaceId?'/?view=directory':'/app/network'}><Text message={businessWorkspaceId?'Discover Transporters':'Manage partners'}/></Link></>:<><Text message={query.routeScope==='PREFERRED'?'No vehicles match this preferred coverage.':'No matching available vehicles.'}/>{clearGroupFilters||(activeFilterCount>0?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:null)}</>:locationNotice}</div>:null;
 
   const searchControls=<form className="capacity-people-search-form" onSubmit={event=>{event.preventDefault();search.submit();}}><div className={searchStyles.field}>
     <label className="sr-only" htmlFor="capacity-market-search"><Text message="Search transporters"/></label><Search aria-hidden="true"/>
@@ -470,13 +509,14 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
         workspaceInspector={privateAccountMap||preview||profileMap}
         examplePhoto={preview?{signInHref:previewDispatchHref}:false}
         workspaceId={businessWorkspaceId}
+        dispatchGroup={query.dispatchGroup}
         trackingAllowed={trackingAllowed}
         rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'}
         items={items}
         ownSignalIds={ownSignalIds}
         viewer={viewer}
         selectedId={selectedId}
-        keepItemsInView={Boolean(query.provider||query.truck)}
+        keepItemsInView={focused||Boolean(exampleGroup||query.dispatchGroup)}
         onSelect={selectTruck}
         returnToResults={Boolean(selected&&listOrigin.current===(capacityVehicleIdentity(selected)||selected.id))}
         onDeselect={()=>{
@@ -487,10 +527,29 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
         renderVehicleCard={selected?(actions:VehicleCardActions)=><MapTruckIdentity
           key={selected.vehicle_id||selected.id}
           truck={selected}
+          planShift={trackingAllowed&&businessWorkspaceId&&!preview&&selected.vehicle_id
+            ?label=><FleetShifts key={[businessWorkspaceId,selected.vehicle_id,query.dispatchGroup].join(':')}
+              position="dispatch" workspaceId={businessWorkspaceId} groupId={query.dispatchGroup}
+              reservation={{label,vehicleId:selected.vehicle_id,operation:selected.dispatch_operation}}/>
+            :undefined}
+          workload={trackingAllowed&&businessWorkspaceId&&!selected.dispatch_unavailable&&selected.vehicle_id&&
+            <DispatchVehicleWork workspaceId={businessWorkspaceId} vehicleId={selected.vehicle_id} groupId={query.dispatchGroup}
+              vehicleNumber={profileVehicleNumber(selected.platform_number)}
+              facts={{
+                configuration:selected.cargo_configuration,status:selected.status,
+                acceptsFull:selected.accepts_full_load==null?undefined:Boolean(selected.accepts_full_load),
+                acceptsPartial:selected.accepts_partial_load==null?undefined:Boolean(selected.accepts_partial_load),
+                multiPick:selected.accepts_multi_pick,multiDrop:selected.accepts_multi_drop,
+                currentVisible:selected.current_signal_geometry_visible!==false&&!selected.matched_preferred,
+                hasRoute:(selected.current_route_points?.length??0)>=2,
+                localArea:localOffer(selected),
+                stale:Boolean(selected.capacity_confirmation_needed||selected.location_is_last_reported),
+              }}/>}
           privateProfile={Boolean(businessWorkspaceId)}
           onProfile={profileMap}
           previewDispatchHref={previewDispatchHref}
-          startTrackingHref={trackingAllowed&&businessWorkspaceId?networkTrackingHref(false,{workspace:businessWorkspaceId,...(selected.platform_number?{vehicle:selected.platform_number}:{report:selected.id}),vehicleId:selected.vehicle_id}):undefined}
+          previewGroup={guestGroups?exampleGroup:undefined}
+          startTrackingHref={trackingAllowed&&businessWorkspaceId&&!selected.dispatch_unavailable?networkTrackingHref(false,{workspace:businessWorkspaceId,dispatchGroup:query.dispatchGroup,...(selected.platform_number?{vehicle:selected.platform_number}:{report:selected.id}),vehicleId:selected.vehicle_id}):undefined}
           actions={actions}
         />:undefined}
         truckDocuments={selectedHasDocuments&&selected?<MapTruckDocuments truck={selected}/>:null}
@@ -501,8 +560,13 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   if(profileMap&&!loading&&!error&&!items.length)return <p><Text message="This vehicle is no longer available here."/></p>;
   if(profileMap)return <div className="provider-map-workbench">{mapSurface}</div>;
   return <div className="market-workbench market-map-view capacity-drawer-workbench">
-    <Form action={searchPath} prefetch={false} scroll={false} className="capacity-discovery-form" onSubmit={closeFilters}>
-    {query.view==='private'?<input type="hidden" name="view" value="private"/>:null}
+    <Form action={searchPath} prefetch={false} scroll={false} className="capacity-discovery-form" onSubmit={(event:{currentTarget:HTMLFormElement;preventDefault:()=>void})=>{
+      if(event.currentTarget.querySelector('[data-group-editor]')){event.preventDefault();return;}
+      closeFilters();
+    }}>
+    {view&&<input type="hidden" name="view" value={view}/>}
+    {exampleGroup&&<input type="hidden" name="exampleGroup" value={exampleGroup}/>}
+    {businessWorkspaceId&&<input type="hidden" name="workspace" value={businessWorkspaceId}/>}
     {query.provider?<input type="hidden" name="provider" value={query.provider}/>:null}
     {query.vehicle?<input type="hidden" name="vehicle" value={query.vehicle}/>:null}
     {query.truck?<input type="hidden" name="truck" value={query.truck}/>:null}
@@ -510,8 +574,15 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
     <dialog ref={filterDialog} className="capacity-filter-dialog task-surface" aria-label={t('Vehicle filters')} onClose={()=>setFilterOpen(false)}>
       <div className="capacity-filter-dialog-head filter-task-heading"><span aria-hidden="true"><SlidersHorizontal size={18}/></span><h2 id="capacity-filter-title"><Text message="Vehicle filters"/></h2><Localized as="button" copy={["aria-label"]} type="button" onClick={closeFilters} aria-label="Close filters"><X aria-hidden="true"/></Localized></div>
       <div className="capacity-detail-fields">
-        {query.provider||query.truck?<p className="capacity-identity-filter"><Text message="Showing selected profile vehicles"/> <Link href={clearSearchHref}><Text message="Show all transporters"/></Link></p>:null}
-        {businessWorkspaceId&&!query.provider&&!query.truck&&!query.vehicle?<details className="capacity-filter-section" data-filter-section="providers">
+        {focused&&<p className="capacity-identity-filter">
+          {query.vehicle?<bdi>{query.vehicle}</bdi>:<Text message="Showing selected profile vehicles"/>}
+          <Link className={searchStyles.release} href={clearSearchHref} onClick={closeFilters}><Text message={query.provider?'Show all transporters':'All vehicles'}/></Link>
+        </p>}
+        {businessWorkspaceId&&dispatchGroup&&<input type="hidden" name="dispatchGroup" value={dispatchGroup}/>}
+        {businessWorkspaceId&&!focused&&<>
+          {filterOpen&&<DispatchGroups key={businessWorkspaceId} workspaceId={businessWorkspaceId} value={dispatchGroup} onChange={setDispatchGroup}/>}
+        </>}
+        {businessWorkspaceId&&!focused?<details className="capacity-filter-section" data-filter-section="providers">
           <summary><UsersRound aria-hidden="true"/><strong><Text message={filterPresentation.groups.providers.label}/></strong><ChevronDown aria-hidden="true"/></summary>
           <div className="capacity-filter-section-body">{filterOpen?<DispatchProviderFilter apiPath={apiPath} value={providerFilter} onChange={setProviderFilter}/>:null}</div>
         </details>:query.providers?<input type="hidden" name="providers" value={query.providers}/>:null}
@@ -519,7 +590,8 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
           <summary><Truck aria-hidden="true"/><strong><Text message={filterPresentation.groups.vehicle.label}/></strong><ChevronDown aria-hidden="true"/></summary>
           <div className="capacity-filter-section-body">
             <div className="capacity-primary-selects">
-              <CapacityConfigurationPicker multiple value={vehicleFilter} onChange={setVehicleFilter}/>
+              <CapacityConfigurationPicker multiple value={vehicleFilter} onChange={setVehicleFilter}
+                available={exampleGroup?name=>matchesExampleDispatchGroup(exampleGroup,name):undefined}/>
               {!preferred?<><CapacityMultiOptions name="status" label="Vehicle availability" anyLabel={privateRouteFilters?'Any status':'Any available vehicle'} options={routeStatusChoices(privateRouteFilters,routeScope)} value={statusFilter} onChange={setStatusFilter}/>
               <label htmlFor="capacity-min-available-percent"><Text message={filterPresentation.availableSpace.label}/><select id="capacity-min-available-percent" name="minAvailablePercent" defaultValue={journeyDraft.minAvailablePercent||''}>{filterPresentation.availableSpace.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}</select></label></>:null}
             </div>
@@ -599,11 +671,12 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
       <header className="capacity-drawer-heading" onPointerDown={startSwipe} onPointerUp={event=>finishSwipe(event,true)} onPointerCancel={()=>{swipeStart.current=null;}}>
         <div><h2><Text message={browsingVehicles?'Vehicle list':'Transporter search'}/></h2></div><button type="button" data-testid="capacity-search-back" onClick={closeDrawer}><PanelLeftClose aria-hidden="true"/><span className="capacity-search-close-label"><Text message="Close transporter search"/></span><span className="capacity-search-back-label"><Text message="Back to map"/></span></button>
       </header>
-      <div ref={resultsScroll} className="capacity-drawer-scroll">
+      <div ref={resultsScroll} className="capacity-drawer-scroll" aria-busy={browsingVehicles&&loading}>
+        {drawerOpen&&browsingVehicles&&loading&&items.length>0&&<LoadingIndicator className="map-loading-indicator" label="Loading vehicles in this map area…"/>}
         {searchControls}
         {drawerOpen&&browsingVehicles&&(!items.length||error
           ?<p className="capacity-search-instruction" role="status"><Text message={error|| (loading?'Loading vehicles in this map area…':'No matching available vehicles.')}/></p>
-          :<DispatchVehicleList items={items} limit={vehicleLimit}
+          :<DispatchVehicleList group={exampleGroup} items={items} limit={vehicleLimit}
               onMore={()=>setVehicleLimit((current:number)=>current+vehicleListPageSize)}
               onChoose={id=>selectTruck(id,true)}/>)}
         {!browsingVehicles&&submittedSearch===null&&!transporterSearchQuery(searchTerm)
@@ -614,8 +687,13 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
 
     </Localized>
     <div className="capacity-drawer-handle capacity-map-controls" data-inspecting={selected?true:undefined} inert={focusedSearch} aria-hidden={focusedSearch||undefined}>
-      <Localized as="button" copy={["aria-label","title"]} ref={drawerTrigger} onPointerDown={(event:React.PointerEvent<HTMLButtonElement>)=>{swipeStart.current={x:event.clientX,y:event.clientY};swipeOpened.current=false;event.currentTarget.setPointerCapture(event.pointerId);}} onPointerUp={(event:React.PointerEvent<HTMLButtonElement>)=>finishSwipe(event,false)} onPointerCancel={()=>{swipeStart.current=null;swipeOpened.current=false;}} type="button" disabled={!controlsReady} aria-expanded={drawerOpen} aria-controls="capacity-filter-drawer" aria-label="Search transporters" title="Search transporters" onClick={()=>{if(swipeOpened.current){swipeOpened.current=false;return;}if(drawerOpen)closeDrawer();else openDrawer();}}><Search aria-hidden="true"/><Text message="Search"/></Localized>
+      {guestGroups&&<DispatchExampleSelector value={exampleGroup} query={query} disabled={!controlsReady}/>}
+      <Localized as="button" copy={["aria-label","title"]} ref={drawerTrigger} onPointerDown={(event:React.PointerEvent<HTMLButtonElement>)=>{swipeStart.current={x:event.clientX,y:event.clientY};swipeOpened.current=false;event.currentTarget.setPointerCapture(event.pointerId);}} onPointerUp={(event:React.PointerEvent<HTMLButtonElement>)=>finishSwipe(event,false)} onPointerCancel={()=>{swipeStart.current=null;swipeOpened.current=false;}} type="button" disabled={!controlsReady} aria-expanded={drawerOpen} aria-controls="capacity-filter-drawer" aria-label={rosterLabel} title={rosterLabel} onClick={()=>{if(swipeOpened.current){swipeOpened.current=false;return;}if(drawerOpen)closeDrawer();else openDrawer();}}>
+        {grouped?<List aria-hidden="true"/>:<Search aria-hidden="true"/>}
+        <Text message={grouped?'Vehicle list':'Search'}/>
+      </Localized>
       <Localized as="button" copy={["aria-label","title"]} type="button" className="capacity-filter-trigger" disabled={!controlsReady} aria-haspopup="dialog" aria-label="Vehicle filters" title="Vehicle filters" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Filter"/>{activeFilterCount?<span>{activeFilterCount}</span>:null}</Localized>
+      {businessWorkspaceId&&trackingAllowed&&!preview&&<FleetShifts key={businessWorkspaceId} position="dispatch" workspaceId={businessWorkspaceId} groupId={query.dispatchGroup}/>}
       {!drawerOpen&&!selected&&<Localized as="section" copy={["aria-label"]} className="capacity-visitor-location" aria-label="Capacity map location controls">
         <button type="button" className="location-action" title={t(locationActionLabel)} onClick={useMyLocation} disabled={locationState==='locating'} aria-describedby="visitor-location-privacy"><LocateFixed aria-hidden="true"/><span><Text message={locationActionLabel}/></span></button>
         <small id="visitor-location-privacy" className={locationState==='idle'?'sr-only':'visitor-location-privacy'}><Text message="Your precise location remains on this device."/></small>

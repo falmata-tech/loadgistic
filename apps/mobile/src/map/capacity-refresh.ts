@@ -3,12 +3,13 @@ export {currentCapacitySelection} from '../../../../src/lib/capacity-map-loading
 
 export type CapacityRefreshResult<T>={key:string;items:T[];loading:boolean;error:string};
 export type CapacityRefreshUpdate<T>={phase:'page'|'complete';items:T[]}|{phase:'failed'|'denied';error:string};
-type MapSignal={id:string;exclusiveToWorkspace?:boolean};
+type MapSignal={id:string;exclusiveToWorkspace?:boolean;dedicatedUntil?:string};
 
 /** Keep the map in place while a previously confirmed exclusive claim is rechecked. */
 export function pauseCapacityRefreshResult<T extends MapSignal>(previous:CapacityRefreshResult<T>|null):CapacityRefreshResult<T>|null{
- if(!previous?.items.some(item=>item.exclusiveToWorkspace===true))return previous;
- return {...previous,items:previous.items.map(item=>item.exclusiveToWorkspace===true?{...item,exclusiveToWorkspace:undefined}:item)};
+ if(!previous?.items.some(item=>item.exclusiveToWorkspace===true||item.dedicatedUntil))return previous;
+ return {...previous,items:previous.items.map(item=>item.exclusiveToWorkspace===true||item.dedicatedUntil
+  ?{...item,exclusiveToWorkspace:undefined,dedicatedUntil:undefined}:item)};
 }
 
 /** Result updates are bound to one actor/audience/filter permission scope. */

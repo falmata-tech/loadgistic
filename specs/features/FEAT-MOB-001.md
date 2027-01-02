@@ -1714,3 +1714,18 @@ not a GPS delivery guarantee. Installed future-build GPS-only background readbac
 and physical rural/battery/OEM checks remain required before claiming device behavior.
 Rollback is the prior Android Balanced request through a separately approved app
 release; no migration, hosted setting or production-data rollback is introduced.
+
+## January 1 · Dispatch signals on the map
+
+A user opening Dispatch can compare the same approved information on
+markers, in the vehicle list, on the selected vehicle and in Assign shipment.
+For an individual marker in a pickup group, show a parcel with the reported
+visit count, including zero. In a depot group, show the depot stage. Show a
+question mark for a missing answer. The map key explains each symbol.
+Keep the location source and the accessible description. Leave percentage
+badges on freight markers. Never give a cluster one vehicle's answer.
+Selecting a vehicle or group must not reset its reported information.
+
+Use the server deadline for the last eligible reading. Test a PostgreSQL
+timestamp with six fractional digits and a foreground return after expiry.
+An expired update must not imply the driver has room for another pickup.

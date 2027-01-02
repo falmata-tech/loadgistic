@@ -1,5 +1,6 @@
 // An ordinary local start refreshes populated development examples once for
 // this source and UTC day. Other backends and unconfigured workspaces can boot.
+import {createServer} from 'node:net';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
@@ -7,11 +8,23 @@ import {existsSync, readFileSync} from 'node:fs';
 function run(command,args,options={}) {
   return spawnSync(command,args,{encoding:'utf8',maxBuffer:8_000_000,...options});
 }
-function ensureExamples(){
+// Do not lock the fixture workspace for a duplicate preview that Next
+// cannot start. Probe the same loopback interface and port as npm run dev.
+async function previewPortAvailable(port){
+  if(!Number.isInteger(port)||port<1||port>65535)return false;
+  return new Promise((resolve,reject)=>{
+    const probe=createServer();
+    probe.once('error',error=>error.code==='EADDRINUSE'?resolve(false):reject(error));
+    probe.listen(port,'127.0.0.1',()=>probe.close(()=>resolve(true)));
+  });
+}
+async function ensureExamples(){
+  const port=Number(process.env.PORT||3100);
   if(process.env.CI || !existsSync('.env.local')) return;
   process.loadEnvFile('.env.local');
   const endpoint=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL||'http://localhost');
   if(!['localhost','127.0.0.1'].includes(endpoint.hostname) || endpoint.port!=='55321') return;
+  if(!await previewPortAvailable(port)) throw Error(`Local preview port ${port} is unavailable. Existing examples were left untouched.`);
   const container='supabase_db_loadgistic-local';
   const project=run('docker',['inspect','--format','{{index .Config.Labels "com.supabase.cli.project"}}',container]);
   if(project.stdout?.trim()!=='loadgistic-local') return;
@@ -37,4 +50,4 @@ function ensureExamples(){
   });
   if(refreshed.status!==0) throw Error('Local Loadgistic example refresh failed; see the reported vehicle or fixture above.');
 }
-ensureExamples();
+await ensureExamples();

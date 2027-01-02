@@ -97,7 +97,7 @@ test('Expo discovery and private example map keep business signup reachable at p
   await card.getByRole('button',{name:'Find transporters',exact:true}).click();
   await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('abebe-owner-operator');
   const previewFeed=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/public/capacity'&&response.ok());
-  await page.getByRole('tab',{name:'Dispatch Vehicles',exact:true}).click();await expect(page.getByRole('tab',{name:'Dispatch Vehicles'})).toHaveAttribute('aria-selected','true');
+  await page.getByRole('tab',{name:'Dispatch workflow',exact:true}).click();await expect(page.getByRole('tab',{name:'Dispatch workflow'})).toHaveAttribute('aria-selected','true');
   await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
   await expect(page.getByRole('heading',{name:publicWorkspaceIntro.mobile,exact:true})).toBeInViewport();
   await expect(page.getByLabel(publicWorkspaceIntro.description,{exact:true})).toHaveCount(0);
@@ -111,9 +111,9 @@ test('Expo discovery and private example map keep business signup reachable at p
   await page.goto(preview+'/?view=private&truck='+selected!.id);
   const header=page.getByTestId('capacity-vehicle-header');
   const dispatchLogin='/account?from=capacity';
-  const start=header.getByRole('link',{name:'Assign shipment',exact:true});
+  const start=header.getByRole('button',{name:'Assign shipment',exact:true});
   const call=header.getByRole('link',{name:/^Call (driver|transporter)$/});
-  await expect(start).toHaveAttribute('href',dispatchLogin,{timeout:30000});
+  await expect(start).toBeVisible({timeout:30000});
   await expect(call).toHaveAttribute('href',dispatchLogin);
   await expect(header.getByRole('link',{name:/Connect with Transporter|Add to Network/})).toHaveCount(0);
   await expect(header.getByText('Example vehicle',{exact:true})).toBeVisible();
@@ -135,7 +135,20 @@ test('Expo discovery and private example map keep business signup reachable at p
   await expect(page.getByTestId('capacity-phone-signals')).toBeInViewport({ratio:1});
   await page.screenshot({path:info.outputPath('expo-dispatch-signals-'+width+'.png'),scale:'css'});
   await page.getByRole('button',{name:'Close map signal details'}).click();
-  await (width===390?start:call).click();
+  await start.click();
+  const choice=page.getByRole('radio',{name:'Shared space',exact:true});
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-checked','true');
+  await expect(page.getByText('Check remaining space and delivery order.',{exact:true})).toBeVisible();
+  const submit=page.getByRole('button',{name:'Sign in to send request',exact:true});
+  await expect(submit).toBeVisible();
+  await page.screenshot({path:info.outputPath('expo-assignment-'+width+'.png'),scale:'css'});
+  await page.getByRole('button',{name:'Close',exact:true}).last().click();
+  if(width===390){
+   await start.click();
+   await expect(page.getByRole('radio',{name:'Confirm with transporter',exact:true})).toHaveAttribute('aria-checked','true');
+   await submit.click();
+  }else await call.click();
   await expect(page).toHaveURL(preview+dispatchLogin);
   await expect(page.getByText('Sign in to see vehicles your transport partners share with you.',{exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath('expo-sign-in-dispatch-'+width+'.png')});
@@ -274,4 +287,82 @@ test('Expo connects only to transporters in the workspace scope without dispatch
  await expect(card.getByRole('link',{name:'Shared vehicles'})).toHaveAttribute('href','/?view=private&provider='+handle+'&workspace='+workspace);
  await page.screenshot({path:info.outputPath('expo-workspace-connected-profile.png'),scale:'css'});
  expect(requests).toEqual([]);
+});
+
+test('Expo visitor can explore a dedicated vehicle proposal without carrying demo details through sign-in',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-chromium');
+ test.setTimeout(75_000);
+ const mutations:string[]=[];
+ page.on('request',request=>{
+  const path=new URL(request.url()).pathname;
+  if(path.startsWith('/api/')&&!['GET','HEAD','OPTIONS'].includes(request.method()))mutations.push(path);
+ });
+ await page.setViewportSize({width:320,height:660});
+ await page.goto(preview+'/?view=partners');
+ const dedicated=page.getByRole('button',{name:/^Dedicated vehicles · /}).first();
+ await expect(dedicated).toBeVisible({timeout:35000});
+ const loaded=page.waitForResponse(response=>{
+  const url=new URL(response.url());
+  return url.pathname==='/api/public/capacity'&&Boolean(url.searchParams.get('provider'))&&response.ok();
+ });
+ await dedicated.click();
+ await loaded;
+ const day=(label:string)=>page.getByRole('radio',{name:label,exact:true});
+ await expect(day('7 days')).toHaveAttribute('aria-checked','true');
+ await day('30 days').click();
+ await expect(day('30 days')).toHaveAttribute('aria-checked','true');
+ await page.screenshot({path:info.outputPath('expo-guest-proposal.png'),scale:'css'});
+ await page.getByRole('button',{name:'Close',exact:true}).last().click();
+ await dedicated.click();
+ await expect(day('7 days')).toHaveAttribute('aria-checked','true');
+ await day('1 day').click();
+ await page.getByRole('button',{name:'Sign in to send request',exact:true}).click();
+ const params=new URLSearchParams({from:'capacity',continue:'/?view=private&partners=connections'});
+ await expect(page).toHaveURL(preview+'/account?'+params.toString());
+ expect(mutations).toEqual([]);
+});
+
+test('Expo operations keep group, readiness and available space through list, map, assignment and Back',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-chromium');test.setTimeout(90_000);
+ const writes:string[]=[];
+ page.on('request',request=>{
+  const path=new URL(request.url()).pathname;
+  if(path.startsWith('/api/')&&!['GET','HEAD','OPTIONS'].includes(request.method()))writes.push(path);
+ });
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(preview+'/?view=private');
+ const button=(name:string)=>page.getByRole('button',{name,exact:true});
+ for(const [group,filter,reading] of [
+  ['Express parcels',/^Taking pickups/,/^Pickup slots: \d+$/],
+  ['Depot transfers',/^Waiting/,/^Waiting at depot$/],
+ ] as const){
+  await button('Dispatch groups').click({timeout:45000});
+  await page.getByRole('radio',{name:group,exact:true}).click();
+  await button('Search vehicles').click();
+  const chip=page.getByRole('button',{name:filter}).first();
+  await expect(chip).toBeVisible({timeout:30000});
+  await chip.click();
+  const row=page.getByTestId('dispatch-vehicle-row').first();
+  const reported=row.getByText(reading);
+  await expect(reported).toBeVisible();
+  const label=await reported.innerText();
+  const percent=await row.getByText(/^\d+%$/).innerText();
+  await row.click();
+  await expect(page.getByTestId('capacity-vehicle-header').getByText(label,{exact:true})).toBeVisible();
+  await button('Assign shipment').click();
+  await expect(page.getByText('Available space: '+percent,{exact:true}).last()).toBeVisible();
+  await expect(page.getByText(label,{exact:true}).last()).toBeVisible();
+  const express=group==='Express parcels';
+  const stop=page.getByRole('radio',{name:express?'Market entrance':'Consolidation point',exact:true});
+  await stop.click();
+  await expect(stop).toHaveAttribute('aria-checked','true');
+  await expect(page.getByRole('radio',{name:express?'Consolidation point':'Market entrance',exact:true})).toHaveCount(0);
+  if(!express)await expect(page.getByText(/^Pickup depot · /)).toBeVisible();
+  await page.screenshot({path:info.outputPath(group.replace(' ','-')+'-assignment.png'),scale:'css'});
+  await button('Close').last().click();
+  await button('Back to results').click();
+  await expect(chip).toHaveAttribute('aria-pressed','true');
+  await button('Back to map').click();
+ }
+ expect(writes).toEqual([]);
 });

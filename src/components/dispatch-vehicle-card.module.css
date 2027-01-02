@@ -89,7 +89,7 @@
   overflow-wrap: anywhere;
   text-decoration: none;
 }
-.top:has(.identity) + .actions .call { flex: 0 0 44px; }
+.top:has(.identity) ~ .actions .call { flex: 0 0 44px; }
 .actions svg, .references svg { flex: none; color: var(--blue); }
 .actions .tracking { color: white; background: var(--blue); border-color: var(--blue); }
 .tracking svg { color: inherit; }
@@ -114,7 +114,7 @@
   .identity .thumbnail { width: 35px; height: 38px; }
   .title [data-example] { margin-inline-start: 0; font-size: .63rem; }
   .actions > * { font-size: .79rem; }
-  .top:has(.identity) + .actions > :not(.call) svg { display: none; }
+  .top:has(.identity) ~ .actions > :not(.call) svg { display: none; }
 }
 @container dispatch-card (max-width: 310px) {
   .identity .thumbnail { display: none; }

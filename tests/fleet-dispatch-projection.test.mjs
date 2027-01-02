@@ -285,3 +285,21 @@ test('focused mobile fleet pages read only the requested fleet task',async()=>{
  for(const view of ['vehicles','map','archive','drivers','driver','vehicle','devices','choices'])assert.equal((await request(`view=${view}`)).status,403);
  assert.deepEqual(calls,[]);
 });
+
+test('private fleet map keeps live readiness, including zero, across refresh, and drops expired readings',()=>{
+ const now=Date.now(),until=new Date(now+60000).toISOString();
+ const project=extra=>projectFleetMap({vehicles:[baseVehicle],capacities:[
+  {...baseCapacity,pickup_slots:0,depot_stage:'READY',operations_until:until,...extra},
+ ]})[0];
+ const live=project({});
+ const refreshed=fleetMapRefreshResult(200,{actorId:owner.id,items:[live]},owner.id);
+ assert.equal(refreshed.kind,'ready');
+ for (const {capacity} of [live,...refreshed.items]){
+  assert.equal(capacity.pickupSlots,0);
+  assert.equal(capacity.depotStage,'READY');
+  assert.equal(capacity.operationsUntil,until);
+ }
+ for(const extra of [{status:'OFF_DUTY'},{status:'FULL'},{operations_until:new Date(now-1).toISOString()},{operations_until:null}]){
+  assert.equal(Object.hasOwn(project(extra).capacity,'pickupSlots'),false);
+ }
+});

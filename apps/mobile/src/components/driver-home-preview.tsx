@@ -1,5 +1,7 @@
+import {dispatchUpdateInput,type DispatchDraft} from '../api/dispatch-updates';
+import {DispatchUpdateFields} from './dispatch-updates';
 import {useMemo,useState} from 'react';
-import {Image,Pressable,StyleSheet,Text,View} from 'react-native';
+import {Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {previewCoverage,previewReservedPercent,previewSchedule,previewSpaceStatus,transporterPreviewVehicles,type PreviewRole} from '../../../../src/lib/transporter-preview';
 import {capacityTripSummary} from '../../../../src/lib/capacity-trip-summary.js';
 import {localizedSavedUpdate} from '../../../../src/lib/i18n/update-label.js';
@@ -22,16 +24,19 @@ const statuses=[
 
 // Only this form holds the draft. Closing it or continuing to sign in discards
 // the estimate. No vehicle identifier or value crosses into a real workspace.
-function CapacityDraft({space,publish}:{space:number;publish:()=>void}){
+export function CapacityDraft({space,publish}:{space:number;publish:()=>void}){
  const {t}=useLanguage();
  const [state,setState]=useState<typeof statuses[number]['id']>(previewSpaceStatus(space));
  const [percent,setPercent]=useState(state==='PARTIAL'?String(space):'');
+ const [updates,setUpdates]=useState<DispatchDraft>({});
+ const invalidUpdate=dispatchUpdateInput(state,updates)===null;
  const invalid=state==='PARTIAL'&&!/^[1-9][0-9]?$/.test(percent);
  return <>
+  <ScrollView keyboardShouldPersistTaps="handled" style={styles.draftScroll} contentContainerStyle={styles.draftBody}>
   <View accessibilityRole="radiogroup" style={styles.states}>
    {statuses.map(({id,label})=><Pressable key={id} accessibilityRole="radio" accessibilityLabel={t(label)}
     aria-checked={state===id} accessibilityState={{checked:state===id}}
-    style={[styles.option,state===id&&styles.selected]} onPress={()=>setState(id)}>
+    style={[styles.option,state===id&&styles.selected]} onPress={()=>{if(id==='FULL'||id==='OFF_DUTY')setUpdates({});setState(id);}}>
     <Text style={[styles.optionLabel,state===id&&styles.activeLabel]}>{t(label)}</Text>
    </Pressable>)}
   </View>
@@ -44,7 +49,9 @@ function CapacityDraft({space,publish}:{space:number;publish:()=>void}){
    {invalid&&<Text accessibilityLiveRegion="polite" style={styles.caption}>{t('Enter 1% to 99% of space still free.')}</Text>}
   </>:state==='OFF_DUTY'?<Copy message="Off Duty hides this vehicle from capacity maps."/>
    :<Text style={styles.strong}>{t('Available space: {percent}%',{percent:state==='FULL'?0:100})}</Text>}
-  <Button message="Publish capacity" disabled={invalid} onPress={publish}/>
+  {(state==='EMPTY'||state==='PARTIAL')&&<DispatchUpdateFields draft={updates} change={setUpdates} invalid={invalidUpdate}/>}
+  </ScrollView>
+  <View style={styles.draftAction}><Button message="Sign in to publish" disabled={invalid||invalidUpdate} onPress={publish}/></View>
  </>;
 }
 
@@ -132,6 +139,9 @@ export function DriverHomePreview({role,rolePicker,onSignIn}:PreviewProps){
 }
 
 const styles=StyleSheet.create({
+ draftScroll:{flexShrink:1,flexGrow:0,minHeight:0},
+ draftBody:{gap:10,padding:12},
+ draftAction:{padding:12,paddingTop:8,borderTopWidth:1,borderTopColor:palette.borderSoft},
  workspace:{flexGrow:1,borderRadius:12,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface,overflow:'hidden'},
  role:{position:'absolute',bottom:40,left:8,maxWidth:'92%'},
  strong:{fontSize:14,lineHeight:20,fontWeight:'700',color:palette.ink},

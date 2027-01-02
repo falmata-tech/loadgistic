@@ -109,8 +109,8 @@ begin
  declare
   saved jsonb;
   published_card jsonb;
-  services text[]:=array['Freight forwarding','Third-party logistics'];
-  vehicles text[]:=array['Medium Box Truck','Cargo van'];
+  services text[]:=array['Freight forwarding','Third-party logistics','Courier delivery'];
+  vehicles text[]:=array['Medium Box Truck','Cargo van','Courier motorcycle','Courier car'];
   places text[]:=array['builtin:bahir dar'];
   pickups text[]:=array['builtin:jimma','builtin:adama'];
   deliveries text[]:=array['builtin:adama','builtin:dire dawa'];
@@ -125,7 +125,7 @@ begin
     other,workspace,revision),'LOGISTICS_PROFILE_FORBIDDEN');
   perform pg_temp.deny_logistics(format($deny$select public.save_logistics_public_profile(%L,%L,%L,true,'','',null,'{}','{}','{invented}','{}','{}')$deny$,
     owner_actor,workspace,revision),'LOGISTICS_PROFILE_INVALID_INPUT');
-  perform pg_temp.deny_logistics(format($deny$select public.save_logistics_public_profile(%L,%L,%L,true,'','',null,'{}','{"Courier car"}','{}','{}','{}')$deny$,
+  perform pg_temp.deny_logistics(format($deny$select public.save_logistics_public_profile(%L,%L,%L,true,'','',null,'{}','{"Tractor + Container Trailer"}','{}','{}','{}')$deny$,
     owner_actor,workspace,revision),'LOGISTICS_PROFILE_INVALID_INPUT');
   perform pg_temp.deny_logistics(format($deny$select public.save_logistics_public_profile(%L,%L,%L,true,'','',null,'{}','{}','{}','{"builtin:adama"}','{"builtin:adama"}')$deny$,
     owner_actor,workspace,revision),'LOGISTICS_PROFILE_INVALID_INPUT');
@@ -148,11 +148,19 @@ begin
   perform pg_temp.assert_logistics(
     exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,
       array['Freight brokerage','Third-party logistics'],array['Cargo van','Pickup truck'],null,pickups[1],deliveries[1]))
+    and exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,'{}',array['Courier car'],null,null,null))
+    and exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,'{}',array['Courier motorcycle'],null,null,null))
     and exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,'{}','{}',places[1],null,null))
     and exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,'{}','{}',deliveries[2],null,null))
     and exists(select from public.logistics_directory_page('3pl','','',false,provider_actor,true,'{}','{}',places[1],null,null) p where p=published_card)
     and exists(select from public.logistics_directory_page('Jimma','','',false,provider_actor,true,'{}','{}',null,null,null) p where p=published_card),
     'STRUCTURED_MATCH');
+  perform pg_temp.assert_logistics(
+    exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,
+      array['Courier delivery'],array['Cargo van'],null,pickups[2],deliveries[2]))
+    and not exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,
+      array['Local distribution'],array['Courier car'],null,pickups[2],deliveries[2])),
+    'INTERCITY_COURIER_SERVICE_DOES_NOT_IMPLY_LOCAL_DISTRIBUTION');
   perform pg_temp.assert_logistics(
     not exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,services,vehicles,null,pickups[1],deliveries[2]))
     and not exists(select from public.logistics_directory_page('@'||handle,'','',false,provider_actor,true,services,vehicles,null,deliveries[1],pickups[1]))

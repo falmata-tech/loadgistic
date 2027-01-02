@@ -58,9 +58,21 @@ test('directory combines service, configuration and ordered place IDs before han
  assert.equal(calls[1].args.hide_examples,true);
 });
 
+test('courier vehicle requirements survive team profile saves, searches and result parsing',async()=>{
+ const vehicles=['Courier motorcycle','Courier car'];
+ const owner=harness({...settings,vehicles});
+ assert.equal((await owner.save({...edit,...fields,vehicles})).status,200);
+ assert.deepEqual(owner.calls[0].args.vehicle_types,vehicles);
+ const directory=harness([{...sample,...fields,vehicles}]);
+ const response=await directory.read('structured=1&vehicles=Courier+motorcycle,Courier+car');
+ assert.equal(response.status,200);
+ assert.deepEqual(directory.calls[0].args.vehicle_types,vehicles);
+ assert.deepEqual((await response.json()).items[0].vehicles,vehicles);
+});
+
 test('malformed locations, retired configurations, partial and ambiguous filters cannot become unfiltered searches',async()=>{
  const {read,calls}=harness([]);
- for(const q of ['services=Freight+forwarding','structured=0','structured=1&vehicles=Courier+car','structured=1&services=brokers',
+ for(const q of ['services=Freight+forwarding','structured=0','structured=1&vehicles=Tractor+%2B+Container+Trailer','structured=1&services=brokers',
   'structured=1&area=A&from=A&to=B','structured=1&from=A&to=A','structured=1&from=A','structured=1&to=A','structured=1&area=',
   'structured=1&area=A&handle=valid','structured=1&vehicles=Cargo+van,Cargo+van','structured=1&area=A&area=B']){
   assert.equal((await read(q)).status,400,q);
@@ -89,7 +101,7 @@ test('owner writes replace all four lists together and only place IDs reach the 
   actor_user_id:actor,target_workspace_id:workspace,expected_revision:5,published:true,bio:edit.bio,coverage:edit.coverage,phone:null,
   service_types:fields.services,vehicle_types:fields.vehicles,area_refs:[from.placeRef],pickup_refs:[from.placeRef],delivery_refs:[to.placeRef]
  }});
- for(const change of [{lanes:undefined},{areas:[from,from]},{lanes:[{from,to:from}]},{vehicles:['Courier car']},{services:['Shipping']},
+ for(const change of [{lanes:undefined},{areas:[from,from]},{lanes:[{from,to:from}]},{vehicles:['Tractor + Heavy Equipment Trailer']},{services:['Shipping']},
   {lanes:Array.from({length:9},(_,i)=>({from:{placeRef:String(i)},to}))},{areas:['adama']}]){
   assert.equal((await save({...edit,...fields,...change})).status,400);
  }
@@ -98,10 +110,20 @@ test('owner writes replace all four lists together and only place IDs reach the 
 });
 
 test('example filters exercise every available vehicle and the SQL catalogue matches the shared validated choices',()=>{
- const sql=readFileSync('supabase/migrations/384_logistics_service_coverage.sql','utf8');
+ const sql=readFileSync('supabase/migrations/434_delivery_services.sql','utf8');
  for(const item of [...contract.LOGISTICS_SERVICES,...contract.LOGISTICS_VEHICLES])assert.ok(sql.includes("'"+item+"'"));
  const profiles=Object.values(localLogisticsDirectory());
  assert.deepEqual(new Set(profiles.flatMap(p=>p.vehicles)),new Set(contract.LOGISTICS_VEHICLES));
  for(const p of profiles)assert.ok(contract.saveStructuredLogisticsProfile.safeParse({...edit,vehicles:p.vehicles,services:[],
   areas:p.areas.map(placeRef=>({placeRef})),lanes:p.lanes.map(({from,to})=>({from:{placeRef:from},to:{placeRef:to}}))}).success,p.handle);
+});
+
+test('a brokerage can offer local distribution and courier service on the same profile',()=>{
+ const services=['Freight brokerage','Courier delivery','Local distribution'];
+ const offer={...edit,...fields,services,vehicles:['Courier motorcycle','Cargo van']};
+ assert.ok(contract.saveStructuredLogisticsProfile.safeParse(offer).success);
+ assert.ok(contract.logisticsCriteria.safeParse({services}).success);
+ for(const invalid of [['Courier delivery','Courier delivery'],['Direct freight'],['EXCLUSIVE']]){
+  assert.equal(contract.logisticsCriteria.safeParse({services:invalid}).success,false);
+ }
 });
