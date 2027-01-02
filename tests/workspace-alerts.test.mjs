@@ -21,6 +21,8 @@ test('task rows are scoped to an exact actor and selected team before presentati
 });
 test('the web and Expo routes are fixed by the client including team context',()=>{
  for(const [task,web,mobile] of [
+  [{...partner,kind:'SHIFT_REVIEW'},'/app/network?workspace='+team.workspaceId,'/network?workspace='+team.workspaceId],
+  [{...partner,kind:'VEHICLE_OFFER',workspaceId:null},'/app/network','/network'],
   [partner,'/app/network?workspace='+team.workspaceId,'/network?workspace='+team.workspaceId],
   [{...partner,workspaceId:null},'/app/network','/network'],
   [shipment,'/app/provider-shipments','/shipments'],
@@ -77,4 +79,21 @@ test('task polling skips hidden windows, avoids concurrent and frequent reads, a
  assert.deepEqual(values.at(-1),{items:[],paused:true});
  t.mock.timers.tick(60_000);const late=poller.poll(true);poller.dispose();resolve({...provider,items:[shipment]});await late;
  assert.equal(values.length,4);assert.equal(alerts.length,1);
+});
+
+test('shift replies stay in the active role with a fixed destination',()=>{
+ const issue={...partner,kind:'SHIFT_ISSUE'};
+ const ask={...shipment,kind:'SHIFT_REQUEST'};
+ for(const [scope,entry,web,mobile] of [
+  [team,issue,'/?view=private&workspace='+team.workspaceId,'/?view=private&workspace='+team.workspaceId],
+  [provider,ask,'/app/home','/account?tab=capacity']
+ ]){
+  assert.deepEqual(workspaceAlertSnapshot({...scope,items:[entry]},scope),[entry]);
+  const other=scope===team?provider:team;
+  assert.throws(()=>workspaceAlertSnapshot({...other,items:[{...entry,workspaceId:other.workspaceId}]},other));
+  assert.equal(workspaceAlertHref(entry,'web'),web);
+  assert.equal(workspaceAlertHref(entry,'expo-web'),mobile);
+  assert.equal(safeNotificationPath(web),web);
+  assert.equal(safeNotificationPath(web+'&next=/admin'),null);
+ }
 });

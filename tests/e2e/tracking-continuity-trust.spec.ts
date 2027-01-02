@@ -3,7 +3,7 @@ import type {Page} from 'playwright-core';
 import {test,expect} from './browser-test';
 import {checked,createAuditUser,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
-import {requireContinuityBrowser} from './tracking-continuity-fixture';
+import {requireContinuityBrowser,resumeReportingDuringReview} from './tracking-continuity-fixture';
 import {withIncident} from './tracking-continuity-trust-fixture';
 import {continuityReviewRow} from '../../src/lib/tracking-sessions/continuity-view';
 
@@ -46,7 +46,7 @@ test('Trust staff can place and restore a vehicle hold or dismiss a separate int
      await localSupportLogin(page,staff[0]);await page.goto(queuePath);
      await expect(page).toHaveURL(url=>url.pathname==='/support',{timeout:30_000});
      await expect(page.getByText(incident.id,{exact:false})).toHaveCount(0);
-     const denied=await page.request.post(decisionPath,{headers:{Origin:new URL(page.url()).origin},data:{caseId:incident.id,expectedState:'NEEDS_REVIEW',decision:'HOLD',reason:'Ordinary support access check.'}});
+     const denied=await page.request.post(decisionPath,{headers:{Origin:new URL(page.url()).origin},data:{caseId:incident.id,expectedState:'NEEDS_REVIEW',expectedRecoveredAt:null,expectedTrackingEndedAt:null,decision:'HOLD',reason:'Ordinary support access check.'}});
      expect(denied.status()).toBe(403);
      expect(await denied.json()).toMatchObject({error:{code:'FORBIDDEN'}});
     }
@@ -72,7 +72,23 @@ test('Trust staff can place and restore a vehicle hold or dismiss a separate int
      }
      await review(page,incident.id,'RESTORE','Access restored');
      if(info.project.use.isMobile&&viewport)await page.setViewportSize(viewport);
-    }else await review(page,incident.id,'DISMISS','Dismissed');
+    }else{
+     await row.getByRole('button',{name:'Review tracking interruption',exact:true}).click();
+     const dialog=page.getByRole('dialog',{name:'Review tracking interruption'});
+     await dialog.getByLabel('Decision',{exact:true}).selectOption('HOLD');
+     await dialog.getByLabel('Decision note',{exact:true}).fill('GPS evidence pending fresh check.');
+     resumeReportingDuringReview(incident.id);
+     const reply=page.waitForResponse(r=>new URL(r.url()).pathname===decisionPath&&r.request().method()==='POST');
+     await dialog.getByRole('button',{name:'Save decision',exact:true}).click();
+     expect((await reply).status()).toBe(409);
+     await expect(dialog.getByRole('alert')).toContainText('Refresh the case');
+     await expect(dialog.getByRole('button',{name:'Save decision'})).toHaveCount(0);
+     await dialog.screenshot({path:info.outputPath('trust-resumed-during-review.png')});
+     await dialog.getByRole('button',{name:'Refresh',exact:true}).click();
+     await expect(dialog).toHaveCount(0);
+     await expect(row).toContainText('GPS reporting resumed');
+     await review(page,incident.id,'DISMISS','Dismissed');
+    }
     await expect(row.getByRole('button',{name:'Review tracking interruption'})).toHaveCount(0);
    });
   }

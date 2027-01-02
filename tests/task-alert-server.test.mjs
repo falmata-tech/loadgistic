@@ -170,3 +170,40 @@ test('task routes use only the authenticated identity, rate limit, and never cac
   assert.doesNotMatch(await failed.text(),/sensitive/);
  }
 });
+
+test('only supported clients receive work-hours and incoming agreement tasks, restricted to the current workspace',async()=>{
+ const data=state(),{readTaskAlerts,calls}=service(data);
+ const rpc='partner_tasks_with_agreements';
+ const signal={...invitation,kind:'SHIFT_REVIEW',id:randomUUID()};
+ const offer={...invitation,kind:'VEHICLE_OFFER',id:randomUUID()};
+ data[rpc]=[invitation,signal,offer];
+ assert.equal((await readTaskAlerts(team)).items.length,1);
+ const result=await readTaskAlerts(team,true);
+ assert.deepEqual(result.items,[item('PARTNER_REQUEST',invitation.id,workspace.id),item('SHIFT_REVIEW',signal.id,workspace.id),item('VEHICLE_OFFER',offer.id,workspace.id)]);
+ assert.deepEqual(calls.at(-1),[rpc,{actor_user_id:user.id,requested_workspace_id:workspace.id,required_membership_revision:17}]);
+ for(const broken of [[{...signal,latitude:9}],[signal,signal],[{...signal,kind:'SHIPMENT_REQUEST'}]]){
+  data[rpc]=broken;
+  await assert.rejects(readTaskAlerts(team,true));
+ }
+});
+
+test('only updated clients see the applicable shift reply task without private instructions',async()=>{
+ const rpc='fleet_shift_alert';
+ const data={...state(),[rpc]:invitation};
+ const {readTaskAlerts,calls}=service(data);
+ await readTaskAlerts(user);
+ assert.equal(calls.some(([name])=>name===rpc),false);
+ const sent=await readTaskAlerts(user,false,true);
+ assert.deepEqual(sent.items.at(-1),item('SHIFT_REQUEST',invitation.id));
+ assert.deepEqual(calls.find(([name])=>name===rpc),[rpc,{
+  actor_user_id:user.id,target_workspace_id:null,target_vehicle_id:user.current_driven_vehicle_id
+ }]);
+ const selected={...workspace,permissions:{tracking:true,capacity:true,team:false}};
+ const dispatch=business.withBusinessContext(user,{actorId:user.id,selectedWorkspaceId:workspace.id,workspaces:[selected],invitations:[]});
+ assert.deepEqual((await readTaskAlerts(dispatch,false,true)).items,[item('SHIFT_ISSUE',invitation.id,workspace.id)]);
+ assert.deepEqual(calls.at(-1),[rpc,{actor_user_id:user.id,target_workspace_id:workspace.id,target_vehicle_id:null}]);
+ data[rpc]=null;
+ assert.deepEqual((await readTaskAlerts(dispatch,false,true)).items,[]);
+ data[rpc]={...invitation,note:'private'};
+ await assert.rejects(readTaskAlerts(dispatch,false,true));
+});

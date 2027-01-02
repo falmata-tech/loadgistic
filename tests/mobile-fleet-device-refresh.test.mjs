@@ -237,11 +237,11 @@ test('native latest vibration alarm retains its observed timestamp',()=>{
 test('native receive-only commands omit engine help and actions; synthetic locate retains exact device scope',async()=>{
  const writes=[],h=harness(async()=>workspace(1));let device=reportDevice(),props=reportProps(device,[],async(...args)=>{writes.push(args);return true;}),tree=h.render('DeviceDetails',props);
  find(tree,'WorkspaceTabs').props.onChange('COMMANDS');tree=h.render('DeviceDetails',props);let pane=find(tree,'WorkspaceTaskPane',node=>node.props.active);
- assert.equal(textContent(pane).includes('Engine control requires a separately checked safety installation.'),false);
+ assert.equal(textContent(pane).includes('Engine control is not enabled for this installation.'),false);
  for(const label of ['Request location','Restart GPS device','Save interval'])assert.equal(find(pane,'Button',node=>node.props.message===label),undefined);
  assert.equal(find(pane,'ConfirmationButton'),undefined);assert.deepEqual(writes,[]);
  props={...props,device:{...device,synthetic:true,modelProfile:'SYNTHETIC_GT06',capabilities:['LOCATE','ENGINE_CUT']}};tree=h.render('DeviceDetails',props);pane=find(tree,'WorkspaceTaskPane',node=>node.props.active);
- assert.ok(textContent(pane).includes('Engine control requires a separately checked safety installation.'));
+ assert.ok(textContent(pane).includes('Engine control is not enabled for this installation.'));
  find(pane,'Button',node=>node.props.message==='Request location').props.onPress();await settle();assert.deepEqual(writes,[['COMMAND',{deviceId:device.id,command:'LOCATE',idempotencyKey:'synthetic-command-key'}]]);h.unmount();
 });
 

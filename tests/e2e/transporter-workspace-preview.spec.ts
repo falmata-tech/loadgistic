@@ -119,6 +119,15 @@ test('a visitor can compare transporter workflows without writing fleet or shari
   }
   await roster.getByRole('button',{name:/Hino 500.*Abdi Yusuf.*Driver’s phone/}).click();
   await expect(workspace.getByText(/VEH-018 · Abdi Yusuf/)).toBeVisible();
+  await workspace.getByRole('button',{name:'Capacity signals',exact:true}).click();
+  await dialog.getByRole('button',{name:'Manage vehicle capacity',exact:true}).click();
+  await expect(dialog.getByRole('spinbutton')).toHaveValue('25');
+  await dialog.getByRole('spinbutton').fill('35');
+  await expect(dialog.getByText('Available space: 35%')).toBeVisible();
+  await expect(dialog.getByRole('link',{name:'Sign in to publish'})).toHaveAttribute('href','/login');
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Manage vehicle capacity',exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
   const key=workspace.getByRole('button',{name:'Map key',exact:true});
   await key.click();
   await expect(dialog.getByText('Approximate location',{exact:true})).toBeVisible();
@@ -252,10 +261,10 @@ test('a visitor can compare transporter workflows without writing fleet or shari
     await expect(choice).toHaveAttribute('aria-pressed','true');
   }
   await dialog.getByRole('spinbutton').fill('101');
-  await expect(dialog.getByRole('button',{name:'Publish capacity'})).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'Sign in to publish'})).toBeDisabled();
   await dialog.getByRole('spinbutton').fill('35');
   await page.screenshot({path:info.outputPath('demo-estimate.png')});
-  await page.getByRole('link',{name:'Publish capacity',exact:true}).click();
+  await page.getByRole('link',{name:'Sign in to publish',exact:true}).click();
   await expect(page).toHaveURL(/\/login$/,{timeout:20_000});
   expect(requests).toEqual([]);
 });

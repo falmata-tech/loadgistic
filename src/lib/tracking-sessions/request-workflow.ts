@@ -19,7 +19,14 @@ function requestFailureMessage(error:unknown){
  if(code==='TRACKING_ACCESS_DENIED'||code==='TRACKING_SESSION_FORBIDDEN')return 'This action is not available for this vehicle and account.';
  if(code==='TRACKING_SESSION_NOT_FOUND')return 'This shipment is not available.';
  if(code==='TRACKING_TERMS_ACCEPTANCE_REQUIRED')return 'Review the current GPS reporting terms and accept that version to continue.';
+ if(code==='TRACKING_PHONE_REQUIRED')return 'Phone reporting requires a recent update from the assigned driver’s phone.';
  if(code==='TRACKING_GPS_REQUIRED')return 'Choose location tracking with an assigned GPS device to accept these terms.';
+ if(code==='TRACKING_USE_CONFLICT')return 'This vehicle is unavailable for these dates. Review the trip or choose another vehicle.';
+ if(code==='TRACKING_USE_CONFIRMATION_REQUIRED')return 'Review the current vehicle use before accepting.';
+ if(code==='TRACKING_RELATED_CHANGED')return 'Check the original vehicle, pickup and dates before adding another delivery.';
+ if(code==='TRACKING_HANDOVER_REQUIRED')return 'Record receipt of the previous leg before assigning this shipment.';
+ if(code==='TRACKING_HANDOVER_CHANGED')return 'Check the previous leg and handover before continuing.';
+ if(code==='VEHICLE_DEDICATED')return 'This vehicle has a dedicated agreement. Choose another vehicle or review the agreement in Manage partners.';
  if(code==='VEHICLE_TRACKING_REVIEW_HOLD')return 'This vehicle is under review. You can continue active shipments. Contact Loadgistic Support before starting new work.';
  return 'Could not load Tracking sessions. Please try again.';
 }
@@ -70,7 +77,10 @@ export function useTrackingRequests(send:SendTrackingRequest,sessionId?:string,i
  React.useEffect(()=>{
   setShipment('');setQueryValue(initialQuery);setIncoming([]);setTarget(null);
   keepRouteVehicle.current=Boolean(initialVehicleId);setSuggestedVehicle(Boolean(initialVehicleId));setSearched(false);
-  void refresh();
+  // A discarded mount (including Strict Mode replay) must not start a second
+  // vehicle search. An immediate manual refresh has priority over this read.
+  const mountedAt=generation.current;
+  void Promise.resolve().then(()=>{if(generation.current===mountedAt)return refresh();});
   return()=>{generation.current++;locked.current=false;currentResult.current=null;};
  },[refresh,initialQuery,initialVehicleId]);
  function setQuery(value:string){
@@ -92,8 +102,10 @@ export function useTrackingRequests(send:SendTrackingRequest,sessionId?:string,i
   withdraw:()=>sessionId&&target?.selected&&run({action:'WITHDRAW',sessionId,revision:target.revision}),
   decline:(row:Incoming)=>run({action:'DECLINE',sessionId:row.id,revision:row.revision}),
   accept:(row:Incoming,trackingMode:'STATUS_ONLY'|'LOCATION_AND_STATUS')=>{
+   if(row.acceptancePaused)return;
    const termsRevision=row.continuityTerms?.proposed?.revision;
    return run({action:'ACCEPT',sessionId:row.id,revision:row.revision,trackingMode,
+    ...(row.vehicleUse?{vehicleUse:row.vehicleUse}:{}),
     ...(termsRevision===undefined?{}:{termsRevision})});
   }
  };

@@ -2,7 +2,7 @@
 
 
 import {fitMarkerTooltip,labelMapMarker,mapControlBoxes,MapMarkerPreview} from './map-marker-preview';
-import {networkTrackingHref} from '@/lib/tracking-sessions/network-origin.js';
+import {canRequestPlannedTrip,networkTrackingHref} from '@/lib/tracking-sessions/network-origin.js';
 import {Text,Localized,useTranslation} from '@/components/localization';
 import {leafletMarkerPlacement,leafletCalloutIcon,MapPointMarker,markerActivation} from './map-marker-callout-leaflet';
 import {ExampleCargoPhoto} from './example-cargo-photo';
@@ -36,6 +36,9 @@ import {approximateLocationPlace} from '@/lib/place-labels.js';
 import {localizedUpdateLabel} from '@/lib/i18n/update-label.js';
 import {preferredCoverageGroupLabel} from '@/lib/capacity-coverage-label.js';
 import {capacityLoadPreference} from '@/lib/capacity-load-preferences';
+import {localOffer} from '@/lib/local-availability.js';
+import {LocalOfferSummary} from './local-offer-summary';
+import {LocalOfferCircle} from './local-offer-circle';
 import {availableSpacePercent,currentRouteSchedule,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime} from '@/lib/capacity-space-estimate.js';
 import {partialLoadOwnerSummary} from '@/lib/partial-load-owners.js';
 import {capacityLocationRadiusPaint,capacityMapColors,capacityStatusPresentation,capacityMarkerLabel,capacityClusterLabel} from '@/lib/capacity-status-presentation';
@@ -45,7 +48,7 @@ import styles from './capacity-map-inspector.module.css';
 
 type Point={lat:number;lng:number};
 type PlacePoint={place_ref:string;label:string;lat:number;lng:number};
-type Signal={vehicle_label?:string;vehicle_make?:string;vehicle_model?:string;map_position_only?:boolean;fleet_state?:'OFF_DUTY'|'UNREPORTED'|'DRAFT';matched_preferred?:boolean;accepts_multi_pick?:boolean;accepts_multi_drop?:boolean;contact_phone?:string|null;partial_load_owners?:string;matched_routes?:string[];current_route_id?:string;planned_legs?:import('@/lib/trip-plan').TripLeg[];account_is_demo?:boolean;journey_start_at?:string|null;journey_end_at?:string|null;location_source?:string;example_location_source?:string|null;location_is_demo?:boolean;available_percent?:number|null;available_percent_reported_at?:string|null;accepts_full_load?:boolean|number;accepts_partial_load?:boolean|number;id:string;vehicle_id?:string;provider_name:string;platform_number?:string;status:string;cargo_configuration?:string;availability_geometry?:string|null;current_signal_geometry_visible?:boolean;location_lat?:number;location_lng?:number;location_area?:string|null;location_precision_km?:number;work_radius_km?:number;location_updated_at?:string|null;capacity_updated_label?:string;capacity_confirmation_needed?:boolean;location_updated_label?:string;location_update_stage?:string|null;location_is_last_reported?:boolean;capacity_area_center_label?:string;capacity_area_center_lat?:number;capacity_area_center_lng?:number;capacity_area_boundary?:PlacePoint[];current_route_points?:PlacePoint[];recurring_corridors?:any[]};
+type Signal={dispatch_reading?:import('@/lib/dispatch-signals.js').DispatchSignal;dispatch_unavailable?:boolean;dedicated_until?:string;vehicle_label?:string;vehicle_make?:string;vehicle_model?:string;map_position_only?:boolean;fleet_state?:'OFF_DUTY'|'UNREPORTED'|'DRAFT';matched_preferred?:boolean;accepts_multi_pick?:boolean;accepts_multi_drop?:boolean;contact_phone?:string|null;partial_load_owners?:string;matched_routes?:string[];current_route_id?:string;planned_legs?:import('@/lib/trip-plan').TripLeg[];account_is_demo?:boolean;journey_start_at?:string|null;journey_end_at?:string|null;location_source?:string;example_location_source?:string|null;location_is_demo?:boolean;available_percent?:number|null;available_percent_reported_at?:string|null;accepts_full_load?:boolean|number;accepts_partial_load?:boolean|number;id:string;vehicle_id?:string;provider_name:string;platform_number?:string;status:string;cargo_configuration?:string;availability_geometry?:string|null;current_signal_geometry_visible?:boolean;location_lat?:number;location_lng?:number;location_area?:string|null;location_precision_km?:number;work_radius_km?:number;capacity_area_until?:string|null;location_updated_at?:string|null;capacity_updated_label?:string;capacity_confirmation_needed?:boolean;location_updated_label?:string;location_update_stage?:string|null;location_is_last_reported?:boolean;capacity_area_center_label?:string;capacity_area_center_lat?:number;capacity_area_center_lng?:number;capacity_area_boundary?:PlacePoint[];current_route_points?:PlacePoint[];recurring_corridors?:any[]};
 type MapSignalInfo={id:string;matches?:boolean;coverageIndex?:number;accent:'documents'|'location'|'empty'|'partial'|'regular'|'leg';label:string;title:string;primary:string;detail:string};
 const NO_OWN_SIGNALS:string[]=[];
 
@@ -186,6 +189,8 @@ function Bounds({items,viewer,selectedId,keepItemsInView,restored=false,fleetWor
         const selectedBounds=L.latLngBounds([]);
         if(selected.current_signal_geometry_visible!==false){
           if(hasCoordinate(selected.location_lat)&&hasCoordinate(selected.location_lng))selectedBounds.extend(L.latLng(Number(selected.location_lat),Number(selected.location_lng)).toBounds((Number(selected.location_precision_km)||20)*2200));
+          const workArea=selected.capacity_area_until?localOffer(selected):null;
+          if(workArea)selectedBounds.extend(L.latLng(workArea.lat,workArea.lng).toBounds(workArea.km*2200));
           (selected.current_route_points||[]).forEach(point=>selectedBounds.extend([point.lat,point.lng]));
         }
         plannedRoute(selected)?.route_points.forEach(p=>selectedBounds.extend([p.lat,p.lng]));
@@ -250,7 +255,7 @@ function truckMarker(map:L.Map,position:[number,number],item:Signal,selected:boo
   const sourceTitle=device?capacityPositionSourceLabel(positionSource):'';
   const percent=item.matched_preferred||item.fleet_state?null:availableSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
   const art=capacityVehicleIcon({configuration:item.cargo_configuration,source:device,sourceTitle:selected&&sourceTitle?t(sourceTitle):undefined,
-    space:percent,expanded,own:isOwn});
+    space:percent,reading:item.dispatch_reading,expanded,own:isOwn});
   const spread:[number,number]=compactSelection?[map.latLngToContainerPoint(position).x<frameWidth/2?32:-32,0]:visualOffset;
   return leafletCalloutIcon({className:`${art.className} ${statusClass}${selected?' selected':''}${isOwn?' own-vehicle':''}`,html:art.html,
     size,placement:leafletMarkerPlacement(map,position,size,spread,[size[0]-8,size[1]-8],expanded?visualOffset:offset)});
@@ -445,14 +450,15 @@ function CapacityMarkers({items,routes,ownSignalIds,selectedId,onSelect,onDesele
     if(groupItems.length===1)return singleMarker(groupItems[0],group.key,groupPoint,visualOffset);
     const preferred=groupItems.every(item=>item.matched_preferred===true);
     const unavailable=group.status==='OFF_DUTY';
+    const operational=groupItems.some(item=>item.dispatch_reading);
     const statusLabel=preferred||unavailable?'Vehicles':capacityMarkerLabel(group.status);
     const statusClass=unavailable?'unavailable':preferred?'preferred':statusLabel.toLowerCase();
     const isOwn=groupItems.some(item=>ownSignalIds.has(item.id));
     const viewport:[number,number]=[pickerMapSize.x,pickerMapSize.y];
     const diameter=clusterDiameter(viewport);
     const size:[number,number]=[diameter,diameter];
-    const icon=leafletCalloutIcon({className:`capacity-map-cluster ${statusClass}${isOwn?' own-vehicle':''}`,html:`<span>${groupItems.length}</span><small>${String(t(statusLabel)).replace(/[&<>]/g,(char:string)=>({ '&':'&amp;', '<':'&lt;', '>':'&gt;' } as Record<string,string>)[char])}</small>${isOwn?'<b class="own-vehicle-mark" aria-hidden="true">★</b>':''}`,size,placement:leafletMarkerPlacement(map,groupPoint,size,visualOffset,size,callouts.get(group.key) as [number,number])});
-    const countLabel=`${isOwn?t('Your vehicles')+' · ':''}${t(preferred||unavailable?'{count} vehicles':capacityClusterLabel(group.status),{count:groupItems.length})}`;
+    const icon=leafletCalloutIcon({className:`capacity-map-cluster ${statusClass}${isOwn?' own-vehicle':''}`,html:`<span>${groupItems.length}</span><small>${String(t(operational?'Vehicles':statusLabel)).replace(/[&<>]/g,(char:string)=>({ '&':'&amp;', '<':'&lt;', '>':'&gt;' } as Record<string,string>)[char])}</small>${isOwn?'<b class="own-vehicle-mark" aria-hidden="true">★</b>':''}`,size,placement:leafletMarkerPlacement(map,groupPoint,size,visualOffset,size,callouts.get(group.key) as [number,number])});
+    const countLabel=`${isOwn?t('Your vehicles')+' · ':''}${t(preferred||unavailable||operational?'{count} vehicles':capacityClusterLabel(group.status),{count:groupItems.length})}`;
     const positions=groupItems.map(item=>markerPoint(item)!);
     const points=positions.map(position=>{const {x,y}=map.project(position,zoom);return [x,y];});
     const next=clusterZoom(zoom,MAX_CAPACITY_ZOOM,{points,viewport,separation:88});
@@ -510,6 +516,7 @@ function CurrentRouteDetails({selected,tracking,photo,owned=false}:{selected:Sig
   const example=selected.account_is_demo===true;
   const trust=!owned&&selected.status==='PARTIAL'?partialLoadOwnerSummary(selected.partial_load_owners,example):'';
   const TrustIcon=selected.partial_load_owners==='VERIFIED'?ShieldCheck:ShieldAlert;
+  const workArea=selected.capacity_area_until?localOffer(selected):null;
   const {sharedDate,departure,arrival}=currentRouteSchedule(selected.journey_start_at,selected.journey_end_at,locale);
   const loadLabel=emptyShipmentPreferenceLabel(percent,capacityLoadPreference(selected.status,selected.accepts_full_load,selected.accepts_partial_load));
   const stopPreference=selected.accepts_multi_pick&&selected.accepts_multi_drop?'Accepts multiple pickups and drops':selected.accepts_multi_pick?'Accepts multiple pickups':selected.accepts_multi_drop?'Accepts multiple drops':null;
@@ -519,14 +526,14 @@ function CurrentRouteDetails({selected,tracking,photo,owned=false}:{selected:Sig
       <span className="signal-capacity-status">{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</span>
       <p className="signal-update">{reportedAt?<Text message="Estimate updated {time} EAT" values={{time:reportedAt}}/>:localizedUpdateLabel(selected.capacity_updated_label,t)}</p>
     </div>
-    {departure||arrival?<div className={styles.currentSchedule}>
+    {workArea?<LocalOfferSummary offer={workArea}/>:departure||arrival?<div className={styles.currentSchedule}>
       {sharedDate?<strong className={styles.currentScheduleDate}><CalendarClock size={15} aria-hidden="true"/>{sharedDate}</strong>:null}
       <div className={sharedDate?styles.currentScheduleTimes:styles.currentScheduleFull}>
         {departure?<p><Text message="Departs {time} EAT" values={{time:departure}}/></p>:null}
         {arrival?<p><Text message="Arrives {time} EAT" values={{time:arrival}}/></p>:null}
       </div>
     </div>:<p><Text message="Dates not provided"/></p>}
-    <RouteStops labels={(selected.current_route_points||[]).map(point=>point.label)} kind="current" compact/>
+    {!workArea&&<RouteStops labels={(selected.current_route_points||[]).map(point=>point.label)} kind="current" compact/>}
     {trust||loadLabel||stopPreference||selected.capacity_confirmation_needed?<div className={styles.currentConditions}>
       {loadLabel||stopPreference||selected.capacity_confirmation_needed?<div className={styles.currentNotes}>
         {loadLabel?<p><Text message={loadLabel}/></p>:null}
@@ -545,23 +552,27 @@ function CurrentRouteDetails({selected,tracking,photo,owned=false}:{selected:Sig
   </article>;
 }
 
-function signalTrackingHref(info:MapSignalInfo,selected:Signal,workspaceId:string|undefined,trackingAllowed:boolean,examplePhoto:false|{signInHref?:string}){
-  const route=info.accent==='leg'?plannedRoute(selected)?.route_id
-    :info.accent==='empty'||info.accent==='partial'?selected.current_route_id:undefined;
-  if(!route)return '';
-  if(workspaceId&&trackingAllowed){
-    return networkTrackingHref(false,{workspace:workspaceId,vehicleId:selected.vehicle_id,route,
+function signalTrackingHref(info:MapSignalInfo,selected:Signal,workspaceId:string|undefined,trackingAllowed:boolean,examplePhoto:false|{signInHref?:string},dispatchGroup?:string){
+  const leg=info.accent==='leg'?plannedRoute(selected):null;
+  if(info.accent==='leg'&&!canRequestPlannedTrip(leg))return '';
+  const route=info.accent==='leg'?leg?.route_id
+    :!selected.capacity_area_until&&(info.accent==='empty'||info.accent==='partial')?selected.current_route_id:undefined;
+  // A local report has a usable vehicle but no itinerary to prefill.
+  const area=!!selected.capacity_area_until&&(info.accent==='empty'||info.accent==='partial')&&localOffer(selected);
+  if(!route&&!area)return '';
+  if(workspaceId&&trackingAllowed&&!selected.dispatch_unavailable){
+    return networkTrackingHref(false,{workspace:workspaceId,vehicleId:selected.vehicle_id,...(route?{route}:{}),dispatchGroup,
       ...(selected.platform_number?{vehicle:selected.platform_number}:{report:selected.id})});
   }
   return !workspaceId&&examplePhoto&&selected.account_is_demo?examplePhoto.signInHref||'':'';
 }
 
-function SignalDetails({info,selected,workspaceId,trackingAllowed=false,examplePhoto,currentPhoto,owned=false}:{owned?:boolean;currentPhoto?:React.ReactNode;trackingAllowed?:boolean;info:MapSignalInfo;selected:Signal;workspaceId?:string;examplePhoto:false|{signInHref?:string}}){
+function SignalDetails({info,selected,workspaceId,dispatchGroup,trackingAllowed=false,examplePhoto,currentPhoto,owned=false}:{owned?:boolean;currentPhoto?:React.ReactNode;trackingAllowed?:boolean;dispatchGroup?:string;info:MapSignalInfo;selected:Signal;workspaceId?:string;examplePhoto:false|{signInHref?:string}}){
   const {t,locale}=useTranslation();
   const regular=info.accent==='regular';
   const leg=info.accent==='leg'?plannedRoute(selected):null;
-  const photoRouteId=regular||info.accent==='location'||info.accent==='leg'?undefined:selected.current_route_id;
-  const tracking=signalTrackingHref(info,selected,workspaceId,trackingAllowed,examplePhoto);
+  const photoRouteId=selected.capacity_area_until||regular||info.accent==='location'||info.accent==='leg'?undefined:selected.current_route_id;
+  const tracking=signalTrackingHref(info,selected,workspaceId,trackingAllowed,examplePhoto,dispatchGroup);
   const signal=regular?selected.recurring_corridors?.find(route=>info.id.endsWith(':regular:'+route.id)):null;
   const area=regular&&signal?.geometry==='RADIUS';
   if(info.accent==='location'){
@@ -578,14 +589,14 @@ function SignalDetails({info,selected,workspaceId,trackingAllowed=false,exampleP
   }
   const current=!regular&&info.accent!=='leg';
   const photo=workspaceId&&selected.vehicle_id&&photoRouteId?<BusinessCargoSpacePhoto key={workspaceId+selected.vehicle_id+photoRouteId} vehicleId={selected.vehicle_id} workspaceId={workspaceId} routeId={photoRouteId}/>:null;
-  if(current)return <CurrentRouteDetails selected={selected} owned={owned} tracking={tracking} photo={currentPhoto||photo||(!workspaceId&&examplePhoto&&selected.account_is_demo===true?<ExampleCargoPhoto signInHref={examplePhoto.signInHref}/>:null)}/>;
+  if(current)return <CurrentRouteDetails selected={selected} owned={owned} tracking={tracking} photo={selected.capacity_area_until?undefined:currentPhoto||photo||(!workspaceId&&examplePhoto&&selected.account_is_demo===true?<ExampleCargoPhoto signInHref={examplePhoto.signInHref}/>:null)}/>;
   const points:PlacePoint[]=leg?leg.route_points:(area?signal?.area_boundary:signal?.route_points)||[];
   const reportedAt=routeReportTime(leg?.space_updated_at,locale);
   const departure=routeReportTime(leg?.starts,locale);
   const arrival=routeReportTime(leg?.ends,locale);
   return <article className="map-signal-details">
     {regular&&!area?<strong className="signal-summary"><Text message="Both directions"/></strong>:null}
-    {leg?<><strong className="signal-summary">{plannedSpaceSummary(leg.reserved,t)}</strong><p><Text message={leg.inquiries?'Open to freight inquiries':'Route information only'}/></p></>:null}
+    {leg?<><strong className="signal-summary">{plannedSpaceSummary(leg.reserved,t)}</strong><p><Text message={canRequestPlannedTrip(leg)?'Open to freight inquiries':'Route information only'}/></p></>:null}
     {departure||arrival?<div className={styles.travelWindow}><CalendarClock size={17} aria-hidden="true"/><div>
       {departure?<p><Text message="Departs {time} EAT" values={{time:departure}}/></p>:null}
       {arrival?<p><Text message="Arrives {time} EAT" values={{time:arrival}}/></p>:null}
@@ -702,7 +713,7 @@ export type VehicleCardActions={
   openDocuments?:()=>void;
 };
 
-export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=NO_OWN_SIGNALS,viewer,selectedId,rememberPublicView=false,keepItemsInView=false,onSelect,onDeselect,returnToResults,onExplore,truckDocuments,workspaceId,trackingAllowed=false,workspaceInspector=false,fleetWorkspace=false,currentPhoto,renderVehicleCard,dialogMapKey=false,mapKeyHost,signalAction}:{renderVehicleCard?:(actions:VehicleCardActions)=>React.ReactNode;dialogMapKey?:boolean;mapKeyHost?:HTMLElement|null;signalAction?:(kind:MapSignalInfo['accent'])=>React.ReactNode;fleetWorkspace?:boolean;currentPhoto?:React.ReactNode;trackingAllowed?:boolean;workspaceId?:string;examplePhoto?:false|{signInHref?:string};items:Signal[];ownSignalIds?:string[];viewer:Point|null;selectedId:string|null;rememberPublicView?:boolean;keepItemsInView?:boolean;onSelect:(id:string)=>void;onDeselect:()=>void;returnToResults?:boolean;onExplore?:(bounds:number[])=>void;truckDocuments?:React.ReactNode;workspaceInspector?:boolean}){
+export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=NO_OWN_SIGNALS,viewer,selectedId,rememberPublicView=false,keepItemsInView=false,onSelect,onDeselect,returnToResults,onExplore,truckDocuments,workspaceId,dispatchGroup,trackingAllowed=false,workspaceInspector=false,fleetWorkspace=false,currentPhoto,renderVehicleCard,dialogMapKey=false,mapKeyHost,signalAction}:{renderVehicleCard?:(actions:VehicleCardActions)=>React.ReactNode;dialogMapKey?:boolean;mapKeyHost?:HTMLElement|null;signalAction?:(kind:MapSignalInfo['accent'])=>React.ReactNode;fleetWorkspace?:boolean;currentPhoto?:React.ReactNode;trackingAllowed?:boolean;dispatchGroup?:string;workspaceId?:string;examplePhoto?:false|{signInHref?:string};items:Signal[];ownSignalIds?:string[];viewer:Point|null;selectedId:string|null;rememberPublicView?:boolean;keepItemsInView?:boolean;onSelect:(id:string)=>void;onDeselect:()=>void;returnToResults?:boolean;onExplore?:(bounds:number[])=>void;truckDocuments?:React.ReactNode;workspaceInspector?:boolean}){
   const ownIds=React.useMemo(()=>new Set(ownSignalIds),[ownSignalIds]);
   const {t}=useTranslation();
   const [restoredView]=React.useState(()=>restoredPublicCamera(rememberPublicView));
@@ -741,8 +752,9 @@ export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=
     primary:t('Within {distance} km · {update}',{distance:selected.location_precision_km||20,update:localizedUpdateLabel(selected.location_updated_label,t,'location')}),
     detail:t('The transporter chose this privacy radius. This is an approximate reported location, not a live position.')
   }:null;
-  const currentTitle='Current route';
-  const routeInfo:MapSignalInfo|null=selected&&selected.current_signal_geometry_visible!==false?{id:`${selectedIdentity}:route:${selected.current_route_id||JSON.stringify(selected.current_route_points?.map(p=>[p.lat,p.lng]))}`,accent:availabilityAccent,label:currentTitle,title:currentTitle,matches:selected.matched_routes?.includes('current'),primary:t('{route} · {update}',{route:(selected.current_route_points||[]).map(point=>point.label).join(' → '),update:localizedUpdateLabel(selected.capacity_updated_label,t)}),detail:t('This route is the vehicle’s last published capacity signal. Confirm pickup, delivery, timing and cargo fit.')}:null;
+  const local=selected?.capacity_area_until?localOffer(selected):null;
+  const currentTitle=local?'Local availability':'Current route';
+  const routeInfo:MapSignalInfo|null=selected&&selected.current_signal_geometry_visible!==false?{id:`${selectedIdentity}:route:${local?.until||selected.current_route_id||JSON.stringify(selected.current_route_points?.map(p=>[p.lat,p.lng]))}`,accent:availabilityAccent,label:currentTitle,title:currentTitle,matches:selected.matched_routes?.includes('current'),primary:t('{route} · {update}',{route:local?.label||(selected.current_route_points||[]).map(point=>point.label).join(' → '),update:localizedUpdateLabel(selected.capacity_updated_label,t)}),detail:t('This route is the vehicle’s last published capacity signal. Confirm pickup, delivery, timing and cargo fit.')}:null;
   const preferredIndex={area:0,route:0};
   const regularInfos:MapSignalInfo[]=(selected?.recurring_corridors||[]).map(signal=>{
     const id=`${selectedIdentity}:regular:${signal.id}`;
@@ -776,13 +788,13 @@ export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=
     accent:'leg',label:'Planned route',title:'Planned route',
     matches:Boolean(plan.route_id&&selected?.matched_routes?.includes(plan.route_id)),
     primary:plan.route_points.map(p=>p.label).join(' → '),
-    detail:t(plan.inquiries?'Open to freight inquiries':'Route information only'),
+    detail:t(canRequestPlannedTrip(plan)?'Open to freight inquiries':'Route information only'),
   }:null;
   const plannedPath:SignalPath|undefined=plan?{positions:plan.route_points.map(p=>[p.lat,p.lng]),closed:false,offset:6}:undefined;
   const journeyPaths=[currentPath,plannedPath].filter((path):path is SignalPath=>Boolean(path));
   const preferredPaths:SignalPath[]=(selected?.recurring_corridors||[]).map(signal=>({positions:(signal.geometry==='RADIUS'?signal.area_boundary||[]:signal.route_points||[]).map((point:PlacePoint)=>[point.lat,point.lng] as [number,number]),closed:signal.geometry==='RADIUS',offset:signal.geometry==='RADIUS'?12:6}));
   const documentsInfo:MapSignalInfo|null=selected&&truckDocuments?{id:selectedIdentity+':documents',accent:'documents',label:'Documents',title:'Documents',primary:'',detail:''}:null;
-  const currentTrip=currentPath&&currentPath.positions.length>=(currentPath.closed?3:2)?routeInfo:null;
+  const currentTrip=local||currentPath&&currentPath.positions.length>=(currentPath.closed?3:2)?routeInfo:null;
   const preferredRoutes=regularInfos.filter((_,i)=>{
     const signal=selected!.recurring_corridors![i];
     return signal.geometry==='RADIUS'?signal.area_boundary?.length>=3:signal.route_points?.length>=2;
@@ -827,6 +839,7 @@ export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=
   // A summary names a single path, never a blend of several routes.
   function signalSummary(info:MapSignalInfo){
     if(info===locationInfo)return approximateLocationPlace(selected?.location_area)||info.primary;
+    if(info===currentTrip&&local)return local.label+' · '+local.km+t(' km');
     const points=info===currentTrip?selected?.current_route_points:
       info===plannedTrip?plan?.route_points:
       info===preferredGroup&&preferredRoutes.length===1&&hasPreferredRoute?selected?.recurring_corridors?.find(route=>preferredRoutes[0].id.endsWith(':regular:'+route.id))?.route_points:null;
@@ -860,7 +873,7 @@ export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=
       {parentInfo?<button type="button" className="capacity-trip-back" onClick={()=>setPinnedInfo(parentInfo)}><ArrowLeft size={16} aria-hidden="true"/><Text message={parentInfo.label}/></button>:null}
       {activeInfo===preferredGroup?<nav className="capacity-trip-overview" aria-label={t(activeInfo.label)}>{preferredRoutes.map(info=><button type="button" key={info.id} data-trip={info.id} style={{'--signal-color':colorFor(info)} as React.CSSProperties} onClick={()=>setPinnedInfo(info)}><span className="capacity-trip-row-title"><Text message={info.label}/></span><strong>{info.primary||info.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>)}</nav>
       :activeInfo===documentsInfo?truckDocuments
-      :<SignalDetails info={activeInfo} selected={selected} workspaceId={workspaceId} trackingAllowed={trackingAllowed} examplePhoto={examplePhoto} currentPhoto={currentPhoto} owned={fleetWorkspace}/>}
+      :<SignalDetails info={activeInfo} selected={selected} workspaceId={workspaceId} dispatchGroup={dispatchGroup} trackingAllowed={trackingAllowed} examplePhoto={examplePhoto} currentPhoto={currentPhoto} owned={fleetWorkspace}/>}
       {activeInfo!==preferredGroup&&activeInfo!==documentsInfo&&signalAction?.(activeInfo.accent)}
     </div>
   </InfoFrame>:null;
@@ -868,6 +881,14 @@ export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=
     <KeyMapIcon size={18} aria-hidden="true"/><span><Text message="Map key"/></span>
   </button>;
   const keyItems=<div className="public-map-legend-items">
+    {items.some(item=>item.dispatch_reading?.kind==='pickup')&&<>
+      <span>▣ <Text message="Pickup slots"/></span><span>? <Text message="Not reported"/></span>
+    </>}
+    {items.some(item=>item.dispatch_reading?.kind==='depot')&&<>
+      <span>→ <Text message="Heading to depot"/></span><span>Ⅱ <Text message="Waiting at depot"/></span>
+      <span>✓ <Text message="Ready to load"/></span><span>↗ <Text message="Left depot"/></span>
+      <span>? <Text message="Not reported"/></span>
+    </>}
     {ownSignalIds.length?<span className="own-vehicle"><Text message="Your vehicle"/></span>:null}
     {!items.some(item=>item.matched_preferred)&&<>
       <span className="empty-status"><Text message="Empty"/></span>
@@ -897,7 +918,8 @@ export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=
       <ProgressiveCapacityLoader onExplore={onExplore}/>
       <RememberPublicCamera enabled={rememberPublicView} selectedId={selectedId}/><Bounds sideInspector={sideInspector} fleetWorkspace={fleetWorkspace} restored={Boolean(restoredView)} items={items} viewer={viewer} selectedId={selectedId} keepItemsInView={keepItemsInView}/>
       {viewer&&!focus?<MapPointMarker position={[viewer.lat,viewer.lng]} radius={8} className="public-viewer-location-marker" fill="#1a73e8" label={t('Your location')}><Tooltip direction="top" offset={[0,-10]} opacity={1} className="capacity-location-tooltip"><Text message="Your location"/></Tooltip></MapPointMarker>:null}
-      {focus&&selected&&<SignalInspectionCamera paths={focusedPaths} location={showLocation?{center:[Number(selected.location_lat),Number(selected.location_lng)],radiusKm:Number(selected.location_precision_km)||20}:undefined}/>}
+      {focus&&selected&&<SignalInspectionCamera paths={focusedPaths} location={showCurrent&&local?{center:[local.lat,local.lng],radiusKm:local.km}:showLocation?{center:[Number(selected.location_lat),Number(selected.location_lng)],radiusKm:Number(selected.location_precision_km)||20}:undefined}/>}
+      {showCurrent&&local&&currentTrip&&<LocalOfferCircle offer={local} events={signalEvents(currentTrip)}/>}
       {showCurrent&&currentPath&&currentTrip&&<OffsetPolyline key={currentTrip.id} positions={currentPath.positions}
         offset={oneLane?0:-6} eventHandlers={signalEvents(currentTrip)}
         pathOptions={{className:`map-current-route map-interactive-signal capacity-${availabilityAccent}`,...capacityLeafletPaint('current',0,oneLane||currentTrip.matches),opacity:1}}/>}
@@ -934,7 +956,7 @@ export function PublicCapacityMapLeaflet({items,examplePhoto=false,ownSignalIds=
     {sideInspector||compactInspector?<aside className={sideInspector?styles.inspector:styles.compactInspector} aria-label={t('Map details')}>
       {renderVehicleCard&&<div className={styles.cardSlot}>{renderVehicleCard({
         compact:compactInspector,dismiss:exitToMap,returnToResults,signals:signalRows,inspecting:!!activeInfo,
-        routeTrackingVisible:!!(sideInspector&&activeInfo&&selected&&signalTrackingHref(activeInfo,selected,workspaceId,trackingAllowed,examplePhoto)),
+        routeTrackingVisible:!!(sideInspector&&activeInfo&&selected&&(activeInfo.accent==='leg'||signalTrackingHref(activeInfo,selected,workspaceId,trackingAllowed,examplePhoto,dispatchGroup))),
         openDocuments:documentsInfo?()=>setPinnedInfo(documentsInfo):undefined,
       })}</div>}
       {sideInspector?signalDetails:null}

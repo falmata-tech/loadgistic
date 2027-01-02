@@ -1,7 +1,15 @@
+import type {ExampleDispatchGroup} from '../../../../src/lib/dispatch-examples.js';
+import {DEPOT_STAGES,DEPOT_STAGE_LABELS} from '../../../../src/lib/capacity-operations.js';
 import {VehicleMarkerImage} from './vehicle-marker-image';
+import {dispatchReadings} from '../api/dispatch-updates';
+import {DispatchGlance} from './dispatch-updates';
+import {FleetShifts} from './fleet-shifts';
+import {DispatchVehicleShipments} from './dispatch-vehicle-shipments';
 import {dispatchLocationWarning} from '../location/freshness';
 import {ExampleBadge} from './example-badge';
-import {networkTrackingHref} from '../../../../src/lib/tracking-sessions/network-origin.js';
+import {canRequestPlannedTrip,networkTrackingHref} from '../../../../src/lib/tracking-sessions/network-origin.js';
+import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
+import {useTripTimeReached} from '../../../../src/lib/use-trip-time-reached';
 import {AppLink} from './app-link';
 import {RouteStops} from './route-stops';
 import {CapacityRouteKey} from './capacity-route-key';
@@ -63,14 +71,15 @@ function useStablePoints(next:ReturnType<typeof capacityMapData>){
  setPoints(next);
  return next;
 }
-function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,fromVehicleList=false,selected=null,loading=false,topInset=68,bottomInset=8,privatePhotoWorkspaceId,trackingAllowed=false,examplePhoto=false,previewDispatch=false,profileVehicle=false}:{trackingAllowed?:boolean;profileVehicle?:boolean;examplePhoto?:boolean;previewDispatch?:boolean;items:CapacitySignal[];ownSignalIds?:string[];onSelect:(item:CapacitySignal)=>void;onDeselect:()=>void;fromVehicleList?:boolean;selected?:CapacitySignal|null;loading?:boolean;topInset?:number;bottomInset?:number;privatePhotoWorkspaceId?:string}) {
+const depotSymbols:Record<string,IconName>={TO_DEPOT:'arriving',WAITING:'waiting',READY:'check',DEPARTED:'departed'};
+
+function CapacityMap({items,covered=false,exampleGroup='',ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,fromVehicleList=false,selected=null,loading=false,topInset=68,bottomInset=8,privatePhotoWorkspaceId,dispatchGroup,trackingAllowed=false,examplePhoto=false,previewDispatch=false,profileVehicle=false}:{covered?:boolean;exampleGroup?:ExampleDispatchGroup;trackingAllowed?:boolean;profileVehicle?:boolean;examplePhoto?:boolean;previewDispatch?:boolean;items:CapacitySignal[];ownSignalIds?:string[];onSelect:(item:CapacitySignal)=>void;onDeselect:()=>void;fromVehicleList?:boolean;selected?:CapacitySignal|null;loading?:boolean;topInset?:number;bottomInset?:number;privatePhotoWorkspaceId?:string;dispatchGroup?:string}) {
  const {t,locale}=useLanguage();
  const host=useRef<View>(null),windowSize=useWindowDimensions(),insets=useSafeAreaInsets();
  const [workspaceWidth,setWorkspaceWidth]=useState(0);
  const [modalFrame,setModalFrame]=useState({left:0,top:0,width:windowSize.width,height:windowSize.height});
  const latestView=useRef<Pick<ViewState,'center'|'zoom'|'bearing'|'pitch'>>({center:[39.5,9],zoom:5,bearing:0,pitch:0});
  const cameraIntent=useRef<CapacityCameraIntent|null>(null);
- useLayoutEffect(()=>{const intent=createCapacityCameraIntent();cameraIntent.current=intent;return()=>{intent.close();cameraIntent.current=null;};},[]);
  const previousView=useRef<typeof latestView.current|null>(null);
  const [info,setInfo]=useState<{id:string;kind:InfoKind;key:string;fromSignals?:boolean}|null>(null);
  const [picker,setPicker]=useState<ClusterPicker|null>(null);
@@ -95,9 +104,23 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
  // MapLibre can skip each ownership/status partition containing no pins.
  const populated=sourcePartitions.reduce((mask,{status,mine},i)=>(mine?ownData:data)[status].features.length?mask|(1<<i):mask,0);
  const visibleQuery=useRef<ReturnType<typeof createVisibleQuery<VisiblePoint[]>>|null>(null);
- useEffect(()=>{
+ // A different guest roster needs a fresh fit, even after a pan or cluster
+ // expansion. Keep the native map mounted and discard old rendered markers.
+ useLayoutEffect(()=>{
+  const intent=createCapacityCameraIntent();
+  cameraIntent.current=intent;
+  fitted.current=false;
+  previousView.current=null;
+  signature.current='';
+  return()=>{intent.close();visibleQuery.current?.invalidate();cameraIntent.current=null;};
+ },[exampleGroup]);
+ // Closing a vehicle restores the previous camera and removes route layers.
+ // Android's native rendered-feature query can crash against that old scene.
+ // A selected vehicle or full-screen results list needs no cluster reads.
+ useLayoutEffect(()=>{
+  if(!ready||!mapFocused||covered||showingSelection||!mapSize)return;
   const query=createVisibleQuery(async()=>{
-   if(!mapFocused||showingSelection||!map.current)return [];
+   if(!map.current)return [];
    const groups=await Promise.all(sourcePartitions.map(async ({status,mine},i)=>populated&(1<<i)
     ?renderedCapacityPoints(await map.current?.queryRenderedFeatures({layers:mine?ownLayerIds(status):capacityLayerIds(status)})||[],status,mine):[]));
    const unique=new globalThis.Map<string,VisiblePoint>();
@@ -105,19 +128,20 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
    return [...unique.values()].sort((a,b)=>a.key.localeCompare(b.key));
   },values=>{const next=JSON.stringify(values);if(signature.current!==next){signature.current=next;setVisible(values);}});
   visibleQuery.current=query;
+  query.afterLayout();
   return()=>{query.close();visibleQuery.current=null;};
- },[mapFocused,showingSelection,populated]);
+ },[ready,mapFocused,covered,showingSelection,populated,exampleGroup,mapSize,data,ownData]);
  const selectedId=selected?.id;
  const selectedIdentity=selected?.vehicleId||selectedId;
- const [pickerScope,setPickerScope]=useState({data,ownData,selectedId,mapFocused,mapSize,topInset,bottomInset});
- if(pickerScope.data!==data||pickerScope.ownData!==ownData||pickerScope.selectedId!==selectedId||
+ const [pickerScope,setPickerScope]=useState({data,ownData,selectedId,mapFocused,mapSize,topInset,bottomInset,exampleGroup});
+ if(pickerScope.exampleGroup!==exampleGroup||pickerScope.data!==data||pickerScope.ownData!==ownData||pickerScope.selectedId!==selectedId||
   pickerScope.mapFocused!==mapFocused||pickerScope.mapSize!==mapSize||pickerScope.topInset!==topInset||pickerScope.bottomInset!==bottomInset){
-  setPickerScope({data,ownData,selectedId,mapFocused,mapSize,topInset,bottomInset});
+  if(pickerScope.exampleGroup!==exampleGroup)setVisible([]);
+  setPickerScope({data,ownData,selectedId,mapFocused,mapSize,topInset,bottomInset,exampleGroup});
   setPicker(null);
  }
  useLayoutEffect(()=>{cameraIntent.current?.invalidate();},[data,ownData,selectedId,mapFocused,mapSize,topInset,bottomInset]);
  const initialCamera=useMemo(()=>initialCapacityCamera(items.map(item=>{const point=markerLocation(item);return point?{latitude:point[1],longitude:point[0]}:null;}),{zoom:EXPO_CAPACITY_CAMERA.zoom,fallback:EXPO_CAPACITY_CAMERA}),[items]);
- useEffect(()=>{visibleQuery.current?.invalidate();},[data,ownData]);
  const refreshVisible=useCallback(async()=>{
   if(ready)await visibleQuery.current?.refresh();
  },[ready]);
@@ -197,11 +221,16 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
  const expanded=picker?.expanded&&visible.some(point=>point.key===picker.expanded?.key)?picker.expanded:null;
  const displayed=expanded?visible.flatMap(point=>point.key===expanded.key?expanded.points:[point]):visible;
  const displayPoints=focusedPath&&focusedPath.kind!=='location'?[]:focusedMarkers(displayed,selected?.id,selected?markerLocation(selected):null);
+ const readings=(dispatchGroup&&privatePhotoWorkspaceId||exampleGroup&&previewDispatch&&!privatePhotoWorkspaceId)
+  ?dispatchReadings(displayPoints.flatMap(point=>point.cluster===null?(selected||byId.get(point.itemId)||[]):[]),
+    previewDispatch&&!privatePhotoWorkspaceId?exampleGroup:''):null;
+ useTripTimeReached(readings?.deadline);
+ const markerSignal=readings?.rows.length?Array.from(readings.readings.values()).find(Boolean)?.kind:undefined;
  const offsets=useMemo(()=>capacityMarkerOffsets(visible,zoom),[visible,zoom]);
  const [legendBounds,setLegendBounds]=useState<{left:number;right:number;top:number;bottom:number}>();
  const [projected,setProjected]=useState<{points:VisiblePoint[];anchors:[number,number][]}>();
  const cameraKey=callouts.value.camera;
- const solveGroup=mapFocused&&!showingSelection&&!!mapSize&&visible.length>1&&visible.length<=128;
+ const solveGroup=mapFocused&&!covered&&!showingSelection&&!!mapSize&&visible.length>1&&visible.length<=128;
  useEffect(()=>{
   const instance=map.current;
   if(!instance||!solveGroup)return;
@@ -343,7 +372,7 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
   if(kind==='preferred')return preferredLabel;
   if(kind==='leg')return 'Planned route';
   if(kind==='regular')return selected?.regular[paths[index]?.routeIndex??0]?.geometry==='RADIUS'?'Preferred area':'Preferred route';
-  return 'Current route';
+  return selected?.localArea?'Local availability':'Current route';
  };
  const choices=[...(locationChoice?[locationChoice]:[]),...(currentChoice?[currentChoice]:[]),...(plannedChoice?[plannedChoice]:[]),...(preferredChoices.length?[group('preferred')]:[])];
  const choiceColor=(kind:InfoKind,index:number)=>kind==='regular'?preferredStyles[paths[index]?.routeIndex??0]?.color??colors.regular
@@ -359,23 +388,31 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
  const area=regular?regularSignal?.geometry==='RADIUS':false;
  const leg=active?.kind==='leg'?selected?.plannedLegs?.[paths[active.index]?.routeIndex??0]:null;
  const reportedAt=routeReportTime(leg?leg.spaceUpdatedAt:active?.kind==='current'&&selected?.status==='PARTIAL'?selected.availablePercentReportedAt:null,locale);
- const trackingRouteId=active?.kind==='leg'?leg?.routeId:active?.kind==='current'?selected?.currentRouteId:undefined;
+ const plannedEnded=useTripTimeReached(leg?.ends);
+ const canRequestLeg=!!leg&&!plannedEnded&&canRequestPlannedTrip(leg);
+ const trackingRouteId=active?.kind==='leg'&&canRequestLeg?leg.routeId:active?.kind==='current'?selected?.currentRouteId:undefined;
  const photoRouteId=active?.kind==='current'?selected?.currentRouteId:undefined;
- const trackingOrigin=trackingAllowed&&privatePhotoWorkspaceId&&selected?{workspace:privatePhotoWorkspaceId,...(selected.platformNumber?{vehicle:selected.platformNumber}:{report:selected.id}),vehicleId:selected.vehicleId}:null;
+ const dispatchBlocked=Boolean(privatePhotoWorkspaceId&&selected?.dispatchUnavailable);
+ const reservedUntil=privatePhotoWorkspaceId&&!dispatchBlocked?selected?.dedicatedUntil:undefined;
+ const reservationEnded=useTripTimeReached(reservedUntil);
+ const reserved=reservedUntil&&!reservationEnded
+  ?formatWeekdayDate(reservedUntil,locale,{time:true,timeZone:'Africa/Addis_Ababa'}):'';
+ const trackingOrigin=trackingAllowed&&!dispatchBlocked&&privatePhotoWorkspaceId&&selected?{workspace:privatePhotoWorkspaceId,...(selected.platformNumber?{vehicle:selected.platformNumber}:{report:selected.id}),vehicleId:selected.vehicleId,...(dispatchGroup?{dispatchGroup}:{})}:null;
  const guestDispatch=previewDispatch&&!privatePhotoWorkspaceId&&selected?.accountIsDemo===true;
  // Only the partner capacity API supplies workspace vehicles. Visitor links,
  // personal fleet records and signed-in sample maps have no partner rights.
  const connected=Boolean((guestDispatch||privatePhotoWorkspaceId)&&selected?.handle);
  const vehicleTrackingHref=trackingOrigin?networkTrackingHref(true,trackingOrigin):'';
- const trackingHref=guestDispatch&&(active?.kind==='current'||active?.kind==='leg')?'/account?from=capacity':trackingOrigin&&trackingRouteId?networkTrackingHref(true,{...trackingOrigin,route:trackingRouteId}):'';
+ const trackingHref=guestDispatch&&(active?.kind==='current'||canRequestLeg)?'/account?from=capacity':trackingOrigin&&trackingRouteId?networkTrackingHref(true,{...trackingOrigin,route:trackingRouteId}):active?.kind==='current'&&selected?.localArea?vehicleTrackingHref:'';
  const routeNames=leg?leg.points:regular?regularSignal?.points:selected?.currentPoints;
  const currentRoute=active?.kind==='current';
+ const localArea=currentRoute?selected?.localArea:undefined;
  const schedule=currentRoute?currentRouteSchedule(selected?.journeyStartAt,selected?.journeyEndAt,locale):{
   sharedDate:'',departure:routeReportTime(leg?.starts,locale),arrival:routeReportTime(leg?.ends,locale)
  };
  const trackingAction=trackingHref?<AppLink style={styles.trackingAction} href={trackingHref} message="Assign shipment" onPress={()=>setInfo(null)}/>:null;
  const routePhoto=privatePhotoWorkspaceId&&selected?.vehicleId&&photoRouteId?<BusinessCargoSpacePhoto key={privatePhotoWorkspaceId+selected.vehicleId+photoRouteId} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} routeId={photoRouteId} compact={currentRoute} additionalActions={currentRoute?trackingAction:undefined}/>:null;
- const exampleRoutePhoto=examplePhoto&&selected?.accountIsDemo&&currentRoute?<ExampleCargoPhoto key={selected.id+active.key} onOpenSignIn={guestDispatch?()=>setInfo(null):undefined}/>:null;
+ const exampleRoutePhoto=examplePhoto&&selected?.accountIsDemo&&currentRoute&&!localArea?<ExampleCargoPhoto key={selected.id+active.key} onOpenSignIn={guestDispatch?()=>setInfo(null):undefined}/>:null;
  const locationNotice=dispatchLocationWarning(selected?.locationIsLastReported,selected?.locationAge);
  const menu=choices.map(choice=>{
   const matched=choiceMatches(choice),title=t(label(choice.kind,choice.index)),accent=choiceColor(choice.kind,choice.index);
@@ -405,9 +442,19 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
     </Pressable>}
    {exit}
   </View>
+  {!!reserved&&(trackingAllowed&&privatePhotoWorkspaceId&&selected.vehicleId&&!previewDispatch?
+   <FleetShifts scope={{workspaceId:privatePhotoWorkspaceId}} preselect={selected.vehicleId} groupId={dispatchGroup} guidance={selected.dispatchOperation}
+    reservation={t('Reserved for your team until {date}',{date:reserved+' EAT'})}/>:
+   <View style={styles.exclusiveBadge}><Text style={styles.exclusiveBadgeText}>{t('Reserved for your team until {date}',{date:reserved+' EAT'})}</Text></View>)}
+  {!dispatchBlocked&&(guestDispatch&&exampleGroup||privatePhotoWorkspaceId&&selected.dispatchOperation)?
+   <DispatchGlance truck={selected} exampleGroup={guestDispatch?exampleGroup:''}/>:null}
   {!sideInspection&&locationNotice&&<Text style={styles.locationWarning}>{t(locationNotice)}</Text>}
-  {privatePhotoWorkspaceId&&selected.exclusiveToWorkspace===true?<View style={styles.exclusiveBadge}><Text style={styles.exclusiveBadgeText}>{t('Exclusive to your workspace')}</Text></View>:null}
-  <CapacityTruckContact inline compact={!sideInspection} profile={Boolean(privatePhotoWorkspaceId)} hideProfile={profileVehicle||!sideInspection} truck={selected} trackingHref={vehicleTrackingHref} previewDispatch={guestDispatch} onOpenProfile={()=>setInfo(null)}
+  {dispatchBlocked?<View style={styles.exclusiveBadge}><Text style={styles.exclusiveBadgeText}>{t('Unavailable for new shipments')}</Text></View>
+   :trackingAllowed&&!previewDispatch&&privatePhotoWorkspaceId&&selected.vehicleId?
+   <DispatchVehicleShipments key={dispatchGroup||'all'} groupId={dispatchGroup} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} signal={selected}
+    vehicle={selected.platformNumber||selected.truck} onMap/>:null}
+  {privatePhotoWorkspaceId&&selected.exclusiveToWorkspace===true?<View style={styles.exclusiveBadge}><Text style={styles.exclusiveBadgeText}>{t('Capacity shared only with your team')}</Text></View>:null}
+  <CapacityTruckContact inline compact={!sideInspection} profile={Boolean(privatePhotoWorkspaceId)} hideProfile={profileVehicle||!sideInspection} truck={selected} trackingHref={vehicleTrackingHref} previewDispatch={guestDispatch} exampleGroup={exampleGroup} onOpenProfile={()=>setInfo(null)}
    additionalActions={sideInspection?(hasDocuments?documentsAction:undefined):signalAction}/>
  </View>;
  const activeKind=active?.kind;
@@ -417,6 +464,8 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
   <View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:choiceColor(active.kind,active.index)}]}/><View style={styles.controlCopy}><Text accessibilityRole="header" style={[styles.inspectionTitle,inlineSignal&&styles.compactSignalTitle]}>{t(label(active.kind))}</Text>{!sideInspection&&active.kind!=='summary'&&<Text numberOfLines={1} style={styles.tripMeta}>{[selected.truck,selected.platformNumber].filter(Boolean).join(' · ')}</Text>}</View></View>
   {!sideInspection&&<Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><AppIcon name="close" size={20} color={palette.ink}/></Pressable>}
  </View><ScrollView key={active.key} style={compactPhoneSheet&&!inlineSignal?styles.compactInspectionBody:styles.inspectionBody} contentContainerStyle={currentRoute?styles.currentInspectionContent:styles.inspectionContent} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+ {active.kind==='signals'&&!sideInspection&&!dispatchBlocked&&(guestDispatch&&exampleGroup||privatePhotoWorkspaceId&&selected.dispatchOperation)?
+  <DispatchGlance truck={selected} exampleGroup={guestDispatch?exampleGroup:''}/>:null}
  {active.kind==='preferred'?<View testID="preferred-routes-list" style={styles.tripList}>{preferredChoices.map(choice=>{
   const ordinal=paths[choice.index].routeIndex??0,signal=selected.regular[ordinal],title=t(label('regular',choice.index));
   const stops=signal.points.map(point=>point.label),area=signal.geometry==='RADIUS',places=stops.join(area?' · ':' ↔ ');
@@ -451,20 +500,23 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
    {currentRoute&&<Text style={styles.tripMeta}>{reportedAt?t('Estimate updated {time} EAT',{time:reportedAt}):localizedUpdateLabel(selected.capacityAge,t)}</Text>}
   </View>
   {currentRoute&&selected.status==='PARTIAL'&&<PartialLoadWarning compact value={selected.partialLoadOwners} example={selected.accountIsDemo===true}/>}
-  {leg&&<Text style={styles.tripSpace}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>}
-  <View style={[styles.routeTimes,currentRoute&&styles.currentSchedule]}><AppIcon name="calendar" size={17} color={palette.bluePressed}/><View style={styles.controlCopy}>
+  {leg&&<Text style={styles.tripSpace}>{t(canRequestLeg?'Open to freight inquiries':'Route information only')}</Text>}
+  {localArea?<View style={styles.controlCopy}>
+    <Text style={styles.tripSpace}>{localArea.label} · {localArea.km}{t(' km')}</Text>
+    <Text style={styles.infoText}>{t('Available until {time} EAT',{time:routeReportTime(localArea.until,locale)})}</Text>
+  </View>:<View style={[styles.routeTimes,currentRoute&&styles.currentSchedule]}><AppIcon name="calendar" size={17} color={palette.bluePressed}/><View style={styles.controlCopy}>
    {schedule.sharedDate?<Text style={styles.tripSpace}>{schedule.sharedDate}</Text>:null}
    <View style={schedule.sharedDate?styles.sameDayTimes:styles.controlCopy}>
     {schedule.departure?<Text style={styles.infoText}>{t('Departs {time} EAT',{time:schedule.departure})}</Text>:null}
     {schedule.arrival?<Text style={styles.infoText}>{t('Arrives {time} EAT',{time:schedule.arrival})}</Text>:null}
     {!schedule.departure&&!schedule.arrival&&<Text style={styles.infoText}>{t('Dates not provided')}</Text>}
    </View>
-  </View></View>
+  </View></View>}
   {!currentRoute&&reportedAt?<Text style={styles.update}>{t('Estimate updated {time} EAT',{time:reportedAt})}</Text>:null}
  </View>}
- {area?<View style={styles.areaPlaces}>{routeNames?.map((point,index)=><Text key={index} style={styles.areaPlace}>{point.label}</Text>)}</View>:<View style={currentRoute?styles.compactStops:styles.routeStops}><RouteStops stops={(routeNames??[]).map(point=>point.label)} kind={regular?'regular':leg?'leg':'current'} routeIndex={regular?preferredStyles[paths[active.index]?.routeIndex??0]?.index:paths[active.index]?.routeIndex??0} compact={currentRoute||inlineSignal}/></View>}
+ {localArea?null:area?<View style={styles.areaPlaces}>{routeNames?.map((point,index)=><Text key={index} style={styles.areaPlace}>{point.label}</Text>)}</View>:<View style={currentRoute?styles.compactStops:styles.routeStops}><RouteStops stops={(routeNames??[]).map(point=>point.label)} kind={regular?'regular':leg?'leg':'current'} routeIndex={regular?preferredStyles[paths[active.index]?.routeIndex??0]?.index:paths[active.index]?.routeIndex??0} compact={currentRoute||inlineSignal}/></View>}
  {currentRoute&&currentLoad?<Text style={styles.tripSpace}>{t(currentLoad)}</Text>:null}
- {currentRoute&&capacityMatchMessages(selected.matchSources?.filter(source=>source==='Current route')).map(message=><Text key={message} style={styles.tripMeta}>{t(message)}</Text>)}
+ {currentRoute&&capacityMatchMessages(selected.matchSources?.filter(source=>source==='Current route'||source==='Local availability')).map(message=><Text key={message} style={styles.tripMeta}>{t(message)}</Text>)}
  {leg&&active&&paths[active.index]&&pathMatches(paths[active.index])&&<Text style={styles.tripMeta}>{t('Matched by Planned route')}</Text>}
  {regular&&selected.matchedPreferred&&<Text style={styles.tripMeta}>{t(area?'Matched by Preferred area':'Matched by Preferred route')}</Text>}
  {currentRoute&&(selected.acceptsMultiPick||selected.acceptsMultiDrop)&&<Text style={styles.tripMeta}>{t(selected.acceptsMultiPick&&selected.acceptsMultiDrop?'Accepts multiple pickups and drops':selected.acceptsMultiPick?'Accepts multiple pickups':'Accepts multiple drops')}</Text>}
@@ -493,12 +545,12 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
  <Layer id="current-route" type="line" filter={['==',['get','kind'],'current']} layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityRouteStyle('current').color,'line-width':['case',['get','matched'],capacityRouteStyle('current').width+2,capacityRouteStyle('current').width]}}/>
  </GeoJSONSource>
  {capacityStatuses.map(status=><GeoJSONSource key={status} ref={sources[status]} id={capacitySourceIds[status]} data={data[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
- <Layer id={capacityLayerIds(status)[0]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
- <Layer id={capacityLayerIds(status)[1]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
+ <Layer id={capacityLayerIds(status)[0]} type="circle" filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
+ <Layer id={capacityLayerIds(status)[1]} type="circle" filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
  </GeoJSONSource>)}
  {capacityStatuses.map(status=><GeoJSONSource key={`own-${status}`} ref={ownSources[status]} id={ownSourceId(status)} data={ownData[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
- <Layer id={ownLayerIds(status)[0]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
- <Layer id={ownLayerIds(status)[1]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
+ <Layer id={ownLayerIds(status)[0]} type="circle" filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
+ <Layer id={ownLayerIds(status)[1]} type="circle" filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
  </GeoJSONSource>)}
    {displayPoints.map(point=>{
     const item=selected||byId.get(point.itemId);
@@ -512,9 +564,11 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
     const position=item&&point.cluster===null?observedPosition(item):null;
     const device=position?capacityPositionSource(position):null;
     const source=position?capacityPositionSourceLabel(position):'';
+    const readiness=item&&point.cluster===null?readings?.readings.get(item.id):null;
+    const stage=readiness?.kind==='depot'&&readiness.code?depotSymbols[readiness.code]:null;
     const pointLabel=point.cluster!==null
       ? clusterLabel(status,point.count,isOwn)
-      : coverage?`${item!.truck}, ${item!.driver}, ${t('Preferred coverage')}`:`${isOwn?t('Your vehicle')+', ':''}${item!.accountIsDemo?t('Example vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${item!.currentVisible&&item!.currentPoints.length>=2?t('Current route')+', ':''}${percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}${load?', '+t(load):''}${source?', '+t(source):''}`;
+      : coverage?`${item!.truck}, ${item!.driver}, ${t('Preferred coverage')}`:`${isOwn?t('Your vehicle')+', ':''}${item!.accountIsDemo?t('Example vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${item!.localArea?t('Local availability')+', ':item!.currentVisible&&item!.currentPoints.length>=2?t('Current route')+', ':''}${percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}${load?', '+t(load):''}${source?', '+t(source):''}`;
     // Keep the pin tips at the published coordinates while clearing the
     // search bar and attribution on the overview as well as the detail map.
     const insets=selected?{top:Math.max(0,topInset-9),bottom:36,left:8,right:12}:
@@ -522,7 +576,7 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
     const compactMarker=selected&&mapSize&&(mapSize[0]<410||mapSize[1]<360);
     const dimension=point.cluster!==null?58:selected?(compactMarker?66:78)+(isOwn?10:0):isOwn?64:54;
     return <MarkerCallout key={point.key} id={point.key} lngLat={point.coordinate} size={[dimension,dimension]} insets={insets} color={pinColor} spread={!selected?offsets[point.key]:undefined} separated={!!expanded?.offsets[point.key]} offset={expanded?.offsets[point.key]??placed?.[point.key]} onPress={()=>void showPoint(point)}>
-     <View accessible accessibilityRole="button" accessibilityLabel={pointLabel} style={point.cluster!==null?[styles.cluster,{backgroundColor:pinColor},isOwn&&styles.ownCluster]:styles.markerContents}>
+     <View accessible accessibilityRole="button" accessibilityLabel={readiness?pointLabel+', '+t(readiness.label,readiness.values):pointLabel} style={point.cluster!==null?[styles.cluster,{backgroundColor:pinColor},isOwn&&styles.ownCluster]:styles.markerContents}>
       {point.cluster!==null?<>
        <Text style={[styles.count,{color:'#fff'}]}>{point.count}</Text>
        <Text style={[styles.clusterStatus,{color:'#fff'}]}>{t(coverage?'Vehicles':capacityMarkerLabel(status))}</Text>
@@ -536,7 +590,11 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
         <AppIcon name={device==='GPS'?'gps':'phone'} size={13} color={locationSourceColor(item!.locationSource)}/>
        </View>}
        {isOwn&&<View pointerEvents="none" style={styles.ownBadge}><Text style={styles.ownBadgeText}>★</Text></View>}
-       {percent!==null&&<View pointerEvents="none" aria-hidden style={styles.spaceBadge}><Text style={styles.spaceBadgeText}>{percent}%</Text></View>}
+       {readiness?<View testID="dispatch-marker-update" pointerEvents="none" aria-hidden style={[styles.spaceBadge,styles.operationBadge]}>
+        <AppIcon name={readiness.kind==='pickup'?'pickup':'depot'} size={13} color={palette.ink}/>
+        {stage?<AppIcon name={stage} size={13} color={palette.ink}/>:
+         <Text style={styles.spaceBadgeText}>{readiness.values?.count??'?'}</Text>}
+       </View>:percent!==null&&<View pointerEvents="none" aria-hidden style={styles.spaceBadge}><Text style={styles.spaceBadgeText}>{percent}%</Text></View>}
       </View>}
      </View>
     </MarkerCallout>;
@@ -545,6 +603,9 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,from
  {!selected&&<View onLayout={({nativeEvent:{layout:{x,y,width,height}}})=>setLegendBounds({left:x,top:y,right:x+width,bottom:y+height})} style={[styles.mapKey,{bottom:bottomInset+4,maxHeight:Math.max(60,(mapSize?.[1]??windowSize.height)-topInset-bottomInset-8)}]}>
   <Pressable accessibilityRole="button" accessibilityLabel={t('Map key')} accessibilityState={{expanded:legendOpen}} onPress={()=>{setPicker(null);setLegendOpen(open=>!open);}} style={styles.mapKeyToggle}><Text style={styles.mapKeyTitle}>{t('Map key')}</Text><AppIcon name={legendOpen?'chevronDown':'chevronUp'} size={14} color={palette.ink}/></Pressable>
   {legendOpen&&<ScrollView style={{flexShrink:1}} contentContainerStyle={styles.mapKeyItems}>
+   {markerSignal==='pickup'&&<View style={styles.mapKeyItem}><AppIcon name="pickup" size={16} color={palette.ink}/><Text style={styles.mapKeyText}>{t('Pickup slots')}</Text></View>}
+   {markerSignal==='depot'&&DEPOT_STAGES.map(code=><View key={code} style={styles.mapKeyItem}><AppIcon name={depotSymbols[code]} size={16} color={palette.ink}/><Text style={styles.mapKeyText}>{t(DEPOT_STAGE_LABELS[code])}</Text></View>)}
+   {markerSignal&&<View style={styles.mapKeyItem}><Text style={{width:16,textAlign:'center',color:palette.ink}}>?</Text><Text style={styles.mapKeyText}>{t('Not reported')}</Text></View>}
    {ownSignalIds.length>0&&<View style={styles.mapKeyItem}><Text style={{width:16,textAlign:'center',color:palette.ink}}>★</Text><Text style={styles.mapKeyText}>{t('Your vehicle')}</Text></View>}
    {!coverageResults&&<><View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.EMPTY.color}]}/><Text style={styles.mapKeyText}>{t('Empty')}</Text></View>
    <View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.PARTIAL.color}]}/><Text style={styles.mapKeyText}>{t('Partial')}</Text></View>
@@ -665,6 +726,7 @@ const styles=StyleSheet.create({
  truckWrap:{position:'relative'},ownTruckWrap:{borderWidth:3,borderColor:'#0b1d3a',borderRadius:38,padding:2,backgroundColor:'#fff'},ownBadge:{position:'absolute',top:-8,right:-8,width:22,height:22,borderRadius:11,borderWidth:2,borderColor:'#fff',backgroundColor:'#0b1d3a',alignItems:'center',justifyContent:'center'},ownBadgeText:{color:'#fff',fontSize:12,lineHeight:16},sourceBadge:{position:'absolute',top:-4,left:-4,width:22,height:22,borderRadius:11,borderWidth:1.5,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},
  markerContents:{alignItems:'center'},clusterStatus:{fontSize:10,lineHeight:14,fontWeight:'700'},
  spaceBadge:{...markerSpacePlate,right:-9,bottom:-3},
+ operationBadge:{flexDirection:'row',gap:2},
  spaceBadgeText:{...markerSpaceText,color:palette.ink},
  truckStatusLine:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:6},truckLoadPreference:{fontSize:11,lineHeight:16,fontWeight:'700',color:'#243b63',backgroundColor:'#edf3ff',borderRadius:6,paddingHorizontal:7,paddingVertical:4},truckFacts:{flexDirection:'row',flexWrap:'wrap',gap:6},truckFact:{fontSize:12,lineHeight:18,color:palette.muted,backgroundColor:palette.canvas,borderRadius:6,paddingHorizontal:8,paddingVertical:5},
  truckHero:{flexDirection:'row',alignItems:'center',gap:14},truckIllustration:{width:70,height:66,borderRadius:8,borderWidth:1,borderColor:palette.borderSoft,backgroundColor:palette.canvas,justifyContent:'center'},truckStatus:{alignSelf:'flex-start',fontSize:11,fontWeight:'700',paddingHorizontal:7,paddingVertical:4,borderRadius:6},truckConfiguration:{fontSize:12,lineHeight:17,color:'#526875'},

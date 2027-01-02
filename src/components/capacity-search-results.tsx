@@ -3,7 +3,7 @@ import {ExampleBadge} from './example-badge';
 import React from 'react';
 import {useBlockedProviders} from './content-safety';
 import Link from 'next/link';
-import {UserRound,MapPin,ArrowRight,RefreshCw} from 'lucide-react';
+import {MapPin,ArrowRight,RefreshCw} from 'lucide-react';
 import {Text,FeedbackText,Localized} from './localization';
 import {LoadingIndicator} from './loading-state';
 import type {CapacitySearchKind,CapacitySearchResult,CapacitySearchItem} from '@/lib/capacity-search';
@@ -51,14 +51,23 @@ export function CapacitySearchResults({examplesOnly=false,query,mapQuery=query,v
  if(!identity)return render?render(null):null;
  const content=<section className="capacity-result-panel" aria-live="polite" aria-busy={loading}>
   {loading?<LoadingIndicator label="Finding transporters"/>:failed?<div role="alert" className="capacity-result-empty"><Text message="Search is temporarily unavailable. Please try again."/><button type="button" className="button secondary" onClick={()=>setRetry((v:number)=>v+1)}><RefreshCw/><Text message="Try again"/></button></div>:result?.filterError?<p role="alert"><FeedbackText message={result.filterError} fallback="Search is temporarily unavailable. Please try again."/></p>:<>
-   <p className="capacity-result-count"><Text message="{count} results" values={{count:result?.total||0}}/></p>
+   <p className="capacity-result-count"><Text message={result?.total===1?"{count} result":"{count} results"} values={{count:result?.total||0}}/></p>
    {!result?.items.length?<p className="capacity-result-empty"><Text message="No transporters match this search. Try a name, manager, @username or city."/></p>:<div className="capacity-result-list">{result.items.map((item:CapacitySearchItem)=>{return <article className="capacity-result-card" key={item.key} data-result-kind={item.kind}>
-    <header><span className="capacity-result-icon"><UserRound aria-hidden="true"/></span><div><small><Text message={SEARCH_KIND_LABELS[item.kind]}/></small><h3>{item.accountName||item.title}</h3>{(examplesOnly||item.example===true)&&<ExampleBadge/>}{item.handle?<span className="capacity-result-identifier">@{item.handle}</span>:null}</div></header>
+    <header>
+     <div><small><Text message={SEARCH_KIND_LABELS[item.kind]}/></small>{(examplesOnly||item.example===true)&&<ExampleBadge/>}</div>
+     <h3>{item.accountName||item.title}</h3>
+     {item.handle?<span className="capacity-result-identifier">@{item.handle}</span>:null}
+    </header>
+    <div className="capacity-result-actions">
+     <Link href={target(item.handle)} onClick={onProfileSelect}><Text message="Show vehicles on map"/><ArrowRight aria-hidden="true"/></Link>
+     <a href={`/@${item.handle}`}><Text message="Profile"/></a>
+    </div>
+    <div className="capacity-result-summary">
+     {item.city?<span><MapPin aria-hidden="true"/>{item.city}</span>:null}
+     <span><Text message={item.matching_trucks===1?"{count} vehicle":"{count} vehicles"} values={{count:item.matching_trucks}}/></span>
+    </div>
     {item.managerName?<p><Text message="Account manager"/> · {item.managerName}</p>:null}
-    {item.city?<p className="capacity-result-city"><MapPin aria-hidden="true"/>{item.city}</p>:null}
     {item.description?<p className="capacity-result-description">{item.description}</p>:null}
-    <small><Text message="{count} vehicles" values={{count:item.matching_trucks}}/></small>
-    <footer><Link href={target(item.handle)} onClick={onProfileSelect}><Text message="Show vehicles on map"/><ArrowRight aria-hidden="true"/></Link><a href={`/@${item.handle}`}><Text message="Profile"/></a></footer>
    </article>;})}</div>}
    {(result?.total||0)>15?<Localized as="nav" copy={["aria-label"]} className="capacity-result-pagination" aria-label="Search result pages"><button type="button" className="button secondary" disabled={page===1} onClick={()=>setPagination({key:searchKey,page:page-1})}><Text message="Previous"/></button><span>{page} / {Math.ceil((result?.total||0)/15)}</span><button type="button" className="button secondary" disabled={!result?.hasMore} onClick={()=>setPagination({key:searchKey,page:page+1})}><Text message="Next"/></button></Localized>:null}
   </>}

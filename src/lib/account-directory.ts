@@ -36,10 +36,10 @@ export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(
   if(!http)return rpc(client,name,args);
   return rpc(client,'workspace_'+name,{...args,requested_workspace_id:http.scope?.id??null,required_membership_revision:http.scope?.membershipRevision??null});
  }
- async function connectionPage(actorId:string,page=1,acceptedOnly=false):Promise<AccountConnectionPage>{
+ async function connectionPage(actorId:string,page=1,acceptedOnly=false,agreements=false):Promise<AccountConnectionPage>{
   directoryIdentity(actorId);
   if(!Number.isSafeInteger(page)||page<1||page>10000)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
-  const raw=await rpc(client,'workspace_account_connection_page',{
+  const raw=await rpc(client,agreements?'workspace_partner_agreements_page':'workspace_account_connection_page',{
    actor_user_id:actorId,requested_workspace_id:http?.scope?.id??null,
    required_membership_revision:http?.scope?.membershipRevision??null,requested_page:page,accepted_only:acceptedOnly
   });

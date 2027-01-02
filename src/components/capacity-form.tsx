@@ -12,17 +12,20 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {vehicleSharingHref} from '@/lib/fleet-navigation.js';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Gauge, MapPinned, RefreshCw, Repeat2, Shield, Truck } from 'lucide-react';
+import { CalendarDays, ChevronRight, Gauge, MapPinned, RefreshCw, Repeat2, Shield, Truck } from 'lucide-react';
 import { vehicleConfigurationImage } from '@/lib/vehicle-configurations';
 import {locationAreaLabel} from '@/lib/i18n/location-area-label.js';
 import {locationOutOfDate} from '@/lib/domain.js';
 import {localizedSavedUpdate} from '@/lib/i18n/update-label.js';
 import {capacityCoverageLabel,preferredCoverageGroupLabel} from '@/lib/capacity-coverage-label.js';
+import {SavedDispatchUpdates} from './capacity-dispatch-updates';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
 import {type DriverLocation} from '@/lib/capacity-editor-client';
 import {useCapacityPhoneLocation} from '@/lib/use-capacity-phone-location';
 import {driverPreferredCoverage,ownerMapRoutes} from '@/lib/trip-plan';
 import {DriverPreferredReview} from './driver-preferred-review';
+import {localOffer} from '@/lib/local-availability.js';
+import {LocalOfferSummary} from './local-offer-summary';
 import {useTripTimeReached} from '@/lib/use-trip-time-reached';
 import { CapacityLocationMap, type CapacityMapSignal } from './capacity-location-map';
 import {RouteStops} from './route-stops';
@@ -33,7 +36,7 @@ import { CapacitySignalEditor, type CapacitySnapshot, type RegularSignal } from 
 import {DriverCapacityLocationEditor} from './driver-capacity-location-editor';
 import {ProviderCargoSpacePhoto} from './cargo-space-photo-panel';
 import {capacityPositionSourceLabel} from '@/lib/location-source.js';
-import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime} from '@/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyShipmentPreferenceLabel,currentRouteSchedule} from '@/lib/capacity-space-estimate.js';
 import type {CapacityReview} from '@/lib/capacity-reviews';
 import {capacityLoadPreference} from '@/lib/capacity-load-preferences';
 import {DriverSignalTools} from './driver-signal-tools';
@@ -48,8 +51,38 @@ function snapshotLocation(current?:CapacitySnapshot|null):DriverLocation|null{
   return current?.location_lat!=null&&current.location_lng!=null?{lat:Number(current.location_lat),lng:Number(current.location_lng),radius:Number(current.location_precision_km)||20,area:current.location_area||'',updatedAt:current.location_updated_at||''}:null;
 }
 
+function savedLoadLabel(space:number|null,current?:CapacitySnapshot|null){
+  return emptyShipmentPreferenceLabel(space,capacityLoadPreference(current?.status,current?.accepts_full_load,current?.accepts_partial_load));
+}
+
+// The saved facts are the same for a fleet operator and their assigned
+// driver. The surrounding dialog owns the separate editing permissions.
+export function SavedCapacityConditions({current}:{current:CapacitySnapshot}){
+  const {locale}=useTranslation();
+  if(current.status==='OFF_DUTY')return null;
+  const space=availableSpacePercent(current.status,current.available_percent,current.available_percent_reported_at);
+  const load=savedLoadLabel(space,current);
+  const stops=current.accepts_multi_pick&&current.accepts_multi_drop?'Accepts multiple pickups and drops'
+    :current.accepts_multi_pick?'Accepts multiple pickups':current.accepts_multi_drop?'Accepts multiple drops':null;
+  const local=current.capacity_area_until?localOffer(current):null;
+  const points=current.current_route_points||[];
+  const {sharedDate,departure,arrival}=currentRouteSchedule(current.journey_start_at,current.journey_end_at,locale);
+  return <>
+    {load?<p><Text message={load}/></p>:null}
+    {stops?<p><Text message={stops}/></p>:null}
+    {current.operations_until&&<SavedDispatchUpdates current={current}/>}
+    {local&&<><h3><Text message="Local availability"/></h3><LocalOfferSummary offer={local}/></>}
+    {points.length>=2?<><h3><Text message="Current route"/></h3>
+      <RouteStops kind="current" compact labels={points.map(point=>point.label)}/>
+      {departure&&arrival?<p className="meta">{sharedDate?sharedDate+' · ':''}{departure} – {arrival} EAT</p>
+        :departure?<p className="meta"><Text message="Departs {time} EAT" values={{time:departure}}/></p>
+        :arrival?<p className="meta"><Text message="Arrives {time} EAT" values={{time:arrival}}/></p>:null}
+    </>:null}
+  </>;
+}
+
 export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true,lockVehicleSelection=false,showTruckIdentity=true,review,ownsVehicle=false,preferredCoverage=[],returnTo='/app/home',locationSourceHref,canManagePreferredCoverage=false,canUploadPhoto,canRemovePhoto=false,driverWorkspace=false,tracking,renderedAt}:{tracking?:React.ReactNode;vehicles:VehicleOption[];initialVehicleId?:string;allowDeviceLocation?:boolean;lockVehicleSelection?:boolean;showTruckIdentity?:boolean;review?:CapacityReview;ownsVehicle?:boolean;preferredCoverage?:RegularSignal[];returnTo?:string;locationSourceHref?:string;canManagePreferredCoverage?:boolean;canUploadPhoto:boolean;canRemovePhoto?:boolean;driverWorkspace?:boolean;renderedAt:number}){
-  const {t,locale}=useTranslation();
+  const {t}=useTranslation();
   const router=useRouter();
   const [preferredId,setPreferredId]=React.useState(null as string|null);
   const [compactFleet,setCompactFleet]=React.useState(false);
@@ -70,7 +103,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const expectedDriverId=selectedVehicle?.driver?.id||'';
   const current=selectedVehicle?.current;
   const availableSpace=availableSpacePercent(current?.status,current?.available_percent,current?.available_percent_reported_at);
-  const loadLabel=emptyShipmentPreferenceLabel(availableSpace,capacityLoadPreference(current?.status,current?.accepts_full_load,current?.accepts_partial_load));
+  const loadLabel=savedLoadLabel(availableSpace,current);
   const [editSection,setEditSection]=React.useState(null as EditSection|null);
   const [reviewSignal,setReviewSignal]=React.useState(null as DriverSignal|null);
   const [planning,setPlanning]=React.useState(false);
@@ -100,8 +133,9 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const groupLabel=preferredCoverageGroupLabel(coverage.some(item=>item.geometry==='ROUTE'),coverage.some(item=>item.geometry==='RADIUS'));
   const preferredLabel=chosen?.geometry==='RADIUS'?'Preferred area':chosen||!coverage.length?'Preferred route':groupLabel;
   // Opening or typing in a dialog must not refit the saved map's bounds.
-  const hasCoverage=Boolean(current?.availability_geometry==='ROUTE'&&(current.current_route_points?.length||0)>=2||coverage.length);
-  const onDuty=Boolean(current&&current.status!=='OFF_DUTY');
+  const hasCoverage=Boolean(current?.capacity_area_until||current?.availability_geometry==='ROUTE'&&(current.current_route_points?.length||0)>=2||coverage.length);
+  const localEnded=useTripTimeReached(current?.capacity_area_until);
+  const onDuty=Boolean(current&&!localEnded&&current.status!=='OFF_DUTY');
   const needsRouteReview=useTripTimeReached(onDuty&&expectedDriverId&&current?.availability_geometry==='ROUTE'&&(current.current_route_points?.length??0)>=2?current.journey_end_at:null);
   const {refreshing,refreshLocation}=useCapacityPhoneLocation({vehicleId:selectedId,driverId:expectedDriverId,
     source:capacityLocationSource(selectedVehicle?.locationSelection),canLocate:allowDeviceLocation,available:onDuty,
@@ -127,6 +161,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const markerCarriesSpace=Boolean(location&&onDuty&&availableSpace!==null);
   const capacityAge=current?localizedSavedUpdate(current.updated_at,t,'capacity',renderedAt):undefined;
   const savedMap=React.useMemo(()=>location||hasCoverage?<CapacityLocationMap
+    local={onDuty&&current?.capacity_area_until?localOffer(current):null}
     vehicle={{configuration:selectedVehicle?.cargoConfiguration||'',space:onDuty?availableSpace:null,updated:capacityAge}}
     focusedSignal={mapSignal} focusedPreferredId={mapSignal==='RECURRING'?chosen?.id:undefined} controlsAboveMap={driverWorkspace||compactFleet} showTruckLabel={showTruckIdentity&&!driverWorkspace} onSelectSignal={inspectSignal} additionalRoutes={ownerMapRoutes(current).filter(item=>item.kind==='leg')} key={selectedId} center={location} source={fix.source} exampleSource={fix.exampleSource} simulated={fix.simulated} radiusKm={location?.radius||0} routePoints={current?.availability_geometry==='ROUTE'?current.current_route_points||[]:[]} regularSignals={coverage} availabilityStatus={current?.status??'OFF_DUTY'}/>:null,[location,fix,hasCoverage,current,coverage,chosen?.id,selectedId,showTruckIdentity,driverWorkspace,compactFleet,inspectSignal,mapSignal,selectedVehicle?.cargoConfiguration,onDuty,availableSpace,capacityAge]);
 
@@ -147,7 +182,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const setupFacts={assigned:Boolean(selectedVehicle.driver),source:capacityLocationSource(selectedVehicle.locationSelection),reported:Boolean(location),hasOffer:Boolean(selectedVehicle.dutyConfigured||current&&current.status!=='OFF_DUTY'),canPublish:true,ownsVehicle,drives:allowDeviceLocation};
   const setup=nextCapacitySetup(setupFacts);
   const awaitingReview=review?.vehicleId===selectedId;
-  const availabilityDisplay=!current?t('Not set'):current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
+  const availabilityDisplay=!current?t('Not set'):localEnded?t('Availability ended'):current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
   const planned=onDuty?capacityCoverageLabel('current',current?.availability_geometry,current?.current_route_points):null;
   const regular:RegularSignal|undefined=regularSignals[0];
   const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.geometry==='ROUTE'?regular.route_points:regular?.area_boundary);
@@ -168,14 +203,18 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const requestedSignal=(editSection||reviewSignal) as DriverSignal|null;
   const missingSignalAssignment=!expectedDriverId&&(requestedSignal==='RECURRING'||requestedSignal==='PLANNED');
   const activeSignal=missingSignalAssignment?null:requestedSignal;
-  const routePoints=current?.current_route_points||[];
   const showSignalReview=reviewSignal&&reviewSignal!=='PLANNED'&&!editSection;
   const canEditReview=reviewSignal==='CAPACITY'||reviewSignal==='LOCATION'&&allowDeviceLocation
     ||reviewSignal==='RECURRING'&&canManagePreferredCoverage&&Boolean(expectedDriverId)&&(!coverage.length||chosen?.editable);
   const truckLabel=`${selectedVehicle.make} ${selectedVehicle.model} · ${selectedVehicle.platformNumber||selectedVehicle.label}`;
   return <div className={`capacity-console capacity-summary-console${driverWorkspace?` ${driverStyles.console}`:''}`} data-testid="capacity-summary">
     {setup?<details className="meta"><DisclosureSummary><Text message={setup}/></DisclosureSummary><ul>{capacitySetupSteps(setupFacts).map(step=><li key={step.label}><Text message={step.label}/> · <Text message={step.done?'Done':'To do'}/></li>)}</ul></details>:null}
-    {awaitingReview?<div className="alert warning"><Text message="Review available space after loading"/> <button type="button" className="button secondary small" onClick={()=>openSignal('CAPACITY')}><Text message="Review available space"/></button></div>:null}
+    {awaitingReview&&<button type="button" className={driverStyles.reviewSpace} aria-haspopup="dialog"
+      disabled={!controlsReady||refreshing||syncing||busy} onClick={()=>openSignal('CAPACITY')}>
+      <Gauge size={18} aria-hidden="true"/>
+      <span><Text message="Review available space after loading"/></span>
+      <ChevronRight size={18} aria-hidden="true"/>
+    </button>}
     {needsRouteReview&&!driverWorkspace&&!(compactFleet&&savedMap)?<button className="button secondary small" disabled={!controlsReady||refreshing||syncing} type="button" onClick={()=>openSignal('PLANNED')}><CalendarDays aria-hidden="true"/><Text message="Review route timing"/></button>:null}
     {!showTruckIdentity&&(planned||preferred||current)?<div className="capacity-vehicle-summary-row">
       <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
@@ -201,7 +240,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
         allowDeviceLocation?{key:'LOCATION',label:'Location',open:()=>openSignal('LOCATION')}
           :{key:'LOCATION',label:'Manage location source',href:manageLocationHref},
         (canManagePreferredCoverage||coverage.length>0)&&{key:'RECURRING',label:coverage.length>1?groupLabel:preferredLabel,disabled:!expectedDriverId,open:()=>inspectSignal('RECURRING')},
-        Boolean(expectedDriverId)&&{key:'PHOTO',render:disabled=><ProviderCargoSpacePhoto key={selectedId} disabled={disabled} vehicleId={selectedId}
+        Boolean(expectedDriverId)&&!current?.capacity_area_until&&{key:'PHOTO',render:disabled=><ProviderCargoSpacePhoto key={selectedId} disabled={disabled} vehicleId={selectedId}
           driverVehicleLabel={truckLabel} canUpload={canUploadPhoto} canRemove={canRemovePhoto}/>},
         onDuty&&{key:'SHARING',label:'Who can see it?',open:()=>openSignal('SHARING')},
       ]:[
@@ -257,7 +296,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
       </Localized>:null}
       {notice?<div className={`capacity-location-toast ${notice.error?'warning':'success'}`} role={notice.error?'alert':'status'} data-testid="capacity-location-state"><FeedbackText message={notice.text} fallback={notice.error?"Vehicle location could not be saved.":"Your request was completed."}/></div>:null}
     </section>
-    {!driverWorkspace&&expectedDriverId?<ProviderCargoSpacePhoto key={selectedId} vehicleId={selectedId} canUpload={canUploadPhoto} canRemove={canRemovePhoto}/>:null}
+    {!driverWorkspace&&expectedDriverId&&!current?.capacity_area_until?<ProviderCargoSpacePhoto key={selectedId} vehicleId={selectedId} canUpload={canUploadPhoto} canRemove={canRemovePhoto}/>:null}
     {activeSignal?<CapacityEditDialog
       title={activeSignal==='PLANNED'?'Planned route':activeSignal==='RECURRING'?(editSection?preferredEditorTitle:preferredLabel):activeSignal==='SHARING'?'Who can see it?':editSection==='CAPACITY'&&planning?'Planned route':editorTitles[activeSignal]}
       truck={truckLabel}
@@ -270,10 +309,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
           {reviewSignal==='CAPACITY'?<>
             <p className={driverStyles.reviewValue}>{current?availabilityDisplay:<Text message="No capacity published yet"/>}</p>
             {current?<p className="meta">{localizedSavedUpdate(current.updated_at,t,'capacity',renderedAt)}</p>:null}
-            {loadLabel?<p><Text message={loadLabel}/></p>:null}
-            {onDuty&&routePoints.length>=2?<><h3><Text message="Current route"/></h3><RouteStops kind="current" compact labels={routePoints.map(point=>point.label)}/>
-              {current?.journey_start_at&&current.journey_end_at?<p className="meta">{routeReportTime(current.journey_start_at,locale)} – {routeReportTime(current.journey_end_at,locale)} EAT</p>:null}
-            </>:null}
+            {current?<SavedCapacityConditions current={current}/>:null}
           </>:reviewSignal==='RECURRING'?<DriverPreferredReview items={coverage} selected={chosen} onSelect={setPreferredId}/>
           :reviewSignal==='LOCATION'?location?<>
             <p className={driverStyles.reviewValue}>{locationAreaLabel(location.area||'',t)||t('Approximate location')}</p>
@@ -291,7 +327,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
         </footer>
       </>:activeSignal==='PLANNED'?<TripPlanEditor key={`${selectedId}:${expectedDriverId}`} vehicle={selectedId} currentEndsAt={current?.journey_end_at} embedded onBusyChange={setBusy} onStart={()=>saved()} onDismiss={close} onCurrent={()=>{setReviewSignal('CAPACITY');setEditSection('CAPACITY');}}/>:
       editSection==='RECURRING'?<><CapacityMarketPlanning key={preferredScope} vehicleId={selectedId} expectedDriverId={expectedDriverId} preferredCoverage={scopedPreferredCoverage} returnTo={returnTo} onGeometryChange={geometry=>setPreferredDraft({scope:preferredScope,geometry})} onBusyChange={setBusy} onSaved={geometry=>saved(geometry==='RADIUS'?'Preferred area saved.':'Preferred route saved.')} onRemoved={id=>{setRemovedPreferredIds((previous:Set<string>)=>new Set([...previous,id]));startSync(()=>router.refresh());}} onCancel={cancelEdit}/><a className="button secondary small" href={'/app/company-page?vehicle='+encodeURIComponent(selectedId)+'#preferred-corridors'}><Text message="Manage preferred routes"/></a></>:editSection==='LOCATION'?<>
-<DriverCapacityLocationEditor key={selectedId} vehicleId={selectedId} location={location} publishedSource={typeof fix.source==='string'?fix.source:null} onDuty={onDuty} onBusyChange={setBusy} onCancel={cancelEdit} onSaved={(_mode,value)=>{if(value)setLocalLocation({vehicleId:selectedId,value});else setLocalLocation(null);saved('Phone location selected.');}}/></>:<CapacitySignalEditor key={`${selectedId}:${expectedDriverId}`} locationSetup={setup||undefined} reviewEvent={awaitingReview?review.eventId:undefined} hasAssignedDriver={Boolean(selectedVehicle.driver)} vehicleId={selectedId} current={current} location={location} allowDeviceLocation={canReadPhone} onPlanningChange={setPlanning} onBusyChange={setBusy} onSaved={()=>saved()} onCancel={cancelEdit} onRecheck={()=>{setBusy(false);setPlanning(false);setEditSection(null);setReviewSignal(null);setNotice(null);startSync(()=>router.refresh());}}/>}
+<DriverCapacityLocationEditor key={selectedId} vehicleId={selectedId} location={location} publishedSource={typeof fix.source==='string'?fix.source:null} onDuty={onDuty} onBusyChange={setBusy} onCancel={cancelEdit} onSaved={(_mode,value)=>{if(value)setLocalLocation({vehicleId:selectedId,value});else setLocalLocation(null);saved('Phone location selected.');}}/></>:<CapacitySignalEditor key={`${selectedId}:${expectedDriverId}`} locationSetup={setup||undefined} reviewEvent={awaitingReview?review.eventId:undefined} hasAssignedDriver={Boolean(selectedVehicle.driver)} vehicleId={selectedId} current={current} location={location} allowDeviceLocation={canReadPhone} configuration={selectedVehicle.cargoConfiguration} showPlanShortcut={needsRouteReview||!(driverWorkspace||compactFleet&&savedMap)} onPlanningChange={setPlanning} onBusyChange={setBusy} onSaved={()=>saved()} onCancel={cancelEdit} onRecheck={()=>{setBusy(false);setPlanning(false);setEditSection(null);setReviewSignal(null);setNotice(null);startSync(()=>router.refresh());}}/>}
     </CapacityEditDialog>:null}
   </div>;
 }

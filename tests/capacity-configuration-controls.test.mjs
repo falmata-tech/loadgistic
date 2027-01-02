@@ -13,7 +13,7 @@ function component(name){
  // backend suite; this narrow stub supplies its canonical CSV port contract.
  const values=(key,value)=>{const result=value?String(value).split(','):[];if(result.some(item=>!choices[key].includes(item)))throw Error('INVALID_CAPACITY_FILTER');return [...new Set(result)].sort();};
  let state=false;
- const dependencies={react:{useRef:()=>({current:null}),useState:()=>[state,value=>{state=value;}],useId:()=>':control:'},'react/jsx-runtime':{jsx:node,jsxs:node},'next/image':{__esModule:true,default:'Image'},'lucide-react':{Check:'Check',ChevronDown:'ChevronDown',Truck:'Truck'},'@/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:configurations},'@/lib/capacity-filter-values.js':{capacityFilterValues:values,capacityFilterValue:(key,value)=>values(key,value.join(',')).join(',')},'./localization':{Text:'Text',useTranslation:()=>({t:message=>message})}};
+ const dependencies={react:{useRef:()=>({current:null}),useState:()=>[state,value=>{state=value;}],useId:()=>':control:'},'react/jsx-runtime':{jsx:node,jsxs:node},'next/image':{__esModule:true,default:'Image'},'lucide-react':{Check:'Check',ChevronDown:'ChevronDown',Truck:'Truck',LayoutGrid:'LayoutGrid'},'@/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:configurations},'@/lib/capacity-filter-values.js':{capacityFilterValues:values,capacityFilterValue:(key,value)=>values(key,value.join(',')).join(',')},'./localization':{Text:'Text',useTranslation:()=>({t:message=>message})}};
  const exports={};new Function('require','exports',compiled)(key=>{assert.ok(key in dependencies,`unexpected component dependency ${key}`);return dependencies[key];},exports);
  return exports;
 }
@@ -37,8 +37,24 @@ test('filter configuration mode retains multiple pictures and one canonical subm
  assert.equal(inputs(tree).filter(item=>item.props.name==='vehicleCategory').length,1);
  assert.equal(inputs(tree).find(item=>item.props.name==='vehicleCategory').props.value,value);
  assert.ok(inputs(tree).filter(item=>item.props.type==='checkbox').every(item=>item.props.checked));
- assert.equal(all(tree,item=>item.type==='Image').length,configurations.length+1);
+ assert.equal(all(tree,item=>item.type==='Image').length,configurations.length);
+ const summary=all(tree,item=>item.type==='summary')[0];
+ assert.equal(all(summary,item=>item.type==='Image').length,0,'no one vehicle represents a mixed selection');
+ assert.equal(all(summary,item=>item.type==='LayoutGrid').length,1);
+ assert.equal(all(summary,item=>item.type==='small')[0].props.children,'Cargo van · Mini Box Truck');
  all(tree,item=>item.type==='button').find(item=>item.props['data-clear-options']).props.onClick();assert.equal(value,'');
+});
+
+test('vehicle choices are limited to the group without hiding a saved incompatible filter',()=>{
+ const {CapacityConfigurationPicker}=component('capacity-configuration-picker');
+ let value='Mini Box Truck';
+ const choices=()=>inputs(CapacityConfigurationPicker({multiple:true,value,onChange:next=>{value=next;},available:name=>name==='Cargo van'})).filter(i=>i.props.type==='checkbox');
+ assert.deepEqual(choices().map(i=>i.props.value),['Cargo van','Mini Box Truck']);
+ const previous=choices().find(i=>i.props.value==='Mini Box Truck');
+ assert.equal(previous.props.checked,true);
+ previous.props.onChange({target:{checked:false}});
+ assert.equal(value,'');
+ assert.deepEqual(choices().map(i=>i.props.value),['Cargo van']);
 });
 
 test('opening configuration choices loads their pictures without changing the submitted selection',()=>{

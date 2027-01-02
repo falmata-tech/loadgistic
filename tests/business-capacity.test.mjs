@@ -40,8 +40,28 @@ test('business profile search ignores map filters and takes authority only from 
  const calls=[];const ports={'../business-workspaces/http':{businessActor:async()=>actor,businessLimit:async(...args)=>calls.push(['limit',...args]),BusinessHttpError:class extends Error{constructor(status,code){super(code);this.status=status;}}},'./supabase':{businessCapacitySearchPort:()=>({search:async(...args)=>{calls.push(['search',...args]);return {items:[],total:0,page:1,pageSize:15,hasMore:false};}})}};
  const exports={};new Function('require','exports',ts.transpileModule(readFileSync('src/lib/business-capacity/http.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>ports[name],exports);
  await exports.businessSearchResult(new Request('http://localhost/api/business-workspaces/'+workspace+'/capacity/search?q=Synthetic&page=2&status=PARTIAL&ownerDocs=IDENTITY&actorId=foreign'),workspace);
- assert.deepEqual(calls[1],['search',actor,workspace,'Synthetic',2]);
- await assert.rejects(exports.businessSearchResult(new Request('http://localhost/?q=one&q=two'),workspace),/INVALID_BUSINESS_INPUT/);assert.equal(calls.filter(c=>c[0]==='search').length,1);
+ assert.deepEqual(calls[1],['search',actor,workspace,'Synthetic',2,undefined]);
+ await exports.businessSearchResult(new Request('http://localhost/?q=Van&dispatchGroup='+grant+'&workspace='+vehicle),workspace);
+ assert.deepEqual(calls[3],['search',actor,workspace,'Van',1,grant]);
+ for(const params of ['q=one&q=two','exampleGroup=depot','dispatchGroup='+grant+'&dispatchGroup='+vehicle])
+  await assert.rejects(exports.businessSearchResult(new Request('http://localhost/?'+params),workspace),/INVALID_BUSINESS_INPUT/);
+ assert.equal(calls.filter(c=>c[0]==='search').length,2);
+});
+test('group profile search uses the selected roster and cannot retry as the wider team',async()=>{
+ const calls=[];let failure=null;
+ const {businessCapacitySearchPort}=adapter({});
+ const port=businessCapacitySearchPort({rpc:async(name,args)=>{
+  calls.push({name,args});return {data:{items:[],total:0,page:1,pageSize:15,hasMore:false},error:failure};
+ }});
+ const team={actor_user_id:actor,target_workspace_id:workspace,requested_page:1};
+ await port.search(actor,workspace,'Freight');
+ assert.deepEqual(calls[0],{name:'business_capacity_search_v2',args:{...team,search_text:'Freight'}});
+ await port.search(actor,workspace,'Freight',1,grant);
+ assert.deepEqual(calls[1],{name:'dispatch_transporter_search',args:{...team,search_scope:'GROUP',query:{q:'Freight',dispatch_group:grant}}});
+ for(const invalid of ['','all','express',null])await assert.rejects(port.search(actor,workspace,'Freight',1,invalid),/INVALID_BUSINESS_INPUT/);
+ failure={message:'BUSINESS_FORBIDDEN'};
+ await assert.rejects(port.search(actor,workspace,'Freight',1,grant),/BUSINESS_FORBIDDEN/);
+ assert.equal(calls.length,3);
 });
 test('business search projection accepts only known public profile fields, never an extra hidden location payload',async()=>{
  let data={items:[{key:'PROVIDER:synthetic',kind:'COMPANY',title:'Synthetic transport',subtitle:null,description:null,identifier:'synthetic',handle:'synthetic',capacity_id:null,city:null,status:null,owner:'Synthetic transport',driver:null,account_name:'Synthetic transport',manager_name:'Hana',documents:[],matching_trucks:1}],total:1,page:1,pageSize:15,hasMore:false};

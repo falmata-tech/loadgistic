@@ -25,6 +25,8 @@ const actor={active:true,role:'DRIVER',id:actorId,current_driver_id:actorId,
 const item={id:randomUUID(),code:'LGX-ABC12345',status:'CREATED',origin:'Adama',destination:'Awash',
  pickupDate:null,deliveryDate:'2027-01-01',updatedAt:'2026-12-27T15:00:00.441236+00:00'};
 const valid={...scope,activeCount:1,page:1,pageCount:1,items:[item]};
+const brief={...valid,items:[{...item,dispatchOperation:'SHARED',pickupWindow:{start:'08:00',end:'09:00'},
+ deliveryWindow:{start:'16:00',end:'18:30'}}]};
 const cleared={...scope,vehicleId:null,activeCount:0,page:1,pageCount:1,items:[]};
 function service(){
  const logs=[];
@@ -45,6 +47,7 @@ function service(){
 test('the parser rejects wrong scopes, duplicate loads, terminal work, private fields and page drift',()=>{
  const parse=value=>contract.parseDriverTrackingSummary(value,scope);
  assert.deepEqual(parse(valid),valid);
+ assert.deepEqual(parse(brief),brief);
  assert.deepEqual(parse(cleared),cleared);
  assert.deepEqual(parse({...cleared,vehicleId}),{...cleared,vehicleId});
  for(const patch of [{vehicleId:null},{actorId:randomUUID()},{vehicleId:randomUUID()},{page:2},
@@ -52,6 +55,8 @@ test('the parser rejects wrong scopes, duplicate loads, terminal work, private f
   assert.throws(()=>parse({...valid,...patch}),/INVALID_DRIVER_TRACKING_SUMMARY/);
  }
  for(const patch of [{status:'COMPLETED'},{status:'CANCELLED'},{status:'UNKNOWN'},{deliveryDate:'2026-02-29'},
+  {dispatchOperation:'UNKNOWN'},{pickupWindow:{start:'08:00'}},{deliveryWindow:{start:'12:00',end:'11:59'}},
+  {pickupWindow:{start:'08:30',end:'26:00'}},{deliveryWindow:{start:'12:00',end:'13:00',instructions:'private'}},
   {updatedAt:'yesterday'},{latitude:1},{contact:'private'},{id:'bad'}]){
   assert.throws(()=>parse({...valid,items:[{...item,...patch}]}),/INVALID_DRIVER_TRACKING_SUMMARY/);
  }
@@ -73,6 +78,7 @@ test('revoked, unassigned, non-driving, stale and different workspace actors can
   {drives_truck:false},{current_driven_vehicle_id:null},{role:'CUSTOMER'},{role:'SUPPORT'},
   {platform_role:'ADMIN'},{can_manage_tracking:false,can_manage_capacity:true},{organization_id:null}]){
   assert.deepEqual(await readDriverTrackingSummary({...actor,...patch},1),cleared);
+  assert.deepEqual(await readDriverTrackingSummary({...actor,...patch},1,true),cleared);
  }
  assert.equal(logs.length,0);
 });
@@ -108,7 +114,8 @@ test('web and mobile enforce authentication, no-store, one numeric page, rate li
   });
   const request=query=>GET(new Request('http://localhost/active'+query));
   for(const query of ['?page=0','?page=1&page=2','?page=','?page=-1','?page=1.5','?page=1000001',
-    '?actorId='+actorId,'?page=1&vehicleId='+vehicleId]){
+    '?brief=0','?brief','?brief=true','?brief=3','?brief=1&brief=1','?brief=1&page=2&page=3',
+    '?actorId='+actorId,'?page=1&vehicleId='+vehicleId,'?brief=1&vehicleId='+vehicleId]){
    assert.equal((await request(query)).status,400);
   }
   assert.equal(server.logs.length,0);
@@ -116,14 +123,35 @@ test('web and mobile enforce authentication, no-store, one numeric page, rate li
   assert.match(ok.headers.get('cache-control'),/no-store/);
   assert.deepEqual(await ok.json(),valid);
   assert.equal((await request('?page=2')).status,200);
+  server.set({data:brief});
+  for(const query of ['?page=1&brief=1','?brief=1']){
+   const expanded=await request(query);
+   assert.match(expanded.headers.get('cache-control'),/no-store/);
+   assert.deepEqual(await expanded.json(),brief);
+   assert.deepEqual(server.logs.at(-1),['driver_tracking_summary_with_brief',{
+    actor_user_id:actorId,target_vehicle_id:vehicleId,requested_page:1
+   }]);
+  }
+  const dispatch={...brief,items:[{...brief.items[0],vehicleUse:'EXCLUSIVE'}]};
+  server.set({data:dispatch});
+  assert.deepEqual(await (await request('?brief=2')).json(),dispatch);
+  assert.deepEqual(await (await request('?brief=1')).json(),brief);
+  assert.deepEqual(await (await request('?page=1')).json(),valid);
+  assert.equal(server.logs.at(-1)[0],'driver_tracking_summary');
   user=null;
   assert.equal((await request('')).status,401);
+  assert.equal((await request('?brief=1')).status,401);
+  assert.equal((await request('?brief=2')).status,401);
   user=actor;allowed=false;
   assert.equal((await request('')).status,429);
-  assert.equal(server.logs.length,2);
+  assert.equal((await request('?brief=1')).status,429);
+  assert.equal((await request('?brief=2')).status,429);
+  assert.equal(server.logs.length,7);
   allowed=true;server.set({error:Error('sensitive')});
   const fail=await request('');
   assert.equal(fail.status,503);
+  assert.equal((await request('?brief=1')).status,503);
+  assert.equal((await request('?brief=2')).status,503);
   assert.doesNotMatch(await fail.text(),/sensitive/);
  }
 });

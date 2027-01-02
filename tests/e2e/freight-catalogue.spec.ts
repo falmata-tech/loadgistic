@@ -4,11 +4,17 @@ import {localAuditService,checked} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {openCapacityFilterDialog} from './capacity-drawer-helper';
 
-test('public cargo van filters and guest workspace entry retain their destinations',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
+test('public courier and cargo van filters preserve the guest workspace',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(90000);
  await page.goto('/?view=private');await expect(page.locator('.language-picker select:visible')).toBeEnabled();
  const drawer=await openCapacityFilterDialog(page),config=drawer.getByRole('group',{name:'Vehicle type',exact:true});await config.locator('summary').click();
- await expect(config.getByRole('checkbox',{name:'Courier car',exact:true})).toHaveCount(0);await expect(config.getByRole('checkbox',{name:'Courier motorcycle',exact:true})).toHaveCount(0);
+ for(const name of ['Courier motorcycle','Courier car']){
+  const option=config.getByRole('checkbox',{name,exact:true});
+  await option.check();
+  await expect(option).toBeChecked();
+  await expect(config.locator('summary')).toContainText(name);
+  await option.uncheck();
+ }
  await expect(config.getByRole('checkbox',{name:'Cargo van',exact:true})).toHaveCount(1);
  await page.screenshot({path:info.outputPath('freight-filter.png')});
  await config.getByRole('checkbox',{name:'Cargo van',exact:true}).check();
@@ -22,7 +28,13 @@ test('public cargo van filters and guest workspace entry retain their destinatio
  expect(filtered.items.every((item:{cargo_configuration:string})=>item.cargo_configuration==='Cargo van')).toBe(true);
  await expect(drawer).toBeHidden();
  await expect(page.locator('.leaflet-container')).toBeVisible();
- const retired=await page.request.get('/api/public/capacity?vehicleCategory=Courier+motorcycle');
+ for(const name of ['Courier motorcycle','Courier car']){
+  const response=await page.request.get('/api/public/capacity',{params:{vehicleCategory:name}});
+  expect(response.status()).toBe(200);
+  const {items}=await response.json();
+  expect(items.every((item:{cargo_configuration:string})=>item.cargo_configuration===name)).toBe(true);
+ }
+ const retired=await page.request.get('/api/public/capacity',{params:{vehicleCategory:'Tractor + Container Trailer'}});
  expect(retired.status()).toBe(400);
  const login=page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true});
  await expect(login).toHaveAttribute('href','/login?from=shared-capacity');await login.click();
@@ -31,18 +43,21 @@ test('public cargo van filters and guest workspace entry retain their destinatio
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('provider registration previews cargo vans and dry-van trailers',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
+test('transporter registration previews courier vehicles, cargo vans and dry-van trailers',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(90000);const service=localAuditService();
  const owner=checked(await service.from('organization_members').select('user_id').eq('membership_role','OWNER').limit(1).single());
  const logout=await localSupportLogin(page,owner.user_id);
  try{
   await page.goto('/app/fleet/new');const config=page.getByLabel('Vehicle configuration',{exact:true});
   await expect(config).toBeVisible();await expect(page.locator('.language-picker select:visible')).toBeEnabled();
-  await expect(config.getByRole('option',{name:'Courier car',exact:true})).toHaveCount(0);await expect(config.getByRole('option',{name:'Courier motorcycle',exact:true})).toHaveCount(0);
-  await config.selectOption({label:'Cargo van'});
-  const courier=page.locator('.vehicle-configuration-preview img');
-  await expect(courier).toHaveAttribute('src',/cargo-van/);
-  await expect.poll(()=>courier.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+  for(const label of ['Courier motorcycle','Courier car','Cargo van']){
+   await config.selectOption({label});
+   const preview=page.locator('.vehicle-configuration-preview img');
+   await expect(preview).toHaveAttribute('src',new RegExp(label.toLowerCase().replace(' ','-')));
+   await expect.poll(()=>preview.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+   await expect(page.locator('input[name="cargoConfiguration"]')).toHaveValue(label);
+   await expect(page.locator('.trailer-configuration-fields')).toHaveCount(0);
+  }
   await config.selectOption({label:'Interchangeable tractor'});
   await expect(page.getByLabel('Currently attached trailer',{exact:true})).toHaveValue('Tractor + Dry Van Trailer');
   const image=page.locator('.vehicle-configuration-preview img');

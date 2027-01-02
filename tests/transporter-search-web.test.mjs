@@ -1,4 +1,8 @@
+import * as dispatchSignals from '../src/lib/dispatch-signals.js';
+import * as dispatchGroups from '../src/lib/business-workspaces/dispatch-groups.ts';
 import {dispatchRowTrip} from '../src/lib/dispatch-row-trip.ts';
+import * as exampleGroups from '../src/lib/dispatch-examples.js';
+import * as localAvailability from '../src/lib/local-availability.js';
 import * as journey from '../src/lib/capacity-journey.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +33,7 @@ function harness(name,{phone=false}={}){
   useEffect(create,deps){const index=effectIndex++,previous=effects[index];if(!previous||deps.some((value,position)=>!Object.is(value,previous.deps[position])))effects[index]={deps,create,cleanup:previous?.cleanup,pending:true};}
  };
  const node=(type,props,key)=>({type,props:props||{},key}),simple=new Proxy({},{get:(_target,key)=>key});
- const imports={'./example-badge':{ExampleBadge:'ExampleBadge'},'./profile-origin-navigation':{returnedFromProfile:()=>null},'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
+ const imports={'@/lib/local-availability.js':localAvailability,'./example-badge':{ExampleBadge:'ExampleBadge'},'./profile-origin-navigation':{returnedFromProfile:()=>null},'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
   '@/components/localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:(message,vars)=>vars?.percent==null?message:message.replace('{percent}',vars.percent)})},'./content-safety':{useBlockedProviders:()=>({blocked:[]})},
   '@/lib/transporter-search.js':searchContract,'@/lib/transporter-kind.js':transporterKind,'@/lib/capacity-filter-presentation':filterPresentation,'./transporter-search.module.css':{__esModule:true,default:simple},
   '@/lib/business-capacity/photo-filter.js':{privatePhotoFilterAvailable},
@@ -38,6 +42,15 @@ function harness(name,{phone=false}={}){
   '@/lib/capacity-map-loading.js':{capacityVehicleIdentity,currentCapacitySelection,loadCapacityMapWindow:()=>{throw Error('Unexpected map fetch');},reconcileCapacityMapWindow:()=>{throw Error('Unexpected map reconciliation');}},
   '@/lib/location-privacy.js':{BUSINESS_SEARCH_PRIVACY_KM:20,obscureCoordinate:()=>{throw Error('Unexpected location');},isValidCoordinate:()=>true},
   './capacity-configuration-picker':{CapacityConfigurationPicker:'Configuration'},'./capacity-multi-options':{CapacityMultiOptions:'Options'},'./ethiopia-place-input':{EthiopiaPlaceInput:'Place'},
+  './dispatch-readiness':{useDispatchReadings:rows=>rows},
+  '@/lib/dispatch-signals.js':dispatchSignals,
+  './dispatch-vehicle-work':{DispatchVehicleWork:'DispatchVehicleWork'},
+  './fleet-shifts':{FleetShifts:'FleetShifts'},
+  './dispatch-groups':{DispatchGroups:'DispatchGroups'},
+  '@/lib/business-workspaces/dispatch-groups':dispatchGroups,'./dispatch-groups.module.css':{__esModule:true,default:simple},
+  '@/lib/browser-request':{browserRequest:(url,options)=>globalThis.fetch(url,options)},
+  './dispatch-example-selector':{DispatchExampleSelector:'DispatchExampleSelector'},
+  '@/lib/dispatch-examples.js':exampleGroups,
   './dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},
   './date-picker':{DateTimePicker:'DateTimePicker'},'./public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckIdentity:'VehicleIdentity',MapTruckDocuments:'VehicleDocuments'},'./loading-state':{LoadingIndicator:'Loading'},
   './dispatch-vehicle-list.module.css':{__esModule:true,default:simple},
@@ -54,6 +67,7 @@ function harness(name,{phone=false}={}){
  let props,tree,childKey,hasChild=false;
  const render=value=>{props=value||props;for(let pass=0;pass<10;pass++){
   dirty=false;stateIndex=refIndex=effectIndex=memoIndex=0;tree=name==='public-capacity-feed'?exports.PublicCapacityFeed(props)
+    :name==='dispatch-groups'?exports.DispatchGroups(props)
     :name==='dispatch-vehicle-list'?exports.DispatchVehicleList(props):exports.CapacitySearchResults(props);
   if(name==='public-capacity-feed'){
    if(tree.type==='Results')tree=tree.props.render({...tree,props:{...tree.props,render:undefined}});
@@ -64,7 +78,7 @@ function harness(name,{phone=false}={}){
  }throw Error('Unsettled component');};
  const previous={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame};
  globalThis.setTimeout=clock.setTimeout;globalThis.clearTimeout=clock.clearTimeout;globalThis.requestAnimationFrame=callback=>callback();
- globalThis.fetch=(url,options)=>{const pending=deferred();requests.push({url,signal:options.signal,...pending});return pending.promise;};
+ globalThis.fetch=(url,options)=>{const pending=deferred();requests.push({url,signal:options.signal,body:options.body,...pending});return pending.promise;};
  return {render,clock,requests,close(){for(const effect of effects)effect.cleanup?.();Object.assign(globalThis,previous);}};
 }
 const feedProps={initial:{items:[{id:'truck-1',provider_handle:'chosen'}],hasMore:false,nextCursor:null,pageSize:200},query:{status:'EMPTY',provider:'chosen',truck:'truck-1'}};
@@ -82,7 +96,7 @@ test('provider cards lead with chosen account identity without legacy category s
   view.requests[0].resolve({ok:true,json:async()=>({items:[{key:'provider',kind:'OWNER_OPERATOR',accountName:'Blue Road',managerName:'Meron',title:'Legacy first name',handle:'blue-road',matching_trucks:1,owner:'PRIVATE-FATHER-NAME',city:'Adama'}],total:1,hasMore:false})});await settle();tree=view.render();
   assert.equal(text(find(tree,'h3')),'Blue Road');assert.equal(text(find(tree,'span',node=>node.props.className==='capacity-result-identifier')).replace(/\s+/g,''),'@blue-road');assert.ok(text(tree).includes('Account manager'));assert.ok(text(tree).includes('Meron'));assert.ok(!text(tree).includes('PRIVATE-FATHER-NAME'));
   const card=find(tree,'article');assert.equal(card.props.className,'capacity-result-card');assert.ok(!text(tree).includes('Owner-operator'));assert.ok(text(tree).includes('Solo Owner Operator'));
-  assert.ok(text(card).includes('{count} vehicles'));assert.ok(!text(card).includes('{count} matching vehicles'));
+  assert.ok(find(tree,'Text',node=>node.props.message==='{count} result'));assert.ok(find(card,'Text',node=>node.props.message==='{count} vehicle'));
  }finally{view.close();}
 });
 
@@ -355,4 +369,111 @@ test('Dispatch rows compare the matching trip on both single and mixed route sea
   }
   assert.equal(view.requests.length,0);
  }finally{view.close();}
+});
+
+test('the guest selection scopes the map, vehicle list, profile lookup and filter clear together',()=>{
+ const van={id:'van',cargo_configuration:'Cargo van'},box={id:'truck',cargo_configuration:'Light Box Truck'};
+ const props={initial:{...feedProps.initial,items:[van,box]},preview:true,showExampleGroups:true,query:{view:'private',exampleGroup:'express'}};
+ const view=harness('public-capacity-feed');try{
+  let tree=view.render(props);
+  assert.equal(find(tree,'DispatchExampleSelector').props.value,'express');
+  assert.deepEqual(find(tree,'Map').props.items,[van]);
+  assert.equal(find(tree,'input',node=>node.props.name==='exampleGroup').props.value,'express');
+  open(tree);tree=view.render();
+  assert.deepEqual(find(tree,'VehicleChoices').props.items,[van]);
+  edit(tree,'Addis');tree=view.render();view.clock.advance(500);tree=view.render();
+  assert.deepEqual(results(tree).props.query,{q:'Addis',exampleGroup:'express'});
+  const clear=find(tree,'Link',node=>text(node).includes('Clear'));
+  assert.equal(clear.props.href,'/?view=private&exampleGroup=express');
+ }finally{view.close();}
+});
+
+test('changing the active team clears the previous map, selection and dispatch-group controls',()=>{
+ const view=harness('public-capacity-feed');
+ const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222';
+ const dispatchGroup='33333333-3333-4333-8333-333333333333';
+ const props={...feedProps,query:{view:'private',dispatchGroup},apiPath:'/api/business-workspaces/'+a+'/capacity'};
+ try{
+  let tree=view.render(props);
+  find(tree,'Map').props.onSelect('truck-1');tree=view.render();
+  assert.equal(find(tree,'Map').props.selectedId,'truck-1');
+  open(tree);tree=view.render();edit(tree,'Addis');tree=view.render();view.clock.advance(500);tree=view.render();
+  assert.deepEqual(results(tree).props.query,{q:'Addis',dispatchGroup});
+  const other={id:'truck-2',provider_handle:'different'};
+  tree=view.render({...props,apiPath:'/api/business-workspaces/'+b+'/capacity',initial:{...feedProps.initial,items:[other]}});
+  assert.deepEqual(find(tree,'Map').props.items,[other]);
+  assert.equal(find(tree,'Map').props.selectedId,null);
+  assert.equal(find(tree,'DispatchExampleSelector'),undefined);
+ }finally{view.close();}
+});
+
+test('Dispatch returns from a vehicle or partner to the same team, group and journey',()=>{
+ const workspace='11111111-1111-4111-8111-111111111111';
+ const dispatchGroup='22222222-2222-4222-8222-222222222222';
+ const apiPath='/api/business-workspaces/'+workspace+'/capacity';
+ for(const scope of [{vehicle:'LG-VEH-001'},{provider:'partner',vehicle:'LG-VEH-001'},{truck:'truck-1'},{provider:'partner'}]){
+  const view=harness('public-capacity-feed');
+  try{
+   const shared={view:'private',dispatchGroup,routeScope:'CURRENT',photoMaxAgeHours:'24',origin:'Adama'};
+   let tree=view.render({...feedProps,apiPath,query:{...shared,...scope,q:'partner',cursor:'old'}});
+   find(tree,'Localized',node=>node.props['aria-label']==='Vehicle filters').props.onClick();
+   tree=view.render();
+   const release=find(find(tree,'p',node=>node.props.className==='capacity-identity-filter'),'Link');
+   assert.ok(release,'The filter must explain how to leave a vehicle-only view');
+   const params=href=>Object.fromEntries(new URL(href,'http://localhost').searchParams);
+   assert.deepEqual(params(release.props.href),{...shared,workspace});
+   assert.equal(find(tree,'input',node=>node.props.name==='workspace').props.value,workspace);
+   assert.equal(find(tree,'input',node=>node.props.name==='dispatchGroup').props.value,dispatchGroup);
+   assert.deepEqual(params(find(tree,'Link',node=>text(node).trim()==='Clear').props.href),{view:'private',workspace});
+   open(tree);tree=view.render();edit(tree,'Fleet');tree=view.render();submit(tree);tree=view.render();
+   assert.equal(results(tree).props.mapQuery.workspace,workspace);
+   assert.deepEqual(results(tree).props.query,{q:'Fleet',dispatchGroup});
+  }finally{view.close();}
+ }
+});
+
+test('using filters in an explicitly opened example map never switches to private Dispatch',()=>{
+ const view=harness('public-capacity-feed');
+ try{
+  const tree=view.render({...feedProps,apiPath:'/api/public/capacity',preview:true,query:{view:'example',status:'EMPTY'}});
+  assert.equal(find(tree,'input',node=>node.props.name==='view')?.props.value,'example');
+  assert.equal(find(tree,'input',node=>node.props.name==='workspace'),undefined);
+  assert.equal(find(tree,'Link',node=>text(node).trim()==='Clear').props.href,'/?view=example');
+ }finally{view.close();}
+});
+
+
+test('dispatch group guidance is manager-only, optional on create and preserved by ordinary renames',async()=>{
+ const workspaceId='11111111-1111-4111-8111-111111111111';
+ const group={id:'11111111-1111-4111-8111-111111111113',name:'City group',vehicleIds:[],revision:2,operation:'LOCAL'};
+ for(const action of ['read','create','choose','rename','reset','preserve']){
+  const view=harness('dispatch-groups');
+  const saved={...group,operation:action==='preserve'?'SHARED':group.operation};
+  try{
+   const data={groups:[saved],vehicles:[],workspaceId,canManage:action!=='read',hasMore:false};
+   view.render({workspaceId,value:group.id,onChange(){}});
+   view.clock.advance(0);
+   view.requests[0].resolve({response:{ok:true},data:{ok:true,data}});
+   await settle();
+   const button=label=>find(view.render(),'button',node=>text(node).trim()===label);
+   if(action==='read'){
+    assert.equal(button('New group'),undefined);assert.equal(button('Edit group'),undefined);
+    assert.equal(view.requests.length,1);continue;
+   }
+   const create=action==='create'||action==='choose';
+   button(create?'New group':'Edit group').props.onClick();
+   const select=()=>find(view.render(),'select');
+   assert.equal(select().props.value,create?'GENERAL':saved.operation);
+   const choices=nodes(select()).filter(node=>node.type==='option');
+   assert.deepEqual(choices.map(node=>node.props.value),['GENERAL','LOCAL','TERMINAL',...(action==='preserve'?['SHARED']:[])]);
+   assert.deepEqual(choices.slice(0,3).map(node=>text(node).trim()),['Direct freight','Express parcels','Depot transfers']);
+   if(action!=='reset')find(view.render(),'input',node=>node.props.type==='text').props.onChange({target:{value:'Rift Valley'}});
+   if(action==='choose'||action==='reset')select().props.onChange({target:{value:create?'TERMINAL':'GENERAL'}});
+   assert.equal(view.requests.length,1);
+   button(create?'Create group':'Save changes').props.onClick();
+   assert.deepEqual(JSON.parse(view.requests[1].body),create?
+     {action:'CREATE',name:'Rift Valley',vehicleIds:[],...(action==='choose'?{operation:'TERMINAL'}:{})}:
+     {action:'RENAME',groupId:group.id,revision:group.revision,...(action==='reset'?{name:group.name,operation:'GENERAL'}:{name:'Rift Valley'})});
+  }finally{view.close();}
+ }
 });

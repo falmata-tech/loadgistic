@@ -23,7 +23,7 @@ export const deviceCommandSchema=z.object({deviceId:uuid,command:z.enum(TELEMATI
  if(value.command.startsWith('ENGINE_')&&(!value.confirmed||!value.stepUpId))ctx.addIssue({code:'custom',message:'ENGINE_STEP_UP_REQUIRED'});
 });
 const attributes=z.object({ignition:z.boolean().optional(),battery:z.number().finite().min(0).max(100).optional(),
- power:z.number().finite().min(0).max(1000).optional(),alarm:z.enum(['sos','powerCut','overspeed','vibration','lowBattery','tampering']).optional()}).strict();
+ power:z.number().finite().min(0).max(1000).optional(),alarm:z.enum(['sos','powerCut','overspeed','vibration','lowBattery','tampering','removing','gpsAntennaCut','powerOff']).optional()}).strict();
 export const normalizedTelemetrySchema=z.object({eventKey:z.string().regex(/^[A-Za-z0-9:_-]{1,120}$/),
  gatewayDeviceId:z.number().int().positive().safe(),protocol:z.enum(TELEMATICS_PROTOCOLS),protocolDeviceId:z.string().regex(/^[A-Za-z0-9_-]{5,40}$/),
  observedAt:revision,receivedAt:revision,valid:z.boolean(),latitude:z.number().finite().min(-90).max(90),longitude:z.number().finite().min(-180).max(180),

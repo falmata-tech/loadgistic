@@ -1,3 +1,5 @@
+import type {ExampleDispatchGroup} from '../../../../src/lib/dispatch-examples.js';
+import {DispatchAssignmentPreview} from './dispatch-assignment-preview';
 import {vehicleAuthorityUnverified} from '../../../../src/lib/public-truck-authority.js';
 import {ExampleBadge} from './example-badge';
 import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
@@ -16,7 +18,7 @@ import {PublicCardImage} from './public-card';
 import {ErrorText,palette} from './ui';
 import {localizedUpdateLabel} from '../../../../src/lib/i18n/update-label.js';
 
-const documentLabels:Record<string,string>={IDENTITY:'National ID',BUSINESS_LICENSE:'Business License',BUSINESS_ADDRESS:'Business Address',DRIVER_IDENTITY:'Driver license',VEHICLE_OWNERSHIP:'Vehicle ownership',VEHICLE_OPERATING_LICENSE:'Vehicle operating licence',VEHICLE_AUTHORIZATION:'Permission to use vehicle',VEHICLE_AUTHORITY:'Vehicle document',TRUCK_AUTHORIZATION:'Permission to use vehicle'};
+const documentLabels:Record<string,string>={IDENTITY:'National ID',BUSINESS_LICENSE:'Business licence',BUSINESS_ADDRESS:'Business address',DRIVER_IDENTITY:'Driving licence',VEHICLE_OWNERSHIP:'Vehicle ownership',VEHICLE_OPERATING_LICENSE:'Vehicle operating licence',VEHICLE_AUTHORIZATION:'Permission to use vehicle',VEHICLE_AUTHORITY:'Vehicle document',TRUCK_AUTHORIZATION:'Permission to use vehicle'};
 export function CapacityDocumentGroups({truck}:{truck:CapacitySignal}){
  const {t,locale}=useLanguage(),[expanded,setExpanded]=useState<string|null>(null);
  const groups=[{key:'driver',label:'Driver documents',badges:truck.driverBadges},{key:'vehicle',label:'Vehicle documents',badges:truck.truckBadges}];
@@ -50,6 +52,7 @@ type ContactProps={
  inline?:boolean;
  trackingHref?:string;
  previewDispatch?:boolean;
+ exampleGroup?:ExampleDispatchGroup;
  compact?:boolean;
  additionalActions?:ReactNode;
  onOpenProfile:()=>void;
@@ -63,14 +66,17 @@ export function CapacityTruckProfile({truck,profile,onOpenProfile,inline}:Contac
  </Link>;
 }
 
-export function CapacityTruckContact({truck,profile=false,hideProfile=false,inline=false,trackingHref,previewDispatch=false,compact=false,additionalActions,onOpenProfile}:ContactProps){
+export function CapacityTruckContact({truck,profile=false,hideProfile=false,inline=false,trackingHref,previewDispatch=false,exampleGroup='',compact=false,additionalActions,onOpenProfile}:ContactProps){
  const {t}=useLanguage(),[error,setError]=useState('');
+ const [draft,setDraft]=useState(false);
  const preview=previewDispatch&&truck.accountIsDemo===true;
  const driver=truck.accountIsDemo?null:externalDestination(`tel:${truck.driverPhone}`);
  const destination=driver||(truck.accountIsDemo?null:externalDestination(`tel:${truck.providerPhone}`));
  const callLabel=t(driver||(preview&&truck.driver)?'Call driver':'Call transporter');
  const showProfile=!hideProfile&&Boolean(truck.handle);
- const track=preview?'/account?from=capacity':trackingHref;
+ const track=preview||trackingHref;
+ const assignStyle=StyleSheet.flatten([styles.call,inline&&!compact&&styles.inlineCall]);
+ const assignLabel=<>{!compact&&<AppIcon name="tracking" size={18} color={palette.surface}/>}<Text style={styles.callText}>{t('Assign shipment')}</Text></>;
  if(!track&&!destination&&!showProfile&&!additionalActions)return null;
  const callStyle=StyleSheet.flatten([track||compact?styles.profile:styles.call,inline&&!compact&&styles.inlineCall,compact&&styles.compactCall]);
  const callContent=<>
@@ -87,7 +93,8 @@ export function CapacityTruckContact({truck,profile=false,hideProfile=false,inli
  return <View style={[!inline&&styles.contact,!!track&&styles.trackingContact]}>
   {(!!track||compact)&&<View style={styles.dispatchActions}>
    {call}
-   {!!track&&<Link href={track} asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.call,inline&&!compact&&styles.inlineCall])}>{!compact&&<AppIcon name="tracking" size={18} color={palette.surface}/>}<Text style={styles.callText}>{t('Assign shipment')}</Text></Pressable></Link>}
+   {preview?<Pressable accessibilityRole="button" style={assignStyle} onPress={()=>setDraft(true)}>{assignLabel}</Pressable>:
+    !!trackingHref&&<Link href={trackingHref} asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={assignStyle}>{assignLabel}</Pressable></Link>}
    {compact&&additionalActions}
   </View>}
   {!compact&&Boolean(showProfile||additionalActions||(!track&&destination))&&<View style={[styles.contactRow,inline&&styles.inlineActions]}>
@@ -95,6 +102,7 @@ export function CapacityTruckContact({truck,profile=false,hideProfile=false,inli
    {showProfile&&<CapacityTruckProfile truck={truck} profile={profile} onOpenProfile={onOpenProfile} inline={inline}/>}
    {additionalActions}
   </View>}
+  {preview&&draft&&<DispatchAssignmentPreview key={truck.id+exampleGroup} truck={truck} group={exampleGroup} close={()=>setDraft(false)}/>}
   <ErrorText message={error?t(error):''}/>
  </View>;
 }

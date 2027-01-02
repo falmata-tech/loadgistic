@@ -10,12 +10,12 @@ import {useAccount} from '../session/provider';
 
 export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refresh: () => Promise<void>) {
   const account = useAccount(), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const focused = useRef(false), generation = useRef(0), lock = useRef(false), lastAttempt = useRef(0);
+  const focused = useRef(false), generation = useRef(0), selection = useRef(0), lock = useRef(false), lastAttempt = useRef(0);
   const needsPermission = useRef(false);
   const current = useRef({truck, editing, request: account.request, refresh});
   useEffect(() => { current.current = {truck, editing, request: account.request, refresh}; }, [truck, editing, account.request, refresh]);
   // Changing identity/assignment/duty or opening an editor invalidates pending GPS.
-  useEffect(() => { generation.current++; }, [account.session?.user.id, truck.id, truck.canLocate, truck.current?.status, truck.selectedLocationPrecisionKm, truck.location?.radius, editing]);
+  useEffect(() => { generation.current++; selection.current++; }, [account.session?.user.id, truck.id, truck.driverId, truck.canLocate, truck.current?.status, truck.selectedLocationSource, truck.selectedLocationPrecisionKm, truck.location?.radius, editing]);
   const tick = useCallback(async () => {
     const latest = current.current;
     if (!focused.current || AppState.currentState !== 'active' || latest.editing || lock.current || !foregroundCapacityDue(latest.truck, lastAttempt.current)) return;
@@ -58,16 +58,27 @@ export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refr
   useEffect(() => { void tick(); }, [tick, truck.id, truck.current?.status, truck.canLocate, editing]);
   const shareLocation = async () => {
     if (lock.current || !focused.current || current.current.editing || AppState.currentState !== 'active') return;
-    const latest=current.current; let version=generation.current;
+    const latest=current.current, chosen=selection.current; let version=generation.current;
     const active=()=>focused.current && AppState.currentState==='active' && !current.current.editing && generation.current===version;
     lock.current=true; setBusy(true); setError('');
     try {
       const workspace=await latest.request('/api/mobile/capacity') as CapacityWorkspace;
       const assigned=workspace.vehicles.find(item=>item.id===latest.truck.id);
-      if (!assigned?.canLocate || assigned.selectedLocationSource !== 'MOBILE') throw new Error('Phone location is not selected for this vehicle.');
       if (!active()) return;
+      // The user tapped the radius shown in Home. Recheck that choice before
+      // prompting or capturing, even if a manager changed it on another device.
+      if (!assigned?.canLocate || assigned.selectedLocationSource !== 'MOBILE' ||
+          assigned.driverId!==latest.truck.driverId || phoneCapacityRadius(assigned)!==phoneCapacityRadius(latest.truck)) {
+        setError(!assigned?.canLocate || assigned.selectedLocationSource !== 'MOBILE'
+          ?'Phone location is not selected for this vehicle.':'Sharing changed elsewhere. Refresh and try again.');
+        await latest.refresh();
+        return;
+      }
       const captured=await captureCapacityLocation(phoneCapacityRadius(assigned),true,()=>{
         if (!focused.current || current.current.editing || AppState.currentState!=='active') throw new Error('Location sharing paused. Return to this screen and try again.');
+        // An Android permission prompt may resume the same screen, but must
+        // never reactivate a capture for a changed account, assignment or radius.
+        if (selection.current!==chosen) throw new Error('Sharing changed elsewhere. Refresh and try again.');
         version=generation.current;
       });
       if (!active()) return;

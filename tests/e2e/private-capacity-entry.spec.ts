@@ -156,7 +156,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await expect(page.locator('#vehicle')).toHaveCount(0);
  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  await expect(entry.getByRole('link',{name:'Build your own network'})).toHaveCount(0);
- await expect(page.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(page.getByRole('link',{name:'Dispatch workflow',exact:true})).toHaveAttribute('aria-current','page');
  await expect(entry.getByText('See how your private network can work.',{exact:false})).toHaveCount(0);
  const signIn=page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true});
  await expect(signIn).toBeInViewport();
@@ -672,7 +672,7 @@ test('an explicit directory link shows public service filters and the private ta
  await page.goto('/?view=directory&status=PARTIAL&locationSource=GPS&origin=stale-capacity-trip');
  await exercisePublicDirectoryFilters(page);
  expect(capacityRequests).toEqual([]);
- await page.getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
+ await page.getByRole('link',{name:'Dispatch workflow',exact:true}).click();
  await expect(page).toHaveURL(url=>url.searchParams.toString()==='view=private',{timeout:30000});
  const dialog=await openCapacityFilterDialog(page);
  await expect(dialog.getByText('Vehicle availability',{exact:true})).toBeVisible();

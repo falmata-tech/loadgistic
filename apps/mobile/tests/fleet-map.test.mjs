@@ -72,6 +72,7 @@ test('Fleet Map List fits only the selected vehicle’s visible routes and radiu
  const nodes=root=>[root,...elements(root.children).flatMap(nodes)];
  const noop=()=>{};
  const effects=[],fits=[];
+ let queryStarts=0,queryCloses=0;
  const camera={fitBounds:bounds=>fits.push(bounds),jumpTo:noop};
  let mapSize;
  const parameters={
@@ -79,14 +80,22 @@ test('Fleet Map List fits only the selected vehicle’s visible routes and radiu
   exports:{},React:{createElement:(type,props,...children)=>({type,props:props??{},children}),Fragment:'Fragment'},
   StyleSheet:{create:value=>value,absoluteFill:{},flatten:styles=>Object.assign({},...styles)},palette:{},capacityRouteStyle,availableSpacePercent,displaySignalLanes,signalFocus,focusBounds,
   capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,locationSourceLabel,locationWarning,
-  capacityLocationAreaPaint:{},capacityStatusPresentation:{},trackingAreaGeometry,createVisibleQuery,plannedSpaceSummary,
+  capacityLocationAreaPaint:{},capacityStatusPresentation:{},trackingAreaGeometry,createVisibleQuery:(...args)=>{
+   const query=createVisibleQuery(...args);
+   return {...query,afterLayout(){queryStarts++;},close(){queryCloses++;query.close();}};
+  },plannedSpaceSummary,
   useLanguage:()=>({locale:'en',t:value=>value}),useWindowDimensions:()=>({width:320,height:720}),
   useCalloutViewport:()=>({value:{focused:true,size:mapSize},onLayout:noop}),
   useRef:initial=>slots[slot({current:initial})],useState:initial=>{const key=slot(Array.isArray(initial)?[{clusterId:2,count:2,id:'cluster:2',coordinate:[38.6,9]}]:initial);return [slots[key],value=>{slots[key]=value;}];},
   useMemo:(compute,deps)=>{const key=slot(null),previous=slots[key];if(!previous||deps.some((value,i)=>!Object.is(value,previous.deps[i])))slots[key]={deps,value:compute()};return slots[key].value;},
-  useCallback:value=>value,useEffect:effect=>effects.push(effect),useLayoutEffect:noop,useFocusEffect:noop,
+  useCallback:value=>value,useEffect:effect=>effects.push(effect),useLayoutEffect:(effect,deps)=>{
+   const key=slot(null),previous=slots[key];
+   if(!previous||deps.some((value,i)=>!Object.is(value,previous.deps[i]))){
+    effects.push(()=>{previous?.cleanup?.();slots[key]={deps,cleanup:effect()};});
+   }
+  },useFocusEffect:noop,
   requestAnimationFrame:callback=>{callback();return 1;},cancelAnimationFrame:noop,
-  ...Object.fromEntries(['AppIcon','AppLink','Link','MapFilterSheet','Button','Camera','Copy','ErrorText','GeoJSONSource','Image','VehicleMarkerImage','Layer','MapCalloutViewport','MarkerCallout','MapClusterPeek','RouteStops','Modal','NativeMap','Pressable','SafeAreaView','ScrollView','Text','View'].map(name=>[name,name])),
+  ...Object.fromEntries(['FleetShifts','AppIcon','AppLink','Link','MapFilterSheet','Button','Camera','Copy','ErrorText','GeoJSONSource','Image','VehicleMarkerImage','Layer','MapCalloutViewport','MarkerCallout','MapClusterPeek','RouteStops','Modal','NativeMap','Pressable','SafeAreaView','ScrollView','Text','View'].map(name=>[name,name])),
   vehicleConfigurationImage:()=>'/vehicle.png',apiOrigin:'',mapStyle:{}
  };
  new Function(...Object.keys(parameters),compiled)(...Object.values(parameters));
@@ -125,6 +134,8 @@ test('Fleet Map List fits only the selected vehicle’s visible routes and radiu
  mapSize=[320,460];
  const map=render().find(node=>node.type==='NativeMap');
  map.props.ref.current={project:async()=>[160,220]};
+ assert.equal(queryStarts,0,'wait for the native style before reading clusters');
+ map.props.onDidFinishLoadingMap();
  render().find(node=>node.type==='MarkerCallout').props.onPress();
  await new Promise(resolve=>setImmediate(resolve));
  const fan=render(),pins=fan.filter(node=>node.type==='MarkerCallout');
@@ -135,11 +146,13 @@ test('Fleet Map List fits only the selected vehicle’s visible routes and radiu
  assert.equal(fan.find(node=>node.type==='MapClusterLegs').props.legs.length,2);
  map.props.onPress();
  assert.equal(render().filter(node=>node.type==='MarkerCallout').length,1);
- mapSize=undefined;
+ assert.equal(queryStarts,1,'one query gate spans the unchanged overview');
  const button=render().find(node=>node.type==='Button'&&node.props.message==='List');
  assert.ok(button);
  button.props.onPress();
  const choosing=render();
+ assert.equal(queryCloses,1,'the list covers the map so query reads are suspended');
+ mapSize=undefined;
  assert.ok(choosing.some(node=>node.props['aria-hidden']&&nodes(node).some(child=>child.type==='NativeMap')));
  const modal=choosing.find(node=>node.type==='Modal');
  assert.ok(modal);
@@ -155,6 +168,7 @@ test('Fleet Map List fits only the selected vehicle’s visible routes and radiu
  mapSize=[320,310];
  options[1].props.onPress();
  const selected=render();
+ assert.equal(queryStarts,1,'opening a selected vehicle does not read the hidden cluster layers');
  const overview=fits.at(-1);
  const visiblePaths=selected.find(node=>node.props.id==='fleet-inspected-routes').props.data.features;
  assert.deepEqual(visiblePaths.map(path=>path.properties.kind),['location','current','planned','preferred']);
@@ -210,6 +224,7 @@ test('Fleet Map List fits only the selected vehicle’s visible routes and radiu
  render().find(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Close map signal details').props.onPress();
  render().find(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Close').props.onPress();
  render().find(node=>node.type==='Button'&&node.props.message==='List').props.onPress();
+ assert.equal(queryStarts,2,'restoring the camera reopens one deferred query gate');
  render().find(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Hino 500 · LG-VEH-F0101').props.onPress();
  const otherVehicle=render();
  assert.ok(otherVehicle.some(node=>node.type==='Link'&&node.props.href==='tel:+251911234567'&&nodes(node).some(child=>child.props.accessibilityLabel==='Call driver')));

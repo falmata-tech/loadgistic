@@ -3,7 +3,7 @@ import {CAPACITY_FILTER_PRESENTATION} from './capacity-filter-presentation.ts';
 import {privatePhotoFilterValues} from './business-capacity/photo-filter.js';
 
 const places=[['origin','originRadiusKm'],['destination','destinationRadiusKm'],['currentArea','currentAreaRadiusKm'],['truckCity','truckLocationRadiusKm']];
-const selections=['vehicleCategory','status','stopOption','freshness','locationSource','minAvailablePercent','providers','routeScope','geometry'];
+const selections=['vehicleCategory','status','stopOption','freshness','locationSource','minAvailablePercent','providers','dispatchGroup','routeScope','geometry'];
 const names=[...places.flatMap(([place,radius])=>[place,`${place}PlaceRef`,radius]),...selections,
   'directionMode','provider','photoPresent','photoMaxAgeHours',...CAPACITY_FILTER_PRESENTATION.documents.groups.map(group=>group.key)];
 const invalid=()=>{throw Error('INVALID_BUSINESS_INPUT');};

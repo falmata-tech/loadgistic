@@ -20,7 +20,10 @@ export function markerLocation(item:CapacitySignal):LngLat|null {
 }
 export function locationRing(item:CapacitySignal):LngLat[] {
  if(!item.currentVisible||item.latitude===null||item.longitude===null)return[];
- const angular=Math.min(1000,item.precisionKm)/6371,lat=item.latitude*Math.PI/180,lng=item.longitude*Math.PI/180;
+ return radiusRing({lat:item.latitude,lng:item.longitude,km:item.precisionKm});
+}
+export function radiusRing(area:{lat:number;lng:number;km:number}):LngLat[] {
+ const angular=Math.min(1000,area.km)/6371,lat=area.lat*Math.PI/180,lng=area.lng*Math.PI/180;
  const points=Array.from({length:72},(_,i):LngLat=>{const bearing=i/72*2*Math.PI,y=Math.asin(Math.sin(lat)*Math.cos(angular)+Math.cos(lat)*Math.sin(angular)*Math.cos(bearing));const x=lng+Math.atan2(Math.sin(bearing)*Math.sin(angular)*Math.cos(lat),Math.cos(angular)-Math.sin(lat)*Math.sin(y));return[x*180/Math.PI,y*180/Math.PI];});
  return close(points);
 }
@@ -42,6 +45,7 @@ export function displaySignalLanes<Lane extends SignalLane>(lanes:Lane[],zoom:nu
 export function signalPaths(item:CapacitySignal,zoom:number):CapacityPath[] {
  const paths:CapacityPath[]=[],ring=locationRing(item);
  if(ring.length)paths.push({key:'location',kind:'location',points:ring});
+ if(item.currentVisible&&item.localArea)paths.push({key:'current:'+item.localArea.until,kind:'current',points:radiusRing(item.localArea)});
  const lanes:(SignalLane&{key:string})[]=[];
  if(item.currentVisible&&item.geometry==='ROUTE'&&item.currentPoints.length>=2){
   const points=coordinates(item.currentPoints);
@@ -58,7 +62,7 @@ export function signalPaths(item:CapacitySignal,zoom:number):CapacityPath[] {
  return [...paths,...displaySignalLanes(lanes,zoom)];
 }
 export function signalBounds(items:CapacitySignal[]):[number,number,number,number]|null {
- const points=items.flatMap(item=>[...(markerLocation(item)?[markerLocation(item)!]:[]),...(item.currentVisible&&item.geometry==='ROUTE'?coordinates(item.currentPoints):[]),...(item.currentVisible&&item.plannedLegs?.[0]?coordinates(item.plannedLegs[0].points):[]),...item.regular.flatMap(row=>coordinates(row.points)),...locationRing(item)]);
+ const points=items.flatMap(item=>[...(markerLocation(item)?[markerLocation(item)!]:[]),...(item.currentVisible&&item.geometry==='ROUTE'?coordinates(item.currentPoints):[]),...(item.currentVisible&&item.plannedLegs?.[0]?coordinates(item.plannedLegs[0].points):[]),...item.regular.flatMap(row=>coordinates(row.points)),...locationRing(item),...(item.currentVisible&&item.localArea?radiusRing(item.localArea):[])]);
  if(!points.length)return null;
  let west=Infinity,south=Infinity,east=-Infinity,north=-Infinity;
  for(const [lng,lat]of points){west=Math.min(west,lng);south=Math.min(south,lat);east=Math.max(east,lng);north=Math.max(north,lat);}

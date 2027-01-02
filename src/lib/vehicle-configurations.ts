@@ -1,4 +1,6 @@
 export const VEHICLE_CONFIGURATIONS = [
+  { name: 'Courier motorcycle', image: '/vehicle-configurations/courier-motorcycle.jpg' },
+  { name: 'Courier car', image: '/vehicle-configurations/courier-car.jpg' },
   { name: 'Cargo van', image: '/vehicle-configurations/cargo-van.jpg' },
   { name: 'Pickup truck', image: '/vehicle-configurations/pickup-truck.jpg' },
   { name: 'Pickup stake body', image: '/vehicle-configurations/pickup-stake-body.jpg' },
@@ -28,8 +30,6 @@ export function isTrailerVehicleConfiguration(name?: string | null) {
 
 export function vehicleConfigurationImage(name?: string | null) {
   const historicalImages:Record<string,string>={
-    'Courier car':'/vehicle-configurations/courier-car.jpg',
-    'Courier motorcycle':'/vehicle-configurations/courier-motorcycle.jpg',
     'Tractor + Container Trailer':'/vehicle-configurations/tractor-container-flatbed.jpg',
     'Tractor + Heavy Equipment Trailer':'/vehicle-configurations/tractor-heavy-equipment-trailer.jpg'
   };

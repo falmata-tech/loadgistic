@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
-import {capacityFilterParams} from '../src/lib/capacity-filter-values.js';
+import {capacityFilterParams,exampleVehicleCategories} from '../src/lib/capacity-filter-values.js';
 import {capacityDatabaseFilters} from '../src/lib/capacity-viewport.js';
 
 const member={id:'member-1',email:'member@example.invalid',active:true,role:'CUSTOMER'};
@@ -93,6 +93,7 @@ test('account profile search uses the account-authorized database projection',as
   '@/lib/capacity-source-response':{capacitySourceResponse},
   './supabase-adapter.js':{createSupabaseAdminClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return{data:{items:[],total:0,page:1,pageSize:15,hasMore:false},error:null};}})},
   './capacity-viewport.js':{capacityDatabaseFilters},
+  './capacity-filter-values.js':{exampleVehicleCategories},
   './capacity-filter-places.js':{resolveCapacityFilterPlaces:async()=>({places:[]})}
  };
  new Function('require','exports',compiled)(name=>{assert.ok(name in imports,name);return imports[name];},output);
@@ -107,4 +108,25 @@ test('account profile search uses the account-authorized database projection',as
   await output.searchCapacity({locationSource:'GPS',exampleLocations:'1'},scope);
   assert.equal(calls.at(-1).args.query.observed_source_only,undefined);
  }
+ assert.equal(calls.at(-1).name,'dispatch_transporter_search');
+ assert.equal(calls.at(-1).args.search_scope,'DEMO');
+ assert.ok(!('actor_user_id' in calls.at(-1).args));
+ await output.searchCapacity({exampleGroup:'express',vehicleCategory:'Pickup truck,Cargo van'},{audience:'PUBLIC'});
+ assert.equal(calls.at(-1).args.query.vehicle_category,'Cargo van');
+ const previous=calls.length;
+ assert.deepEqual(await output.searchCapacity({exampleGroup:'depot',vehicleCategory:'Courier car'},{audience:'PUBLIC'}),
+  {items:[],total:0,page:1,pageSize:15,hasMore:false});
+ assert.equal(calls.length,previous);
+});
+
+test('only guest Dispatch accepts an illustrative group in transporter search',async()=>{
+ const api=route('../src/app/api/capacity-search/route.ts');
+ for(const id of ['express','depot','freight']){
+  assert.equal((await api.get('exampleGroup='+id)).status,200);
+  assert.equal(api.calls.at(-1)[0].exampleGroup,id);
+  assert.equal(api.calls.at(-1)[1].audience,'PUBLIC');
+ }
+ for(const query of ['view=account&exampleGroup=express','exampleGroup=unknown','exampleGroup=express&exampleGroup=freight','dispatchGroup=unknown'])
+  assert.equal((await api.get(query)).status,400);
+ assert.equal(api.calls.length,3);
 });

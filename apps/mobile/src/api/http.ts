@@ -21,6 +21,10 @@ export async function apiRequest(path: string, options: { token?: string; tracki
   }
   const trackingPath=trackingSessionApiPathAllowed(path,method),cargoPhotoPath=cargoPhotoApiPathAllowed(path,method);
   const pathname=path.split('?')[0];
+  if(!options.token&&(pathname==='/api/tracking/phone-consent'||pathname.endsWith('/continuity')||
+    trackingPath&&/[?&]terms=2(?:&|$)/.test(path)))throw new Error('Invalid API path');
+  if((pathname==='/api/fleet-shifts'||/\/dispatch-groups(?:\/|$)/.test(pathname))&&(!options.token||!businessApiPathAllowed(path,method)))throw new Error('Invalid API path');
+  if((pathname==='/api/tracking/stops'||pathname==='/api/tracking/handovers'||pathname==='/api/tracking/dispatch-access'||pathname==='/api/tracking/manifests'||pathname==='/api/vehicle-agreements')&&!options.token)throw new Error('Invalid API path');
   if(pathname==='/api/tracking/customer-access'&&(!options.token||method==='POST'&&!trackingActivityScopeSchema.safeParse(options.body).success))throw new Error('Invalid API path');
   const memberImage=Boolean(options.token)&&method==='GET'&&identityImagePath(path);
   const logisticsPath=method==='GET'&&pathname==='/api/public/logistics-directory'

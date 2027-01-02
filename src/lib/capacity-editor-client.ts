@@ -1,5 +1,6 @@
 import {approximateLocationArea} from './approximate-location-area.js';
 import {browserRequest} from './browser-request';
+import {capacityJourneyInput} from './capacity-journey.js';
 import { obscureCoordinate,isValidCoordinate,validateCapacityPrivacyRadius } from './location-privacy.js';
 
 export type DriverLocation={lat:number;lng:number;radius:number;area:string;updatedAt:string};
@@ -23,11 +24,21 @@ export async function saveDriverLocation(vehicleId:string,location:DriverLocatio
   return {lat:Number(result.approximateLat),lng:Number(result.approximateLng),radius:Number(result.locationPrecisionKm),area:String(result.locationArea),updatedAt:String(result.locationUpdatedAt)};
 }
 
-export async function submitCapacityForm(form:HTMLFormElement){
+type SavedJourney={journeyStartAt?:string|null;journeyEndAt?:string|null};
+export async function submitCapacityForm(form:HTMLFormElement,openedJourney?:SavedJourney){
   // A hidden input named "action" shadows HTMLFormElement.action.
   const endpoint=form.getAttribute('action');
   if(!endpoint)throw new Error('This editor cannot save right now. Please reload it.');
   const fields=new FormData(form);
+  // The EAT clock picker has minute precision. A stop-only edit must not
+  // silently move a saved start or end back by up to a minute.
+  if(openedJourney&&endpoint==='/api/capacity'){
+    for(const name of ['journeyStartAt','journeyEndAt'] as const){
+      const saved=openedJourney[name];
+      const draft=fields.get(name);
+      if(saved&&draft&&draft===capacityJourneyInput(saved))fields.set(name,saved);
+    }
+  }
   // Capacity and corridor editors normally contain only text. Send them like
   // native HTML forms, preserving repeated city fields and their order.
   let body:FormData|URLSearchParams=new URLSearchParams();

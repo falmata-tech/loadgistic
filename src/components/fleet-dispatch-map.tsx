@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import {FleetShifts} from './fleet-shifts';
 import Link from 'next/link';
 import {ArrowLeft,ChevronRight,ClipboardCheck,Clock3,Gauge,List,Phone,RefreshCw,Satellite,Settings2,ShieldCheck,Smartphone,Truck,X} from 'lucide-react';
 import mapCard from './dispatch-vehicle-card.module.css';
@@ -53,7 +54,9 @@ function mapSignal(vehicle:FleetMapVehicle){
  const capacity=vehicle.capacity,fix=vehicle.location;
  return {id:vehicle.id,vehicle_id:vehicle.id,platform_number:vehicle.number,vehicle_label:vehicle.label,provider_name:vehicle.label,cargo_configuration:vehicle.configuration,
   status:capacity?.status||'OFF_DUTY',fleet_state:vehicle.publicationState!=='LIVE'?'DRAFT':!capacity?'UNREPORTED':capacity.status==='OFF_DUTY'?'OFF_DUTY':undefined,
-  map_position_only:true,current_signal_geometry_visible:true,availability_geometry:capacity?.currentRoute?'ROUTE':null,
+  map_position_only:true,current_signal_geometry_visible:true,availability_geometry:capacity?.currentRoute?'ROUTE':capacity?.localArea?'RADIUS':null,
+  ...(capacity?.localArea?{capacity_area_until:capacity.localArea.until,work_radius_km:capacity.localArea.km,
+    capacity_area_center_lat:capacity.localArea.lat,capacity_area_center_lng:capacity.localArea.lng,capacity_area_center_label:capacity.localArea.label}:{}),
   current_route_id:capacity?.currentRoute?.id,current_route_points:capacity?.currentRoute?.points||[],journey_start_at:capacity?.currentRoute?.starts,journey_end_at:capacity?.currentRoute?.ends,
   planned_legs:capacity?.plannedRoutes||[],recurring_corridors:vehicle.preferredCoverage,
   available_percent:capacity?.availablePercent,available_percent_reported_at:capacity?.availablePercentReportedAt,
@@ -159,6 +162,7 @@ export function FleetDispatchMap({initial,filters,actorId,basePath,initialSelect
     <Link className="button secondary small" href={editor}><Gauge aria-hidden="true"/><Text message="Capacity signals"/></Link>}
    {selected.canStartTracking?<Link className="button small" href={'/app/provider-shipments/new?'+new URLSearchParams({vehicleId:selected.id,returnTo:returnHref(selected)})}><ClipboardCheck aria-hidden="true"/><Text message="Start Tracking"/></Link>:null}
   </div>
+  <FleetShifts key={selected.id} position="fleet" vehicleId={selected.id}/>
   </header>
   {!compact&&rows}
   {!compact&&!inspecting&&sharing}

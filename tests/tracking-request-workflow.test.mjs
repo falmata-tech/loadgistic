@@ -21,7 +21,7 @@ function load(file,imports){
 }
 const requests=load('requests.ts',{zod,'./contracts':contracts});
 
-function harness(response){
+function harness(response,replay=false){
  const slots=[],effects=[],calls=[];let cursor=0;
  const React={
   useState(initial){
@@ -38,7 +38,7 @@ function harness(response){
  function render(){
   cursor=0;
   const workflow=useTrackingRequests(send,sessionId,vehicleNumber,vehicle.vehicleId);
-  effects.splice(0).forEach(mount=>mount());
+  effects.splice(0).forEach(mount=>{if(replay)mount()();mount();});
   return workflow;
  }
  return {calls,render};
@@ -51,7 +51,7 @@ test('refresh retries the exact Dispatch vehicle and keeps an already-sent reque
   if(command.action==='SELECT'){sent=true;return requested;}
   return sent?{...requested,items:available.items}:available;
  });
- h.render();await Promise.resolve();
+ h.render();await new Promise(setImmediate);
  let workflow=h.render();assert.ok(workflow.error);assert.equal(workflow.target,null);
  await workflow.refresh();workflow=h.render();
  assert.deepEqual(h.calls,[{action:'SEARCH',sessionId,query:vehicleNumber},{action:'SEARCH',sessionId,query:vehicleNumber}]);
@@ -65,7 +65,7 @@ test('refresh retries the exact Dispatch vehicle and keeps an already-sent reque
 
 test('a deliberate vehicle search replaces the Dispatch suggestion and restores status-only refresh',async()=>{
  const h=harness(command=>({...available,items:command.query?available.items:[]}));
- h.render();await Promise.resolve();
+ h.render();await new Promise(setImmediate);
  let workflow=h.render();assert.deepEqual(workflow.target.items,[vehicle]);
  workflow.setQuery('Another truck');workflow=h.render();
  await workflow.search();workflow=h.render();
@@ -79,7 +79,7 @@ test('a deliberate vehicle search replaces the Dispatch suggestion and restores 
 test('an older search response never exposes disconnected vehicles or permits a different driver',async()=>{
  const disconnected={...other,connected:false};
  const h=harness(()=>({...available,items:[vehicle,disconnected]}));
- h.render();await Promise.resolve();
+ h.render();await new Promise(setImmediate);
  const linked=h.render();
  assert.equal(linked.suggestedVehicle,true);
  linked.setQuery('Fleet');
@@ -96,7 +96,7 @@ test('an older search response never exposes disconnected vehicles or permits a 
 
 test('the exact dispatch target cannot silently fall back to another match',async()=>{
  const h=harness(()=>({...available,items:[other,{...vehicle,connected:false}]}));
- h.render();await Promise.resolve();
+ h.render();await new Promise(setImmediate);
  for(const command of ['search','refresh']){
   await h.render()[command]();
   const w=h.render();
@@ -119,7 +119,7 @@ test('a revoked share between search and selection clears stale results and can 
   }
   return revoked?{...available,items:[]}:available;
  });
- h.render();await Promise.resolve();
+ h.render();await new Promise(setImmediate);
  const selected=h.render();await selected.select(vehicle);
  let w=h.render();assert.equal(w.error,'This selection is no longer available in this workspace.');
  assert.equal(w.target,null);
@@ -132,7 +132,7 @@ test('a revoked share between search and selection clears stale results and can 
 
 test('expired requests never offer a vehicle even when older responses include matches',async()=>{
  const h=harness(()=>({...available,status:'EXPIRED'}));
- h.render();await Promise.resolve();
+ h.render();await new Promise(setImmediate);
  const w=h.render();
  assert.equal(w.target.status,'EXPIRED');assert.equal(w.searched,false);
  assert.deepEqual(w.target.items,[]);await w.select(vehicle);assert.equal(h.calls.length,1);
@@ -142,7 +142,7 @@ test('owner-driver labels collapse only the same repeated name and keep the corr
  const label=vehicleNumber+' · Hana · Hana';
  const h=harness(command=>command.action==='SELECT'?{...requested,selected:label}:
   {...available,items:[{...vehicle,label},{...other,label:'LG-VEH-002 · Hana · Hana Transport'}]});
- h.render();await Promise.resolve();
+ h.render();await new Promise(setImmediate);
  h.render().setQuery('Hana');
  await h.render().search();
  const w=h.render();
@@ -150,4 +150,29 @@ test('owner-driver labels collapse only the same repeated name and keep the corr
  await w.select(w.target.items[0]);
  assert.equal(h.calls.at(-1).vehicleId,vehicle.vehicleId);
  assert.equal(h.render().target.selected,vehicleNumber+' · Hana');
+});
+
+test('a discarded effect never doubles the initial vehicle search or masks a manual refresh',async()=>{
+ for(const manual of [false,true]){
+  const h=harness(()=>available,true);
+  const initial=h.render();
+  if(manual)await initial.refresh();
+  await new Promise(setImmediate);
+  assert.deepEqual(h.calls,[{action:'SEARCH',sessionId,query:vehicleNumber}]);
+  assert.deepEqual(h.render().target.items,[vehicle]);
+ }
+});
+
+test('a driver accepts the displayed vehicle use only when the assignment remains available',async()=>{
+ const h=harness(()=>({shipmentId:id(9)}));
+ h.render();await new Promise(setImmediate);
+ for(const use of [{vehicleUse:'SHARED'},{vehicleUse:'EXCLUSIVE'},{}]){
+  const incoming={id:sessionId,revision:8,...use};
+  const before=h.calls.length;
+  await h.render().accept({...incoming,acceptancePaused:true},'STATUS_ONLY');
+  assert.equal(h.calls.length,before);
+  await h.render().accept(incoming,'STATUS_ONLY');
+  assert.deepEqual(h.calls.at(-1),{action:'ACCEPT',sessionId,revision:8,trackingMode:'STATUS_ONLY',...use});
+  assert.equal(h.render().shipment,id(9));
+ }
 });

@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import {ArrowUpRight, MapPinned, Search, UserPlus} from 'lucide-react';
+import {PartnerReservationPreview} from './partner-reservation-preview';
+import {ArrowUpRight, CalendarClock, MapPinned, Search, UserPlus} from 'lucide-react';
 import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {demoDispatchProviders,type DemoDispatchProvider} from '@/lib/demo-dispatch-providers.js';
@@ -29,6 +30,8 @@ export function PartnerPreview(){
   const pages=Math.max(1,Math.ceil(results.length/pageSize));
   const page=Math.min(pages,Math.max(1,Math.floor(Number(params.get('page'))||1)));
   const first=(page-1)*pageSize;
+  const [partner,choosePartner]=React.useState('');
+  const reserving=results.slice(first,first+pageSize).find(row=>row.handle===partner);
   const records=React.useRef(null as HTMLDivElement|null);
 
   React.useEffect(()=>{
@@ -86,10 +89,14 @@ export function PartnerPreview(){
               <Link prefetch={false} className={styles.open} href={'/?'+new URLSearchParams({view:'private',provider:handle})}>
                 <MapPinned aria-hidden="true"/><Text message={vehicleCount===1?'{count} shared vehicle':'{count} shared vehicles'} values={{count:vehicleCount}}/>
               </Link>
+              <button type="button" className={styles.open} aria-haspopup="dialog" onClick={()=>choosePartner(handle)}>
+                <CalendarClock aria-hidden="true"/><Text message="Dedicated vehicles"/>
+              </button>
             </div>
           </article>)}
       </div>:<p role="status"><Text message={term?'No accounts match this search.':'No connections'}/></p>}
     </div>
+    {reserving&&<PartnerReservationPreview key={partner} name={reserving.name} handle={partner} onClose={()=>choosePartner('')}/>}
     {pages>1&&<Localized as="nav" className={styles.pager} copy={['aria-label']} aria-label="Connections">
       <button className="button secondary small" disabled={page===1} onClick={()=>update(search,page-1)}><Text message="Previous"/></button>
       <span aria-live="polite">{page} / {pages}</span>

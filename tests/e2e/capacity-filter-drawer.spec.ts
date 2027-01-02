@@ -58,7 +58,7 @@ async function exercise(page:any,info:any,path:string,api:string){
   const routeSection=dialog.locator('[data-query-shape="ROUTE"]');
   await expect(dialog.getByRole('button',{name:'Route',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveCount(0);
-  await expect(dialog.getByRole('combobox',{name:'Search by'}).locator('option')).toHaveText(['All routes','Current route','Planned route']);
+  await expect(dialog.getByRole('combobox',{name:'Search by'}).locator('option')).toHaveText(['Current and planned','Current availability','Planned route']);
   await expectDomOrder(routeSection,['#capacity-route-origin','#capacity-route-destination','#capacity-origin-radius','#capacity-destination-radius','#capacity-route-direction']);
   await dialog.locator('[data-filter-section="location"] > summary').click();
   await expect(dialog.locator('[data-filter-group="loadType"]')).toHaveCount(0);
@@ -88,7 +88,7 @@ async function exercise(page:any,info:any,path:string,api:string){
     await expectDomOrder(dialog.locator('[data-filter-section="more"]'),['[data-filter-group="freshness"]','[data-filter-group="stopOption"]','.capacity-document-filters']);
     const reviewed=dialog.getByRole('group',{name:'Reviewed documents',exact:true});
     for(const label of ['Company or owner','Driver documents','Vehicle documents'])await expect(reviewed).toContainText(label);
-    await reviewed.getByLabel('Business License',{exact:true}).check();
+    await reviewed.getByLabel('Business licence',{exact:true}).check();
   }
   await page.screenshot({path:info.outputPath(`${path==='/'?'open':'private'}-more-filters.png`),scale:'css'});
   await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();

@@ -17,15 +17,17 @@ function forClient(entry:AccountConnection,includeModel:boolean):AccountConnecti
 export async function GET(request:Request){
  try{const actorId=await businessActor(request);await businessLimit(actorId,'account-connections',120);
   const params=new URL(request.url).searchParams;
-  const scope=partnerScope(params,['view','page','transporterModel']);
+  const scope=partnerScope(params,['view','page','transporterModel','agreements']);
   const model=params.get('transporterModel');
   if(model!==null&&model!=='1')throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
   const directory=accountDirectoryPort(undefined,{scope});
   const view=params.get('view'),page=params.get('page');
+  const agreements=params.get('agreements');
+  if(agreements!==null&&(agreements!=='1'||view!==null||page===null))throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
   if(view==='discovery'&&scope&&page===null)return businessJson(await directory.discoveryRelationships(actorId));
   if(page!==null&&(view===null||view==='accepted')){
    if(!/^[1-9]\d{0,4}$/.test(page))throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
-   const result=await directory.connectionPage(actorId,Number(page),view==='accepted');
+   const result=await directory.connectionPage(actorId,Number(page),view==='accepted',agreements==='1');
    return businessJson({...result,items:result.items.map(entry=>forClient(entry,model==='1'))});
   }
   if(view!==null)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');

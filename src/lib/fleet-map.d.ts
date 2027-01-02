@@ -7,6 +7,8 @@ export type FleetMapVehicle={
  location:{coordinate:[number,number];area:string;radiusKm:number;updatedAt:string;source:'GPS'|'MOBILE'|null;simulated:boolean}|null;
  capacity:{id:string;status:'EMPTY'|'PARTIAL'|'FULL'|'OFF_DUTY';availablePercent:number|null;availablePercentReportedAt:string|null;updatedAt:string|null;
   acceptsMultiPick:boolean;acceptsMultiDrop:boolean;acceptsFullLoad:boolean;acceptsPartialLoad:boolean;
+  pickupSlots?:number;depotStage?:import('./capacity-operations.js').DepotStage;operationsUntil?:string;
+  localArea?:import('./local-availability.js').LocalOffer;
   currentRoute:{id:string;points:TripPlace[];starts:string|null;ends:string|null}|null;
   plannedRoutes:TripLeg[];preferredCoverage:FleetMapCoverage[];proofAvailable:boolean;
  }|null;

@@ -1,8 +1,8 @@
-type Permission={granted:boolean};
+type Permission={granted:boolean;canAskAgain?:boolean};
 
 export class ForegroundPermissionRequired extends Error {
- constructor() {
-  super('Allow location for Loadgistic in your phone settings, then try again.');
+ constructor(canAskAgain=false) {
+  super(canAskAgain?'Allow location access to update from this phone.':'Allow location for Loadgistic in your phone settings, then try again.');
  }
 }
 type PermissionCapture<T>={read:()=>Promise<Permission>;request:()=>Promise<Permission>;capture:()=>Promise<T>};
@@ -11,7 +11,7 @@ type PermissionCapture<T>={read:()=>Promise<Permission>;request:()=>Promise<Perm
 export async function authorizedForegroundCapture<T>(port:PermissionCapture<T>,mayRequest:boolean,ready:()=>void|Promise<void> = ()=>{}){
  const existing=await port.read();
  const permission=existing.granted||!mayRequest?existing:await port.request();
- if(!permission.granted)throw new ForegroundPermissionRequired();
+ if(!permission.granted)throw new ForegroundPermissionRequired(permission.canAskAgain);
  await ready();
  return port.capture();
 }

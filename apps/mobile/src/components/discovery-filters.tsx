@@ -1,3 +1,4 @@
+import {matchesExampleDispatchGroup,type ExampleDispatchGroup} from '../../../../src/lib/dispatch-examples.js';
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation';
 import { useRef,useState,type ReactNode,type RefObject } from 'react';
 import {useLanguage} from '../localization/provider';
@@ -12,6 +13,7 @@ import {capacityJourneyInput,capacityJourneyWindow} from '../../../../src/lib/ca
 import {privatePhotoFilterAvailable} from '../../../../src/lib/business-capacity/photo-filter.js';
 import type { Configuration } from './configuration-picker';
 import { MultipleConfigurationPicker } from './multiple-configuration-picker';
+import {DispatchGroups} from './dispatch-groups';
 import {DispatchProviderFilter} from './dispatch-provider-filter';
 import {MapFilterSheet} from './map-filter-sheet';
 import {CAPACITY_FILTER_DEFAULT_SECTIONS,CAPACITY_FILTER_PRESENTATION as filterPresentation,routeStatusChoices,initialCapacityQueryShape,capacityQueryForShape,type CapacityQueryShape} from '../../../../src/lib/capacity-filter-presentation';
@@ -35,12 +37,18 @@ function Documents({label,value,onChange,options}:{label:string;value:string;onC
  return <View style={{gap:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(label)}</Text>{options.map(([id,title])=>{const checked=selected.includes(id);return <Pressable key={id} accessibilityRole="checkbox" accessibilityLabel={t(title)} accessibilityState={{checked}} aria-checked={checked} onPress={()=>onChange((checked?selected.filter(item=>item!==id):[...selected,id]).join(','))} style={{minHeight:46,padding:12,borderRadius:12,borderWidth:1,borderColor:checked?palette.blue:palette.border,backgroundColor:checked?'#eaf1ff':'#fff',flexDirection:'row',alignItems:'center',gap:10}}><View style={{width:22,height:22,borderRadius:5,borderWidth:1,borderColor:checked?palette.blue:'#8a9bb4',backgroundColor:checked?palette.blue:'#fff',alignItems:'center',justifyContent:'center'}}>{checked&&<AppIcon name="check" size={17} color="#fff"/>}</View><Text style={{color:palette.ink,flex:1}}>{t(title)}</Text></Pressable>;})}</View>;
 }
 type ProviderScope={workspaceId:string;request:(path:string)=>Promise<unknown>};
-export function DiscoveryFilters({initial,configurations,onApply,onClose,onClearProfile,privateBusiness=false,privateRoutes=privateBusiness,providerScope,mapSurface}:{initial:TruckFilters;configurations:Configuration[];onApply:(filters:TruckFilters)=>void;onClose:()=>void;onClearProfile?:()=>void;privateBusiness?:boolean;privateRoutes?:boolean;providerScope?:ProviderScope;mapSurface?:RefObject<View|null>}) {
+export function DiscoveryFilters({initial,configurations,onApply,onClose,onClearProfile,privateBusiness=false,privateRoutes=privateBusiness,providerScope,mapSurface,exampleGroup}:{initial:TruckFilters;exampleGroup?:ExampleDispatchGroup;configurations:Configuration[];onApply:(filters:TruckFilters)=>void;onClose:()=>void;onClearProfile?:()=>void;privateBusiness?:boolean;privateRoutes?:boolean;providerScope?:ProviderScope;mapSurface?:RefObject<View|null>}) {
  const {t}=useLanguage();
  const [draft,setDraft]=useState<TruckFilters>(()=>{const {loadType:_retiredControl,...visibleFilters}=initial;return {...visibleFilters,...(visibleFilters.departAfter?{departAfter:capacityJourneyInput(visibleFilters.departAfter)}:{}),
   ...(visibleFilters.arriveBy?{arriveBy:capacityJourneyInput(visibleFilters.arriveBy)}:{})};}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[openGroups,setOpenGroups]=useState(()=>({...CAPACITY_FILTER_DEFAULT_SECTIONS})),epoch=useRef(0);
+ const [groups,setGroups]=useState(false);
  const [queryShape,setQueryShape]=useState<CapacityQueryShape>(()=>initialCapacityQueryShape(initial));
  const set=(key:keyof TruckFilters,value:string)=>setDraft(d=>({...d,[key]:value}));
+ // A filter kept across guest groups must stay removable until explicitly cleared.
+ const selectedTypes=capacityFilterValues('vehicleCategory',draft.vehicleCategory);
+ const availableTypes=exampleGroup&&!privateBusiness
+  ?configurations.filter(item=>matchesExampleDispatchGroup(exampleGroup,item.name)||selectedTypes.includes(item.name))
+  :configurations;
  const preferred=draft.routeScope==='PREFERRED';
  const showPhoto=privateBusiness&&privatePhotoFilterAvailable(draft.routeScope);
  function changeRouteScope(scope:string){
@@ -66,12 +74,25 @@ export function DiscoveryFilters({initial,configurations,onApply,onClose,onClear
    {expanded?<View style={styles.groupBody}>{children}</View>:null}
   </View>;
  };
+ if(groups&&providerScope&&!onClearProfile)return <DispatchGroups workspaceId={providerScope.workspaceId}
+  selectedId={draft.dispatchGroup||''} onBack={()=>setGroups(false)} onSelect={choice=>{
+   setDraft(previous=>({...previous,dispatchGroup:choice?.id,dispatchGroupName:choice?.name}));
+   setGroups(false);
+  }}/>;
  return <MapFilterSheet mapSurface={mapSurface} title="Vehicle filters" closeLabel="Close filters" onClose={cancel} testID="dispatch-filter-dialog" backdropTestID="dispatch-filter-backdrop">
  <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
  {onClearProfile&&<View style={{gap:8}}><Copy message="Showing selected profile vehicles"/><Button secondary message="Show all transporters" onPress={()=>{onClearProfile();onClose();}}/></View>}
+ {!onClearProfile&&providerScope?<Pressable accessibilityRole="button" accessibilityLabel={t('Dispatch groups')}
+  style={styles.groupPicker} disabled={busy} onPress={()=>setGroups(true)}>
+   <AppIcon name="truck" color={palette.blue} size={18}/>
+   <View style={{flex:1,gap:3}}><Text style={styles.groupName}>{t('Dispatch groups')}</Text>
+    {!!draft.dispatchGroupName&&<Text style={styles.chosenGroup}>{draft.dispatchGroupName}</Text>}
+   </View>
+   <AppIcon name={draft.dispatchGroup?"check":"next"} color={palette.blue} size={16}/>
+ </Pressable>:null}
  {!onClearProfile&&providerScope&&group('providers','users',<DispatchProviderFilter {...providerScope} value={draft.providers||''} onChange={value=>set('providers',value)}/>)}
  {group('vehicle','truck',<>
-  <MultipleConfigurationPicker value={draft.vehicleCategory||''} options={configurations} onChange={value=>set('vehicleCategory',value)}/>
+  <MultipleConfigurationPicker value={draft.vehicleCategory||''} options={availableTypes} onChange={value=>set('vehicleCategory',value)}/>
   {!preferred?<><Options multiple="status" label="Vehicle availability" value={draft.status||''} choices={[[ '',privateRoutes?'Any status':'Any available vehicle'],...routeStatusChoices(privateRoutes,draft.routeScope)]} onChange={value=>set('status',value)}/>
   <Options label={filterPresentation.availableSpace.label} value={draft.minAvailablePercent||''} choices={filterPresentation.availableSpace.options} onChange={value=>set('minAvailablePercent',value)}/></>:null}
   {!preferred&&group('location','pin',<><View style={{gap:10}}><PlacePicker label="Vehicle in or near a city" value={{placeRef:draft.truckCityPlaceRef||'',label:draft.truckCityLabel||''}} onChange={place=>{epoch.current++;setBusy(false);setDraft(d=>({...d,truckCityPlaceRef:place.placeRef,truckCityLabel:place.label,truckLocationRadiusKm:d.truckLocationRadiusKm||String(filterPresentation.cityDistance.defaultKm),nearLat:'',nearLng:'',nearRadiusKm:''}));}}/>{!!draft.truckCityPlaceRef&&<><Options label="Distance from city" value={draft.truckLocationRadiusKm||String(filterPresentation.cityDistance.defaultKm)} choices={filterPresentation.cityDistance.choices} onChange={value=>set('truckLocationRadiusKm',value)}/><Button secondary message="Clear selected city" onPress={()=>setDraft(d=>({...d,truckCityPlaceRef:'',truckCityLabel:'',truckLocationRadiusKm:''}))}/></>}<Button secondary label={draft.nearLat?'Update my approximate area':'Use my approximate area'} busy={busy} onPress={()=>void nearby()}/>{!!draft.nearLat&&<><Options label="Distance from my area" value={draft.nearRadiusKm||String(filterPresentation.nearbyDistance.defaultKm)} choices={filterPresentation.nearbyDistance.choices} onChange={value=>set('nearRadiusKm',value)}/><Button secondary message="Remove my area" onPress={()=>setDraft(d=>({...d,nearLat:'',nearLng:'',nearRadiusKm:''}))}/></>}</View><Options multiple="locationSource" label={filterPresentation.locationSource.label} value={draft.locationSource||''} choices={[["",filterPresentation.locationSource.anyLabel] as const,...filterPresentation.locationSource.options]} onChange={value=>set('locationSource',value)}/></>)}
@@ -97,6 +118,9 @@ export function DiscoveryFilters({initial,configurations,onApply,onClose,onClear
 }
 
 const styles=StyleSheet.create({
+ groupPicker:{flexDirection:'row',alignItems:'center',gap:9,padding:11,borderWidth:1,borderColor:palette.border,borderRadius:12,minHeight:48},
+ groupName:{fontSize:15,color:palette.ink,fontWeight:'700'},
+ chosenGroup:{fontSize:14,color:palette.bluePressed,fontWeight:'600'},
  scroll:{flexShrink:1,flexGrow:0,minHeight:0,backgroundColor:palette.canvas},content:{padding:12,gap:9},
  group:{borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.surface,overflow:'hidden'},
  groupTrigger:{minHeight:48,paddingHorizontal:11,paddingVertical:5,flexDirection:'row',alignItems:'center',gap:8},

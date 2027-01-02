@@ -1,18 +1,22 @@
+import {FleetShifts} from '../components/fleet-shifts';
 import {DriverActiveTracking} from '../components/driver-active-tracking';
 import {RouteStops} from '../components/route-stops';
 import {locationWarning} from '../location/freshness';
+import {phoneCapacityRadius} from '../location/foreground-capacity';
 import {PracticeEntry} from '../components/practice-entry';
+import {ReportedOperations} from '../components/dispatch-updates';
 import {localizedSavedUpdate} from '../../../../src/lib/i18n/update-label.js';
+import {localCoverage} from '../map/local-coverage';
 import {capacityCoverageLabel} from '../../../../src/lib/capacity-coverage-label.js';
 import {capacityRouteStyle} from '../../../../src/lib/capacity-route-style.js';
 import {capacitySharingLabel,capacitySharingMode} from '../../../../src/lib/capacity-sharing';
-import {availableSpacePercent,plannedSpaceSummary,routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
 import {locationSourceKind,locationSourceLabel} from '../../../../src/lib/location-source.js';
 import {useTripTimeReached} from '../../../../src/lib/use-trip-time-reached';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {currentCapacityLocation,type CapacityTruck,type CapacityWorkspace} from '../api/capacity';
+import {currentCapacityLocation,currentStopLabel,type CapacityTruck,type CapacityWorkspace} from '../api/capacity';
 import {useAccountQuery} from '../hooks/account-query';
 import {useCapacityLocation} from '../hooks/capacity-location';
 import {useLanguage} from '../localization/provider';
@@ -131,8 +135,12 @@ function DriverTruck({active,reviewEvent,truck,canPublish,canRegular,refresh,con
  const controlsDisabled=assignmentPending||Boolean(loadError);
  const [footerHeight,setFooterHeight]=useState(0);
  const location=useCapacityLocation(truck,controlsDisabled||isEditor||section==='PHOTO',refresh);
- const availableSpace=availableSpacePercent(current?.status,current?.availablePercent,current?.availablePercentReportedAt);
- const status=!current?t('No capacity published yet'):current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
+ const area=current?.capacityAreaUntil?localCoverage(current):null;
+ const localEnded=useTripTimeReached(area?.until);
+ const availableSpace=localEnded?null:availableSpacePercent(current?.status,current?.availablePercent,current?.availablePercentReportedAt);
+ const load=emptyShipmentPreferenceLabel(availableSpace,current?.acceptedLoads);
+ const stops=currentStopLabel(current);
+ const status=!current?t('No capacity published yet'):localEnded?t('Availability ended'):current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
  const preferredIndex=signal?.preferredKey?preferences.findIndex(item=>item.key===signal.preferredKey):0;
  if(preferredIndex<0){setSignal(null);setIsEditor(false);}
  const preferred=regular[preferredIndex];
@@ -145,14 +153,17 @@ function DriverTruck({active,reviewEvent,truck,canPublish,canRegular,refresh,con
  const reportedLocation:TrackingArea|null=reportedSource&&currentLocation?.coordinate?{latitude:currentLocation.coordinate[1],longitude:currentLocation.coordinate[0],radius:currentLocation.radius,area:currentLocation.area,updatedAt:currentLocation.updatedAt,source:reportedSource,...(truck.locationIsDemo?{demo:true as const}:{})}:null;
  const markerSpace=!assignmentPending&&reportedLocation&&current&&availableSpace!==null
   ?{percent:availableSpace,updated:localizedSavedUpdate(current.updatedAt,t)}:undefined;
+ const changedSource=!!reportedLocation&&!!truck.selectedLocationSource&&reportedSource!==truck.selectedLocationSource;
  const locationNotice=reportedLocation?locationWarning(reportedLocation.updatedAt):null;
  const coverage=current?.availabilityGeometry==='ROUTE'&&current.status!=='OFF_DUTY'?{kind:'ROUTE' as const,places:current.route,partial:current.status==='PARTIAL'}:undefined;
- const canPlan=Boolean(canPublish&&truck.driverId&&current&&current.status!=='OFF_DUTY');
+ const canPlan=Boolean(canPublish&&truck.driverId&&current&&!localEnded&&current.status!=='OFF_DUTY');
  const reviewItinerary=useMemo(()=>itinerary?.filter(route=>coverageGeometry('ROUTE',route.places)),[itinerary]);
  const canOpenPlan=canPlan||Boolean(reviewItinerary?.length);
  const routeEnded=useTripTimeReached(canPlan&&coverage&&coverage.places.length>=2?current?.journeyEndAt:null);
  const color=(capacityStatusPresentation[current?.status as keyof typeof capacityStatusPresentation]??capacityStatusPresentation.OFF_DUTY).text;
  const canQuickLocate=truck.canLocate&&(truck.selectedLocationSource===undefined||truck.selectedLocationSource==='MOBILE');
+ const quickRadius=canQuickLocate?phoneCapacityRadius(truck):null;
+ const showQuickRadius=quickRadius!==null&&quickRadius!==reportedLocation?.radius;
  const canEditRegular=canRegular&&!!truck.driverId&&preferredIndex===0&&(pairCount>0||regular.length===0);
  const capacityLabel=canPublish?'Current capacity':'Duty status';
  const plannedTitle='Planned route';
@@ -185,7 +196,7 @@ function DriverTruck({active,reviewEvent,truck,canPublish,canRegular,refresh,con
     </>}
   </View>}
   <View testID="driver-home-map" style={styles.map} aria-hidden={hidden} importantForAccessibility={hidden?'no-hide-descendants':'auto'} accessibilityElementsHidden={hidden}>
-   {reportedLocation||coverage||regular.length>0||itinerary?.some(route=>route.places.length>=2)?<TrackingMap fill driverHome driverSpace={markerSpace} driverFooter={footerHeight?footerHeight+32:locationNotice?64:0} focus={choosing?undefined:section} preferredIndex={preferredIndex} additionalRoutes={itinerary} regular={regular} vehicleConfiguration={truck.configuration||'Vehicle'} location={reportedLocation} coverage={coverage}
+   {reportedLocation||(!localEnded&&area)||coverage||regular.length>0||itinerary?.some(route=>route.places.length>=2)?<TrackingMap fill driverHome driverSpace={markerSpace} driverFooter={footerHeight?footerHeight+32:locationNotice?64:0} focus={choosing?undefined:section} preferredIndex={preferredIndex} additionalRoutes={itinerary} regular={regular} vehicleConfiguration={truck.configuration||'Vehicle'} location={reportedLocation} coverage={coverage} workArea={localEnded?null:area}
     truckPressLabel="Vehicle location" onTruckPress={controlsDisabled?undefined:()=>open('LOCATION')} onLocationPress={controlsDisabled?undefined:()=>open('LOCATION')}
     onCapacityPress={controlsDisabled?undefined:()=>open('CAPACITY')} onPlannedPress={controlsDisabled||!canOpenPlan?undefined:()=>open('PLANNED')} onPreferredPress={controlsDisabled?undefined:index=>open('REGULAR',index)}/>:<EmptyMap/>}
    <View style={styles.mapOverlay} pointerEvents="box-none">
@@ -196,6 +207,7 @@ function DriverTruck({active,reviewEvent,truck,canPublish,canRegular,refresh,con
      photoLabel={coverage&&coverage.places.length>=2?(pendingPhoto?'Photo requested':'Current trip photo'):undefined}
      showSharing={Boolean(current||canRegular)}/>
     <View pointerEvents="box-none" style={styles.notice} onLayout={event=>setFooterHeight(Math.ceil(event.nativeEvent.layout.height))}>
+     {active&&!controlsDisabled&&<FleetShifts scope={{vehicleId:truck.id}}/>}
      {active&&!controlsDisabled&&<DriverActiveTracking actorId={truck.driverId} vehicleId={truck.id}/>}
      {locationNotice&&!controlsDisabled&&<View pointerEvents="none"><Text style={styles.oldLocation}>{t(locationNotice)}</Text></View>}
     </View>
@@ -214,7 +226,7 @@ function DriverTruck({active,reviewEvent,truck,canPublish,canRegular,refresh,con
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} accessibilityState={{disabled:saving}} disabled={saving} onPress={close} style={styles.iconButton}><AppIcon name="close" color={palette.blue}/></Pressable>
      </View>
-     {isEditor&&section==='CAPACITY'?<CapacityEditor persistentActions scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section={canPublish&&truck.location?'CAPACITY':'HOME'} showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={changeBusy} onSaved={saved} onCancel={close}/>:<ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.editor}>
+     {isEditor&&section==='CAPACITY'?<CapacityEditor persistentActions showPlanShortcut={routeEnded||!canOpenPlan} scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section={canPublish&&truck.location?'CAPACITY':'HOME'} showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={changeBusy} onSaved={saved} onCancel={close}/>:<ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.editor}>
       {section==='PHOTO'&&<CargoSpacePhoto vehicleId={truck.id} assignedDriverId={truck.driverId} canRemove={canRegular} inSheet onBusyChange={changeBusy}/>}
       {isEditor&&section==='REGULAR'&&canEditRegular&&<RegularService embedded startEditing vehicleId={truck.id} expectedDriverId={truck.driverId} confirmRefresh={confirmRefresh} onBusy={changeBusy} onSaved={saved}/>}
       {isEditor&&section==='LOCATION'&&truck.canSetPhoneLocation&&<DriverLocationEditor truck={truck} onBusy={changeBusy} onSaved={saved}/>}
@@ -235,8 +247,14 @@ function DriverTruck({active,reviewEvent,truck,canPublish,canRegular,refresh,con
       {!isEditor&&section==='CAPACITY'&&<>
        <View style={styles.readout}>
         <Text style={[styles.status,{color}]}>{status}</Text>
+        {load?<Copy>{t(load)}</Copy>:null}
+        {stops?<Copy>{t(stops)}</Copy>:null}
+        {!!current?.operationsUntil&&!localEnded&&<ReportedOperations saved={current}/>}
         {current&&<Text style={styles.small}>{localizedSavedUpdate(current.updatedAt,t)}</Text>}
        </View>
+       {area&&<View style={styles.readout}><Text style={styles.readoutTitle}>{t('Local availability')}</Text>
+        <Copy>{area.label} · {area.km}{t(' km')}</Copy>
+        <Copy>{localEnded?t('Availability ended'):t('Available until {time} EAT',{time:routeReportTime(area.until,locale)})}</Copy></View>}
        {!!coverage&&coverage.places.length>=2&&<View style={styles.readout}><Text style={styles.readoutTitle}>{t('Current route')}</Text><RouteStops compact kind="current" stops={coverage.places.map(place=>place.label)}/></View>}
        {Boolean(reviewEvent)&&canPublish&&<Copy message="Review available space after loading"/>}
        {!canPublish&&<Copy message="Your fleet owner manages capacity. You can share location and change your duty status."/>}
@@ -257,16 +275,22 @@ function DriverTruck({active,reviewEvent,truck,canPublish,canRegular,refresh,con
       </>}
       {!isEditor&&section==='LOCATION'&&<>
        <View style={styles.readout}>
+        {reportedLocation&&(changedSource||showQuickRadius)&&<Text style={styles.small}>{t('Last reported area')}</Text>}
         <Text style={styles.readoutTitle}>{reportedLocation?locationAreaLabel(reportedLocation.area,t):t(truck.selectedLocationSource===null?'Choose GPS or Phone':'No driver location shared yet')}</Text>
         {reportedLocation&&<>
-         <Copy>{[reportedSource&&t(locationSourceLabel(reportedSource)),t('{radius} km radius',{radius:reportedLocation.radius})].filter(Boolean).join(' · ')}</Copy>
+         <Text style={styles.locationDetail}>{[reportedSource&&t(locationSourceLabel(reportedSource)),t('{radius} km radius',{radius:reportedLocation.radius})].filter(Boolean).join(' · ')}</Text>
          <Text style={styles.small}>{localizedSavedUpdate(reportedLocation.updatedAt,t,'location')}</Text>
         </>}
        </View>
-       <Copy message="Location is approximate, not exact."/>
+       <View style={{gap:4}}>
+        {changedSource?<Text style={styles.locationDetail}>{[t('Location source'),t(locationSourceLabel(truck.selectedLocationSource!)),
+         showQuickRadius&&t('{radius} km radius',{radius:quickRadius})].filter(Boolean).join(' · ')}</Text>
+         :showQuickRadius&&<Text style={styles.locationDetail}>{t('Location privacy radius')} · {quickRadius} {t('km')}</Text>}
+        <Text style={styles.small}>{t('Location is approximate, not exact.')}</Text>
+       </View>
        <ErrorText message={location.error}/>
-       {canQuickLocate&&<Button message={reportedLocation?'Refresh vehicle location':'Share vehicle location'} busy={location.busy} onPress={()=>{void location.shareLocation();}}/>}
-       {truck.canSetPhoneLocation&&<Button secondary={canQuickLocate} message="Edit location source" onPress={edit}/>}
+       {canQuickLocate&&<Button compact message={changedSource?'Update from this phone':reportedLocation?'Refresh vehicle location':'Share vehicle location'} busy={location.busy} onPress={()=>{void location.shareLocation();}}/>}
+       {truck.canSetPhoneLocation&&<Button compact secondary={canQuickLocate} message="Edit location source" onPress={edit}/>}
       </>}
       {section==='SHARING'&&<>
        <View style={styles.readout}><Text style={styles.readoutTitle}>{truck.externallyShareable===false?t('Private vehicle'):current&&current.status!=='OFF_DUTY'?t(capacitySharingLabel(capacitySharingMode(current.sharingMode))):status}</Text><Copy message={truck.externallyShareable===false?'Sharing is paused until this vehicle is live and its required documents are verified.':'Only selected partners can see your private capacity and location updates.'}/></View>
@@ -287,6 +311,7 @@ const styles=StyleSheet.create({
  oldLocation:{color:palette.ink,fontSize:12,fontWeight:'700',paddingHorizontal:6,paddingVertical:2,borderRadius:5,backgroundColor:palette.canvas},
  capacitySummary:{paddingHorizontal:12,paddingVertical:6,borderBottomWidth:1,borderColor:palette.border,flexDirection:'row',flexWrap:'wrap',alignItems:'baseline',gap:5},
  readout:{gap:4,padding:12,borderRadius:10,borderWidth:1,borderColor:palette.borderSoft,backgroundColor:palette.canvas},readoutTitle:{color:palette.ink,fontSize:15,fontWeight:'700'},
+ locationDetail:{fontSize:13,lineHeight:19,color:palette.ink,fontWeight:'600'},
  mapOverlay:{...StyleSheet.absoluteFill},dock:{position:'absolute',left:12,right:12,bottom:12,gap:6},
  error:{backgroundColor:palette.surface,borderWidth:1,borderColor:'#fee2e2',padding:8,borderRadius:9,gap:6},
  empty:{position:'absolute',bottom:42,left:14,right:14,backgroundColor:palette.surface,borderRadius:16,padding:16,gap:8,borderWidth:1,borderColor:palette.border},

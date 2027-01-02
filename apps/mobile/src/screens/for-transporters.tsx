@@ -8,7 +8,7 @@ import type {FleetMapItem,FleetMapRoute} from '../api/fleet-map';
 import {AppIcon} from '../components/app-icon';
 import {Choices} from '../components/choices';
 import {ExampleBadge} from '../components/example-badge';
-import {DriverHomePreview} from '../components/driver-home-preview';
+import {CapacityDraft,DriverHomePreview} from '../components/driver-home-preview';
 import {FleetDispatchMap} from '../components/fleet-dispatch-map';
 import {LogisticsDirectory} from '../components/logistics-directory';
 import {PublicWorkspaceHeader,WorkspaceModeTabs,workspaceHeaderStyles} from '../components/public-workspace-header';
@@ -127,16 +127,21 @@ type ActionProps={
 
 function FleetPreviewActions({vehicle,signal,signalChoices,onSignIn}:ActionProps){
  const {t}=useLanguage();
+ const [editing,setEditing]=useState(false);
  const [panel,setPanel]=useState<'details'|'driver'|'capacity'|'sharing'|null>(null);
  function gate(destination='/account?tab=vehicles'){
-  setPanel(null);
+  setEditing(false);setPanel(null);
   onSignIn(destination);
  }
  // A map tap returns directly to the card. A choice made in the capacity
  // sheet restores that sheet on Back, scoped to this selected vehicle.
+ if(editing)return <TransporterPreviewSheet title={t('Edit current capacity')} subtitle={vehicle.model+' · '+vehicle.number} editing
+    back={()=>setEditing(false)} close={()=>{setEditing(false);setPanel(null);}}>
+   <CapacityDraft space={vehicle.space} publish={()=>gate()}/>
+  </TransporterPreviewSheet>;
  if(signal)return <View style={styles.action}><Button compact message={
   signal==='location'?'Manage location':signal==='planned'?'Edit planned route':signal==='preferred'?'Edit preferred coverage':'Manage vehicle capacity'
- } onPress={()=>gate()}/></View>;
+ } onPress={()=>signal==='current'?setEditing(true):gate()}/></View>;
  return <>
   <View style={styles.action}><Button compact secondary message="Manage vehicle" onPress={()=>setPanel('details')}/></View>
   <View style={styles.action}><Button compact message="Capacity signals" onPress={()=>setPanel('capacity')}/></View>
@@ -159,7 +164,7 @@ function FleetPreviewActions({vehicle,signal,signalChoices,onSignIn}:ActionProps
     <WorkspaceFact message="Capacity updates" value={t(vehicle.driverReports?'Driver can update':'Fleet manages updates')}/>
     {signalChoices}
     <Button secondary message="Vehicle sharing" onPress={()=>setPanel('sharing')}/>
-    <Button message="Manage vehicle capacity" onPress={()=>gate()}/>
+    <Button message="Manage vehicle capacity" onPress={()=>setEditing(true)}/>
    </>}
    {panel==='driver'&&<>
     <WorkspaceFact message="Update current capacity" value={t(vehicle.driverReports?'Allowed':'Not allowed')}/>

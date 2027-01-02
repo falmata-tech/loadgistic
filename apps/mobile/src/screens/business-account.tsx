@@ -1,3 +1,4 @@
+import {StaffDispatchAccess} from '../components/staff-dispatch-access';
 import {PracticeLink} from '../components/practice-entry';
 import {useEffect,useRef,useState} from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
@@ -182,7 +183,10 @@ function Team({data,onInvite,onEdit,onTransfer,onChanged,onLock}:{onLock?:(value
 }
 function MemberForm({data,member,onChanged,onCancel,onLock}:{onLock?:(value:boolean)=>void;data:BusinessWorkspaceDirectory;member?:BusinessMember;onChanged:WorkspaceReadback;onCancel:()=>void}){
  const {t}=useLanguage(),[email,setEmail]=useState(''),[role,setRole]=useState(member?.role==='ADMIN'?'ADMIN':'STAFF'),[capacity,setCapacity]=useState(member?.capacity??true),[tracking,setTracking]=useState(member?.tracking??true),[active,setActive]=useState(member?.active??true),[remove,setRemove]=useState(false),operation=useCommand(data,onChanged,onLock);
- async function save(){await operation.command(member?{action:remove?'REMOVE_MEMBER':'UPDATE_MEMBER',userId:member.userId,...(remove?{}:{role,capacity,tracking,active})}:{action:'INVITE',email,role,capacity,tracking});}
+ const [changingGrant,setChangingGrant]=useState(false);
+ const changed=!!member&&(member.capacity!==capacity||member.tracking!==tracking||member.role!==role||member.active!==active);
+ const blocked=operation.busy||operation.saved||changingGrant;
+ async function save(){if(changingGrant)return;await operation.command(member?{action:remove?'REMOVE_MEMBER':'UPDATE_MEMBER',userId:member.userId,...(remove?{}:{role,capacity,tracking,active})}:{action:'INVITE',email,role,capacity,tracking});}
  // A background refresh may arrive after opening the form. Do not apply a
  // stale edit using a newer workspace version.
  if(member&&!operation.saved&&!operation.busy&&!data.members.some(current=>
@@ -191,14 +195,18 @@ function MemberForm({data,member,onChanged,onCancel,onLock}:{onLock?:(value:bool
  )){
   return <><ErrorText message={t('This workspace changed. Refresh before saving.')}/><Button secondary message="Cancel" onPress={onCancel}/></>;
  }
- return <>{member?<View style={{gap:4}}><Text style={styles.name}>{member.firstName}</Text>{!!member.email&&<Text style={styles.note}>{member.email}</Text>}</View>:<Field message="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} editable={!operation.busy&&!operation.saved}/>}
-  {!remove&&<>{data.workspace.permissions.owner&&<Choices value={role} options={[{id:'STAFF',label:t('Team member')},{id:'ADMIN',label:t('Workspace admin')}]} onChange={setRole} disabled={operation.busy||operation.saved}/>}
-   <View><Toggle message="View shared capacity" value={capacity} onChange={setCapacity} disabled={operation.busy||operation.saved}/><Toggle message="Tracking: status & route" value={tracking} onChange={setTracking} disabled={operation.busy||operation.saved}/>
-   {member&&<Toggle message="Active" value={active} onChange={setActive} disabled={operation.busy||operation.saved}/>}</View></>}
+ return <>{member?<View style={{gap:4}}><Text style={styles.name}>{member.firstName}</Text>{!!member.email&&<Text style={styles.note}>{member.email}</Text>}</View>:<Field message="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} editable={!blocked}/>}
+  {!remove&&<>{data.workspace.permissions.owner&&<Choices value={role} options={[{id:'STAFF',label:t('Team member')},{id:'ADMIN',label:t('Workspace admin')}]} onChange={setRole} disabled={blocked}/>}
+   <View><Toggle message="View shared capacity" value={capacity} onChange={setCapacity} disabled={blocked}/><Toggle message="Tracking: status & route" value={tracking} onChange={setTracking} disabled={blocked}/>
+   {member&&<Toggle message="Active" value={active} onChange={setActive} disabled={blocked}/>}</View></>}
   {remove&&<Copy message="This member will lose access to this workspace."/>}<ErrorText message={operation.error}/>
-  <Button message={operation.saved?'Refresh':remove?'Remove from team':member?'Save changes':'Send invitation'} busy={operation.busy} disabled={!operation.saved&&!member&&!email.trim()} onPress={()=>{void save();}}/>
-  {member?.active&&!remove&&!operation.saved&&<Button secondary message="Remove from team" disabled={operation.busy} onPress={()=>setRemove(true)}/>}
-  <Button secondary message="Cancel" disabled={operation.busy||operation.saved} onPress={onCancel}/>
+  {member?.active&&member.role==='STAFF'&&member.capacity&&member.tracking&&!remove&&!operation.saved?
+   <StaffDispatchAccess workspace={data.workspace} member={member} disabled={operation.busy||changed} onLock={value=>{setChangingGrant(value);onLock?.(value);}}/>:null}
+  {(!member||changed||remove||operation.saved)&&<Button
+   message={operation.saved?'Refresh':remove?'Remove from team':member?'Save changes':'Send invitation'}
+   busy={operation.busy} disabled={changingGrant||!operation.saved&&!member&&!email.trim()} onPress={()=>{void save();}}/>}
+  {member?.active&&!remove&&!operation.saved&&<Button secondary message="Remove from team" disabled={blocked} onPress={()=>setRemove(true)}/>}
+  <Button secondary message="Cancel" disabled={blocked} onPress={onCancel}/>
  </>;
 }
 function BusinessDetails({data,onChanged,onLock,onPublicProfile}:{onLock?:(value:boolean)=>void;data:BusinessWorkspaceDirectory;onChanged:WorkspaceReadback;onPublicProfile:()=>void}){

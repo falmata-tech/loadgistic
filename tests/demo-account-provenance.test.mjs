@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from '../src/lib/date-calendar.js';
 import * as publicTruckAuthority from '../src/lib/public-truck-authority.js';
 import * as vehicleNumbers from '../src/lib/vehicle-number.js';
 import {directoryContactLinks} from '../src/lib/directory-contact.js';
@@ -22,9 +23,13 @@ const badgeCode=ts.transpileModule(readFileSync('src/components/example-badge.ts
 const badgeImports={'react/jsx-runtime':jsxRuntime,'./localization':{Text:({message})=>message},'./example-badge.module.css':{badge:'badge'}};
 new Function('require','exports',badgeCode)(key=>badgeImports[key],badge);
 const dependencies={
+ '@/lib/date-calendar.js':{formatWeekdayDate},
+ '@/lib/use-trip-time-reached':{useTripTimeReached:value=>Date.parse(value)<=Date.now()},
  '@/lib/public-truck-authority.js':publicTruckAuthority,
  react:{__esModule:true,default:React},
  './dispatch-vehicle-card.module.css':{__esModule:true,default:{}},
+ './dispatch-readiness':{DispatchReadiness:({reading})=>t(reading.label,reading.values)},
+ './dispatch-assignment-preview':{DispatchAssignmentPreview:()=>null},
  './tracking-detail-dialog':{TrackingDetailDialog:()=>null},
  '@/components/example-badge':badge,
  '@/lib/vehicle-number.js':vehicleNumbers,
@@ -66,6 +71,49 @@ test('Dispatch discloses unreviewed authority even when the vehicle can be share
 });
 const actions={compact:false,dismiss:()=>{},signals:null,inspecting:false};
 const base={provider_name:'Public provider',provider_handle:'public-provider',status:'EMPTY',assigned_driver_first_name:'Assigned',capacity_updated_label:'Updated today',location_updated_label:'Location updated today'};
+
+test('a reservation is time limited, private and independent of who sees capacity',()=>{
+ const end=new Date(Date.now()+86400000).toISOString();
+ for(const compact of [true,false]){
+  const render=(privateProfile,truck)=>renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{
+    actions:{...actions,compact},privateProfile,truck:{...base,dedicated_until:end,...truck}
+  }));
+  assert.match(render(true,{}),/Reserved for your team until .* (AM|PM) EAT/);
+  assert.doesNotMatch(render(true,{}),/Capacity shared only with your team/);
+  assert.doesNotMatch(render(false,{}),/Reserved for your team/);
+  for(const change of [{dispatch_unavailable:true},{dedicated_until:'invalid'},{dedicated_until:'2020-01-01T00:00:00Z'}]){
+   assert.doesNotMatch(render(true,change),/Reserved for your team/);
+  }
+ }
+});
+test('Plan shift replaces only the active private reservation label and never duplicates it',()=>{
+ const end=new Date(Date.now()+3600000).toISOString();
+ for(const compact of [true,false]){
+  const render=(privateProfile,patch={},inspecting=false)=>renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{
+    actions:{...actions,compact,inspecting},privateProfile,truck:{...base,dedicated_until:end,...patch},
+    planShift:label=>jsxRuntime.jsx('button',{children:label+' · Plan shift'}),
+  }));
+  const active=render(true);
+  assert.equal(active.split('Reserved for your team').length,2);
+  assert.match(active,/Plan shift/);
+  assert.doesNotMatch(render(false),/Plan shift/);
+  assert.doesNotMatch(render(true,{},true),/Plan shift/);
+  assert.doesNotMatch(render(true,{dispatch_unavailable:true}),/Plan shift/);
+  assert.doesNotMatch(render(true,{dedicated_until:'2020-01-01T00:00Z'}),/Plan shift/);
+ }
+});
+test('an unavailable shared vehicle keeps its details without promising assignment or disclosing the reason',()=>{
+ for(const compact of [true,false]){
+  const render=blocked=>renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{
+   actions:{...actions,compact},privateProfile:true,truck:{...base,dispatch_unavailable:blocked},
+   workload:'team job list',startTrackingHref:'/assign-now',
+  }));
+  const locked=render(true);
+  assert.match(locked,/Unavailable for new shipments/);
+  assert.doesNotMatch(locked,/team job list|assign-now|Assign shipment|dedicated/i);
+  assert.match(render(false),/assign-now/);
+ }
+});
 
 test('web details label example vehicles and suppress their contact actions',()=>{
  const contacts={assigned_driver_phone:'+12025550100',contact_phone:'+12025550101'};

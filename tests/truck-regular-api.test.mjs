@@ -1,4 +1,6 @@
 import {fleetReturnPath} from '../src/lib/fleet-navigation.js';
+import * as operations from '../src/lib/capacity-operations.js';
+import * as localAvailability from '../src/lib/local-availability.js';
 import * as journey from '../src/lib/capacity-journey.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -84,7 +86,7 @@ test('web regular forms retain exact truck context and reject repeated or missin
 });
 test('Supabase adapter sends scoped regular commands and never sends retired Services',async()=>{
  const calls=[],client={rpc:async(name,args)=>{calls.push([name,args]);return {data:routeId,error:null};}};
- const capacity=load('src/lib/provider-capacity/supabase.js',{'../capacity-journey.js':journey,'../private-capacity-contact.js':{},'../security.js':{},'../domain.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>client},'../independent-driver.js':{},'../phone-location-command.js':{},'../provider-authority.js':{}});
+ const capacity=load('src/lib/provider-capacity/supabase.js',{'../capacity-operations.js':operations,'../local-availability.js':localAvailability,'../capacity-journey.js':journey,'../private-capacity-contact.js':{},'../security.js':{},'../domain.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>client},'../independent-driver.js':{},'../phone-location-command.js':{},'../provider-authority.js':{}});
  const actor={id:'authenticated-actor'};
  await capacity.addSupabaseProviderRegularCapacity(actor,command);
  await capacity.addSupabaseProviderRegularCapacity(actor,command,routeId);
@@ -100,7 +102,7 @@ test('Supabase adapter sends scoped regular commands and never sends retired Ser
 test('web and mobile report writes preserve the stored sharing policy, including old client defaults',async()=>{
  const calls=[];
  const client={rpc:async(name,args)=>{calls.push([name,args]);return {data:routeId,error:null};}};
- const capacity=load('src/lib/provider-capacity/supabase.js',{'../capacity-journey.js':journey,'../private-capacity-contact.js':{},'../security.js':{},'../domain.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>client},'../independent-driver.js':{},'../phone-location-command.js':{},'../provider-authority.js':{}});
+ const capacity=load('src/lib/provider-capacity/supabase.js',{'../capacity-operations.js':operations,'../local-availability.js':localAvailability,'../capacity-journey.js':journey,'../private-capacity-contact.js':{},'../security.js':{},'../domain.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>client},'../independent-driver.js':{},'../phone-location-command.js':{},'../provider-authority.js':{}});
  for(const legacy of [{},{visibility:'PRIVATE',sharingMode:'PRIVATE'},{visibility:'OPEN',sharingMode:'PUBLIC'}]){
   await capacity.publishSupabaseProviderCapacity({id:'actor'},{...legacy,vehicleId,status:'PARTIAL',availablePercent:45,availabilityGeometry:'ROUTE',expectedReportId:routeId});
  }
@@ -133,4 +135,32 @@ test('capacity report rejects legacy photo attachments before saving, and still 
  assert.equal((await send([''])).status,200);
  assert.equal(calls.length,1);assert.equal(calls[0].length,2);assert.equal(calls[0][0],actor);
  assert.deepEqual(calls[0][1].currentRoutePlaces,[{label:'Origin',placeRef:'builtin:adama'}]);
+ const save=values=>route.POST(new Request('http://127.0.0.1:3100/api/capacity',{
+   method:'POST',headers:{Accept:'application/json'},body:new URLSearchParams([['vehicleId',vehicleId],['status','EMPTY'],...values])}));
+ assert.equal((await save([['pickupSlots','0'],['depotStage','READY'],['operationsUntil','2099-01-01']])).status,200);
+ assert.equal(calls[1][1].pickupSlots,'0');assert.equal(calls[1][1].depotStage,'READY');
+ assert.equal(Object.hasOwn(calls[1][1],'operationsUntil'),false);
+ assert.equal((await save([['pickupSlots',''],['depotStage','']])).status,200);
+ assert.equal(Object.hasOwn(calls[2][1],'pickupSlots'),false);
+ assert.equal(Object.hasOwn(calls[2][1],'depotStage'),false);
+ assert.equal((await save([['pickupSlots','0'],['pickupSlots','3']])).status,400);
+ assert.equal(calls.length,3);
+});
+
+test('capacity editor refreshes denied or stale work and keeps only correctable validation errors immediately editable',async()=>{
+ let failure;
+ const route=load('src/app/api/capacity/route.ts',{
+  'next/server.js':{NextResponse:{json:(value,init)=>Response.json(value,init)}},
+  '@/lib/auth':{getCurrentUser:async()=>({id:'actor',role:'DRIVER'})},
+  '@/lib/provider-capacity.js':{publishProviderCapacity:async()=>{throw new Error(failure);}},
+  '@/lib/redirects':{text:(form,key)=>String(form.get(key)||''),checked:()=>false},
+  '@/lib/errors':{errorMessage:()=> 'Try again.'},
+ });
+ for(const [code,status]of [['FORBIDDEN',403],['INVALID_VEHICLE',403],['CAPACITY_REPORT_CHANGED',409],['TRUCK_DRIVER_CHANGED',409],
+  ['DRIVER_REQUIRED_FOR_CAPACITY',409],['TRUCK_NOT_LIVE',409],['SUPABASE_PROVIDER_CAPACITY_PUBLISH_FAILED',503],['INVALID_AVAILABLE_PERCENT',400]]){
+  failure=code;
+  const response=await route.POST(new Request('https://local.invalid/api/capacity',{method:'POST',headers:{Accept:'application/json'},body:new URLSearchParams({vehicleId})}));
+  assert.equal(response.status,status,code);
+  assert.equal(response.headers.get('Cache-Control'),'private, no-store');
+ }
 });

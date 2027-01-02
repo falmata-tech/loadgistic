@@ -1,4 +1,7 @@
-import {parseDriverTrackingSummary} from '../../../src/lib/driver-tracking-summary.ts';
+import {vehicleUseLabel} from '../../../src/lib/tracking-sessions/next-delivery.ts';
+import {driverSchedule,parseDriverTrackingSummary} from '../../../src/lib/driver-tracking-summary.ts';
+import {dispatchOperationLabels} from '../../../src/lib/business-workspaces/dispatch-groups.ts';
+import {formatStopWindow} from '../src/api/tracking-stop-draft.ts';
 import {TRACKING_REFRESH_INTERVAL_MS} from '../../../src/lib/tracking-refresh-policy.js';
 import {customerLinkGuide} from '../../../src/lib/tracking-sessions/customer-links.ts';
 import test from 'node:test';
@@ -26,7 +29,7 @@ function screen({home=false,from}={}){
  hooks.useLayoutEffect=hooks.useEffect;
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const AppState={currentState:'active',addEventListener(_name,fn){listeners.add(fn);return{remove:()=>listeners.delete(fn)};}};
- const hosts=Object.fromEntries(['View','Text','Modal','Pressable','SafeAreaView','Page','Copy','Card','Field','Button','ErrorText','LoadingSpinner','LoadingSkeleton','Title','AppLink','Choices','PrivateFile','FilePicker','ShipmentProofCamera','TrackingWorkspace','TrackingPartnerForm','TrackingShipmentLinks','TrackingActivityButton','TrackingCustomerAccess','TrackingDemoLabel','WorkspaceAction','WorkspaceFact','WorkspaceTaskHeader','WorkspaceTaskPane','TrackingDetailTask'].map(name=>[name,name]));
+ const hosts=Object.fromEntries(['View','Text','Modal','Pressable','SafeAreaView','Page','Copy','Card','Field','Button','ErrorText','LoadingSpinner','LoadingSkeleton','Title','AppLink','Choices','PrivateFile','FilePicker','ShipmentProofCamera','TrackingWorkspace','TrackingPartnerForm','TrackingShipmentLinks','TrackingActivityButton','TrackingCustomerAccess','TrackingDemoLabel','WorkspaceAction','WorkspaceFact','WorkspaceTaskHeader','WorkspaceTaskPane','TrackingDetailTask','AssignedDeliveryRun','CityStops','PrivateTrackingStops'].map(name=>[name,name]));
  const setFile=()=>{};
  const ports={React,customerLinkGuide,...hooks,...hosts,ApiError,AppState,TRACKING_SESSION_REFRESH_INTERVAL_MS,trackingShipmentActiveStatus,useLocalSearchParams:()=>({id:'shipment'}),useAccount:()=>account,useLanguage:()=>({t:value=>value,locale:'en'}),useTrackingActivityOpen:()=>'',useFileSelection:()=>({file:null,setFile}),uploadBody:(body,file)=>({command:body,proof:file}),currentTrackingLocation:value=>value,foregroundTrackingDue:()=>false,trackingIssueRecovery:()=>null,trackingLocationResult:()=>'',statusLabel:value=>value,isDemoTrackingShipment:()=>false,demoTrackingLabel:()=>'',formatWeekdayDate:value=>value,formatDeviceDate:value=>value,locationAreaLabel:value=>value,TRACKING_JOURNEY:['CREATED','TO_PICKUP','LOADING','IN_TRANSIT','UNLOADING','ISSUE'],privacyRadii:[5,10],palette:{},router:{canGoBack:()=>false,replace(){}},setInterval(fn,delay){const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearInterval(timer){timer.cleared=true;},useFocusEffect(fn){hooks.useEffect(()=>focused?fn():undefined,[focused,fn]);}};
  function compile(path){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);return exports;}
@@ -35,7 +38,7 @@ function screen({home=false,from}={}){
  ports.router={canGoBack:()=>false,push:path=>navigation.push(path),replace:path=>navigation.push(path)};
  if(home){
   account.session.user.id=activeActor;
-  Object.assign(ports,{parseDriverTrackingSummary,TRACKING_REFRESH_INTERVAL_MS,
+  Object.assign(ports,{parseDriverTrackingSummary,driverSchedule,dispatchOperationLabels,vehicleUseLabel,formatStopWindow,TRACKING_REFRESH_INTERVAL_MS,
    useMemo:fn=>fn(),statusLabel:mobileStatusLabel,StyleSheet:{create:styles=>styles},
    MapFilterSheet:'MapFilterSheet',ScrollView:'ScrollView',AppIcon:'AppIcon',RouteStops:'RouteStops',
    useLanguage:()=>({t:(label,values={})=>label.replace(/\{(\w+)\}/g,(_,key)=>String(values[key]))}),
@@ -136,17 +139,26 @@ test('driver Home opens an overdue active shipment directly, and back respects i
  h.port.request=async()=>loads();
  const tree=await homeReady(h);
  assert.equal(activeChip(tree).props.accessibilityLabel,'Open shipment · LGT-S1 · En route');
+ assert.equal(activeChip(tree).props.accessibilityHint,'Adama → Mojo · Delivery date passed · 2020-05-01');
  assert.ok(h.poll());
  activeChip(tree).props.onPress();
  assert.deepEqual(h.navigation,[{pathname:'/shipment-detail',params:{id:loads().items[0].id,from:'driver-home'}}]);
- assert.deepEqual(h.calls,[{path:'/api/mobile/shipments/active?page=1',body:undefined}]);
+ assert.deepEqual(h.calls,[{path:'/api/mobile/shipments/active?page=1&brief=2',body:undefined}]);
  for(const [from,label,path] of [['driver-home','Home','/account?tab=capacity'],[undefined,'Tracking','/shipments'],['other','Tracking','/shipments']]){
-  const detail=screen({from}),row=find(await ready(detail),'WorkspaceTaskHeader');
+  const detail=screen({from}),tree=await ready(detail),row=find(tree,'WorkspaceTaskHeader');
+  assert.equal(find(tree,'AssignedDeliveryRun').props.fromHome,label==='Home');
   assert.equal(row.props.backMessage,label);row.props.onBack();assert.deepEqual(detail.navigation,[path]);
  }
 });
+test('an unassigned shipment cannot carry the Home label to other stops',async()=>{
+ const detail=screen({from:'driver-home'});
+ detail.server({canLocate:false});
+ const tree=await ready(detail);
+ assert.equal(find(tree,'AssignedDeliveryRun').props.fromHome,false);
+ assert.equal(find(tree,'WorkspaceTaskHeader').props.backMessage,'Tracking');
+});
 test('the Home sheet pages through every active shipment and reopens the right record',async()=>{
- const h=screen({home:true});h.port.request=async path=>loads(7,path.endsWith('2')?2:1);
+ const h=screen({home:true});h.port.request=async path=>loads(7,path.includes('page=2&')?2:1);
  let tree=await homeReady(h);
  assert.equal(activeChip(tree).props.accessibilityLabel,'Active shipments · 7');
  activeChip(tree).props.onPress();tree=h.render();
@@ -155,11 +167,71 @@ test('the Home sheet pages through every active shipment and reopens the right r
  press(tree,'Next page');
  tree=h.render();assert.equal(find(tree,'RouteStops'),undefined);assert.ok(find(tree,'LoadingSkeleton'));
  await settle();tree=h.render();assert.equal(nodes(tree).filter(node=>node.type==='RouteStops').length,2);
- assert.equal(h.calls.at(-1).path,'/api/mobile/shipments/active?page=2');
+ assert.equal(h.calls.at(-1).path,'/api/mobile/shipments/active?page=2&brief=2');
  press(tree,'Previous page');h.render();await settle();tree=h.render();
- assert.equal(h.calls.at(-1).path,'/api/mobile/shipments/active?page=1');
- press(tree,'Open shipment · LGT-S4 · Loading · Adama, Ethiopia · Mojo, Ethiopia');
+ assert.equal(h.calls.at(-1).path,'/api/mobile/shipments/active?page=1&brief=2');
+ press(tree,'Open shipment · LGT-S4 · Loading · Adama, Ethiopia · Mojo, Ethiopia · Delivery date passed · 2020-05-01');
  assert.equal(h.navigation[0].params.id,loads(7).items[3].id);
+});
+test('Android Back to a second page reads it again and never restores stale jobs',async()=>{
+ const h=screen({home:true});
+ h.port.request=async path=>loads(6,path.includes('page=2&')?2:1);
+ activeChip(await homeReady(h)).props.onPress();
+ press(h.render(),'Next page');h.render();await settle();
+ const visit=()=>nodes(h.render()).find(n=>n.props?.accessibilityRole==='link').props.onPress();
+ visit();h.focus(false);h.render();h.render();
+ h.focus(true);h.render();
+ assert.equal(find(h.render(),'RouteStops'),undefined);
+ await settle();
+ const restored=h.render();
+ assert.equal(h.calls.at(-1).path,'/api/mobile/shipments/active?page=2&brief=2');
+ assert.ok(find(restored,'MapFilterSheet'));
+ assert.equal(nodes(restored).filter(n=>n.type==='RouteStops').length,1);
+ visit();h.focus(false);h.render();h.render();
+ h.port.request=async()=>({...loads(0),vehicleId:null});
+ h.focus(true);
+ assert.equal(await homeReady(h),null);
+ h.focus(false);h.render();h.render();h.focus(true);
+ h.port.request=async()=>loads();
+ assert.equal(find(await homeReady(h),'MapFilterSheet'),undefined);
+ assert.equal(h.calls.at(-1).path,'/api/mobile/shipments/active?page=1&brief=2');
+});
+test('driver Home shows the agreed shipment type and only the next expected EAT window',async()=>{
+ const h=screen({home:true}),jobs=loads(2);
+ for(const item of jobs.items)Object.assign(item,{
+  dispatchOperation:'LOCAL',pickupDate:'2099-01-01',deliveryDate:'2099-01-02',
+  pickupWindow:{start:'07:30',end:'08:30'},deliveryWindow:{start:'12:00',end:'13:30'},
+ });
+ h.port.request=async()=>jobs;
+ const tree=await homeReady(h);
+ activeChip(tree).props.onPress();
+ const details=h.render();
+ const labels=nodes(details).filter(n=>n.props?.accessibilityRole==='link').map(n=>n.props.accessibilityLabel);
+ assert.equal(labels.length,2);
+ assert.match(labels[0],/Local delivery · Expected delivery · 2099-01-02 · 12:00 PM – 1:30 PM EAT/);
+ assert.doesNotMatch(labels[0],/7:30 AM/);
+ assert.match(labels[1],/Local delivery · Expected pickup · 2099-01-01 · 7:30 AM – 8:30 AM EAT/);
+ assert.doesNotMatch(labels[1],/1:30 PM/);
+ press(details,labels[1]);
+ assert.equal(h.navigation[0].params.id,jobs.items[1].id);
+ h.focus(false);
+});
+test('Home never infers delivery from an interruption or an undated pickup window',async()=>{
+ const h=screen({home:true}),jobs=loads(3);
+ for(const item of jobs.items)Object.assign(item,{
+  status:'ISSUE',deliveryDate:'2099-01-02',pickupWindow:{start:'07:30',end:'08:30'},deliveryWindow:{start:'12:00',end:'13:30'},
+ });
+ jobs.items[1].pickupDate=jobs.items[1].deliveryDate;
+ jobs.items[2].status='TO_PICKUP';
+ h.port.request=async()=>jobs;
+ activeChip(await homeReady(h)).props.onPress();
+ const labels=nodes(h.render()).filter(n=>n.props?.accessibilityRole==='link').map(n=>n.props.accessibilityLabel);
+ assert.match(labels[0],/Pickup · Date not set · 7:30 AM – 8:30 AM EAT\nDelivery · 2099-01-02 · 12:00 PM – 1:30 PM EAT/);
+ assert.match(labels[1],/Pickup and delivery · 2099-01-02\nPickup · 7:30 AM – 8:30 AM EAT\nDelivery · 12:00 PM – 1:30 PM EAT/);
+ assert.doesNotMatch(labels[0]+labels[1],/Expected|date passed/);
+ assert.match(labels[2],/Expected pickup · Date not set · 7:30 AM – 8:30 AM EAT/);
+ assert.doesNotMatch(labels[2],/2099-01-02|Expected delivery|12:00 PM/);
+ h.focus(false);
 });
 test('active load loss, assignment changes, blur and request failures never expose stale records',async()=>{
  const h=screen({home:true});h.port.request=async()=>loads();
@@ -206,4 +278,32 @@ test('last load completion dismisses the active list and a new load stays collap
  h.port.request=async()=>loads(2);
  h.poll().fn();await settle();
  const resumed=h.render();assert.ok(activeChip(resumed));assert.equal(find(resumed,'MapFilterSheet'),undefined);
+});
+
+test('assigned driver only requests private stops inside active shipment details',async()=>{
+ for(const status of ['IN_TRANSIT','CANCELLED','COMPLETED']){
+  const h=screen();h.server({status,pickupDate:'2027-01-01',deliveryDate:'2027-01-01'});
+  const overview=await ready(h);
+  assert.equal(find(overview,'PrivateTrackingStops'),undefined);
+  find(overview,'Button','Shipment details').props.onPress();
+  const task=h.render();
+  assert.ok(find(task,'WorkspaceFact','Pickup and delivery'));
+  assert.equal(find(task,'WorkspaceFact','Delivery'),undefined);
+  if(status==='IN_TRANSIT')assert.deepEqual(find(task,'PrivateTrackingStops').props.target,{shipmentId:'shipment'});
+  else assert.equal(find(task,'PrivateTrackingStops'),undefined);
+  h.focus(false);
+ }
+});
+
+test('drivers see explicit vehicle terms in preference to a historical shipment category',async()=>{
+ const h=screen({home:true}),jobs=loads(2);
+ Object.assign(jobs.items[0],{dispatchOperation:'SHARED',vehicleUse:'EXCLUSIVE'});
+ Object.assign(jobs.items[1],{dispatchOperation:'FULL',vehicleUse:'SHARED'});
+ h.port.request=async()=>jobs;
+ activeChip(await homeReady(h)).props.onPress();
+ const rows=nodes(h.render()).filter(n=>n.props?.accessibilityRole==='link').map(n=>n.props.accessibilityLabel);
+ assert.match(rows[0],/Exclusive use/);
+ assert.match(rows[1],/Shared space/);
+ assert.doesNotMatch(rows.join(' '),/truckload/i);
+ h.focus(false);
 });

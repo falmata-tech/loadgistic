@@ -1,0 +1,63 @@
+:global(.capacity-drawer-handle.capacity-map-controls) > .picker {
+ min-width:0;
+ max-width:17rem;
+ gap:7px;
+ padding:6px 10px;
+ font-size:.8125rem;
+ line-height:1.2;
+ color:var(--ink);
+}
+:global(.capacity-map-controls) > .picker:not([data-group=""]) {border-color:#155eef;color:var(--blue-dark)}
+:global(.capacity-map-controls) > .picker > svg {flex:none;width:17px;height:17px;color:#155eef}
+:global(.capacity-map-controls) > .picker > svg:last-of-type {width:15px;height:15px;margin-left:auto}
+@media(max-width:340px){
+ :global(.capacity-map-controls:has(>.capacity-visitor-location)) > .picker > svg:first-of-type {display:none}
+}
+.picker > strong {overflow-wrap:anywhere;text-align:left}
+.picker:focus-visible {outline:3px solid #155eef;outline-offset:2px}
+.picker[aria-busy=true] {cursor:wait}
+@media(prefers-reduced-motion:no-preference){.loading{animation:spin 1s linear infinite}}
+@keyframes spin {to {transform:rotate(1turn)}}
+
+dialog.sheet {max-width:28rem}
+.choices {display:grid;gap:6px}
+.choices button {
+ display:grid;
+ grid-template-columns:20px minmax(0,1fr) 18px;
+ align-items:center;
+ gap:10px;
+ min-height:48px;
+ padding:10px 12px;
+ border-radius:10px;
+ background:white;
+ color:var(--ink);
+ border:1px solid var(--border,#cbd5e1);
+ font-size:.875rem;
+ text-align:left;
+ cursor:pointer;
+}
+.choices button[aria-pressed=true] {border-color:#155eef;background:#eff5ff;color:var(--blue-dark)}
+.choices button:hover {border-color:#155eef}
+.choices button svg {width:100%;height:auto;color:#155eef}
+.choices button small {display:block;color:var(--muted);font-size:.75rem;margin-top:3px;line-height:1.35}
+.choices button span {overflow-wrap:anywhere}
+
+/* The location privacy notice still gets its own row when active. */
+@media(min-width:761px){
+ :global(.capacity-map-controls):has(>.picker) > :global(.capacity-visitor-location:has(.sr-only)) {flex:0 0 auto;width:auto}
+ :global(.capacity-map-controls):has(>.picker) :global(.location-action) {max-width:none}
+}
+@media(max-width:760px){
+ :global(.capacity-map-controls):has(>.picker) {right:6px;max-width:calc(100% - 12px)}
+ :global(.capacity-drawer-handle.capacity-map-controls) > .picker {flex:1 1 8rem;max-width:14rem;padding-inline:6px;font-size:.75rem;gap:4px}
+}
+@media(max-width:520px){
+ :global(.capacity-drawer-handle.capacity-map-controls):has(>.picker) > button:not(.picker) {
+   position:relative;
+   flex:0 0 44px;
+   font-size:0;
+   padding:0;
+   gap:0;
+ }
+ :global(.capacity-drawer-handle.capacity-map-controls):has(>.picker) > button:not(.picker) > svg {width:19px;height:19px}
+}

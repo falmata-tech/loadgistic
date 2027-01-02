@@ -1,3 +1,4 @@
+import {dispatchAuthority} from '@/lib/tracking-sessions/dispatch-access';
 import {networkPartnersIntent,networkLoginHref,networkWorkspaceHref} from '@/lib/network-return-intent.js';
 import {PublicSiteIdentity} from '@/components/public-site-identity';
 
@@ -74,6 +75,9 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const privateView=exampleView||raw.view==='private'||!user&&legacyPrivateLink;
   const signedOutPrivate=privateView&&!user;
   const examplePreview=exampleView||signedOutPrivate;
+  // A bookmarked demonstration must never stand in for this team's real
+  // dispatch group, including the first page after completing sign-in.
+  if(!signedOutPrivate)delete input.exampleGroup;
   if(signedOutPrivate&&partnerIntent)redirect(networkLoginHref(partnerIntent));
   if(partnerIntent==='/?view=private&partners=find'&&user?.role==='CUSTOMER'&&user.selected_business_workspace)redirect('/?view=directory');
   if(partnerIntent)redirect(managePartnersHref(raw.partners==='find'?'find':'connections',raw.partnerQuery,raw.workspace));
@@ -103,7 +107,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   let selections:CapacityFilterGroups;let filterError:string|undefined;
   let photoFilters:Partial<ReturnType<typeof privatePhotoFilterValues>>={};
   try{
-    selections=capacityFilterRecord(privateView?input:{},{business:privateView&&!exampleView&&user?.role==='CUSTOMER'});
+    selections=capacityFilterRecord(privateView?input:{},{business:privateView&&!exampleView&&user?.role==='CUSTOMER',example:signedOutPrivate});
     if(privateView&&((raw.vehicle&&!profileVehicleNumber(raw.vehicle))||
       (raw.truck&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw.truck))||
       (raw.provider&&!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(raw.provider))))throw Error('INVALID_CAPACITY_FILTER');
@@ -130,7 +134,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     else if(user.role==='CUSTOMER'){
       const workspace=user.selected_business_workspace;
       if(!workspace)redirect('/app/business/account');
-      if(input.workspace!==undefined&&input.workspace!==workspace.id)return <><PublicHeader user={user}/><main className="page stack"><h1><Text message="Dispatch Vehicles"/></h1><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href={networkWorkspaceHref(partnerIntent)}><Text message="Switch workspace"/></Link></main></>;
+      if(input.workspace!==undefined&&input.workspace!==workspace.id)return <><PublicHeader user={user}/><main className="page stack"><h1><Text message="Dispatch workflow"/></h1><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href={networkWorkspaceHref(partnerIntent)}><Text message="Switch workspace"/></Link></main></>;
       if(!workspace.permissions.capacity){
         verificationRequired=['BROKER','SHIPPER'].includes(workspace.kind)&&workspace.permissions.owner;
         capacityDenied=true;
@@ -161,7 +165,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const unscoped=new URLSearchParams({view:'private'});
   if(partnerFilter){
     // Remove the partner and any linked vehicle together. Keep the journey filters.
-    for(const [key,value] of Object.entries(query)){
+    for(const [key,value] of Object.entries(mapQuery)){
       if(value&&!['provider','providers','vehicle','truck'].includes(key))unscoped.set(key,value);
     }
     if(broker)unscoped.set('workspace',broker.id);
@@ -183,14 +187,14 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
           <Network aria-hidden="true"/><span data-task-name=""><Text message="Manage partners"/></span><span data-task-short="" aria-hidden="true"><Text message="Partners"/></span>
         </NavigationLink>
         <NavigationLink prefetch={false} href="/?view=private" aria-current={privateView?'page':undefined}>
-          <Truck aria-hidden="true"/><span data-task-name=""><Text message="Dispatch Vehicles"/></span><span data-task-short="" aria-hidden="true"><Text message="Dispatch"/></span>
+          <Truck aria-hidden="true"/><span data-task-name=""><Text message="Dispatch workflow"/></span><span data-task-short="" aria-hidden="true"><Text message="Dispatch"/></span>
         </NavigationLink>
       </Localized>
     </PublicWorkspaceHeader>:<header className="market-introduction" data-navigation-tabs="">
       <h1>{heading}</h1>
       {canViewShared&&!exampleView?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
         <NavigationLink prefetch={false} href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Discover Transporters"/></NavigationLink>
-        <NavigationLink prefetch={false} href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Dispatch Vehicles"/></NavigationLink>
+        <NavigationLink prefetch={false} href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Dispatch workflow"/></NavigationLink>
       </Localized>:null}
       {privateView&&!exampleView&&broker&&user&&(canSaveLane||canOfferSetup)?<div className="private-network-tools">
         {canSaveLane?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}
@@ -202,7 +206,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     </header>}
     {partnersView?<PartnerPreview/>:<div className="capacity-view-body">
       {!user&&partnerPath}
-      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Dispatch Vehicles':'Discover Transporters'}>
+      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Dispatch workflow':'Discover Transporters'}>
         <div className="public-capacity-body">
           {!privateView?<TransporterDirectory viewerHandle={user?.username} hideExamples={user?.hide_examples}
             workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace}
@@ -216,8 +220,8 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
             </div>
           :<React.Suspense key={scope} fallback={<SurfaceSkeleton kind="map" label="Loading map"/>}>
             {examplePreview?<PrivateCapacityEntry returnHref={previewReturn}>
-              <CapacityMap result={result} preview previewDispatchHref={previewDispatchHref} apiPath="/api/public/capacity" query={{...mapQuery,q:query.q}}/>
-            </PrivateCapacityEntry>:<CapacityMap result={result} trackingAllowed={Boolean(broker?.permissions.tracking&&broker.permissions.team)}
+              <CapacityMap key={visibleSelections.exampleGroup||''} result={result} preview showExampleGroups={signedOutPrivate} previewDispatchHref={previewDispatchHref} apiPath="/api/public/capacity" query={{...mapQuery,q:query.q}}/>
+            </PrivateCapacityEntry>:<CapacityMap result={result} trackingAllowed={!!user&&!!broker&&(await dispatchAuthority(user.id,broker)).allowed}
               query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}
           </React.Suspense>}
         </div>

@@ -13,6 +13,7 @@ import Link from 'next/link';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {ArrowUpRight,Building2,Check,MapPinned,Search,Truck,UserRound,X} from 'lucide-react';
 import {FeedbackText,Localized,Text,useTranslation} from './localization';
+import {VehicleAgreements} from './vehicle-agreements';
 import {TrackingDetailDialog} from './tracking-detail-dialog';
 import type {AccountConnection,AccountDirectoryPage,DirectoryAccount} from '@/lib/account-directory';
 import {networkTrackingHref} from '@/lib/tracking-sessions/network-origin.js';
@@ -42,10 +43,11 @@ function responseError(value:unknown){
  if(value&&typeof value==='object'&&'error' in value){const error=(value as {error?:{message?:unknown}}).error;if(typeof error?.message==='string')return error.message;}
  return 'Could not load connections. Try again.';
 }
-export function AccountNetwork({children,discoveryLink,canShareVehicles,canViewPrivateCapacity,workspace,initialView='FIND',initialQuery='',canBrowseBusinesses=false}:{children?:React.ReactNode;discoveryLink?:React.ReactNode;workspace?:PartnerWorkspace;canShareVehicles:boolean;canViewPrivateCapacity:boolean;initialView?:View;initialQuery?:string;canBrowseBusinesses?:boolean}){
+export function AccountNetwork({children,discoveryLink,ownsTransporter=false,canShareVehicles,canViewPrivateCapacity,workspace,initialView='FIND',initialQuery='',canBrowseBusinesses=false}:{children?:React.ReactNode;discoveryLink?:React.ReactNode;workspace?:PartnerWorkspace;ownsTransporter?:boolean;canShareVehicles:boolean;canViewPrivateCapacity:boolean;initialView?:View;initialQuery?:string;canBrowseBusinesses?:boolean}){
  const router=useRouter(),params=useSearchParams(),{t}=useTranslation();
  const requestedPage=params.get('page')||'1';
  const connectionRequestedPage=/^[1-9]\d{0,3}$/.test(requestedPage)?Number(requestedPage):1;
+ const [agreementPartner,setAgreementPartner]=React.useState('');
  const [sharingPartner,setSharingPartner]=React.useState('');
  const connectionsStart=React.useRef(null as HTMLElement|null);
  const [connectionPage,setConnectionPage]:[AccountConnectionPage|null,(value:AccountConnectionPage|null)=>void]=React.useState(null);
@@ -72,7 +74,7 @@ export function AccountNetwork({children,discoveryLink,canShareVehicles,canViewP
   const timer=setTimeout(()=>{void(async()=>{
    if(current){setVerified(false);setBusy(true);setError('');}
    try{
-    const url=view==='FIND'?`/api/account-directory?${new URLSearchParams({q:query.trim(),page:String(page)})}`:`/api/account-connections?page=${connectionRequestedPage}&transporterModel=1`;
+    const url=view==='FIND'?`/api/account-directory?${new URLSearchParams({q:query.trim(),page:String(page)})}`:`/api/account-connections?page=${connectionRequestedPage}&transporterModel=1&agreements=1`;
     const response=await fetch(partnerApiPath(url,workspace),{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
     if(!current||lock.current)return;
     if(accessLost(response.status)){clearRecords();refreshWorkspace();}
@@ -130,6 +132,7 @@ export function AccountNetwork({children,discoveryLink,canShareVehicles,canViewP
  const loadingConnections=!error&&connections===null;
  const active=connections?.filter((item:AccountConnection)=>['PENDING','ACCEPTED'].includes(item.status))??[];
  const disconnecting=active.find((item:AccountConnection)=>item.id===confirmId&&item.status==='ACCEPTED'&&item.canManage);
+ const selectedAgreement=active.find((item:AccountConnection)=>item.id===agreementPartner&&item.status==='ACCEPTED'&&item.canManage);
  const history=connections?.filter((item:AccountConnection)=>!['PENDING','ACCEPTED'].includes(item.status))??[];
  return <div className={styles.directory}>
   {accountLookup||canShareVehicles||canBrowseBusinesses?<div className={styles.networkBar}>
@@ -161,8 +164,13 @@ export function AccountNetwork({children,discoveryLink,canShareVehicles,canViewP
     {item.status==='ACCEPTED'&&canViewPrivateCapacity&&item.account.handle&&['ORGANIZATION','PROVIDER_PROFILE'].includes(item.account.kind)?<Link className={styles.open} href={`/?${new URLSearchParams({view:'private',provider:item.account.handle,...(workspace?{workspace:workspace.id}:{})})}`}><MapPinned aria-hidden="true"/><Text message="Shared vehicles"/></Link>:null}
     {workspace?.permissions.tracking&&item.status==='ACCEPTED'&&['ORGANIZATION','PROVIDER_PROFILE'].includes(item.account.kind)?<Link className={styles.open} href={networkTrackingHref(false,{workspace:workspace.id,connection:item.id})}><Text message="Open Tracking"/></Link>:null}
     {item.status==='ACCEPTED'&&canShareVehicles&&item.account.kind==='BUSINESS'?<button className={styles.open} disabled={paused} onClick={()=>show('VEHICLES',item.id)}><Text message="Share vehicles"/></button>:null}
+    {item.status==='ACCEPTED'&&item.canManage&&(workspace?['ORGANIZATION','PROVIDER_PROFILE'].includes(item.account.kind):ownsTransporter&&item.account.kind==='BUSINESS')?
+     <button className={styles.open} type="button" aria-haspopup="dialog" disabled={paused} onClick={()=>setAgreementPartner(item.id)}>
+      <Text message={item.agreementStatus==='REVIEW'?'Review request':item.agreementStatus==='INCOMING'?'Review proposal':item.agreementStatus==='ACTIVE'?'Active agreement':item.agreementStatus==='OUTGOING'?'Awaiting reply':'Dedicated vehicles'}/>
+     </button>:null}
     {item.status==='ACCEPTED'&&item.canManage?<button className={styles.disconnect} type="button" aria-haspopup="dialog" disabled={paused} onClick={()=>setConfirmId(item.id)}><Text message="Disconnect"/></button>:null}
    </div></article>)}</div>
+   {selectedAgreement?<VehicleAgreements key={selectedAgreement.id} name={selectedAgreement.account.name} connectionId={selectedAgreement.id} workspace={workspace} onClose={(refresh:boolean)=>{setAgreementPartner('');if(refresh)reload();}}/>:null}
    {history.length?<details open={active.length===0}><DisclosureSummary><Text message="Past requests"/> ({history.length})</DisclosureSummary><div className={styles.grid}>{history.map((item:AccountConnection)=><article className={styles.business} key={item.id}><header>{item.account.kind==='BUSINESS'?<Building2 aria-hidden="true"/>:<Truck aria-hidden="true"/>}<div><span className={styles.handle}><Text message={item.status==='REVOKED'?'Disconnected':item.status==='DECLINED'?'Declined':'Cancelled'}/></span>{connectionIdentity(item.account,Boolean(workspace))}</div></header></article>)}</div></details>:null}
    {connectionPage&&connectionPage.pageCount>1?<Localized as="nav" copy={['aria-label']} className={styles.pager} aria-label="Connections"><button className="button secondary small" disabled={paused||connectionPage.page===1} onClick={()=>connectionsPage(connectionPage.page-1)}><Text message="Previous"/></button><span>{connectionPage.page} / {connectionPage.pageCount}</span><button className="button secondary small" disabled={paused||connectionPage.page>=connectionPage.pageCount} onClick={()=>connectionsPage(connectionPage.page+1)}><Text message="Next"/></button></Localized>:null}
   </section>:<section className={styles.directory}>
@@ -171,6 +179,7 @@ export function AccountNetwork({children,discoveryLink,canShareVehicles,canViewP
   {disconnecting?<TrackingDetailDialog title="Disconnect" closeLabel="Close" onClose={()=>{if(!lock.current){setConfirmId('');setError('');}}}>
    <div className="stack" aria-busy={saving}>
     <strong>{connectionName(disconnecting.account)}</strong>
+    {disconnecting.agreementStatus&&<p><Text message="Disconnecting ends all dedicated vehicle agreements."/></p>}
     <p><Text message="Disconnecting stops vehicle access shared through this connection."/></p>
     {error?<p role="alert"><FeedbackText message={error} fallback="Could not load connections. Try again."/></p>:null}
     <div className={styles.actions}><button type="button" className="button secondary" disabled={saving} onClick={()=>{setConfirmId('');setError('');}}><Text message="Cancel"/></button><button type="button" className="button danger" disabled={paused} onClick={()=>void act('PATCH',{id:disconnecting.id,decision:'REVOKE'})}><Text message="Disconnect"/></button></div>

@@ -60,6 +60,8 @@ test('web loading and unloading stage a camera photo before Save while problem r
   draw();
   const initial=draw();
   assert.ok(save(initial).props.disabled);
+  assert.ok(initial.some(node=>node.props.message==='Photo proof required'));
+  assert.equal(initial.some(node=>node.props.message==='Ready to save: {status}'),false);
   assert.equal(initial.some(node=>node.type==='input'&&node.props.type==='file'),false);
   assert.equal(initial.some(node=>node.type==='ProofCamera'),false);
   initial.find(node=>node.type==='button'&&labels(node).includes('Open camera')).props.onClick();
@@ -69,13 +71,16 @@ test('web loading and unloading stage a camera photo before Save while problem r
   camera.props.onUsePhoto({file:new File(['photo'],'proof.jpg',{type:'image/jpeg'}),captureId:'shot'});
   const staged=draw();
   assert.equal(save(staged).props.disabled,false);
+  assert.ok(staged.some(node=>node.props.message==='Ready to save: {status}'));
   assert.ok(staged.some(node=>node.props.message==='Photo ready'));
   assert.equal(staged.some(node=>node.props.message==='Photo proof required'),false);
   staged.find(node=>node.type==='input'&&node.props.value==='ISSUE').props.onChange();
   const issue=draw();
   assert.ok(issue.some(node=>node.type==='input'&&node.props.type==='file'&&node.props.name==='proof'));
   issue.find(node=>node.type==='input'&&node.props.value===status).props.onChange();
-  assert.ok(save(draw()).props.disabled);
+  const switchedBack=draw();
+  assert.ok(save(switchedBack).props.disabled);
+  assert.equal(switchedBack.some(node=>node.props.message==='Ready to save: {status}'),false);
   const manager=render(ProviderTrackingControls,{...props,canCaptureProof:false});
   assert.ok(labels(manager).includes('Assigned Driver only'));
   assert.equal(labels(manager).includes('Open camera'),false);

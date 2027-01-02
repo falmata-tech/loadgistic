@@ -1,3 +1,4 @@
+import {useDispatchPermission} from '../hooks/dispatch-permission';
 import {useCallback,useRef,useState,type ReactNode} from 'react';
 import {useFocusEffect} from 'expo-router';
 import {useForegroundRefresh} from '../hooks/foreground-refresh';
@@ -13,6 +14,7 @@ export function ProfileVehicle({handle,id,vehicle,unavailable,children}:{handle:
  const {height}=useWindowDimensions();
  const {session,request}=useAccount(),workspace=session?.user.selectedBusinessWorkspace;
  const workspaceId=session?.state==='ACTIVE'&&session.user.role==='CUSTOMER'&&workspace?.permissions.capacity?workspace.id:'';
+ const dispatch=useDispatchPermission(workspaceId?workspace:null);
  const key=[session?.user.id,workspaceId,workspace?.membershipRevision,handle,id,vehicle].join('|');
  const [read,setRead]=useState<{key:string;truck?:CapacitySignal;error?:string}|null>(null);
  const pending=useRef<AbortController|null>(null);
@@ -46,6 +48,6 @@ export function ProfileVehicle({handle,id,vehicle,unavailable,children}:{handle:
  if(row.error)return <><ErrorText message={row.error}/><Button secondary message="Try again" onPress={()=>{void refresh();}}/>{children}</>;
  if(!row.truck)return <>{unavailable}{children}</>;
  return <Card><Title message="Vehicle capacity profile"/>
-   <View testID="profile-vehicle-capacity-map" style={{height:Math.max(340,Math.min(620,height*.65)),overflow:'hidden',borderRadius:10}}><CapacityMap profileVehicle selected={row.truck} items={[row.truck]} onSelect={()=>{}} onDeselect={()=>{}} topInset={10} trackingAllowed={Boolean(workspace?.permissions.tracking&&workspace.permissions.team)} privatePhotoWorkspaceId={workspaceId}/></View>
+   <View testID="profile-vehicle-capacity-map" style={{height:Math.max(340,Math.min(620,height*.65)),overflow:'hidden',borderRadius:10}}><CapacityMap profileVehicle selected={row.truck} items={[row.truck]} onSelect={()=>{}} onDeselect={()=>{}} topInset={10} trackingAllowed={dispatch.allowed} privatePhotoWorkspaceId={workspaceId}/></View>
   </Card>;
 }

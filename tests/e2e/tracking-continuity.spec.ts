@@ -135,6 +135,12 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   for(const participant of [page,driver]){
    await participant.bringToFront();
    await participant.goto('/app/tracking/'+sessionId,{waitUntil:'domcontentloaded'});
+   if(participant===page){
+    const saved=page.locator('aside').filter({has:page.getByText('Interruption recorded',{exact:true})});
+    await expect(saved).toContainText('Reporting deadline',{timeout:30_000});
+    await expect(saved).not.toContainText('Support case reference');
+    await saved.getByRole('button',{name:'Request review',exact:true}).click();
+   }
    const casePanel=participant.locator('aside').filter({has:participant.getByText('Tracking interruption under review',{exact:true})});
    await expect(casePanel).toContainText(caseId,{timeout:30_000});
    await expect(casePanel).toContainText('Reporting deadline');

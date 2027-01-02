@@ -18,6 +18,8 @@ export async function POST(request: Request) {
     const command = continuityReviewCommand.parse(await businessBody(request));
     const { data, error } = await createSupabaseAdminClient().rpc('review_tracking_continuity_case', {
       actor_user_id: actor, case_id: command.caseId, expected_state: command.expectedState,
+      expected_recovered_at: command.expectedRecoveredAt,
+      expected_tracking_ended_at: command.expectedTrackingEndedAt,
       decision: command.decision, reason: command.reason,
     });
     if (error) throw reviewError(error.message);

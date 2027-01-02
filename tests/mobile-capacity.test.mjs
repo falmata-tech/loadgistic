@@ -12,9 +12,11 @@ import ts from 'typescript';
 import { z } from 'zod';
 const regularSource=readFileSync('src/lib/mobile/regular-contract.ts','utf8').replace("import { z } from 'zod';",'').replace("import { mobileCatalogPlace } from './place-projection.js';",'').replaceAll('export ','');
 const {regularService}=new Function('z','mobileCatalogPlace',ts.transpile(regularSource)+';return {regularService};')(z,mobileCatalogPlace);
-const source = readFileSync(new URL('../src/lib/mobile/capacity-contract.ts', import.meta.url), 'utf8').replace("import { z } from 'zod';", '').replace("import { mobileCatalogPlace } from './place-projection.js';", '').replace("import { capacityLoadPreference } from '../capacity-load-preferences.js';", '').replace("import {isValidCoordinate} from '../location-privacy.js';", '').replace("import {regularService} from './regular-contract';",'').replace("import {capacityLocationSource,selectedCapacityLocation} from '../capacity-location-selection.js';",'').replace("import {phoneInstallationProof} from '../phone-location-contract.js';",'').replace("import {locationSourceKind} from '../location-source.js';",'').replace("import {profileVehicleNumber} from '../vehicle-number.js';",'').replaceAll('export ', '');
+import {DEPOT_STAGES,MAX_PICKUP_SLOTS,operationSignals} from '../src/lib/capacity-operations.js';
+import {LOCAL_OFFER_HOURS,LOCAL_WORK_RADII,localOffer} from '../src/lib/local-availability.js';
+const source = readFileSync(new URL('../src/lib/mobile/capacity-contract.ts', import.meta.url), 'utf8').replace("import { z } from 'zod';", '').replace("import { mobileCatalogPlace } from './place-projection.js';", '').replace("import { capacityLoadPreference } from '../capacity-load-preferences.js';", '').replace("import {isValidCoordinate} from '../location-privacy.js';", '').replace("import {regularService} from './regular-contract';",'').replace("import {capacityLocationSource,selectedCapacityLocation} from '../capacity-location-selection.js';",'').replace("import {LOCAL_OFFER_HOURS,LOCAL_WORK_RADII,localOffer} from '../local-availability.js';",'').replace("import {phoneInstallationProof} from '../phone-location-contract.js';",'').replace("import {locationSourceKind} from '../location-source.js';",'').replace("import {profileVehicleNumber} from '../vehicle-number.js';",'').replace("import {DEPOT_STAGES,MAX_PICKUP_SLOTS,operationSignals} from '../capacity-operations.js';",'').replaceAll('export ', '');
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
-const { capacityCommand, projectMobileCapacity } = new Function('phoneInstallationProof','locationSourceKind','capacityLocationSource','selectedCapacityLocation','z', 'mobileCatalogPlace', 'capacityLoadPreference', 'isValidCoordinate','regularService','profileVehicleNumber', compiled + '; return { capacityCommand, projectMobileCapacity };')(phoneInstallationProof,locationSourceKind,capacityLocationSource,selectedCapacityLocation,z,mobileCatalogPlace,capacityLoadPreference,isValidCoordinate,regularService,profileVehicleNumber);
+const { capacityCommand, projectMobileCapacity } = new Function('DEPOT_STAGES','MAX_PICKUP_SLOTS','operationSignals','LOCAL_OFFER_HOURS','LOCAL_WORK_RADII','localOffer','phoneInstallationProof','locationSourceKind','capacityLocationSource','selectedCapacityLocation','z', 'mobileCatalogPlace', 'capacityLoadPreference', 'isValidCoordinate','regularService','profileVehicleNumber', compiled + '; return { capacityCommand, projectMobileCapacity };')(DEPOT_STAGES,MAX_PICKUP_SLOTS,operationSignals,LOCAL_OFFER_HOURS,LOCAL_WORK_RADII,localOffer,phoneInstallationProof,locationSourceKind,capacityLocationSource,selectedCapacityLocation,z,mobileCatalogPlace,capacityLoadPreference,isValidCoordinate,regularService,profileVehicleNumber);
 const id = '00000000-0000-4000-8000-000000000001';
 test('signed-in mobile capacity projects a canonical vehicle number and keeps the registration fallback',()=>{
  const projected=projectMobileCapacity({vehicles:[
@@ -126,6 +128,14 @@ test('saved approximate map coordinates validate presence, bounds and privacy ra
 test('capacity publication defaults private and never accepts direct device coordinates or actor fields', () => {
  const value = { action: 'PUBLISH', vehicleId: id, status: 'EMPTY', acceptedLoads: 'FTL', availabilityGeometry: 'ROUTE', currentRoutePlaces: [{ placeRef: 'place-a' }, { placeRef: 'place-b' }], capacityAreaCenterPlaceRef: '', capacityAreaBoundaryPlaces: [], acceptsMultiPick: false, acceptsMultiDrop: false };
  assert.equal(capacityCommand.parse(value).visibility, 'PRIVATE');
+ for(const depotStage of DEPOT_STAGES){
+  assert.equal(capacityCommand.parse({...value,depotStage,pickupSlots:0}).pickupSlots,0);
+ }
+ assert.equal(capacityCommand.parse({...value,status:'PARTIAL',pickupSlots:50}).pickupSlots,50);
+ for(const extra of [{pickupSlots:'2'},{pickupSlots:1.5},{pickupSlots:51},{depotStage:'UNKNOWN'},
+   {depotStage:'DEPARTED',status:'FULL'},{pickupSlots:0,status:'OFF_DUTY'},{operationsUntil:'2099-01-01'}]){
+   assert.equal(capacityCommand.safeParse({...value,...extra}).success,false);
+ }
  assert.equal(capacityCommand.parse({...value,status:'PARTIAL',availablePercent:40}).availablePercent,40);
  assert.equal(capacityCommand.parse({...value,status:'PARTIAL'}).availablePercent,undefined);
  for(const availablePercent of [null,0,100,40.5,'40']) assert.equal(
@@ -196,4 +206,34 @@ test('read-only planned-leg facts cannot be round-tripped into a location comman
  const command={action:'LOCATION',vehicleId:id,approximateLat:9,approximateLng:38,locationPrecisionKm:20};
  assert.equal(capacityCommand.safeParse(command).success,true);
  for(const field of [{starts:'2026-12-09T10:00:00Z'},{ends:'2026-12-09T14:00:00Z'},{reserved:25},{inquiries:true},{spaceUpdatedAt:'2026-12-07T10:00:00Z'},{mapRoutes:[{kind:'leg',reserved:25}]}])assert.equal(capacityCommand.safeParse({...command,...field}).success,false);
+});
+
+test('mobile capacity accepts a named work area, never a supplied device coordinate or duration outside a shift',()=>{
+ const shift={action:'PUBLISH',vehicleId:id,status:'EMPTY',acceptedLoads:'BOTH',acceptsMultiPick:false,
+  acceptsMultiDrop:true,currentRoutePlaces:[],availabilityGeometry:'RADIUS',capacityAreaCenterPlaceRef:'builtin:addis ababa',
+  workRadiusKm:10,capacityAreaHours:2};
+ assert.equal(capacityCommand.safeParse(shift).success,true);
+ for(const patch of [{workRadiusKm:2},{workRadiusKm:-1},{capacityAreaHours:24},{capacityAreaHours:0},
+   {approximateLat:9.1},{capacityAreaCenterLat:9.02},{capacityAreaUntil:'2027-06-15T04:00:00.000Z'}]){
+  assert.equal(capacityCommand.safeParse({...shift,...patch}).success,false);
+ }
+ const until='2099-01-01T04:00:00.000Z';
+ const current=projectMobileCapacity({vehicles:[{id}],capacities:[{vehicle_id:id,status:'EMPTY',
+  availability_geometry:'RADIUS',capacity_area_center_place_ref:'builtin:addis ababa',capacity_area_center_label:'Addis Ababa',
+  capacity_area_center_lat:9.03,capacity_area_center_lng:38.74,capacity_area_until:until,work_radius_km:10}]},id,'TRANSPORTER').vehicles[0].current;
+ assert.equal(current.capacityAreaUntil,until);assert.equal(current.workRadiusKm,10);
+ assert.deepEqual(current.areaCenter.coordinate,[38.74,9.03]);assert.deepEqual(current.route,[]);
+});
+
+test('native vehicle detail receives optional operational signals only from a live available report',()=>{
+ const end=new Date(Date.now()+60000).toISOString();
+ const read=extra=>projectMobileCapacity({vehicles:[{id}],capacities:[{
+   id:'report',vehicle_id:id,status:'EMPTY',pickup_slots:0,depot_stage:'TO_DEPOT',operations_until:end,...extra},
+ ]},id,'DRIVER').vehicles[0].current;
+ assert.equal(read({}).pickupSlots,0);
+ assert.equal(read({}).depotStage,'TO_DEPOT');
+ assert.equal(read({}).operationsUntil,end);
+ for (const extra of [{status:'FULL'},{operations_until:null},{operations_until:'2020-01-01T01:00:00Z'},{matched_preferred:true}]){
+   assert.equal(Object.hasOwn(read(extra),'operationsUntil'),false);
+ }
 });

@@ -1460,3 +1460,319 @@ no command. Choosing a result submits that exact identifier; clearing the field
 deliberately omits the optional stop. This matches the existing web provider
 endpoint and Tracking-session create contract; it adds no route permission or
 server-side field.
+
+## December 31 · Private operational stops
+
+Applies to BASE-FE-001, BASE-BE-001, BASE-DEP-001 and FEAT-GEO-001.
+
+- Given an authorized logistics team preparing a shipment, when choosing
+  each stop, allow a catalog city, a labelled pin near a catalog city or a
+  saved team stop. The catalog place remains the route used by existing
+  clients and guests. Allow two different pins within one locality and a
+  return through another locality. Reject consecutive identical stops.
+  Preserve existing two and three place requests. Continue to use one
+  shipment per independently delivered consignment.
+- Given a team saves a pickup, consolidation, delivery or other point, when
+  the shipment is created, save the point in the same transaction. Snapshot
+  the trip's details, including optional instructions and a paired same-day
+  EAT time window. With known equal pickup and delivery dates, reject
+  any later window that closes at or before an earlier one opens, even
+  across an untimed intermediate stop. Allow overlap, overnight journeys
+  and missing pickup dates. Apply migrations 401 through 403 in order.
+  Removing a saved stop never rewrites a trip. A point must
+  be within 50 km of its catalog place. Limit the team to 100 saved stops.
+- Given a missing response, when the same actor retries the identical create
+  command with its original clientRequestId and team, return the saved
+  shipment once. Reject a different command reusing that key. Old clients
+  may omit the key.
+- Given a team reader, require the matching selected workspace and Tracking
+  access for GET /api/tracking/stops. DELETE requires manager authority.
+  Only the assigned transporter owner or permitted current driver can read
+  the accepted active shipment's private stops by shipment ID. Pending
+  targets, customer links and users in other workspaces get no precise pin,
+  label, private instruction or time. Keep the explicit customer safe route,
+  grant checks and server-only database permissions. Cover NR-88, NR-90,
+  NR-99 and NR-100 in negative access tests.
+- Observe status codes and failed reads without coordinates, instructions,
+  customer or access data in logs. Apply migration 401 before the new API,
+  web and mobile clients. Revert clients first and retain the database
+  changes and private snapshots. Never expose precise details by adding
+  them to legacy route objects during a rollback.
+
+## December 31 · Delegated dispatch
+
+Given a verified logistics team, when a manager enables assignment for a
+current staff member with Capacity and Tracking permissions, allow the
+member to prepare a shipment, reuse team stops, and search, send and
+withdraw vehicle requests. Default all existing staff grants off. Bind
+the grant to the exact workspace and membership revision. Recheck on
+read and each command. Changing membership or revoking permission removes
+the delegation. Losing verification suspends dispatch. Require a current expected state to
+update it. Preserve manager and owner rules.
+
+Given a delegated dispatcher, deny team management, saved stop deletion,
+customer-link management, agreement proposals, location overrides,
+approval, and proof access based on this new grant. Preserve existing
+owner/driver decisions. Test NR-90, NR-99 and NR-100 separately for each
+action. Never infer assignment authority from mere visibility.
+
+GET and POST /api/tracking/dispatch-access return active permission and
+only a manager's eligible member list. Record grant and removal in the
+workspace audit log. Roll out migration 402 before server and clients.
+During client rollback disable grants via the same permission command,
+leaving already agreed work intact.
+
+## Mixed operations and delivery runs · December 31
+
+Related requirements BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-GEO-001 and FEAT-SHP-001.
+Keep one logistics workspace. A job can use a single shipment, a saved depot,
+a scheduled stop or a delivery run. A workspace has no permanent delivery type.
+Only current role and explicit grants authorize work. A demonstration never
+changes a team, a grant or a shipment.
+
+- Given a dispatcher with two accepted shipments on one vehicle, when they
+  order the deliveries and label the recipients, then Tracking shows the
+  agreed sequence and opens each shipment's own evidence and approval.
+  A transfer point needing proof must be the end of a separate shipment.
+- Given different vehicles or teams, stale assignments, duplicate stops or a
+  staff member with a withdrawn grant, when a run is saved, reject the
+  entire change. A run grants no new access to a link, proof file or approval.
+- Given an assigned driver, when opening a stop, show only authorized
+  active stops. Recording an issue and choosing a recovery instruction
+  never marks a handoff complete. A recipient cannot see a manifest.
+- Given an anonymous visitor choosing full load, terminal consolidation,
+  shared truckload or local delivery, show a synthetic worked route and
+  the relevant partner and dispatch decisions. Keep all writes behind
+  authentication. Closing a preview restores map focus.
+
+Observe permission denials, stale revisions and per-stop state without logging
+names or coordinates. Verify the private manifest contract in the local
+catalog before rolling out the clients. Rolling back the entry points must
+preserve shipment evidence, customer access boundaries and agreement enforcement.
+
+## Dedicated vehicles and agreed work hours · December 31
+
+Related FEAT-CON-001, FEAT-IAM-001 and BASE-BE-001. Optional shift reporting is
+separate from the unchanged trip timer. Only both parties accepting the same
+dedicated vehicle, schedule and reporting window can activate it. Check the
+designated hardware source. No guest or team receives off-trip coordinates.
+Keep changes opt-in behind the existing monitored worker switch.
+
+- Given no agreed hours, off-shift time or a declined proposal, no shift case
+  can open. A trip agreement continues under its own saved terms.
+- Given a missed deadline, record the interval and recovery time independently.
+  A reporting gap is evidence for a private review. It cannot establish intent,
+  publish a warning, stop a trip, penalize the driver or release cargo.
+- Given an open case, only TRUST staff may escalate for investigation or
+  resolve it. Require an explanation and the current evidence snapshot.
+  Refuse an outdated action after recovery, closure or another decision.
+  Keep a history and allow staff to reopen a resolution on new evidence.
+  The parties can send their case reference and evidence to Support.
+- Given a scheduled failure in either monitor, continue the other and log
+  aggregate failure separately. Never include a name, GPS point or private
+  note in scheduler logs.
+
+Apply 406 and 407 before enabling these controls. Read back the two bounded
+monitor calls and TRUST queue permissions. To roll back, stop new shift
+proposals, preserve active consent records and continue reviewing cases.
+Do not turn off trip protection to roll back the shift client.
+
+## Fresh evidence for trip interruptions
+
+Given a TRUST reviewer opened a shipment's interruption
+When reporting resumes, monitoring ends or another reviewer acts before submission
+Then a decision based on the old snapshot fails with a conflict. The reviewer
+must inspect the current evidence. Holds on other cases and active assignments
+remain intact. Check the exact stored timestamps, including fractions of a
+second, on the server. Older callers cannot use a state-only write.
+
+Given an accepted GPS reporting term on an active shipment
+When a gap exceeded the agreed window but a fresh fix arrived before the next sweep
+Then record a recovered interruption for a recent missed deadline. Use the first
+usable observation after the deadline. Never report a continuing outage or
+automatically restrict a vehicle on that basis. On-time buffered observations
+can close the interval without an interruption. Do not reconstruct old trips,
+expired agreements, closed shipments, phone reports or simulated GPS history.
+Limit reconciliation to ten minutes, a fraction of the minimum agreed interval,
+with ongoing interruptions taking priority under the existing batch limit.
+
+Apply migration 408 before the updated staff UI. During rollback preserve the
+new checks and current records. If the client must roll back, restore the
+snapshot-aware reviewer before accepting further staff decisions. Keep aggregate
+opened and recovered counts in the existing scheduler logs. Tests: the Tracking
+maintainer owns tests/sql/tracking-continuity-freshness.sql and the TRUST review
+browser checks for the trip monitor.
+
+## Customer tracking in a partner website
+
+Given an approved host embeds the isolated Loadgistic tracking frame
+When the customer supplies the private Tracking ID and separate code
+Then authorize one short guest view under the existing link policy. Verify
+that the frame's own browser cookie and matching grant work before showing
+shipment details or recording an opening. Recheck the saved link for every
+read. Never reuse an account, normal guest session or a different shipment.
+A new frame starts locked. If the cookie is unavailable, offer a separate
+Loadgistic tab and require the code again. Keep all other pages unframeable.
+
+Given any unapproved ancestor, incomplete configuration or query parameter
+When an embedded page is requested
+Then deny access to the frame. The [integration contract](../../docs/operations/TRACKING_WIDGET.md)
+covers direct and nested deployments, private fallback and verification.
+
+## Reporting a tracking interruption (FEAT-CON-001, BASE-BE-001)
+
+Given new shipment terms, when reporting passes the agreed deadline, the
+parties may see the saved event. Only the actual shipment owner may request
+staff review. Given no request, the incident stays private and the review
+queue and hold action exclude it. A customer link confers no report rights.
+Existing automatic agreements retain the wording and review policy the
+two parties signed. A work-hours permission is separate from trip terms.
+Check the policy, requester, recorded deadline, recovery and decision
+history on rollout. Keep the permission and review gates on rollback.
+
+### Assigned phone on a connected trip
+
+Only the assigned driver and actual shipment owner can agree. Require an
+active phone tracking session and a genuine report from that phone within
+the last 30 minutes. Agree to a window of at least 30 minutes on that
+specific shipment. Start counting only under accepted terms in transit.
+A missing or rotated phone authorization ends those checks. A stale offer
+can be declined. A late fix can show recovery. A status-only shipment never
+starts these checks, and staff cannot hold a vehicle over a missed phone fix.
+
+The manager requests `terms=2` and the private case reader requests
+`v=2`. Keep the earlier GPS response shape for installed clients. Verify
+that no raw position, device token, installation or authorization identifier
+is included in the reporting terms or sent to a customer.
+
+## December 31 · Dispatch operations and vehicle reporting
+
+For an eligible selected vehicle, show the team's pending and active work,
+up to three accessible records and a path to tracking. Never infer idle time
+or room from that count. On driver home, prioritize outstanding issues and
+active work before future jobs and paginate after ordering. Examples change
+the selected stop and its fictional workload without creating a request.
+
+## December 31 · Shift changes and local deliveries
+
+A pending request belongs to a continuous driver assignment. Replacing
+that driver and restoring them must invalidate the old request. The
+office can select the vehicle again. Already accepted work keeps its
+handover requirements. Check this with tests/sql/dispatch-shift.sql.
+
+For a connected active load within one city, the assigned driver's home
+and authorized transporter history may show the endpoint labels instead
+of repeating the city. Hide private labels when the job ends. Pass no
+direction text, coordinates or recipients to either list. Current job
+and vehicle links work independently of planned-route inquiries.
+
+An optional dispatchOperation describes only this shipment. The five
+choices match dispatch group operation codes. Omit the default in new
+client requests. The selected operation belongs to the request receipt.
+A retry with a different type must conflict. For eligible pending offers
+include only the operation and paired pickupWindow and deliveryWindow
+clock fields when supplied. Show EAT times before acceptance. Keep exact
+directions, group membership and private contacts out of the inbox.
+Only authorized team detail with terms version 2 receives the operation.
+Preserve legacy session and external customer responses.
+
+## January 1 · Accepted driver work
+
+Given a dispatcher chose a private group containing the selected vehicle,
+when the dispatcher opens Assign shipment, offer its non-general type only
+after checking current membership. Dismissal, an override and an unfiltered
+start must preserve the operator's own choice. An expired filter may fall
+back only to the same authorized vehicle. A failed access check may never
+broaden the result. Back restores the validated vehicle and group.
+
+Given an assigned driver with tracking rights, when the driver opens Home,
+show the next dated stop and the chosen shipment type. Use the pickup while
+loading and delivery once en route. Compare dates against the EAT day for a
+past-date reminder. This never advances or cancels the shipment.
+
+The optional brief=1 query on the private web and mobile active shipment
+endpoints selects driver_tracking_summary_with_brief. Migration 430 returns
+at most the existing five authorized rows plus dispatchOperation and paired
+pickupWindow and deliveryWindow when supplied. Keep the original response
+for clients that omit the query. Reject unknown or duplicate flags. No
+additional recipient, group, instructions or coordinates are projected.
+Use private no-store responses. Check 400, 403, 429 and 503 counts without
+logging payloads. Deploy the migration first. Revert clients to the original
+endpoint on rollback. There is no data backfill.
+
+## January 1 · Vehicle use and handovers
+
+An office can request exclusive use, request shared space or leave the
+choice open for discussion. A requested term applies only after a permitted
+transporter or driver accepts that exact term. Exclusive use needs a pickup
+date. Omitting the choice creates no commitment and remains compatible with
+earlier clients. A reported cargo percentage, a dispatch group, a business
+service, and historical Full or Shared tags establish no agreement.
+
+Check these cases with migrations 432 and 433.
+
+- Vehicle selection, acceptance, independent transporter assignments and
+  reassignments check all unfinished work on the vehicle. Serialize checks
+  with the vehicle's existing dedicated-agreement lock. A pending request
+  reserves nothing. A conflicting invitation can be withdrawn or declined.
+  A conflict discloses no other customer, office, dates or cargo.
+- Treat pickup and delivery windows as local EAT. Start at the earliest
+  pickup time and end at the delivery window's upper bound, or midnight
+  after delivery if there is no window. Adjacent periods can meet. Missing
+  pickup dates leave the start unbounded. Overdue unfinished work leaves the
+  end unbounded. Overruns block new conflicts. They do not reschedule a job
+  accepted earlier. Completion and cancellation release that job's hold.
+- To add another recipient to an exclusive trip, select an active exclusive
+  shipment in the same office. Use the exact same pickup place, private
+  coordinates if present, pickup day, pickup window and vehicle. Each
+  delivery needs its own acceptance, evidence and link. Unrelated jobs from
+  that same office still conflict. The hold remains for unfinished siblings.
+- Start an onward leg only from a completed office shipment. Its pickup
+  must match the earlier delivery, including a private pin when present.
+  Only one current onward leg is allowed. A dispatcher can record a problem,
+  then separately confirm receipt. Both notes keep their authors and
+  timestamps. Repeating an identical decision is safe. No reassignment of
+  prior access, device terms, links, evidence or recipients takes place.
+  Confirm receipt before requesting a vehicle for the onward leg.
+
+### Office and driver continuity across jobs
+
+- Given a dispatcher opened a filtered record or a delivery run, when
+  they inspect a linked leg and return, restore the original search, page,
+  run and selected stop. A link opened separately repeats the authorization
+  check. A result belonging to another workspace must never populate the
+  selected view.
+- Given the office has recorded a discrepancy, when the next dispatcher
+  opens the form, show the recorded note and only allow confirmation of
+  receipt. Changing the proposed outcome before submission keeps the two
+  drafts separate. An interrupted request can be retried without duplicating
+  the decision. Keep the current handover blocked until receipt.
+- Given a customer link has expired for the previous completed leg, when
+  a currently authorized dispatcher looks up the active onward leg, allow
+  the private cross-reference and receipt. Never revive guest access or
+  the ability to modify the expired leg. A guest sees no related leg IDs,
+  notes or office references.
+- Given two stops at the same address, when the assigned driver opens
+  either one, the reference in the delivery run must equal that shipment's
+  driver-facing code. Keep the private business reference out of the
+  carrier projection. Record IDs continue to drive navigation and access.
+
+Check with the session manager and access tests, dispatch commitments and
+tracking manifests SQL tests, and the narrow-screen two-stop walkthrough.
+Use existing response statuses to identify failures. Keep per-leg references,
+customer codes and contact details out of telemetry. Roll back the display
+independently while retaining database access checks and receipt history.
+
+The private manager request uses `view=manager&terms=2&dispatch=1`.
+Authorized dispatchers record handovers via `POST /api/tracking/handovers`.
+The driver request inbox shows the proposed use. The active driver list
+uses `brief=2` for agreed use. Keep older brief projections stable. Block
+approval from clients that cannot echo a requested term. Never return
+private terms, handover information or linked shipment identifiers to
+customers. Keep existing evidence and customer permissions scoped per job.
+
+Verify with `tests/sql/dispatch-commitments.sql` and the session, driver
+summary and request workflow tests. Apply both migrations before web and
+mobile. During a client rollback preserve the database checks and records.
+Continue using an updated client to accept explicit terms and record
+handover receipts. No historical backfill or automatic customer sharing.

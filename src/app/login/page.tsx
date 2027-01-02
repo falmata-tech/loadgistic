@@ -45,7 +45,7 @@ export default async function LoginPage({
     <PublicAuthShell
       variant="login"
       signInStep={codeStep?'code':'email'}
-      taskKicker={from==='tracking'?<Text message="Tracking"/>:from==='support'?<Text message="Support"/>:profileEntry?<Text message="Transporter profile"/>:connectEntry?<Text message="Connect with transporters"/>:sharedEntry?<Text message="Dispatch Vehicles"/>:null}
+      taskKicker={from==='tracking'?<Text message="Tracking"/>:from==='support'?<Text message="Support"/>:profileEntry?<Text message="Transporter profile"/>:connectEntry?<Text message="Connect with transporters"/>:sharedEntry?<Text message="Dispatch workflow"/>:null}
       title={codeStep?'Enter your code':'Sign in'}
       description={codeStep
         ?<Text message="We sent a six-digit code to {email}." values={{email:maskedProviderSignupEmail(handoff?.email||'')}}/>

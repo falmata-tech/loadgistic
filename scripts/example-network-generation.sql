@@ -48,7 +48,7 @@ begin
     'travel_date',current_day,'current_route_date',current_day,'journey_start_at',generation_time-interval '1 hour',
     'journey_end_at',generation_time+interval '3 hours','available_again_date',case when c.available_again_date is not null then current_day+1 end,
     'local_place_ref',null,'local_place_label',null,'local_center_lat',null,'local_center_lng',null,'local_radius_km',null,'work_radius_km',null,
-    'capacity_area_center_place_ref',null,'capacity_area_center_label',null,'capacity_area_center_lat',null,'capacity_area_center_lng',null,'capacity_area_boundary_json','[]'::jsonb);
+    'capacity_area_until',null,'capacity_area_center_place_ref',null,'capacity_area_center_label',null,'capacity_area_center_lat',null,'capacity_area_center_lng',null,'capacity_area_boundary_json','[]'::jsonb);
   if state='PARTIAL' then
    body:=body||jsonb_build_object('available_percent_reported_at',generation_time,'available_percent_reported_by',author,
      'available_percent_reported_driver_id',driver);

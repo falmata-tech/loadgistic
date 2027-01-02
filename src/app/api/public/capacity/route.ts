@@ -13,7 +13,7 @@ const noStoreHeaders={
 
 export async function GET(request:NextRequest){
   const params=new URL(request.url).searchParams;
-  let selections;try{selections=capacityFilterParams(params);}catch{return NextResponse.json({error:'Check your search and vehicle filters.'},{status:400,headers:{'Cache-Control':'private, no-store'}});}
+  let selections;try{selections=capacityFilterParams(params,{example:true});}catch{return NextResponse.json({error:'Check your search and vehicle filters.'},{status:400,headers:{'Cache-Control':'private, no-store'}});}
   const filters={
     exampleLocations:params.get('exampleLocations')==='1'?'1':'0',
     vehicle:params.get('vehicle')||'',truck:params.get('truck')||'',ownerDocs:params.get('ownerDocs')||'',driverDocs:params.get('driverDocs')||'',truckDocs:params.get('truckDocs')||'',viewport:params.get('viewport')||'',q:params.get('q')||'',provider:params.get('provider')||'',geometry:params.get('geometry')||'',

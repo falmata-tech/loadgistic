@@ -76,17 +76,40 @@ test('initial automatic centering remains available until a deliberate later ges
 // invoking host touch events. Native map callbacks must protect camera intent too.
 function cameraCallbacks(platform){
  const file=readFileSync(new URL('../src/components/CapacityMap.tsx',import.meta.url),'utf8'),source=ts.createSourceFile('CapacityMap.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
- let observer,initialCenter;
+ let observer,initialCenter,activateRoster,resetPicker;
  function visit(node){
   if(ts.isVariableDeclaration(node)&&node.name.getText(source)==='observeView')observer=node.initializer;
+  if(ts.isIfStatement(node)&&node.expression.getText(source).startsWith('pickerScope.exampleGroup!==exampleGroup||'))resetPicker=node;
+  if(ts.isCallExpression(node)&&node.expression.getText(source)==='useLayoutEffect'&&node.arguments[1]?.getText(source)==='[exampleGroup]')activateRoster=node.arguments[0];
   if(ts.isCallExpression(node)&&node.expression.getText(source)==='useEffect'&&node.arguments[0]?.getText(source).includes('canCenterInitially()'))initialCenter=node.arguments[0];
   ts.forEachChild(node,visit);
  }
- visit(source);assert.ok(observer&&initialCenter,'exercise the actual map observer and initial completion effect');
- const code=ts.transpileModule(`const observeView=${observer.getText(source)};const centerInitially=${initialCenter.getText(source)};return{observeView,centerInitially};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ visit(source);assert.ok(observer&&initialCenter&&activateRoster&&resetPicker,'exercise the actual map observer and initial completion effect');
+ const code=ts.transpileModule(`const observeView=${observer.getText(source)};const centerInitially=${initialCenter.getText(source)};const activateRoster=${activateRoster.getText(source)};const switchGroup=()=>{const data={},ownData={},selectedId=null,mapFocused=true,mapSize={},topInset=0,bottomInset=0,exampleGroup='express',pickerScope={exampleGroup:'depot'},setPickerScope=()=>{};${resetPicker.getText(source)}};return{observeView,centerInitially,activateRoster,switchGroup};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
  const intent=createCapacityCameraIntent(),moves=[],pickerClears=[],fitted={current:false},ports={Platform:{OS:platform},latestView:{current:{center:[39.5,9],zoom:5,bearing:0,pitch:0}},cameraIntent:{current:intent},camera:{current:{jumpTo:value=>moves.push(value)}},setPicker:value=>pickerClears.push(value),initialCamera:{longitude:40,latitude:10,zoom:6},ready:true,loading:false,selected:null,fitted};
- return{...new Function(...Object.keys(ports),code)(...Object.values(ports)),intent,moves,pickerClears,fitted};
+ let markers=['previous cluster'],invalidations=0;
+ Object.assign(ports,{createCapacityCameraIntent,previousView:{current:{}},signature:{current:'old'},
+  visibleQuery:{current:{invalidate:()=>invalidations++}},setVisible:next=>{markers=next;}});
+ return{...new Function(...Object.keys(ports),code)(...Object.values(ports)),intent,moves,pickerClears,fitted,ports,markers:()=>markers,invalidations:()=>invalidations};
 }
+test('a different guest group resets the cluster and pans once without accepting a late expansion from the old roster',async()=>{
+ const h=cameraCallbacks('android');
+ const cleanup=h.activateRoster(),old=h.ports.cameraIntent.current,late=deferred();
+ const pending=expandCapacityCluster(old,()=>late.promise,()=>assert.fail('previous cluster moved the camera'),()=>assert.fail('obsolete error'));
+ h.fitted.current=true;
+ h.switchGroup();
+ cleanup();
+ const finish=h.activateRoster();
+ assert.deepEqual(h.markers(),[]);
+ assert.equal(h.ports.previousView.current,null);
+ assert.equal(h.ports.signature.current,'');
+ assert.equal(h.invalidations(),1);
+ assert.equal(h.pickerClears.at(-1),null);
+ late.resolve(17);await pending;
+ h.centerInitially();h.centerInitially();
+ assert.deepEqual(h.moves,[{center:[40,10],zoom:6}]);
+ finish();
+});
 for(const platform of ['android','ios']){
  test(`${platform} camera pan suppresses delayed initial fit without depending on parent touch delivery`,()=>{
   const h=cameraCallbacks(platform);h.observeView({center:[39.6,9.1],zoom:6,bearing:0,pitch:0},true);h.centerInitially();

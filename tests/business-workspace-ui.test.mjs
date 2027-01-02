@@ -23,6 +23,7 @@ function harness(file,name,props,{respond,respondCommand}={}){
  imports['./ethiopia-place-input']={EthiopiaPlaceInput:'EthiopiaPlaceInput'};
  imports['./loading-state']={SurfaceSkeleton:'SurfaceSkeleton'};
  imports['./business-public-profile']={BusinessPublicProfile:'BusinessPublicProfile'};
+ imports['./dispatch-access']={DispatchAccess:'DispatchAccess'};
  function load(path){const compiled=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in imports,name);return imports[name]},exports);return exports;}
  const city=load('src/components/business-workspace-choice.tsx');
  Object.assign(imports['./business-workspace-choice'],{BusinessOfficeCityInput:city.BusinessOfficeCityInput,businessOfficeCity:city.businessOfficeCity});
@@ -64,6 +65,7 @@ test('the fixed owner-name entry opens existing personal details and refreshes d
 test('business Account opens saved records before any edit form and cancel never writes',()=>{
  const h=harness('src/components/business-account.tsx','BusinessAccount',{initial:directory,name:'Owner',email:'owner@example.test'});
  try{let tree=h.render();assert.equal(tree.filter(node=>node.type==='input').length,0);assert.equal(tree.filter(node=>node.type==='select').length,0);
+  assert.deepEqual(tree.find(node=>node.type==='DispatchAccess')?.props.directory,directory);
   tree.find(node=>node.type==='button'&&message(node,'Edit workspace details')).props.onClick();tree=h.render();assert.ok(tree.some(node=>node.type==='input'&&node.props.name==='name'));
   tree.find(node=>node.type==='button'&&message(node,'Cancel')).props.onClick();tree=h.render();assert.equal(tree.filter(node=>node.type==='input').length,0);assert.equal(h.requests.length,0);
  }finally{h.restore();}
@@ -83,6 +85,7 @@ test('staff business Account hides team mutations and private teammate emails',(
  const readonly={...directory,workspace:{...workspace,membershipRole:'STAFF',permissions:{capacity:true,tracking:false,team:false,owner:false}},members:directory.members.map(({email,...member})=>member)};
  const h=harness('src/components/business-account.tsx','BusinessAccount',{initial:readonly,name:'Team',email:'team@example.test'});
  try{const tree=h.render();for(const label of ['Edit workspace details','Invite teammate','Manage','Archive workspace'])assert.equal(tree.some(node=>node.type==='button'&&message(node,label)),false);
+  assert.equal(tree.some(node=>node.type==='DispatchAccess'),false);
   assert.equal(tree.some(node=>node.type==='input'),false);
  }finally{h.restore();}
 });

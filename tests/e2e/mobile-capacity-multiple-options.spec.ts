@@ -85,7 +85,7 @@ test('Expo multi-option controls keep drafts and submit canonical groups plus do
  await expect(page.getByRole('radio',{name:'Route',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Vehicle location',exact:true}).click();await page.getByRole('button',{name:'More filters',exact:true}).click();
  for(const label of ['Full truck','Shared space','Manually entered','Manual capacity location'])await expect(page.getByRole('checkbox',{name:label,exact:true})).toHaveCount(0);
  for(const label of ['Empty vehicle','Partly loaded','GPS device','Driver’s phone','Multiple pickups','Multiple drop-offs','Within 12 hours','More than 12 hours ago']){await page.getByRole('checkbox',{name:label,exact:true}).check();await expect(page.getByRole('checkbox',{name:label,exact:true})).toBeChecked();}
- await page.getByRole('checkbox',{name:'Business License',exact:true}).check();
+ await page.getByRole('checkbox',{name:'Business licence',exact:true}).check();
  const expected={vehicleCategory:csv,status:'EMPTY,PARTIAL',locationSource:'GPS,MOBILE',stopOption:'MULTI_DROP,MULTI_PICK',freshness:'FRESH,UPDATE_NEEDED',ownerDocs:'BUSINESS_LICENSE'};
  expect(requests.every(url=>!Object.keys(expected).some(key=>url.searchParams.get(key)))).toBe(true);
  for(const width of [390,320]){

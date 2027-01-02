@@ -13,7 +13,7 @@ export function trackingFailure(error: unknown): never {
   if(code==='PHOTO_IMAGE_INVALID')throw new MobileError(400,code,errorMessage(error));
   if(code==='FILE_TOO_LARGE')throw new MobileError(413,code,errorMessage(error));
   if (code === 'TRACKING_GPS_LOCATION_AUTOMATIC') throw new MobileError(409,code,errorMessage(error));
-  if (code === 'VEHICLE_TRACKING_REVIEW_HOLD') throw new MobileError(409, code, errorMessage(error));
+  if (code === 'TRACKING_USE_CONFLICT'||code === 'VEHICLE_DEDICATED'||code === 'VEHICLE_TRACKING_REVIEW_HOLD') throw new MobileError(409, code, errorMessage(error));
   if (['FORBIDDEN', 'SUBSCRIPTION_ACCESS_REQUIRED', 'INVALID_VEHICLE', 'ASSIGNED_DRIVER_LOCATION_REQUIRED','PHONE_LOCATION_UNAVAILABLE'].includes(code)) throw new MobileError(403, 'FORBIDDEN', 'This action is not available for this shipment and account.');
   if(code==='TRACKING_APPROVAL_FORBIDDEN')throw new MobileError(403,'FORBIDDEN',errorMessage(error));
   if(code==='TRACKING_SESSION_EXPIRED')throw new MobileError(401,'EMAIL_REQUIRED',errorMessage(error));

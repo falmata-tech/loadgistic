@@ -51,8 +51,8 @@ test('signed-in Discover restores its map position and committed work after a Di
   await directory.getByRole('button',{name:'Zoom in',exact:true}).click();
   await expect.poll(tileZoom).toBe(initial+1);
   await page.screenshot({path:info.outputPath('discover-before-dispatch.png')});
-  await tools.getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
-  await expect(tools.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toHaveAttribute('aria-current','page',{timeout:30000});
+  await tools.getByRole('link',{name:'Dispatch workflow',exact:true}).click();
+  await expect(tools.getByRole('link',{name:'Dispatch workflow',exact:true})).toHaveAttribute('aria-current','page',{timeout:30000});
   await page.goBack();
   await expect(tools.getByRole('link',{name:'Discover Transporters',exact:true})).toHaveAttribute('aria-current','page',{timeout:30000});
   const appliedFilters=directory.getByRole('button',{name:'Filters (1)',exact:true});

@@ -3,6 +3,10 @@ import {buildExampleNetworkGeneration} from './example-network-generation.mjs';
 import {FREIGHT_EXAMPLE_REPLACEMENTS,freightExampleReplacementSql} from './freight-vehicle-catalog.mjs';
 import {exampleFleetPreferences,localExampleUuid} from './example-network-fixtures.mjs';
 
+const localParcelKeys=new Set(FREIGHT_EXAMPLE_REPLACEMENTS.filter(entry=>
+  entry.scope==='local'&&['Courier car','Courier motorcycle'].includes(entry.next.cargo_configuration)
+).map(entry=>entry.key));
+
 const localOnlyPreferences=new Map([['veh-trans-2',{
   organizationId:localExampleUuid('org-transporter'),
   preferred:[{key:'addis-local-distribution',scope:'TRUCK',stops:['osm:node/837433823','builtin:addis ababa']}]
@@ -30,7 +34,13 @@ export function localExampleGenerationSql({anchor,releaseId,quote}){
   const preferences=exampleFleetPreferences();
   const rows=generation.vehicles.map(row=>{
     const local=localOnlyPreferences.get(row.vehicle);
-    return {...row,vehicle_id:localExampleUuid(row.vehicle),preferred:local?.preferred??preferences.get(row.vehicle),preferredOrganization:local?.organizationId};
+    // Small couriers return along their local delivery route. Never borrow a
+    // long intercity trip from the freight catalogue for a parcel vehicle.
+    const parcel=localParcelKeys.has(row.vehicle);
+    const plans=parcel && row.current ? row.plans.map(leg=>({
+      ...leg,stops:[...row.current.stops].reverse(),arrivalHour:leg.departureHour+2,
+    })) : row.plans;
+    return {...row,plans,vehicle_id:localExampleUuid(row.vehicle),preferred:local?.preferred??preferences.get(row.vehicle),preferredOrganization:local?.organizationId};
   });
   return `
 select id from public.demo_world_control where id=1 for update;

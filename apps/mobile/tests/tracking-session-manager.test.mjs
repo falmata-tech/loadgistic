@@ -1,3 +1,7 @@
+import {randomUUID} from 'node:crypto';
+import {dispatchOperation,dispatchOperationLabels} from '../../../src/lib/business-workspaces/dispatch-groups.ts';
+import {routeStopError,stopInput} from '../src/api/tracking-stop-draft.ts';
+import * as nextDeliveryHelpers from '../../../src/lib/tracking-sessions/next-delivery.ts';
 import * as customerLinks from '../../../src/lib/tracking-sessions/customer-links.ts';
 import {formatDeviceDate} from '../src/localization/device-date.ts';
 import {trackingLocationCopy} from '../src/localization/location-copy.ts';
@@ -7,6 +11,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as contracts from '../../../src/lib/tracking-sessions/contracts.ts';
 import {trackingLinkToken} from '../../../src/lib/tracking-sessions/client.ts';
+import {capacityTripSummary} from '../../../src/lib/capacity-trip-summary.js';
 import * as agreementDraft from '../../../src/lib/tracking-sessions/agreement-draft.ts';
 import * as refreshPolicy from '../../../src/lib/tracking-refresh-policy.js';
 import * as sessionStatus from '../../../src/lib/tracking-sessions/status.ts';
@@ -20,7 +25,7 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{reso
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 function screen(){
  let cursor=0,slots=[],queued=[],props={sessionId:id},linkIssued=false;
- const calls=[],timers=[],listeners=new Set(),port={request:async(path,body)=>{
+ const replaced=[],calls=[],timers=[],listeners=new Set(),port={request:async(path,body)=>{
   if(body){linkIssued=true;return reply(issue);}
   return reply({...view(),links:linkIssued?[savedLink]:[]});
  }};
@@ -33,13 +38,14 @@ function screen(){
   return slots[index].value;
  };
  const React={...hooks,createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}})},AppState={currentState:'active',addEventListener:(_,fn)=>{listeners.add(fn);return {remove:()=>listeners.delete(fn)};}};
- const hosts=Object.fromEntries(['TrackingAgreementDetails','TrackingAgreementFields','TrackingContinuityStatus','TrackingRequests','PartialLoadWarning','Text','View','Button','Card','Copy','ErrorText','Field','LoadingSpinner','LoadingSkeleton','Title','Choices','PrivateFile','TrackingMap','Switch','TrackingTeamAccess','PlacePicker','DatePicker','AppLink','WorkspaceTabs','WorkspaceTaskPane','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TrackingDetailTask','ScrollView','TrackingActivityButton','TrackingCustomerAccess','ConfirmationButton'].map(name=>[name,name]));
+ const hosts=Object.fromEntries(['TrackingAgreementDetails','TrackingAgreementFields','TrackingContinuityStatus','TrackingRequests','PartialLoadWarning','Text','View','Button','Card','Copy','ErrorText','Field','LoadingSpinner','LoadingSkeleton','Title','Choices','PrivateFile','TrackingMap','Switch','TrackingTeamAccess','PlacePicker','DatePicker','AppLink','WorkspaceTabs','WorkspaceTaskPane','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','PrivateTrackingStops','CityStops','TrackingStopField','TrackingDetailTask','ScrollView','TrackingActivityButton','TrackingCustomerAccess','ConfirmationButton'].map(name=>[name,name]));
  const t=(text,values={})=>text.replace(/\{(\w+)\}/g,(_,key)=>String(values[key]));
- const ports={React,...customerLinks,trackingNextStatuses,router:{canGoBack:()=>false,replace(){}},useTrackingActivityOpen:()=>{},formatDeviceDate,trackingLocationCopy,...hooks,...hosts,...contracts,...agreementDraft,...refreshPolicy,...sessionStatus,AppState,Share:{share:async()=>{}},trackingLinkToken,ApiError,palette:{ink:'#123'},emptyPlace:()=>({placeRef:'',label:''}),__DEV__:false,statusLabel:value=>value,useAccount:()=>account,useLanguage:()=>({t,locale:'en'}),useFocusEffect:fn=>hooks.useEffect(fn,[fn]),trackingData:(raw,schema)=>{assert.equal(raw.ok,true);return schema.parse(raw.data);},setInterval:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearInterval:timer=>{timer.cleared=true;}};
+ hosts.DispatchVehicleShipments='DispatchVehicleShipments';
+ const ports={...nextDeliveryHelpers,capacityTripSummary,dispatchOperation,dispatchOperationLabels,MapFilterSheet:'MapFilterSheet',React,randomUUID,routeStopError,stopInput,...customerLinks,trackingNextStatuses,router:{canGoBack:()=>false,replace:entry=>replaced.push(entry)},useTrackingActivityOpen:()=>{},formatDeviceDate,trackingLocationCopy,...hooks,...hosts,...contracts,...agreementDraft,...refreshPolicy,...sessionStatus,AppState,Share:{share:async()=>{}},trackingLinkToken,ApiError,palette:{ink:'#123'},emptyPlace:()=>({placeRef:'',label:''}),__DEV__:false,statusLabel:value=>value,useAccount:()=>account,useLanguage:()=>({t,locale:'en'}),useFocusEffect:fn=>hooks.useEffect(fn,[fn]),trackingData:(raw,schema)=>{assert.equal(raw.ok,true);return schema.parse(raw.data);},setInterval:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearInterval:timer=>{timer.cleared=true;}};
  const compile=(path)=>{const input=readFileSync(new URL(path,import.meta.url),'utf8'),parsed=ts.createSourceFile(path,input,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);return exports;};
  Object.assign(ports,compile('../src/hooks/account-query.ts'));Object.assign(ports,compile('../src/hooks/foreground-refresh.ts'));const component=compile('../src/components/tracking-session-manager.tsx');
  let control;
- return {calls,port,timers,account,
+ return {calls,port,timers,account,replaced,
   renderDraft(input){
    cursor=0;
    const tree=component.CreateTrackingSession(input);
@@ -96,6 +102,19 @@ test('newly lapsed approval reloads the shipment without issuing twice',async()=
  assert.equal(h.calls.filter(call=>call.body).length,1);
  h.unmount();
 });
+test('the selected route shows the vehicle timetable without promising those dates for this shipment',()=>{
+ const h=screen();
+ try{
+  const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false,
+   timetable:{current:false,starts:'2027-01-02T04:00Z',ends:'2027-01-02T13:00Z'}};
+  const draft=h.renderDraft({workspaceId:id,trip});
+  assert.match(JSON.stringify(draft),/Planned route/);
+  for(const label of ['Expected pickup','Expected delivery']){
+   assert.equal(find(draft,'DatePicker',label).props.value,'');
+  }
+ }finally{h.unmount();}
+});
+
 test('uncertain Dispatch creation offers saved Tracking without cancelling back to the map',async()=>{
  const h=screen(),actions=[];
  const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false,
@@ -109,7 +128,9 @@ test('uncertain Dispatch creation offers saved Tracking without cancelling back 
   h.port.request=async()=>{throw new ApiError(0,'REQUEST_TIMEOUT','Offline');};
   find(render(),'Button','Continue to request').props.onPress();await settle();
   const uncertain=render();
-  assert.equal(find(uncertain,'Button','Continue to request').props.disabled,true);
+  assert.equal('dispatchOperation' in h.calls.find(call=>call.body).body,false);
+  assert.equal(find(uncertain,'Button','Continue to request'),undefined);
+  assert.ok(find(uncertain,'Button','Retry this shipment'));
   find(uncertain,'Button','Check saved Tracking').props.onPress();
   assert.deepEqual(actions,['back','saved']);
   assert.equal(h.calls.filter(call=>call.body).length,1);
@@ -120,10 +141,14 @@ test('Dispatch prepares a shipment request and leaves ordinary Tracking creation
  const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false};
  const dispatch=h.renderDraft({workspaceId:id,trip});
  assert.ok(find(dispatch,'Title','Assign shipment'));
+ const panel=find(dispatch,'DispatchVehicleShipments');
+ assert.equal(panel.props.workspaceId,id);
+ assert.equal(panel.props.vehicleId,trip.vehicleId);
  assert.ok(find(dispatch,'Copy',notice));
  assert.ok(find(dispatch,'Button','Continue to request'));
  assert.equal(find(dispatch,'Button','Assign shipment'),undefined);
  const ordinary=h.renderDraft({workspaceId:id});
+ assert.equal(find(ordinary,'DispatchVehicleShipments'),undefined);
  assert.ok(find(ordinary,'Title','Create Tracking session'));
  assert.ok(find(ordinary,'Button','Create Tracking session'));
  assert.equal(find(ordinary,'Copy',notice),undefined);
@@ -201,6 +226,23 @@ test('native expired, cancelled and completed sessions never prompt another ship
  }
 });
 
+test('Continue to request opens the intended vehicle only for a matching team with request access',async()=>{
+ for(const [workspaceId,canManageRequest] of [[id,true],[id,false],[linkId,true]]){
+  const h=screen();
+  h.port.request=async()=>reply({...view(),workspaceId,shipmentId:null,tracking:null,state:'PENDING_PROVIDER',capabilities:{...view().capabilities,canManageRequest}});
+  h.render({sessionId:id,workspaceId:id,initialVehicleId:shipmentId,initialVehicleSearch:'LG-VEH-F0102'});await settle();
+  const tree=h.render(),request=find(tree,'TrackingRequests');
+  assert.equal(!!request,workspaceId===id&&canManageRequest);
+  if(request){
+   assert.equal(request.props.initialVehicleId,shipmentId);
+   assert.equal(request.props.initialQuery,'LG-VEH-F0102');
+   find(tree,'TrackingDetailTask').props.onBack();
+   assert.ok(find(h.render(),'Button','Tracking requests'));
+  }
+  assert.equal(h.calls.some(call=>call.body),false);
+  h.unmount();
+ }
+});
 test('native provider request authority stays independent from customer link issuance',async()=>{
  const h=screen();
  h.port.request=async()=>reply({...view(),shipmentId:null,tracking:null,state:'PENDING_PROVIDER',capabilities:{...view().capabilities,canIssueLink:false,canRevokeLink:false,canManageRequest:true,canReview:false}});
@@ -402,4 +444,439 @@ test('fleet links offer approximate location only for a location-enabled shipmen
   assert.equal(Boolean(find(tree,'Switch')),enabled);
   h.unmount();
  }
+});
+
+test('dispatch group is a filter only and exclusive use requires a pickup date',async()=>{
+ const h=screen();
+ try{
+  const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',dispatchGroup:linkId,
+   pickup:{label:'Holeta',placeRef:'a'},delivery:{label:'Adama',placeRef:'b'}};
+  const render=()=>h.renderDraft({workspaceId:id,trip});
+  const panel=find(render(),'DispatchVehicleShipments');
+  // Pass the selected group to vehicle guidance without setting shipment terms.
+  assert.equal(panel.props.groupId,trip.dispatchGroup);
+  assert.equal(panel.props.key,trip.dispatchGroup);
+  assert.equal(panel.props.onSuggestion,undefined);
+  const field=()=>find(render(),'WorkspaceAction','Vehicle use');
+  assert.equal(field().props.detail,'Confirm with transporter');
+  field().props.onPress();
+  find(find(render(),'MapFilterSheet'),'Choices').props.onChange('EXCLUSIVE');
+  assert.equal(field().props.detail,'Exclusive use');
+  find(render(),'Field','Cargo').props.onChangeText('Coffee');
+  find(render(),'DatePicker','Expected delivery').props.onChange('2027-01-15');
+  assert.equal(find(render(),'DatePicker','Expected pickup').props.required,true);
+  assert.equal(find(render(),'Button','Continue to request').props.disabled,true);
+  assert.ok(find(render(),'ErrorText','Choose a pickup date for exclusive use.'));
+  find(render(),'DatePicker','Expected pickup').props.onChange('2027-01-14');
+  h.port.request=async()=>reply({...view(),workspaceId:id});
+  find(render(),'Button','Continue to request').props.onPress();await settle();
+  const body=h.calls.find(call=>call.body).body;
+  assert.equal(body.vehicleUse,'EXCLUSIVE');
+  assert.equal('dispatchOperation' in body,false);
+  assert.equal('dispatchGroup' in body,false);
+  assert.equal('groupId' in body,false);
+ }finally{h.unmount();}
+});
+
+test('only dispatchers selecting a passing stop see the handover guidance, without changing the route',()=>{
+ const h=screen();
+ const permissions={tracking:true,capacity:true};
+ h.account.session.user.selectedBusinessWorkspace={id,permissions};
+ const render=()=>h.renderDraft({workspaceId:id});
+ const note=()=>find(render(),'Copy','Changing vehicles here? Set this as the delivery city, then add a handover.');
+ const field=()=>find(render(),'TrackingStopField','Passing through city (optional)');
+ try{
+  assert.equal(note(),undefined);
+  field().props.onChange({label:'Bat'});
+  assert.equal(note(),undefined);
+  for(const stop of [{},{pin:{latitude:7.94,longitude:38.72,label:'Depot'}},{saved:{id:shipmentId}}]){
+   field().props.onChange({label:'Batu',placeRef:'bat',...stop});
+   assert.ok(note());
+   assert.equal(field().props.value.placeRef,'bat');
+   assert.equal(find(render(),'TrackingStopField','Delivery city').props.value.placeRef,'');
+   permissions.capacity=false;
+   assert.equal(note(),undefined);
+   permissions.capacity=true;
+   find(render(),'Button','Remove stop').props.onPress();
+   assert.equal(note(),undefined);
+  }
+  assert.deepEqual(h.calls,[]);
+ }finally{h.unmount();}
+});
+
+test('a locked city-only pickup cannot suggest editing the inherited pin for a handover or exclusive delivery',()=>{
+ for(const inherited of [{handoverFromId:linkId},{relatedSessionId:linkId},{}]){
+  const h=screen(),locked=Object.keys(inherited).length>0;
+  const source={...inherited,pickup:{placeLabel:'Batu',input:{placeRef:'A'}},pickupDate:'',deliveryDate:''};
+  const render=()=>h.renderDraft({workspaceId:id,source});
+  try{
+   const advisory=locked?'This pickup was saved without a pin and cannot be changed. Stops in the same city need two pins.':
+    'For stops in the same city, drop a different pin at each stop.';
+   assert.equal(find(render(),'TrackingStopField','Pickup city').props.disabled,locked);
+   find(render(),'TrackingStopField','Delivery city').props.onChange({label:'Batu',placeRef:'A'});
+   assert.ok(find(render(),'ErrorText',advisory));
+   find(render(),'TrackingStopField','Delivery city').props.onChange({label:'Hawassa',placeRef:'B'});
+   assert.equal(find(render(),'ErrorText',advisory),undefined);
+   find(render(),'TrackingStopField','Passing through city (optional)').props.onChange({label:'Batu',placeRef:'A'});
+   assert.ok(find(render(),'ErrorText',advisory));
+   assert.equal(h.calls.length,0);
+  }finally{h.unmount();}
+ }
+});
+
+test('a pickup window needs an explicit pickup day before dispatch can submit',async()=>{
+ const h=screen();
+ const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',
+  pickup:{label:'Holeta',placeRef:'a',windowStart:'07:30',windowEnd:'08:30'},delivery:{label:'Adama',placeRef:'b'}};
+ const render=()=>h.renderDraft({workspaceId:id,trip,onCreated:()=>{}});
+ try{
+  const draft=render();
+  find(draft,'Field','Cargo').props.onChangeText('Coffee');
+  find(draft,'DatePicker','Expected delivery').props.onChange('2027-01-15');
+  const pending=render(),submit=find(pending,'Button','Continue to request');
+  assert.equal(submit.props.disabled,true);
+  assert.ok(find(pending,'ErrorText','Choose a pickup date for the pickup window.'));
+  submit.props.onPress();await settle();
+  assert.equal(h.calls.some(call=>call.body),false);
+  const picker=find(pending,'DatePicker','Expected pickup');
+  assert.equal(picker.props.required,true);
+  assert.equal(picker.props.timeZone,'Africa/Addis_Ababa');
+  picker.props.onChange('2027-01-14');
+  h.port.request=async()=>reply({...view(),workspaceId:id});
+  const ready=find(render(),'Button','Continue to request');
+  assert.equal(ready.props.disabled,false);
+  ready.props.onPress();await settle();
+  const request=h.calls.find(call=>call.body);
+  assert.equal(request.body.pickupDate,'2027-01-14');
+  assert.equal(request.body.route[0].windowStart,'07:30');
+ }finally{h.unmount();}
+});
+
+test('retry safely replays a prefilled shipment with private stops and one client request ID',async()=>{
+ const h=screen(),created=[];
+ const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',extraStops:false,
+  pickup:{label:'Addis Ababa',placeRef:'a'},delivery:{label:'Addis Ababa',placeRef:'a'}};
+ const render=()=>h.renderDraft({workspaceId:id,trip,onCreated:item=>created.push(item)});
+ try{
+  const draft=render();
+  const type=find(draft,'WorkspaceAction','Vehicle use');
+  assert.equal(type.props.detail,'Confirm with transporter');
+  type.props.onPress();
+  const choices=find(find(render(),'MapFilterSheet'),'Choices');
+  assert.deepEqual(choices.props.options.map(row=>row.id),['ASK','EXCLUSIVE','SHARED']);
+  choices.props.onChange('SHARED');
+  assert.equal(find(render(),'WorkspaceAction','Vehicle use').props.detail,'Shared space');
+  assert.equal(find(render(),'MapFilterSheet'),undefined);
+  find(draft,'Field','Cargo').props.onChangeText('Coffee');
+  find(draft,'DatePicker','Expected delivery').props.onChange('2027-01-15');
+  const pin={label:'Gate',latitude:9.029,longitude:38.754};
+  find(draft,'TrackingStopField','Pickup city').props.onChange({...trip.pickup,pin,instructions:'Door 2'});
+  find(draft,'TrackingStopField','Delivery city').props.onChange({...trip.delivery,pin:{...pin,longitude:38.75}});
+  h.port.request=async()=>{throw new ApiError(0,'REQUEST_TIMEOUT','Offline');};
+  find(render(),'Button','Continue to request').props.onPress();await settle();
+  const retry=find(render(),'Button','Retry this shipment');
+  assert.equal(find(render(),'WorkspaceFact','Vehicle use').props.value,'Shared space');
+  h.port.request=async()=>reply({...view(),workspaceId:id});
+  retry.props.onPress();retry.props.onPress();await settle();
+  const requests=h.calls.filter(call=>call.body);
+  assert.equal(requests.length,2);
+  assert.match(requests[0].body.clientRequestId,/^[0-9a-f-]{36}$/);
+  assert.deepEqual(requests[0].body.route[0],{placeRef:'a',pin,instructions:'Door 2'});
+  assert.equal(requests[0].body.vehicleUse,'SHARED');
+  assert.deepEqual(requests[1].body,requests[0].body);
+  assert.equal(created.length,1);
+ }finally{h.unmount();}
+});
+
+test('private stops and dispatch type require selected tracking workspace and only mount inside details',async()=>{
+ for(const [selected,tracking,visible,dispatchOperation='LOCAL'] of [[id,true,true],[id,true,true,'GENERAL'],[linkId,true,false],[id,false,false]]){
+  const h=screen();
+  h.account.session.user.selectedBusinessWorkspace={id:selected,permissions:{tracking,team:false}};
+  h.port.request=async()=>reply({...view(),workspaceId:id,dispatchOperation,pickupDate:'2027-01-01',deliveryDate:'2027-01-01'});
+  h.render({sessionId:id,workspaceId:id});await settle();
+  const overview=h.render();
+  assert.equal(find(overview,'PrivateTrackingStops'),undefined);
+  find(overview,'Button','Shipment details').props.onPress();
+  const details=h.render();
+  assert.equal(find(details,'WorkspaceFact','Driver’s shipment reference')?.props.value,view().tracking.code);
+  assert.equal(find(details,'WorkspaceFact','Shipment type')?.props.value,visible&&dispatchOperation==='LOCAL'?'Local delivery':undefined);
+  assert.ok(find(details,'WorkspaceFact','Pickup and delivery'));
+  assert.equal(find(details,'WorkspaceFact','Delivery'),undefined);
+  assert.deepEqual(find(details,'PrivateTrackingStops')?.props.target,visible?{sessionId:id,workspaceId:id}:undefined);
+  h.unmount();
+ }
+});
+
+test('delegated dispatchers can open the draft without GPS agreement controls',async()=>{
+ const h=screen();
+ h.account.session.user.selectedBusinessWorkspace={id,permissions:{tracking:true,team:false,capacity:true}};
+ h.port.request=async()=>reply({available:true});
+ h.renderDraft({workspaceId:id});await settle();
+ const draft=h.renderDraft({workspaceId:id});
+ assert.ok(find(draft,'Button','Create Tracking session'));
+ assert.equal(find(draft,'TrackingAgreementFields'),undefined);
+ assert.equal(h.calls.length,0);
+ h.unmount();
+});
+
+function dispatchTeam(h,capacity=true){
+ h.account.session.user.selectedBusinessWorkspace={id,permissions:{tracking:true,team:false,capacity}};
+}
+function pinnedStops(data){
+ return data.route.map(({placeRef,label,coordinate},i)=>({placeRef,placeLabel:label,
+  label:i?'Station':'Coffee mill',latitude:coordinate[1],longitude:coordinate[0],
+  instructions:'Private desk',windowStart:'07:30',windowEnd:'08:30'}));
+}
+test('another delivery carries the exclusive vehicle, pickup and times but never another customer’s private details',async()=>{
+ const manager=screen(),draft=screen();
+ try{
+  const job={...view(),workspaceId:id,vehicleUse:'EXCLUSIVE',canAddDelivery:true,
+   pickupDate:'2027-01-15',deliveryDate:'2027-01-15',assignedVehicleId:shipmentId,assignedVehicleNumber:'LG-VEH-F0102'};
+  dispatchTeam(manager);
+  manager.port.request=async path=>path.startsWith('/api/tracking/stops?')?reply({stops:pinnedStops(job)}):reply(job);
+  manager.render({sessionId:id,workspaceId:id});
+  await settle();
+  assert.match(manager.calls[0].path,/&dispatch=1&/);
+  const add=find(manager.render(),'WorkspaceAction','Add another delivery');
+  add.props.onPress();add.props.onPress();await settle();
+  assert.equal(manager.calls.filter(call=>call.path.startsWith('/api/tracking/stops?')).length,1);
+  const form=nodes(manager.render()).find(node=>node.type?.name==='CreateTrackingSession');
+  const render=()=>draft.renderDraft(form.props);
+  const tree=render(),pickup=find(tree,'TrackingStopField','Pickup city');
+  assert.equal(pickup.props.disabled,true);
+  assert.equal(pickup.props.value.pin.label,'Coffee mill');
+  assert.equal(pickup.props.value.instructions,undefined);
+  assert.equal(find(tree,'Field','Your shipment reference (optional)').props.value,'');
+  assert.equal(find(tree,'DatePicker','Expected pickup').props.disabled,true);
+  assert.equal(find(tree,'WorkspaceFact','Vehicle use').props.value,'Exclusive use for these deliveries');
+  assert.equal(find(tree,'DispatchVehicleShipments').props.vehicleId,shipmentId);
+  find(tree,'TrackingStopField','Delivery city').props.onChange({label:'Another drop',placeRef:'C'});
+  draft.port.request=async()=>reply({...view(),workspaceId:id,id:linkId});
+  find(render(),'Button','Continue to request').props.onPress();await settle();
+  const body=draft.calls.find(call=>call.body).body;
+  assert.equal(body.relatedSessionId,id);
+  assert.deepEqual(manager.replaced,[{pathname:'/business-tracking-task',params:{workspace:id,id:linkId,vehicle:shipmentId,search:'LG-VEH-F0102'}}]);
+  assert.equal(body.pickupDate,job.pickupDate);
+  assert.equal(body.vehicleUse,'EXCLUSIVE');
+  assert.equal(body.route[0].windowStart,'07:30');
+  assert.equal(body.route[1].placeRef,'C');
+  assert.doesNotMatch(JSON.stringify(body),/Station|Private desk/);
+ }finally{manager.unmount();draft.unmount();}
+});
+
+test('handover starts at the prior destination with a new schedule and no inherited driver',async()=>{
+ const manager=screen(),draft=screen();
+ try{
+  const job={...view(),workspaceId:id,vehicleUse:'EXCLUSIVE',canAddHandover:true,
+   pickupDate:'2027-01-15',deliveryDate:'2027-01-15',assignedVehicleId:shipmentId,assignedVehicleNumber:'LG-VEH-F0102'};
+  job.tracking.status='COMPLETED';
+  dispatchTeam(manager);
+  const stops=pinnedStops(job);
+  manager.port.request=async path=>path.startsWith('/api/tracking/stops?')?reply({stops}):reply(job);
+  manager.render({sessionId:id,workspaceId:id});await settle();
+  stops[1].placeRef='incorrect';
+  find(manager.render(),'WorkspaceAction','Add a handover').props.onPress();await settle();
+  assert.ok(find(manager.render(),'ErrorText','Could not load stops.'));
+  stops[1].placeRef='B';
+  find(manager.render(),'WorkspaceAction','Add a handover').props.onPress();await settle();
+  const form=nodes(manager.render()).find(node=>node.type?.name==='CreateTrackingSession');
+  const tree=draft.renderDraft(form.props),pickup=find(tree,'TrackingStopField','Pickup city');
+  assert.equal(form.props.source.handoverFromId,id);
+  form.props.onCreated({id:linkId,workspaceId:id});
+  assert.deepEqual(manager.replaced,[{pathname:'/business-tracking-task',params:{workspace:id,id:linkId}}]);
+  assert.equal(pickup.props.disabled,true);
+  assert.equal(pickup.props.value.pin.label,'Station');
+  assert.equal(pickup.props.value.windowStart,undefined);
+  assert.equal(find(tree,'DatePicker','Expected pickup').props.value,'');
+  assert.equal(find(tree,'WorkspaceAction','Vehicle use').props.detail,'Confirm with transporter');
+  assert.equal(find(tree,'DispatchVehicleShipments'),undefined);
+ }finally{manager.unmount();draft.unmount();}
+});
+
+test('switching the handover outcome keeps both unsent notes distinct and Back discards both',async()=>{
+ const h=screen();
+ try{
+  dispatchTeam(h);
+  h.port.request=async()=>reply({...view(),workspaceId:id,state:'PENDING_PROVIDER',tracking:null,shipmentId:null,
+   handoverFromId:linkId,handoverState:'WAITING',canRecordHandover:true,priorReference:'First trip'});
+  h.render({sessionId:id,workspaceId:id});await settle();
+  const draft=field=>find(h.render(),'Field',field).props;
+  const choose=value=>find(h.render(),'Choices').props.onChange(value);
+  const open=()=>find(h.render(),'Button','Record handover').props.onPress();
+  open();
+  draft('Received by').onChangeText('Beti');
+  choose('ISSUE');
+  assert.equal(draft('What happened?').value,'');
+  draft('What happened?').onChangeText('Seal broken');
+  choose('RECEIVED');
+  assert.equal(draft('Received by').value,'Beti');
+  choose('ISSUE');
+  assert.equal(draft('What happened?').value,'Seal broken');
+  find(h.render(),'TrackingDetailTask').props.onBack();
+  open();
+  assert.equal(draft('Received by').value,'');
+  choose('ISSUE');
+  assert.equal(draft('What happened?').value,'');
+  assert.equal(h.calls.some(call=>call.body),false);
+ }finally{h.unmount();}
+});
+
+test('reporting a discrepancy keeps assignment locked until confirmed receipt',async()=>{
+ const h=screen();
+ try{
+  dispatchTeam(h);
+  const job={...view(),state:'PENDING_PROVIDER',workspaceId:id,tracking:null,shipmentId:null,
+   handoverFromId:linkId,handoverState:'WAITING',canRecordHandover:true,priorReference:'Prior leg',priorCargo:'Coffee'};
+  h.port.request=async(path,body)=>{
+   if(!body)return reply(job);
+   assert.equal(path,'/api/tracking/handovers');
+   assert.equal(body.sessionId,id);assert.equal(body.workspaceId,id);
+   job.handoverState=body.state;job.handoverNote=body.note;job.canRecordHandover=body.state!=='RECEIVED';
+   return reply({state:body.state,note:body.note});
+  };
+  h.render({sessionId:id,workspaceId:id});await settle();
+  for(const [choice,field,description,button] of [
+   ['ISSUE','What happened?','Two boxes missing','Report an issue'],
+   ['RECEIVED','Received by','Saron','Confirm receipt']
+  ]){
+   const overview=h.render();
+   assert.equal(find(overview,'Button','Tracking requests'),undefined);
+   find(overview,'Button','Record handover').props.onPress();
+   if(choice==='ISSUE')find(h.render(),'Choices').props.onChange(choice);
+   else{
+    const resolution=h.render();
+    assert.equal(find(resolution,'Choices'),undefined);
+    assert.equal(find(resolution,'Button','Report an issue'),undefined);
+    assert.equal(find(resolution,'WorkspaceFact','Handover issue').props.value,'Two boxes missing');
+    assert.equal(find(resolution,'Field',field).props.value,'');
+   }
+   assert.equal(find(h.render(),'Button',button).props.disabled,true);
+   find(h.render(),'Field',field).props.onChangeText(description);
+   const submit=find(h.render(),'Button',button);
+   assert.equal(submit.props.disabled,false);
+   submit.props.onPress();submit.props.onPress();await settle();
+   assert.equal(job.handoverState,choice);
+  }
+  const ready=h.render();assert.ok(find(ready,'Button','Tracking requests'));
+  assert.equal(find(ready,'Button','Record handover'),undefined);
+  assert.equal(h.calls.filter(call=>call.body).length,2);
+ }finally{h.unmount();}
+});
+
+test('a read-only team member or a staff member switching workspaces never receives dispatch work controls',async()=>{
+ for(const [workspace,permissions] of [[id,{tracking:true,capacity:false}],[linkId,{tracking:true,capacity:true}]]){
+  const h=screen();
+  try{
+   h.account.session.user.selectedBusinessWorkspace={id:workspace,permissions};
+   h.port.request=async()=>reply({...view(),workspaceId:id,canAddDelivery:true,canAddHandover:true});
+   h.render({sessionId:id,workspaceId:id});await settle();
+   const overview=h.render();
+   assert.equal(find(overview,'WorkspaceAction','Add another delivery'),undefined);
+   assert.equal(find(overview,'WorkspaceAction','Add a handover'),undefined);
+  }finally{h.unmount();}
+ }
+});
+
+test('handover and same-vehicle links replace one detail without copying the driver or search',async()=>{
+ for(const [source,actions] of [
+  [{handoverFromId:linkId,handoverState:'RECEIVED',onwardSessionId:shipmentId},[['Previous shipment',linkId],['Next shipment',shipmentId]]],
+  [{relatedSessionId:linkId},[['Original shipment',linkId]]],
+  [{handoverFromId:id,onwardSessionId:id,relatedSessionId:id},[]],
+ ]){
+  const h=screen();
+  try{
+   dispatchTeam(h,false);
+   h.port.request=async()=>reply({...view(),workspaceId:id,...source});
+   h.render({sessionId:id,workspaceId:id,initialVehicleSearch:'Original driver'});await settle();
+   const overview=h.render();
+   for(const label of ['Previous shipment','Next shipment','Original shipment']){
+    const link=find(overview,'Button',label),target=actions.find(([message])=>message===label)?.[1];
+    if(!target){assert.equal(link,undefined);continue;}
+    link.props.onPress();
+    assert.deepEqual(h.replaced.at(-1),{pathname:'/business-tracking-task',params:{workspace:id,id:target}});
+   }
+   assert.equal(h.replaced.length,actions.length);
+  }finally{h.unmount();}
+ }
+});
+
+test('shipment links stay out of customer, agreement, sharing and other workspace views',async()=>{
+ for(const props of [{sharingOnly:true},{directCustomer:true},{agreementOnly:true},{workspaceId:undefined},{}]){
+  const h=screen();
+  try{
+   dispatchTeam(h);
+   if(!Object.keys(props).length)h.account.session.user.selectedBusinessWorkspace.id=shipmentId;
+   h.port.request=async()=>reply({...view(),workspaceId:id,handoverFromId:linkId,onwardSessionId:shipmentId,relatedSessionId:linkId});
+   h.render({sessionId:id,workspaceId:id,...props});await settle();
+   const overview=h.render();
+   for(const label of ['Previous shipment','Next shipment','Original shipment'])assert.equal(find(overview,'Button',label),undefined);
+   assert.equal(h.replaced.length,0);
+  }finally{h.unmount();}
+ }
+});
+
+test('an office link returns to its group without opening a fresh vehicle request',async()=>{
+ const h=screen();
+ try{
+  dispatchTeam(h);
+  const dispatchOrigin={vehicleId:shipmentId,dispatchGroup:linkId};
+  h.port.request=async()=>reply({...view(),workspaceId:id,onwardSessionId:linkId});
+  h.render({sessionId:id,workspaceId:id,dispatchOrigin});await settle();
+  const overview=h.render(),header=find(overview,'WorkspaceTaskHeader');
+  assert.equal(header.props.backMessage,'Dispatch workflow');
+  assert.equal(find(overview,'TrackingRequests'),undefined);
+  find(overview,'Button','Next shipment').props.onPress();
+  assert.deepEqual(h.replaced.at(-1),{pathname:'/business-tracking-task',params:{workspace:id,id:linkId,...dispatchOrigin}});
+  header.props.onBack();
+  assert.deepEqual(h.replaced.at(-1),{pathname:'/',params:{view:'private',workspace:id,dispatchGroup:linkId}});
+ }finally{h.unmount();}
+});
+
+test('only the active team dispatcher can prepare a local handover pin on an intercity destination',()=>{
+ const h=screen(),permissions={tracking:true,capacity:true};
+ const team={id,permissions};
+ h.account.session.user.selectedBusinessWorkspace=team;
+ const render=()=>h.renderDraft({workspaceId:id});
+ const field=name=>find(render(),'TrackingStopField',name).props;
+ const shortcut=()=>field('Delivery city').offerHandoverPin;
+ try{
+  assert.ok(!shortcut());
+  field('Pickup city').onChange({placeRef:'a',label:'Addis'});
+  field('Delivery city').onChange({placeRef:'a',label:'Addis'});
+  assert.ok(!shortcut());
+  field('Delivery city').onChange({placeRef:'b',label:'Batu'});
+  assert.equal(shortcut(),true);
+  permissions.capacity=false;
+  assert.ok(!shortcut());
+  permissions.capacity=true;
+  team.id=linkId;
+  assert.ok(!shortcut());
+  team.id=id;
+  field('Passing through city (optional)').onChange({placeRef:'c',label:'Mojo'});
+  assert.ok(!shortcut());
+  find(render(),'Button','Remove stop').props.onPress();
+  assert.equal(shortcut(),true);
+  assert.deepEqual(h.calls,[]);
+ }finally{h.unmount();}
+});
+
+test('assignment shortcuts edit the existing stops without staging extra terms and require current dispatch access',()=>{
+ const h=screen();
+ try{
+  const trip={vehicleId:shipmentId,vehicleNumber:'LG-VEH-0001',dispatchGroup:linkId,
+   pickup:{label:'Mojo',placeRef:'a'},delivery:{label:'Batu',placeRef:'b'}};
+  const draw=()=>h.renderDraft({workspaceId:id,trip});
+  const panel=()=>find(draw(),'DispatchVehicleShipments').props;
+  assert.equal(panel().shortcut,undefined);
+  h.account.session.user.selectedBusinessWorkspace={id,permissions:{capacity:true,tracking:true}};
+  const delivery=panel().shortcut('LOCAL'),pickup=panel().shortcut('TERMINAL');
+  assert.equal(delivery.props.shortcut,'pin');
+  assert.equal(pickup.props.shortcut,'saved');
+  const pin={label:'New stop',placeRef:'c'},saved={label:'Depot',placeRef:'d'};
+  delivery.props.onChange(pin);pickup.props.onChange(saved);
+  assert.deepEqual(find(draw(),'TrackingStopField','Delivery city').props.value,pin);
+  assert.deepEqual(find(draw(),'TrackingStopField','Pickup city').props.value,saved);
+  assert.equal(find(draw(),'WorkspaceAction','Vehicle use').props.detail,'Confirm with transporter');
+  assert.equal(h.calls.some(call=>call.body),false);
+ }finally{h.unmount();}
 });

@@ -15,7 +15,7 @@ const reassign=z.object({...base,action:z.literal('REASSIGN'),vehicle_id:z.strin
 const cancel=z.object({...base,action:z.literal('CANCEL'),confirm:z.literal('CANCEL')}).strict();
 const input=z.discriminatedUnion('action',[correction,reassign,cancel]);
 const allowed=['SINGLE_TRUCK_LIMIT','TRUCK_CHANGE_REQUIRED','VEHICLE_OWNER_INACTIVE','NOT_FOUND','FORBIDDEN','INVALID_LIFECYCLE_COMMAND','TRUCK_HAS_ACTIVE_TRACKING','TRACKING_TERMINAL',
-  'TRACKING_CHANGED','LIFECYCLE_CONFIRMATION_REQUIRED','INVALID_VEHICLE','DRIVER_REQUIRED_FOR_SHIPMENT',
+  'GPS_DEVICE_HAS_ACTIVE_TRACKING','AGREEMENT_GPS_LOCKED','VEHICLE_DEDICATED','TRACKING_USE_CONFLICT','VEHICLE_TRACKING_REVIEW_HOLD','TRACKING_CHANGED','LIFECYCLE_CONFIRMATION_REQUIRED','INVALID_VEHICLE','DRIVER_REQUIRED_FOR_SHIPMENT',
   'TRACKING_STAFF_RELEASE_REQUIRED','TRACKING_DELIVERY_DATE_REQUIRED','TRACKING_DELIVERY_DATE_LOCKED','TRACKING_ASSIGNMENT_UNCHANGED','INVALID_CARGO_SUMMARY','INVALID_DELIVERY_DATE','LOCALITY_REQUIRED',
   'ROUTE_LOCATIONS_MUST_DIFFER','TRACKING_ROUTE_LOCKED','INVALID_WORKSPACE_CORRECTION','WORKSPACE_CHANGED'];
 async function rpc(name,args){const {data,error}=await createSupabaseAdminClient().rpc(name,args);
@@ -51,8 +51,18 @@ export async function retiredVehiclePage(user,page=1,pageSize=10){
  return {...result,page:current,pageCount:Math.max(1,Math.ceil(result.total/limit))};
 }
 
-export async function adminTrackingLocation(user,id){
+/** @param {string} [reviewCaseId] */
+export async function adminTrackingLocation(user,id,reviewCaseId){
  const targetId=uuid.parse(id),args={actor_user_id:user.id,target_shipment_id:targetId};
+ if(reviewCaseId!==undefined){
+  const review=await rpc('admin_reported_gps_area',{...args,target_case_id:uuid.parse(reviewCaseId)});
+  const location=review?.current_location;
+  if(!location||location.location_source!=='TELEMATICS'||![10,20].includes(location.location_precision_km)
+   ||!Array.isArray(review.route)||![2,3].includes(review.route.length))return null;
+  return {tracking_mode:review.tracking_mode,operational_status:review.operational_status,
+   route:review.route.map(({placeRef,label,coordinate})=>({placeRef,label,coordinate:[coordinate[0],coordinate[1]]})),
+   current_location:Object.fromEntries(['location_source','location_lat','location_lng','location_precision_km','updated_at'].map(key=>[key,location[key]]))};
+ }
  // The existing command owns current Operations authority and eligible location.
  // A denied or absent projection must not become a broader service-role read.
  if(!await rpc('admin_tracking_location',args))return null;

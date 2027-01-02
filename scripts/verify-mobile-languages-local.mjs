@@ -70,7 +70,7 @@ try {
       await page.screenshot({scale:'css',path:new URL(workspace+'-'+code+'.png', captures).pathname});
     };
     await tab('Logistics Teams').click();
-    await tab('Dispatch Vehicles').click();
+    await tab('Dispatch workflow').click();
     await captureMap('dispatch','capacity-map-workspace');
     await tab('Transporters').click();
     await captureMap('fleet','fleet-dispatch-map');

@@ -111,7 +111,7 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();
-  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch workflow',exact:true}).click();
   const drawer=await openCapacityFilters(page);
   await expect(drawer.getByRole('searchbox',{name:'Search transporters'})).toBeVisible();
   const filterDialog=await openCapacityFilterDialog(page);
@@ -368,8 +368,8 @@ test('capacity Market keeps truck markers and bounded map batches alongside sear
   expect(await map.evaluate((node:Element,previous:Element)=>node===previous,mapNode)).toBe(true);
   const filters=await openCapacityFilterDialog(page);
   const configurations=filters.getByRole('group',{name:'Vehicle type',exact:true});await configurations.locator('summary').click();
-  await expect(configurations.getByRole('checkbox',{name:'Courier motorcycle',exact:true})).toHaveCount(0);
-  await expect(configurations.getByRole('checkbox',{name:'Courier car',exact:true})).toHaveCount(0);
+  await expect(configurations.getByRole('checkbox',{name:'Courier motorcycle',exact:true})).toHaveCount(1);
+  await expect(configurations.getByRole('checkbox',{name:'Courier car',exact:true})).toHaveCount(1);
   await expect(configurations.getByRole('checkbox',{name:'Mini Open Body Truck',exact:true})).toHaveCount(1);
   await expect(configurations.getByRole('checkbox',{name:'Heavy Rigid Stake Body Truck + Trailer',exact:true})).toHaveCount(1);
   const response=await page.request.get('/api/public/capacity');
@@ -1082,7 +1082,7 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
   await expect(assigned).toContainText('Fabricated window frames');
   expect(new URL(await assigned.getAttribute('href'),page.url()).pathname).toBe('/app/provider-shipments/'+shipmentId);
   if((page.viewportSize()?.width||0)>760){
-    await expect(page.getByText('Share private shipment updates with logistics teams and customers.')).toBeVisible();
+    await expect(page.getByText('Review requests and update shipments from pickup to delivery.')).toBeVisible();
   }
   }catch(error){primaryFailure=error;await page.screenshot({path:info.outputPath('driver-failed-before-cleanup.png'),fullPage:true}).catch(()=>{});throw error;}finally{
    try{await pair.cleanup(page);}catch(cleanupError){if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'SMOKE_DRIVER_HOME_AND_CLEANUP_FAILED');throw cleanupError;}

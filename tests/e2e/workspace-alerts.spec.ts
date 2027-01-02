@@ -12,7 +12,8 @@ for(const customer of [false,true]){
   try{
    // First require a successful, correctly scoped local read. Then inject pending
    // rows for display without creating requests between the shared examples.
-   await page.route('**/api/notifications/tasks',async route=>{
+   await page.route(url=>url.pathname==='/api/notifications/tasks',async route=>{
+    expect(new URL(route.request().url()).searchParams.get('agreements')).toBe('1');
     const response=await route.fetch();
     if(!response.ok()){await route.fulfill({response});return;}
     const body=await response.json();
@@ -20,7 +21,7 @@ for(const customer of [false,true]){
     if(customer)expect(body.workspaceId).toMatch(/^[\da-f-]{36}$/i);
     else expect(body.workspaceId).toBeNull();
     workspaceId=body.workspaceId;
-    const kinds=customer?['PARTNER_REQUEST']:['PARTNER_REQUEST','PHOTO_REQUEST','SHIPMENT_REQUEST'];
+    const kinds=['PARTNER_REQUEST','VEHICLE_OFFER','SHIFT_REVIEW',...customer?[]:['PHOTO_REQUEST','SHIPMENT_REQUEST']];
     await route.fulfill({json:{actorId:stale?id:body.actorId,workspaceId,
      items:kinds.map((kind,index)=>({kind,workspaceId,id:id.slice(0,-1)+index,updatedAt:'2026-12-27T12:00:00Z'}))}});
    });
@@ -35,6 +36,9 @@ for(const customer of [false,true]){
    await expect(partners).toBeVisible({timeout:40000});
    const target='/app/network'+(workspaceId?'?workspace='+workspaceId:'');
    await expect(partners).toHaveAttribute('href',target);
+   for(const name of [/Vehicle agreement.*Manage partners/,/Tracking interruption.*Manage partners/]){
+    await expect(dialog.getByRole('link',{name})).toHaveAttribute('href',target);
+   }
    const photos=dialog.getByRole('link',{name:/New photo requested/});
    const shipments=dialog.getByRole('link',{name:/Tracking requests.*Open Tracking/});
    if(customer){

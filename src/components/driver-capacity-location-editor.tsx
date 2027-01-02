@@ -1,10 +1,11 @@
 'use client';
 
+import {DriverPhoneConsent} from './driver-phone-consent';
 import {SurfaceSkeleton} from './loading-state';
 
 import React from 'react';
 import {Save,Smartphone} from 'lucide-react';
-import {capacityPrivacyRadii,nextCapacityPrivacyRadius} from '@/lib/location-privacy.js';
+import {capacityPrivacyRadii,nextCapacityPrivacyRadius,nextEditorPrivacyRadius} from '@/lib/location-privacy.js';
 import {readDriverLocation,saveDriverLocation,type DriverLocation} from '@/lib/capacity-editor-client';
 import {locationSourceLabel} from '@/lib/location-source.js';
 import {localizedSavedUpdate} from '@/lib/i18n/update-label.js';
@@ -56,13 +57,13 @@ export function DriverCapacityLocationEditor({vehicleId,location,publishedSource
    const body=await responseBody(response);
    if(!response.ok)throw Error(serverError(body,'Could not complete this request. Please try again.'));
    const saved=parseDriverLocationSelection(body,vehicleId);if(controller.signal.aborted)return;
-   setSnapshot(saved);setMode(saved.source);setRadius(nextCapacityPrivacyRadius(saved.precisionKm));
+   setSnapshot(saved);setMode(saved.source);setRadius(nextEditorPrivacyRadius(saved,location?.radius));
   }catch(reason){if(!controller.signal.aborted)setError(locationRequestFailure(reason,false));}
   finally{if(!controller.signal.aborted)setLoading(false);}})();
   return()=>controller.abort();
  },[vehicleId,loadAttempt]);
  async function save(event:React.FormEvent<HTMLFormElement>){
-  event.preventDefault();if(submitting.current||!snapshot?.canSetPhoneLocation||!snapshot?.canChangeLocationSource||mode!=='MOBILE')return;
+  event.preventDefault();if(busy||submitting.current||!snapshot?.canSetPhoneLocation||!snapshot?.canChangeLocationSource||mode!=='MOBILE')return;
   submitting.current=true;setBusy(true);onBusyChange(true);setError('');
   try{
    // An explicit, obscured phone fix must be saved even while Off Duty so a
@@ -95,6 +96,8 @@ export function DriverCapacityLocationEditor({vehicleId,location,publishedSource
      {mode==='MOBILE'?<p className="meta"><Text message={onDuty?'Phone location updates while Home is open.':'Phone location can be shared when this vehicle is On Duty.'}/></p>:null}
      <label htmlFor="driver-capacity-location-radius"><Text message="Location privacy radius"/><select id="driver-capacity-location-radius" value={radius} onChange={event=>setRadius(Number(event.target.value))}>{capacityPrivacyRadii('BOTH').map(value=><option value={value} key={value}>{value} km</option>)}</select></label>
     </fieldset>
+    {snapshot.canSetPhoneLocation&&<DriverPhoneConsent key={vehicleId} vehicleId={vehicleId} disabled={busy}
+     onBusy={value=>{setBusy(value);onBusyChange(value);}}/>}
     <p className="meta"><Text message="Dispatch shows an approximate area. Shipment Tracking and fleet GPS can continue separately."/></p>
    </>:null}
    {error?<><p className="alert error" role="alert">{t(error)}</p>{!snapshot?<button type="button" className="button secondary" disabled={loading} onClick={()=>setLoadAttempt((value:number)=>value+1)}><Text message="Try again"/></button>:null}</>:null}

@@ -1,8 +1,9 @@
 import { useCallback } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-// UI-only refresh: no background service, notification or online-agent claim.
-export function useForegroundRefresh(reload: () => Promise<void>, enabled: boolean, intervalMs: number|null = 7000, onPause?:()=>void) {
+// Supply a nonempty feed key instead of true to restart the interval whenever
+// a different selection performs its own initial read. Never runs in background.
+export function useForegroundRefresh(reload: () => Promise<void>, enabled: boolean|string, intervalMs: number|null = 7000, onPause?:()=>void) {
  useFocusEffect(useCallback(() => {
   if (!enabled) return;
   let running = false, stopped = false;

@@ -41,7 +41,7 @@ export function practiceSections(profile){
  }
  if(profile.role==='CUSTOMER')return [
   {title:'Manage partners',records:[{title:share,facts:[{label:'Account type',message:'Multi Fleet Operator'},{label:'Based in',name:'Addis Ababa'},{label:'Shared vehicles',count:2}]}]},
-  {title:'Dispatch Vehicles',records:[truck,van]},
+  {title:'Dispatch workflow',records:[truck,van]},
   {title:'Tracking',records:[session]},
   ...(profile.workspaceKind==='BROKER'?[{title:'Saved lanes',records:[{title:outbound,facts:[{label:'Preferred route',name:outbound}]}]}]:[])
  ];

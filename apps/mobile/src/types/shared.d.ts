@@ -2,6 +2,7 @@ declare module '*location-privacy.js' {
   export function obscureCoordinate(lat: number, lng: number, distanceKm: number): { lat: number; lng: number };
   export const LOCAL_CAPACITY_PRIVACY_RADII_KM: readonly number[];
   export function nextCapacityPrivacyRadius(value:unknown):number;
+  export function nextEditorPrivacyRadius(selection:{revision:string;precisionKm:number},reportedRadius?:number):number;
 }
 
 declare module '*tracking-progress.js' {

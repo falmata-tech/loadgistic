@@ -96,7 +96,7 @@ test('web sends only newly opened Tracking interruptions to the browser adapter 
   app.respondChat([incident]);app.render();await app.flush();
   assert.deepEqual(app.alerts,[]);
   app.respondChat([current,incident]);await app.advance(10001);
-  assert.deepEqual(app.alerts,[{eventKey:'continuity:'+current.caseId,body:'Tracking interruption under review',href:'/app/tracking/'+current.sessionId}]);
+  assert.deepEqual(app.alerts,[{eventKey:'continuity:'+current.caseId,body:'Tracking interruption',href:'/app/tracking/'+current.sessionId}]);
   app.respondChat([{...incident,caseId:'10000000-0000-0000-0000-000000000004'}]);
   await app.advance(5001);assert.equal(app.alerts.length,1,'older cases paged into the feed are silent');
   app.respondChat([],403);await app.advance(5001);

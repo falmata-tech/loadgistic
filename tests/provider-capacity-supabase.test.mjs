@@ -8,6 +8,13 @@ import ts from 'typescript';
 
 import {projectSupabaseProviderCapacityWorkspace,publishSupabaseProviderCapacity,setSupabaseProviderAssignedVehicleDuty} from '../src/lib/provider-capacity/supabase.js';
 
+test('expired local availability no longer advertises capacity in the owner workspace',()=>{
+ const [ended]=projectSupabaseProviderCapacityWorkspace({capacities:[{status:'EMPTY',availability_geometry:'RADIUS',capacity_area_until:'2000-01-01T12:00:00Z'}]}).capacities;
+ assert.equal(ended.status,'OFF_DUTY');
+ assert.equal(ended.available_percent,null);
+ assert.equal(ended.expiry_state,'EXPIRED');
+});
+
 const root=path.resolve(import.meta.dirname,'..');
 const errorSource=fs.readFileSync(path.join(root,'src/lib/errors.ts'),'utf8');
 const {errorMessage}=await import(`data:text/javascript,${encodeURIComponent(ts.transpileModule(errorSource,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText)}`);
@@ -149,6 +156,18 @@ test('publish command keeps legacy omission, refuses clear and never trusts clie
     assert.equal(commands[2].journey_start_at,'2027-02-03T04:30:00.000Z');
     assert.equal(commands[2].journey_end_at,null);
     assert.equal(Object.hasOwn(commands[0],'journey_start_at'),false);
+    await publishSupabaseProviderCapacity({id:'actor'},{...base,pickupSlots:'0',depotStage:'READY',operationsUntil:'2099-01-01'});
+    assert.equal(commands[3].pickup_slots,0);
+    assert.equal(commands[3].depot_stage,'READY');
+    assert.equal(Object.hasOwn(commands[3],'operations_until'),false);
+    assert.equal(Object.hasOwn(commands[0],'pickup_slots'),false);
+    for(const pickupSlots of ['',-1,51,null,2.2,'03',true,'10.0','10x']){
+      await assert.rejects(()=>publishSupabaseProviderCapacity({id:'actor'},{...base,pickupSlots}),/INVALID_CAPACITY_INPUT/);
+    }
+    for(const extra of [{depotStage:'ready'},{depotStage:null},{status:'FULL',pickupSlots:0},{status:'OFF_DUTY',depotStage:'DEPARTED'}]){
+      await assert.rejects(()=>publishSupabaseProviderCapacity({id:'actor'},{...base,...extra}),/INVALID_CAPACITY_INPUT/);
+    }
+    assert.equal(commands.length,4);
   }finally{
     globalThis.fetch=previous.fetch;
     for(const [key,value] of [['NEXT_PUBLIC_SUPABASE_URL',previous.url],['SUPABASE_SERVICE_ROLE_KEY',previous.key]]) {
@@ -219,4 +238,16 @@ test('focused edits preserve Driver fixes and regular service replacements remai
   assert.match(editor,/name="acceptsMultiPick" value=\{multiPick\?'on':''\}/);
   assert.match(editor,/name="acceptsMultiDrop" value=\{multiDrop\?'on':''\}/);
   assert.match(editor,/captured\?'DEVICE_OBSCURED':'PRESERVE_DRIVER'/);
+});
+
+test('a work area cannot be mixed with a hidden journey or a custom boundary',async()=>{
+ const {localCapacityFields}=await import('../src/lib/local-availability.js');
+ const fields={status:'EMPTY',availabilityGeometry:'RADIUS',capacityAreaCenterPlaceRef:'builtin:addis ababa',workRadiusKm:'5',capacityAreaHours:'2'};
+ assert.deepEqual(localCapacityFields(fields),{capacity_area_center_place_ref:'builtin:addis ababa',work_radius_km:5,capacity_area_hours:2});
+ for(const change of [{workRadiusKm:'100'},{capacityAreaHours:24},{currentRoutePlaces:[{}]},{capacityAreaBoundaryPlaces:[{}]},
+  {journeyStartAt:'2027-06-15T04:00:00Z'},{journeyEndAt:'2027-06-15T04:00:00Z'}]){
+  assert.throws(()=>localCapacityFields({...fields,...change}),/INVALID_LOCAL_AVAILABILITY/);
+ }
+ assert.throws(()=>localCapacityFields({...fields,capacityAreaCenterPlaceRef:' '}),/LOCALITY_REQUIRED/);
+ assert.deepEqual(localCapacityFields({...fields,status:'OFF_DUTY'}),{});
 });

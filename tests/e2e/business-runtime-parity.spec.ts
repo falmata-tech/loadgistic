@@ -193,7 +193,7 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   await webPage.goto('/?view=open&status=FULL&locationSource=GPS&origin=private-only');
   await expect(webPage.getByRole('link',{name:'Discover Transporters',exact:true})).toHaveAttribute('aria-current','page');
   await exercisePublicDirectoryFilters(webPage);
-  await webPage.getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
+  await webPage.getByRole('link',{name:'Dispatch workflow',exact:true}).click();
   await expect(webPage.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible();
   await expect(webPage.getByTestId('transporter-directory')).toHaveCount(0);
   await webPage.goto('/?view=private&originPlaceRef=builtin%3Aaddis+ababa&destinationPlaceRef=builtin%3Aadama&minAvailablePercent=25');
@@ -210,7 +210,7 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   await nativePage.goto('/?view=open&status=FULL&locationSource=GPS&origin=private-only',{waitUntil:'domcontentloaded'});
   await expect(nativePage.getByRole('tab',{name:'Discover Transporters',exact:true})).toHaveAttribute('aria-selected','true');
   await exercisePublicDirectoryFilters(nativePage,true);
-  await nativePage.getByRole('tab',{name:'Dispatch Vehicles',exact:true}).click();
+  await nativePage.getByRole('tab',{name:'Dispatch workflow',exact:true}).click();
   await expect(nativePage.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible();
   await expect(nativePage.getByTestId('transporter-directory')).toHaveCount(0);
   const loaded=nativePage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/saved-lanes')&&response.request().method()==='GET');
@@ -384,7 +384,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   proof.stage='WEB_PHONE';record();
   await ownerWeb.goto('/?view=open&status=FULL&locationSource=GPS',{waitUntil:'domcontentloaded'});
   await exercisePublicDirectoryFilters(ownerWeb);
-  await ownerWeb.getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
+  await ownerWeb.getByRole('link',{name:'Dispatch workflow',exact:true}).click();
   await expect(ownerWeb.locator('.leaflet-container')).toBeVisible();
   const privateApi=`/api/business-workspaces/${owned.workspaceId}/capacity`;
   const privateResult=await ownerWeb.request.get(privateApi);expect(privateResult.status()).toBe(200);
@@ -750,7 +750,7 @@ test('revoked broker teammates retain Tracking and restored workspace admins ret
    proof.nativeRevoked=true;record();
 
    await staffWeb.goto('/?view=private');
-   const webCapacity=staffWeb.getByRole('region',{name:'Dispatch Vehicles',exact:true});
+   const webCapacity=staffWeb.getByRole('region',{name:'Dispatch workflow',exact:true});
    await expect(webCapacity).toContainText(deniedCopy);
    await expect(webCapacity.getByRole('link',{name:'Account',exact:true})).toHaveAttribute('href','/app/business/account');
    await expect(webCapacity.getByRole('button',{name:'Submit document',exact:true})).toHaveCount(0);
@@ -944,7 +944,7 @@ test('a private broker sees current space and the reserved estimate on the match
   // These are document navigations. Give them the same budget as restoring
   // the selected map record while keeping the normal in-page action limit.
   await detailLink.click({timeout:45_000});
-  const backToNetwork=page.getByRole('main').getByRole('link',{name:'Dispatch Vehicles',exact:true});
+  const backToNetwork=page.getByRole('main').getByRole('link',{name:'Dispatch workflow',exact:true});
   await expect(backToNetwork).toBeVisible({timeout:45_000});
   // The selected report ID can change while the user inspects the profile.
   // A return must resolve the same authorized truck and keep its filtered map.
@@ -1079,5 +1079,59 @@ test('a private broker sees current space and the reserved estimate on the match
   if(owned.vehicleId){checked(await service.from('audit_logs').delete().eq('entity_id',owned.vehicleId));checked(await auditDeleteVehicles(service,'id',owned.vehicleId));}
   for(const id of [owned.ownerId,owned.providerId].filter(Boolean)){checked(await service.from('audit_logs').delete().eq('actor_user_id',id));checked(await service.auth.admin.deleteUser(id));}
   if(owned.organizationId)checked(await service.from('organizations').delete().eq('id',owned.organizationId));
+ }
+});
+
+test('owner grants dispatch to one staff member and can withdraw it without removing read access',async({page,browser},info)=>{
+ test.setTimeout(200_000);
+ const service=localAuditService(),nonce=randomUUID().slice(0,8),handle='team-audit-broker-'+nonce;
+ const staffEmail='team-audit-staff-'+nonce+'@loadgistic.local';
+ const owned={workspaceId:'',ownerId:'',staffId:'',providerId:'',organizationId:'',connectionId:'',grantId:'',vehicleId:''};
+ const staffContext=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize()!});
+ const logouts:(()=>Promise<unknown>)[]=[];
+ try{
+  owned.ownerId=await createCustomer(service,'team-audit-owner-'+nonce+'@loadgistic.local','Team owner');
+  owned.staffId=await createCustomer(service,staffEmail,'Dispatch assistant');
+  const workspace=checked(await service.rpc('business_workspace_create',{actor_user_id:owned.ownerId,
+   command:{name:'Team audit broker '+nonce,handle,kind:'BROKER'}}));
+  owned.workspaceId=workspace.id;
+  await approveSyntheticBroker(service,owned.ownerId,workspace.id);
+  const invitation=checked(await service.rpc('business_workspace_command',{actor_user_id:owned.ownerId,target_workspace_id:workspace.id,
+   command:{action:'INVITE',expectedVersion:workspace.version,email:staffEmail,role:'STAFF',capacity:true,tracking:true}}));
+  checked(await service.rpc('business_workspace_accept_invitation',{actor_user_id:owned.staffId,invitation_id:invitation.invitationId}));
+  const staff=await staffContext.newPage();
+  logouts.push(await localSupportLogin(page,owned.ownerId),await localSupportLogin(staff,owned.staffId));
+  const checkStaff=async(enabled:boolean)=>{
+   await staff.bringToFront();
+   await staff.goto('/app/business/tracking',{waitUntil:'domcontentloaded'});
+   await expect(staff.getByTestId('tracking-list-view')).toBeVisible();
+   const create=staff.getByRole('button',{name:'Create Tracking session',exact:true});
+   if(enabled){
+    await create.click();
+    await expect(staff.getByRole('combobox',{name:'Pickup city',exact:true})).toBeVisible();
+    await expect(staff.locator('input[name="reportingWindowMinutes"]')).toHaveCount(0);
+    await staff.screenshot({path:info.outputPath('staff-assign.png')});
+   }else await expect(create).toHaveCount(0);
+   await page.bringToFront();
+  };
+  await checkStaff(false);
+  await page.goto('/app/business/account',{waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Team',exact:true}).click();
+  await page.getByRole('button',{name:'Dispatch access',exact:true}).click();
+  const toggle=page.getByRole('switch',{name:/Assign shipments/});
+  for(const enable of [true,false]){
+   await expect(toggle).toHaveAttribute('aria-checked',String(!enable));
+   const request=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/tracking/dispatch-access'&&r.request().method()==='POST');
+   await toggle.click();
+   expect((await request).status()).toBe(200);
+   await expect(toggle).toHaveAttribute('aria-checked',String(enable));
+   await page.screenshot({path:info.outputPath('grant-'+enable+'.png')});
+   await checkStaff(enable);
+  }
+ }finally{
+  await Promise.allSettled(logouts.map(fn=>fn()));
+  await staffContext.close();
+  if(owned.workspaceId)cleanupLocalBusinessWorkspace(owned,handle);
+  await cleanupTrackingOwnerFixtures();
  }
 });

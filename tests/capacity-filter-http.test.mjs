@@ -27,10 +27,12 @@ function route(path,authorized=true,failure=null){
 for(const path of ['../src/app/api/public/capacity/route.ts','../src/app/api/capacity-search/route.ts']){
  test(`${path}: canonical group parsing occurs once and repeated/unknown selections never call persistence`,async()=>{
   const api=route(path);
-  const accepted=await api.get('status=PARTIAL,EMPTY&loadType=PTL,FTL&vehicleCategory=Pickup+truck,Cargo+van&locationSource=MOBILE,GPS,MOBILE');
+  const accepted=await api.get('status=PARTIAL,EMPTY&loadType=PTL,FTL&vehicleCategory=Pickup+truck,Courier+motorcycle,Cargo+van,Courier+car&locationSource=MOBILE,GPS,MOBILE');
   assert.equal(accepted.status,200);assert.equal(api.calls.length,1);
   const filters=api.calls[0].find(value=>value?.status);
-  assert.equal(filters.status,'EMPTY,PARTIAL');assert.equal(filters.loadType,'FTL,PTL');assert.equal(filters.vehicleCategory,'Cargo van,Pickup truck');assert.equal(filters.locationSource,'GPS,MOBILE');
+  assert.equal(filters.status,'EMPTY,PARTIAL');assert.equal(filters.loadType,'FTL,PTL');
+  assert.equal(filters.vehicleCategory,'Cargo van,Courier car,Courier motorcycle,Pickup truck');
+  assert.equal(filters.locationSource,'GPS,MOBILE');
   for(const query of ['status=EMPTY&status=PARTIAL','status=EMPTY,UNREPORTED','loadType=FTL&status=PARTIAL','locationSource=GPS,UNKNOWN','locationSource=MANUAL','locationSource=GPS,MANUAL','locationSource=GPS&locationSource=MOBILE','q=a&q=b'])assert.equal((await api.get(query)).status,400);
   assert.equal(api.calls.length,1);
  });
@@ -76,5 +78,22 @@ test('location source capability limits legacy clients before filtering, leaving
   assert.equal((await api.get(query)).status,200);
   const db=capacityDatabaseFilters(api.calls[0][0]);
   assert.equal(db.observed_source_only===true,observedOnly);
+ }
+});
+
+test('only an explicit public example route accepts a single example group',async()=>{
+ const api=route('../src/app/api/public/capacity/route.ts');
+ const params=new URLSearchParams('exampleGroup=express&vehicleCategory=Cargo+van');
+ const valid=await api.get(params.toString());
+ assert.equal(valid.status,200);
+ assert.equal(api.calls[0][0].exampleGroup,'express');
+ assert.equal(api.calls[0][0].vehicleCategory,'Cargo van');
+ for(const invalid of ['exampleGroup=unknown','exampleGroup=express&exampleGroup=depot',
+  'exampleGroup=depot&dispatchGroup=10000000-0000-4000-8000-000000000001']){
+  assert.equal((await api.get(invalid)).status,400);
+ }
+ assert.equal(api.calls.length,1);
+ for(const scope of [{},{business:true},{business:true,example:true}]){
+  assert.throws(()=>capacityFilterParams(params,scope),/INVALID_CAPACITY_FILTER/);
  }
 });

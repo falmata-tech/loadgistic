@@ -1,5 +1,6 @@
 import {capacityCoverageLabel,preferredCoverageGroupLabel} from './capacity-coverage-label.js';
 import {capacityLoadPreference} from './capacity-load-preferences.js';
+import {localOffer} from './local-availability.js';
 import {availableSpacePercent,emptyShipmentPreferenceLabel} from './capacity-space-estimate.js';
 import {routeEndpoints} from './capacity-trip-summary.js';
 import {capacityPositionSource,capacityPositionSourceLabel,capacityReportPosition} from './location-source.js';
@@ -40,15 +41,18 @@ export function vehicleMarkerSummary(item,t,isOwn=false){
   if(unavailable)return {...identity,freshness,detail:t(unavailable),detailKind:/** @type {const} */ ('fleet'),
     label:[t(unavailable),...spoken,...location].filter(Boolean).join(' · ')};
   const visible=item.current_signal_geometry_visible!==false;
-  const current=visible&&capacityCoverageLabel('current',item.availability_geometry,item.current_route_points);
-  const endpoints=current?routeEndpoints(item.current_route_points):'';
+  const local=visible&&item.capacity_area_until?localOffer(item):null;
+  const current=local?'Local availability':visible&&capacityCoverageLabel('current',item.availability_geometry,item.current_route_points);
+  const endpoints=local?local.label+' · '+local.km+t(' km'):current?routeEndpoints(item.current_route_points):'';
   const planned=visible&&item.planned_legs?.[0]?.route_points?.length>=2?t('Planned route'):undefined;
   const percent=availableSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
   const preference=emptyShipmentPreferenceLabel(percent,capacityLoadPreference(item.status,item.accepts_full_load,item.accepts_partial_load));
   const load=preference?t(preference):undefined;
   const available=percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent});
   const confirmation=item.capacity_confirmation_needed===true;
-  return {...identity,freshness,space:{percent,route:endpoints,planned,preferred,load,confirmation},
-    label:[...spoken,current?t(current):'',endpoints,available,load,planned,preferred,...location,
+  const reading=item.dispatch_reading;
+  const update=reading?t(reading.label,reading.values):'';
+  return {...identity,freshness,...(update?{detail:update,detailKind:reading.kind}:{}),space:{percent,route:endpoints,planned,preferred,load,confirmation},
+    label:[...spoken,update,current?t(current):'',endpoints,available,load,planned,preferred,...location,
       confirmation?t('Availability needs confirmation'):''].filter(Boolean).join(' · ')};
 }

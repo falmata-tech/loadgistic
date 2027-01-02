@@ -1,10 +1,11 @@
-import {Image,StyleSheet,Text,View} from 'react-native';
+import {StyleSheet,Text,View} from 'react-native';
 import {SvgXml} from 'react-native-svg';
 import {directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryMarkerArt,directoryClusterStyle,directoryClusterRoleSvg,type DirectoryArtSubject} from '../../../../src/lib/directory-marker-art';
 import {directoryMarkerDimensions} from '../../../../src/lib/directory-callout-layout.js';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
 import {AppIcon} from './app-icon';
+import {VehicleMarkerImage} from './vehicle-marker-image';
 import {palette} from './ui';
 
 export function DirectoryMarkerArt({group,compact=false,insideFleet=false,selected=false}:{group:DirectoryArtSubject[];compact?:boolean;insideFleet?:boolean;selected?:boolean}){
@@ -22,7 +23,7 @@ export function DirectoryMarkerArt({group,compact=false,insideFleet=false,select
  }
  return <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.wrap,{width:size,height:size}]}>
   <View style={[styles.face,selected&&styles.selected,{width:face,height:face,borderRadius:garage?(compact?8:12):face/2,borderWidth:compact?2:selected?4:3,borderColor:style.fill}]}>
-   {garage?<SvgXml xml={directoryGarageSvg} width={main} height={main}/>:driver?<SvgXml xml={directoryDriverSvg} width={main} height={main}/>:image?<Image source={{uri:apiOrigin+image}} resizeMode="contain" style={{width:main,height:main}}/>:<SvgXml xml={directoryCabinSvg} width={main} height={main}/>}
+   {garage?<SvgXml xml={directoryGarageSvg} width={main} height={main}/>:driver?<SvgXml xml={directoryDriverSvg} width={main} height={main}/>:image?<VehicleMarkerImage uri={apiOrigin+image} style={{width:main,height:main}}/>:<SvgXml xml={directoryCabinSvg} width={main} height={main}/>}
   </View>
   {vehicle&&Boolean(image)&&<View style={styles.driver}><SvgXml xml={directoryCabinSvg} width={badge} height={badge}/></View>}
   {selected&&<View style={[styles.close,vehicle&&styles.vehicleClose]}><AppIcon name="close" size={12} color={palette.surface}/></View>}

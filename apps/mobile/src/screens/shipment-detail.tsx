@@ -32,6 +32,8 @@ import {TrackingDemoLabel} from '../components/tracking-demo-label';
 import {demoTrackingLabel,isDemoTrackingShipment} from '../../../../src/lib/demo-tracking-identity.js';
 import {ShipmentProofCamera,type ShipmentPhotoProof} from '../components/shipment-proof-camera';
 import {WorkspaceAction,WorkspaceFact,WorkspaceTaskHeader,WorkspaceTaskPane} from '../components/workspace-task';
+import {PrivateTrackingStops,CityStops} from '../components/private-tracking-stops';
+import {AssignedDeliveryRun} from '../components/assigned-delivery-run';
 import {TrackingDetailTask} from '../components/tracking-detail-task';
 type ShipmentPanel='OVERVIEW'|'DETAILS'|'LOCATION'|'OWNER'|'CUSTOMERS'|'AGREEMENT'|'HISTORY'|'COMPLETION';
 export default function ShipmentDetail() {
@@ -41,7 +43,7 @@ export default function ShipmentDetail() {
  const account = useAccount(), query = useAccountQuery<TrackingDetail>(`/api/mobile/shipments/${encodeURIComponent(id)}`);
  if (account.busy) return <Page><LoadingSkeleton layout="detail" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
- return query.data?<View style={{flex:1}}><Shipment key={account.session.user.id+id} fromHome={fromHome} data={query.data} reload={query.reload} confirmRefresh={query.reloadConfirmed} refresh={query.refresh}/><ErrorText message={query.error}/></View>:<Page>
+ return query.data?<View style={{flex:1}}><Shipment key={account.session.user.id+id} fromHome={fromHome&&query.data.canLocate===true} data={query.data} reload={query.reload} confirmRefresh={query.reloadConfirmed} refresh={query.refresh}/><ErrorText message={query.error}/></View>:<Page>
   {fromHome&&<WorkspaceTaskHeader title={t('Tracking')} backMessage="Home" onBack={()=>leaveShipment(true)}/>}
   <ErrorText message={query.error}/>{!query.error&&<LoadingSkeleton accessibilityLabel="Loading shipment"/>}<Button secondary message="Refresh shipment" onPress={()=>void query.reload()} busy={query.loading}/></Page>;
 }
@@ -187,14 +189,18 @@ function Shipment({ data:receivedData,fromHome,reload,confirmRefresh,refresh }: 
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{data.nextStatuses.length>0&&<Button compact message="Tracking update" busy={busy} onPress={()=>{if(lock.current||mutation.current)return;setError('');setMessage('');setFeedbackAt('STATUS');setShowUpdate(true);}}/>}<Button compact secondary message="Refresh shipment" onPress={()=>void(checkpoint?refreshPending():reload())} busy={busy}/></View>
   {feedbackAt==='STATUS'&&!!message&&<Copy>{t(message)}</Copy>}
  </View>;
- const actions=<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{direct&&<Button compact secondary message="Customer links" disabled={blocked} onPress={()=>openTask('CUSTOMERS')}/>}<Button compact secondary message="Shipment details" disabled={blocked} onPress={()=>openTask('DETAILS')}/><Button compact secondary message="Shipment progress" disabled={blocked} onPress={()=>openTask('HISTORY')}/>{completion&&<Button compact secondary message="Completion record" disabled={blocked} onPress={()=>openTask('COMPLETION')}/>}</View>;
+ const actions=<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{panel==='OVERVIEW'&&!['COMPLETED','CANCELLED'].includes(data.status)&&<AssignedDeliveryRun key={data.id+':'+data.status} shipmentId={data.id} fromHome={fromHome} disabled={blocked}/>}
+   {direct&&<Button compact secondary message="Customer links" disabled={blocked} onPress={()=>openTask('CUSTOMERS')}/>}<Button compact secondary message="Shipment details" disabled={blocked} onPress={()=>openTask('DETAILS')}/><Button compact secondary message="Shipment progress" disabled={blocked} onPress={()=>openTask('HISTORY')}/>{completion&&<Button compact secondary message="Completion record" disabled={blocked} onPress={()=>openTask('COMPLETION')}/>}</View>;
  return <View style={{flex:1}}>
   <WorkspaceTaskPane active={panel==='OVERVIEW'} fill><TrackingWorkspace presentation="provider" shipmentId={data.id} code={data.code} showReference={false} cargo={data.cargo} status={data.status} route={data.route} location={data.location} truck={data.publicTruck} recoveryNext={recovery?.recommended||undefined} providerControls={controls} overviewActions={actions}>
    {data.status==='UNLOADING'&&data.canLocate&&!data.appeals?.some(item=>item.status==='OPEN')&&<Button compact secondary message="Ask the team to review" onPress={()=>openTask('COMPLETION')}/>}
   </TrackingWorkspace></WorkspaceTaskPane>
   <TrackingDetailTask active={panel==='DETAILS'} title="Shipment details" reference={data.code} disabled={blocked} onBack={overview}>
-   <WorkspaceFact message="Cargo" value={data.cargo}/>{!!data.pickupDate&&<WorkspaceFact message="Pickup" value={formatWeekdayDate(data.pickupDate,locale)}/ >}{!!data.deliveryDate&&<WorkspaceFact message="Delivery" value={formatWeekdayDate(data.deliveryDate,locale)}/ >}
-   {data.route.map((point,index)=><WorkspaceFact key={point.label+index} message={index===0?'Pickup city':index===data.route.length-1?'Delivery city':'Passing through city'} value={point.label}/>)}
+   <WorkspaceFact message="Cargo" value={data.cargo}/>
+   {!!data.pickupDate&&<WorkspaceFact message={data.pickupDate===data.deliveryDate?'Pickup and delivery':'Pickup'} value={formatWeekdayDate(data.pickupDate,locale)}/>}
+   {!!data.deliveryDate&&data.pickupDate!==data.deliveryDate&&<WorkspaceFact message="Delivery" value={formatWeekdayDate(data.deliveryDate,locale)}/>}
+   {panel==='DETAILS'&&data.status!=='CANCELLED'&&data.status!=='COMPLETED'?
+    <PrivateTrackingStops target={{shipmentId:data.id}} route={data.route}/>:<CityStops route={data.route}/>}
    {locationMode&&<WorkspaceAction message="Approximate location" icon="pin" onPress={()=>openTask('LOCATION')}/>}
    <WorkspaceAction message="Shipment owner" icon="user" onPress={()=>openTask('OWNER')}/>
    <WorkspaceAction message="Tracking agreement" icon="document" onPress={()=>openTask('AGREEMENT')}/>
@@ -204,7 +210,12 @@ function Shipment({ data:receivedData,fromHome,reload,confirmRefresh,refresh }: 
    {data.canRecover&&<AppLink href={{pathname:'/shipment-manage',params:{id:data.id}}} style={{paddingVertical:14,color:palette.blue}} message="Manage shipment"/>}
   </TrackingDetailTask>
   <TrackingDetailTask active={panel==='LOCATION'} title="Approximate location" reference={data.code} backMessage="Shipment details" disabled={blocked} onBack={()=>openTask('DETAILS')}>
-   {usesGps&&<Copy message="This shipment uses the vehicle’s GPS device for location."/>}<Copy>{data.location?`${locationAreaLabel(data.location.area,t)} · ${t('{radius} km radius',{radius:data.location.radius})}\n${t('Location updated {date}',{date:formatDeviceDate(data.location.updatedAt,locale)})}`:t('No location shared yet.')}</Copy>
+   {usesGps&&(data.status==='COMPLETED'||data.status==='CANCELLED'?
+    <WorkspaceFact message="Location source" value={t('GPS device')}/>:<>
+     <Copy message="This shipment uses the vehicle’s GPS device for location."/>
+     <Copy message="This GPS device stays assigned until every shipment using it ends."/>
+    </>)}
+   <Copy>{data.location?`${locationAreaLabel(data.location.area,t)} · ${t('{radius} km radius',{radius:data.location.radius})}\n${t('Location updated {date}',{date:formatDeviceDate(data.location.updatedAt,locale)})}`:t('No location shared yet.')}</Copy>
    {usesPhone&&data.canLocate&&data.nextStatuses.length>0&&<><Copy message="Location privacy"/><Choices compact value={radius} options={privacyRadii.filter(value=>value<=10).map(value=>({id:String(value),label:`${value} km radius`}))} onChange={setRadius} disabled={busy}/><Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/><Button message="Share current location" busy={busy} onPress={()=>void save('LOCATION')}/></>}
    {feedbackAt==='LOCATION'&&feedback}
   </TrackingDetailTask>

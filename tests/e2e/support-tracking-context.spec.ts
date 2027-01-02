@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {test,expect} from './browser-test';
-import {checked,localAuditService,auditOpenRecordTask} from './audit-helpers';
+import {auditIdentity,checked,localAuditService,auditOpenRecordTask} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {cleanupBroker,localDatabase} from './tracking-local-database';
 import {registeredTrackingOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
@@ -12,7 +12,7 @@ test('shipment help carries a scoped reference and the customer sees the closing
  localDatabase();
  const owner=await registeredTrackingOwner(service,`support-context-${suffix}@example.test`);expect(owner.created).toBe(true);
  const customer=owner.id;
- const admin=checked(await service.from('profiles').select('id').eq('role','ADMIN').eq('active',true).limit(1).single()).id;
+ const admin=(await auditIdentity(service,'admin@loadgistic.local')).id;
  const staff=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize()??undefined,extraHTTPHeaders:{'x-forwarded-for':'127.0.0.248'}});
  let workspaceId='',sessionId='',conversationId='';let primaryFailure:unknown;
  try {
@@ -28,6 +28,9 @@ test('shipment help carries a scoped reference and the customer sees the closing
   await localSupportLogin(page,customer);
   await page.goto('/app/business/tracking');
   await page.getByRole('button',{name:new RegExp(session.reference)}).click();
+  // The list and selected shipment are separate reads. Wait for this
+  // shipment to replace the loading panel before opening its actions.
+  await expect(page.getByRole('heading',{name:session.reference,exact:true})).toBeVisible({timeout:30000});
   await auditOpenRecordTask(page,'Shipment details');
   await page.getByRole('dialog',{name:'Shipment details',exact:true}).getByRole('link',{name:'Ask Support about this shipment',exact:true}).click();
   await page.waitForURL(url=>url.pathname==='/app/support'&&url.searchParams.get('trackingSession')===sessionId,{timeout:30000});
@@ -63,6 +66,12 @@ test('shipment help carries a scoped reference and the customer sees the closing
   const outcome='The request is still waiting for the transporter to accept.';
   await expect(page.getByText(outcome,{exact:true})).toBeVisible({timeout:20000});
   await expect(page.locator('.support-close-result').getByText('Conversation closed',{exact:true})).toBeVisible();
+  if(info.project.use.isMobile){
+   const result=page.locator('.support-close-result');
+   await expect(result.getByRole('link',{name:'New chat',exact:true})).toBeVisible();
+   expect(await result.evaluate(node=>['small','p'].every(selector=>
+    (node.querySelector(selector)?.getBoundingClientRect().width||0)>=node.clientWidth*0.8))).toBe(true);
+  }
   await expect(page.locator('[data-chat-alert-event="RESOLVED"]')).toHaveCount(0);
   await expect(page.getByText('Support request sent.',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('textbox',{name:'Message',exact:true})).toHaveCount(0);

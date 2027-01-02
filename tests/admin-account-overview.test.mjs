@@ -137,3 +137,13 @@ test('exact entity evidence requires current Trust and exact authorized record, 
  const query=h.reads.find(row=>row.table==='verification_requests');assert.equal(query.filters[0].value,`and(subject_type.eq.VEHICLE,subject_id.eq.${truckId}),related_vehicle_id.eq.${truckId}`);
  const revoked=harness({onQuery:(table,grants)=>{if(table==='verification_requests')grants.delete('TRUST');}});assert.equal((await revoked.readDocuments('TRUCKS',truckId,'')).permitted,false);
 });
+
+test('Operations keeps only the scoped paginated Trust return for a tracking record',()=>{
+ const record=(kind,returnTo)=>'/admin/operations/'+kind+'/'+truckId+'?'+new URLSearchParams({returnTo});
+ const page='/admin/reviews/tracking?page=21';
+ assert.equal(adminOperationReturnPath(record('tracking',page)),record('tracking',page));
+ assert.equal(adminOperationReturnPath(record('trucks',page)),null);
+ for(const invalid of ['//other.test','https://other.test'+page,page+'&page=1',page+'#bad',page+'000',page+'%0a']){
+  assert.equal(adminOperationReturnPath(record('tracking',invalid)),null);
+ }
+});

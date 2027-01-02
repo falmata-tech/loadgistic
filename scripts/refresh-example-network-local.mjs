@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import sharp from 'sharp';
-import {assertLocalAuthorityFixtureTarget,prepareProviderAuthorityFixtures,refreshLocalFixtureVehicleAuthority} from './fixture-provider-authority.mjs';
+import {assertLocalAuthorityFixtureTarget,prepareProviderAuthorityFixtures,prepareLocalFixtureAuthorityRefresh} from './fixture-provider-authority.mjs';
 import {prepareCargoSpacePhoto} from '../src/lib/cargo-space-photo/image.js';
 import {localLogisticsDirectory} from './example-logistics-directory.mjs';
 import {localExampleUuid,exampleNetworkManifest,bindExampleNetwork} from './example-network-fixtures.mjs';
@@ -36,6 +36,7 @@ const repairSql=await sqlFile('./example-network-repair.sql');
 const repairQuery=begin+settings('repairs',repairs)+repairSql;
 database(repairQuery+'\nrollback;');
 
+let authoritySql='';
 if(apply&&Number(database("select max(version::int) from supabase_migrations.schema_migrations;"))>=353){
   const fixture=JSON.parse(await readFile(new URL('../resources/fixtures/managed-market.json',import.meta.url),'utf8'));
   const reviews=JSON.parse(await readFile(new URL('../resources/fixtures/provider-authority.json',import.meta.url),'utf8'));
@@ -48,15 +49,16 @@ if(apply&&Number(database("select max(version::int) from supabase_migrations.sch
     }
     return localExampleUuid(key);
   };
-  const refreshed=await refreshLocalFixtureVehicleAuthority(client,endpoint,plan,mapFixtureId);
-  console.log('Local example vehicle reviews added: '+refreshed);
+  authoritySql=await prepareLocalFixtureAuthorityRefresh(client,endpoint,plan,mapFixtureId,database,literal);
 }
 
 // Older local schemas keep the original two workspace fixtures. Add directory
 // entries only once the audience-scoped projection and owner workflow exist.
 const directoryReady=database("select to_regprocedure('public.logistics_directory_page(text,text,text,boolean,uuid)') is not null;")==='t';
 const directory=directoryReady?localLogisticsDirectory():{};
-const roles=['broker','enterprise',...Object.keys(directory)];
+const teamReady=database("select to_regprocedure('public.tracking_dispatch_access(uuid,uuid,jsonb)') is not null;")==='t';
+const team=teamReady?{'broker-manager':'Hanna Tesfaye','broker-dispatcher':'Solomon Ali'}:{};
+const roles=['broker','enterprise',...Object.keys(directory),...Object.keys(team)];
 const users=JSON.parse(database(`
   select coalesce(jsonb_object_agg(r.key,coalesce(
     u.raw_app_meta_data->>'fixture_source'='loadgistic'
@@ -73,9 +75,9 @@ if(apply)for(const role of missing){
   const email='network-'+role+'@loadgistic.local';
   const response=await client.auth.admin.createUser({
     email,email_confirm:true,
-    ...(profile?{}:{password:process.env.SUPABASE_FIXTURE_PASSWORD||'Loadgistic123!'}),
+    ...(profile||team[role]?{}:{password:process.env.SUPABASE_FIXTURE_PASSWORD||'Loadgistic123!'}),
     app_metadata:{fixture_source:'loadgistic',local_example_role:role},
-    user_metadata:{full_name:profile?.owner||'Network '+role}
+    user_metadata:{full_name:profile?.owner||team[role]||'Network '+role}
   });
   if(response.error)throw response.error;
 }
@@ -115,7 +117,7 @@ for(const v of operations.filter(vehicle=>vehicle.currentPhoto)){
 if(!apply&&missing.length){
   console.log('Route-repair rollback passed for '+repairs.length+' authored reports. '+operations.length+' vehicle scenarios ready. --apply-local also provisions '+missing.length+' missing local-only workspace identities and private example files.');
 }else{
-  const sql=repairQuery+localExampleFreightSql(literal)+settings('operations',operations)+settings('assets',assets)+settings('logistics_directory',directory)+'set local loadgistic.example_day='+literal(day)+';\n'+await sqlFile('./example-network-trip.sql')+await sqlFile('./example-network-corridors.sql')+await sqlFile('./example-network-local-operations.sql')+await sqlFile('./example-network-generation.sql')+localExampleGenerationSql({anchor,releaseId:generationKey,quote:literal})+await sqlFile('./example-network-local-check.sql');
+  const sql=repairQuery+localExampleFreightSql(literal)+authoritySql+settings('operations',operations)+settings('assets',assets)+settings('logistics_directory',directory)+'set local loadgistic.example_day='+literal(day)+';\n'+await sqlFile('./example-network-trip.sql')+await sqlFile('./example-network-corridors.sql')+await sqlFile('./example-network-local-operations.sql')+await sqlFile('./example-network-generation.sql')+localExampleGenerationSql({anchor,releaseId:generationKey,quote:literal})+await sqlFile('./example-network-local-check.sql');
   const result=database(sql+"\nselect jsonb_build_object('businesses',(select jsonb_object_agg(kind,workspace) from example_workspaces),'directoryProfiles',(select count(*) from example_logistics_directory),'routes',(select count(*) from public.vehicle_trip_plans p join public.driver_vehicle_assignments a on a.id=p.assignment_id where a.vehicle_id in (select (value->'ids'->>'vehicle')::uuid from jsonb_array_elements(current_setting('loadgistic.example_operations')::jsonb))));\n"+(apply?'commit;':'rollback;'));
   if(apply)database(begin+settings('operations',operations)+await sqlFile('./example-network-corridors.sql')+await sqlFile('./example-network-local-guards.sql')+'rollback;');
   console.log((apply?'Committed':'Rolled back')+' local example generation '+generationKey+' for all managed vehicles: '+result);

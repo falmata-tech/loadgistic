@@ -121,9 +121,20 @@ begin
   perform pg_temp.assert308(tracking_continuity_updates(owner_id)#>>'{items,0,caseId}'=broker_case::text,'workspace owner receives own case once');
   perform pg_temp.assert308(tracking_continuity_updates(stranger)->>'unreadCount'='0','staff Tracking access does not imply owner notification');
   perform pg_temp.denied308(stranger,sess,broker_case);
+  perform pg_temp.assert308(tracking_continuity_session_case(stranger,sess)->>'canReport'='false'
+    and tracking_continuity_session_case(owner_id,sess)->>'canReport'='true','Only the current shipment owner can request review');
+  begin
+    perform report_tracking_interruption(stranger,sess,broker_case);
+    raise exception 'Tracking staff cannot report as the owner';
+  exception when raise_exception then if sqlerrm<>'FORBIDDEN' then raise;end if;end;
+  perform report_tracking_interruption(owner_id,sess,broker_case);
   update business_workspace_members set can_view_tracking=false where workspace_id=enterprise and user_id=owner_id;
   perform pg_temp.assert308(tracking_continuity_updates(owner_id)->>'unreadCount'='0','removed Tracking permission hides outstanding owner update');
   perform pg_temp.denied308(owner_id,sess,broker_case);
+  begin
+    perform report_tracking_interruption(owner_id,sess,broker_case);
+    raise exception 'Former owner read access must be rechecked even on replay';
+  exception when raise_exception then if sqlerrm<>'NOT_FOUND' then raise;end if;end;
 
   perform pg_temp.assert308((select count(*)=before_push from native_push_outbox) and (select count(*)=before_mail from email_deliveries),'no outbound deliveries');
   perform pg_temp.assert308(not has_function_privilege('authenticated','tracking_continuity_updates(uuid)','execute') and

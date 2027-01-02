@@ -3,10 +3,10 @@ id: FEAT-CAP-001
 title: Example capacity and private vehicle publication
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-FLT-001, FEAT-GEO-001, FEAT-MAT-001, FEAT-MKT-001, FEAT-PRV-001, FEAT-SHR-001]
 problem: Shipment owners need current, location-relevant truck availability from their own transport networks. Visitors need an example of how that network works.
-behavior: Providers publish one latest Empty, Partial or Full signal and share each vehicle explicitly with partners. Public Example Network only contains inventory from operator-managed example accounts. Journey matches require a valid work route. Preferred service describes ordinary coverage independently from operational capacity. Approximate vehicle location is separate. Planned routes support optional journey timestamps. Older signals carry separate capacity and location ages. Email guest Capacity and exact-coordinate disclosure are unavailable.
+behavior: Providers publish one latest Empty, Partial or Full signal and share each vehicle explicitly with partners. Public Example Network only contains inventory from operator-managed example accounts. Journey matches require a valid work route. Local availability is limited to a named service area and an explicit shift deadline. Preferred service describes ordinary coverage independently from operational capacity. Approximate vehicle location is separate. Planned routes support optional journey timestamps. Older signals carry separate capacity and location ages. Email guest Capacity and exact-coordinate disclosure are unavailable.
 contracts: [CurrentCapacitySignal, CapacityStatus, AvailabilityGeometry, CapacityPlaceSequence, CapacityAreaBoundary, RegularCapacitySignal, CapacityFreshnessStage, CapacityFreshnessPresentation, PublicCapacityProjection, PublicMicrositeTruckProjection, CapacityCursorPage, VisitorLocationQuery, CapacityMapProjection, CapacityProof, DutyCommand]
 observability: [capacity_audit, capacity_route_audit, public_capacity_query, cursor_outcome, location_query_outcome, freshness]
-rollout: Apply the additive journey migration after testing publication and search on a local restore. Retain historical Planned area data while limiting active publication to ordered routes. Roll back by restoring the previous publication and discovery functions while preserving capacity, journey and audit history. Use the managed backend for the entire workflow.
+rollout: Apply the additive journey migration after testing publication and search on a local restore. Retain historical Planned area data. Active reports use an ordered route or a named local service area with an expiry time. Roll back by restoring the previous publication and discovery functions while preserving capacity, journey and audit history. Use the managed backend for the entire workflow.
 ---
 
 ## December 27 — route summaries
@@ -1954,3 +1954,44 @@ Contracts are `provider_visibility_snapshot`, the versioned Updates response, an
 - Given an actively shared vehicle with a current pairing, a missing first report, missing planned route, ended current route, or stale Partial report produces a truck-specific task for its authorized publisher. A fleet driver with tracking-only permission leaves this work with the owner. A provider who manages their own truck acts directly. An open Loading review takes precedence.
 - Given an explicit email opt-in, an absence of seven days and a private issue overdue for one day, the managed worker claims one message, checks the current recipient again, and records the lease outcome. Withdrawing consent or solving the issue before delivery suppresses it. Directory-only recommendations and demo accounts never qualify. One absence produces one message, and a later absence can generate another only after 30 days.
 - Given the same saved issue on repeated reads, the same item links to the same editor. Grant removal, corrected data and account reassignment change the next read. Legacy handover-only and capacity-review-only app versions retain their supported response kinds.
+
+## December 31 · Dispatch operations and vehicle reporting
+
+Drivers and authorized managers can choose whether to accept full shipments, partial shipments or both when a vehicle is empty. A partially loaded vehicle can only accept more partial loads. Multiple pickups and multiple drop-offs are independent choices. Keep one optional planned trip. Courier cars and motorcycles are available in vehicle registration, discovery, dispatch and logistics profiles. Verify cargo fit with the driver. Existing authority checks remain.
+
+## January 1 · Local availability for a shift
+
+This replaces the route requirement for local work only. A planned trip still needs its own itinerary. A preferred area describes long-term coverage.
+
+- Given an authorized publisher with the required location report, when they select Local availability and choose a catalog city, work radius of 5, 10, 20 or 40 km and shift of 1, 2, 4, 8 or 12 hours, then the server starts the shift at save time. No route, journey times or current trip photo is created. The shift never changes how precisely the vehicle reports its location.
+- Given an unfinished edit, when the publisher switches between a route and a local offer, then shipment and stop choices stay intact. Only the selected type of coverage is submitted.
+- Given a private vehicle grant, when a dispatcher searches for pickup or delivery places, then each requested stop must lie within the same work radius. A journey date filter requires an actual scheduled journey. A planned trip can qualify separately. Assigning from the local signal preselects the vehicle and leaves shipment stops to the dispatcher.
+- Given an assigned driver on a break, when they return to duty during a saved shift, then the original deadline remains in force. Once the deadline passes, another shift needs a new authorized report. Do not resume an older route in its place.
+- Given a public visitor or a match based only on preferred coverage, when a dispatcher’s private local offer exists, then no local work radius, service center or shift deadline is exposed through that view.
+
+The mobile and web capacity commands share catalog references and allowed durations. The server resolves coordinates for the named area. Current location always uses a separate permitted phone or GPS fix. The rollback-only capacity-offer-union SQL regression exercises publication, matching, public exclusion and duty changes.
+
+## January 1 · Pickup visits and depot status
+
+When publishing Empty or Partial capacity, an assigned driver or authorized
+manager may include either or both of the following.
+
+- **Pickup slots** records 0–50 additional pickup visits. Count visits
+  independently of parcel count, cargo volume and existing shipments.
+- **Depot status** records a self-report of en route, waiting, ready or
+  departed. A waiting vehicle can still have space and accept pickups.
+  Never infer receipt, a particular depot, permission to depart or a new
+  location from this field.
+
+The next report replaces both answers. A blank is unknown. Zero is a
+positive report that no more pickups are available. Hide both values at
+the earliest of the two-hour limit, shift end, trip end or capacity expiry.
+Withdraw them on reassignment, pending capacity review or loss of access.
+Use the current driver period even when the original driver returns.
+A signed-in group may select a different aspect of the same private
+report. Keep these values out of Discovery, public records and customer links.
+
+Apply migration 437 before enabling clients. If a rollback is needed,
+restore the prior clients first and retain the restricted report table.
+Check the current capacity, dispatch groups and vehicle workload SQL
+cases with both omitted and reported answers.

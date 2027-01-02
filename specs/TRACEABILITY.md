@@ -9,6 +9,19 @@ are historical, not the status of today's source or hosted release.
 
 ## Current audit evidence
 
+- January 1 · [Example route filtering](features/FEAT-MKT-001.md#vehicle-filters-for-sample-routes).
+  [Migration 441](../supabase/migrations/441_example_route_vehicle_filter.sql),
+  [configuration and visibility](../tests/sql/provider-publication-owner-scope.sql)
+  and [the unscoped timing gate](../scripts/market-scale-audit.mjs).
+
+- January 1 · [Private plans and partner access](features/FEAT-CON-001.md).
+  [Group choices](../tests/dispatch-groups.test.mjs),
+  [shift authorization](../tests/fleet-shifts.test.mjs),
+  [browser decisions](../tests/e2e/logistics-experience.spec.ts),
+  [mobile decisions](../tests/e2e/mobile-private-entry.spec.ts)
+  and [pilot guide](../docs/operations/DISPATCH_PILOT.md#plan-a-shift-across-transporters).
+  Migrations 439 and 440 were tested locally.
+
 - December 13 full text/visual extension: [scope and actual evidence](../docs/operations/FULL_EXPERIENCE_AUDIT_20261213.md).
   Corrective-feedback coverage is guarded by
   [localized feedback tests](../tests/localized-feedback-coverage.test.mjs).

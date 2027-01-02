@@ -1,7 +1,8 @@
 'use client';
 
 import {LoadingIndicator,SurfaceSkeleton} from './loading-state';
-import {formatWeekdayDate} from '@/lib/date-calendar.js';
+import {formatClockTime,formatWeekdayDate} from '@/lib/date-calendar.js';
+import {dispatchOperationLabels} from '@/lib/business-workspaces/dispatch-groups';
 import React from 'react';
 import { RouteStops } from './route-stops';
 import Link from 'next/link';
@@ -30,8 +31,12 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onR
  React.useEffect(()=>{
   onRequestStatusChange?.(sessionId&&revision!==undefined&&status?{sessionId,revision,status}:null);
  },[onRequestStatusChange,sessionId,revision,status]);
- const message=w.target?.status?requestStatusMessages[w.target.status]:'';
+ const pauseNotice='This vehicle can’t accept the request. Check the shipment with your partner.';
+ const message=w.target?.acceptancePaused?pauseNotice:w.target?.status?requestStatusMessages[w.target.status]:'';
  const [locationId,setLocationId]=React.useState('');
+ React.useEffect(()=>{
+  if(locationId&&!w.incoming.some(row=>row.id===locationId&&!row.acceptancePaused))setLocationId('');
+ },[locationId,w.incoming]);
  const choices=w.target?.items.map(row=>{
   const divider=row.label.indexOf(' · ');
   return <article key={row.vehicleId} className={styles.result}>
@@ -72,23 +77,52 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onR
    {!w.busy&&!w.error&&!w.incoming.length?<p><Text message="No pending tracking requests."/></p>:null}
    {w.incoming.map(row=>{
     const proposed=row.continuityTerms?.proposed;
-    return <article className="stack" key={row.id}>
-    <strong>{row.broker} · {row.reference}</strong><p>{row.cargo} · {row.vehicle}</p>
-    <RouteStops compact kind="current" labels={row.route.map(point => point.label)} />
-    <p>{[row.pickupDate,row.deliveryDate].filter(Boolean).map(day=>formatWeekdayDate(day,locale)).join(' → ')}</p>
-    <PartialLoadWarning value={row.partialLoadOwners}/>
-    {proposed?<div className="permission-note stack">
+    const sameDay=Boolean(row.pickupDate)&&row.pickupDate===row.deliveryDate;
+    // Pending requests name cities only. Keep return trips (A → B → A) intact.
+    const cities=row.route.map(point=>point.label).filter((city,index,all)=>city!==all[index-1]);
+    const schedule=[
+     {label:'Pickup',date:row.pickupDate,window:row.pickupWindow},
+     {label:'Delivery',date:row.deliveryDate,window:row.deliveryWindow},
+    ].filter(stop=>stop.window||(!sameDay&&stop.date));
+    return <article className={styles.offer} key={row.id}>
+    <div className={styles.sender}><strong>{row.broker}</strong><small>{row.reference}</small></div>
+    <div className={styles.cargo}>
+     {row.vehicleUse&&<b><Text message={row.vehicleUse==='EXCLUSIVE'?'Exclusive use':'Shared space'}/> · </b>}
+     {!row.vehicleUse&&row.dispatchOperation&&row.dispatchOperation!=='GENERAL'&&<b>{t(dispatchOperationLabels[row.dispatchOperation])} · </b>}{row.cargo}
+     {row.vehicleUse&&<small><Text message={row.vehicleUse==='EXCLUSIVE'?'No unrelated cargo on this trip.':'Can travel with other customers’ goods.'}/></small>}
+     <small>{row.vehicle}</small>
+    </div>
+    <RouteStops compact kind="current" labels={cities}/>
+    {(sameDay||schedule.length>0)&&<div className={styles.schedule}>
+     {sameDay&&<strong>{formatWeekdayDate(row.pickupDate,locale)}</strong>}
+     {schedule.length>0&&<dl>
+      {schedule.map(stop=><div key={stop.label}>
+       <dt><Text message={stop.label}/></dt>
+       <dd>{!sameDay&&<span>{stop.date?formatWeekdayDate(stop.date,locale):<Text message="Date not set"/>}</span>}
+        {stop.window&&<span>{formatClockTime(stop.window.start)+' – '+formatClockTime(stop.window.end)+' EAT'}</span>}
+       </dd>
+      </div>)}
+     </dl>}
+    </div>}
+    <PartialLoadWarning value={row.partialLoadOwners} reporter/>
+    {row.acceptancePaused?<p role="status"><Text message={pauseNotice}/></p>:proposed?<div className="permission-note stack">
      <strong><Text message="Proposed GPS reporting terms" /></strong>
      <p className="meta"><Text message="Status and approximate location" /> · <Text message="Photos required at loading and unloading" /></p>
      <p>{proposed.reportingWindowMinutes} <Text message="minutes without a GPS update" /></p>
      <p><Text message={proposed.agreementText} /></p>
      {proposed.handlingNote&&<div className="tracking-agreement-note"><strong><Text message="Handling or handover instructions" /></strong><p>{proposed.handlingNote}</p></div>}
      {row.continuityTerms?.continuityAvailable===false&&<p><Text message="GPS reporting agreements are temporarily unavailable." /></p>}
-    </div>:<label><input type="checkbox" checked={locationId===row.id} onChange={e=>setLocationId(e.target.checked?row.id:'')}/> <Text message="Status and approximate location"/></label>}
-    <button className="button" type="button" disabled={w.busy||Boolean(proposed&&(!row.continuityTerms?.canDecide||row.continuityTerms.continuityAvailable===false))} onClick={()=>void w.accept(row,proposed||locationId===row.id?'LOCATION_AND_STATUS':'STATUS_ONLY')}>
-     <Text message={proposed?'Agree and accept tracking request':'Accept tracking request'}/>
+    </div>:<label className={styles.locationToggle}><input type="checkbox" disabled={w.busy} checked={locationId===row.id} onChange={e=>setLocationId(e.target.checked?row.id:'')}/> <Text message="Status and approximate location"/></label>}
+    <div className={styles.actions} data-brief={!proposed||undefined}>
+    {!row.acceptancePaused&&<button className="button" type="button" aria-label={proposed?undefined:t('Accept tracking request')} disabled={w.busy||Boolean(proposed&&(!row.continuityTerms?.canDecide||row.continuityTerms.continuityAvailable===false))} onClick={()=>void w.accept(row,proposed||locationId===row.id?'LOCATION_AND_STATUS':'STATUS_ONLY')}>
+     <span><Text message={proposed?'Agree and accept tracking request':'Accept tracking request'}/></span>
+     {!proposed&&<span className={styles.shortAction}><Text message="Accept"/></span>}
+    </button>}
+    <button className="button secondary" type="button" aria-label={t('Decline tracking request')} disabled={w.busy} onClick={()=>void w.decline(row)}>
+     <span><Text message="Decline tracking request"/></span>
+     {!proposed&&<span className={styles.shortAction}><Text message="Decline"/></span>}
     </button>
-    <button className="button secondary" type="button" disabled={w.busy} onClick={()=>void w.decline(row)}><Text message="Decline tracking request"/></button>
+    </div>
    </article>})}
    {w.shipment?<Link className="button" href={'/app/provider-shipments/'+w.shipment}><Text message="Open Tracking"/></Link>:null}
   </>}

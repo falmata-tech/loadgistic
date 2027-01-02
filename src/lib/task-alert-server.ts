@@ -14,6 +14,8 @@ const stamp=z.string().datetime({offset:true});
 const request=z.object({id,updatedAt:stamp});
 const shipments=z.array(request).max(50);
 const pendingPartner=z.array(request.strict()).max(1);
+const partnerTasks=z.array(request.extend({kind:z.enum(['VEHICLE_OFFER','SHIFT_REVIEW']).optional()}).strict())
+ .max(3).refine(items=>new Set(items.map(item=>item.kind)).size===items.length);
 const photos=z.object({
  currentRoute:z.object({id}).nullable(),
  requests:z.array(z.object({id,requestedAt:stamp}))
@@ -22,7 +24,7 @@ const photos=z.object({
 // Resolve the current actor exactly as the destination does. The existing
 // database functions reauthorize every read, including the selected membership
 // revision. Only identifiers and the signal time leave this server boundary.
-export async function readTaskAlerts(actor:ManagedCurrentUser){
+export async function readTaskAlerts(actor:ManagedCurrentUser,withAgreements=false,withShifts=false){
  const workspace=managedBusinessContext(actor);
  const scope={actorId:actor.id,workspaceId:workspace?.id??null};
  if(!actor.active||!getManagedWorkspaceAccess(actor).granted||
@@ -42,19 +44,19 @@ export async function readTaskAlerts(actor:ManagedCurrentUser){
        'CARGO_PHOTO_FORBIDDEN','CARGO_PHOTO_ROUTE_CHANGED'].includes(error.message))return null;
    throw Error('TASK_ALERTS_UNAVAILABLE');
   }
-  if(data===null&&name==='cargo_photo_driver_assignment')return null;
+  if(data===null&&(name==='cargo_photo_driver_assignment'||name==='fleet_shift_alert'))return null;
   if(data==null)throw Error('TASK_ALERTS_UNAVAILABLE');
   return data;
  }
- async function partner():Promise<Task|null>{
-  if(!ownsProviderAccount&&(!workspace?.permissions.team||workspace.kind==='RECEIVER'))return null;
-  const data=await read('pending_partner_task',{
+ async function partner():Promise<Task[]>{
+  if(!ownsProviderAccount&&(!workspace?.permissions.team||workspace.kind==='RECEIVER'))return [];
+  const data=await read(withAgreements?'partner_tasks_with_agreements':'pending_partner_task',{
    actor_user_id:actor.id,requested_workspace_id:workspace?.id??null,
    required_membership_revision:workspace?.membershipRevision??null
   });
-  if(!data)return null;
-  const item=pendingPartner.parse(data)[0];
-  return item?{kind:'PARTNER_REQUEST',id:item.id,workspaceId:workspace?.id??null,updatedAt:item.updatedAt}:null;
+  if(!data)return [];
+  const items=partnerTasks.parse(withAgreements?data:pendingPartner.parse(data));
+  return items.map(item=>({kind:item.kind??'PARTNER_REQUEST',id:item.id,workspaceId:scope.workspaceId,updatedAt:item.updatedAt}));
  }
  async function shipment():Promise<Task|null>{
   if(!provider||!ownsProviderAccount&&!driver?.can_manage_tracking)return null;
@@ -75,6 +77,20 @@ export async function readTaskAlerts(actor:ManagedCurrentUser){
   const assignment=id.nullable().parse(await read('cargo_photo_driver_assignment',target));
   return assignment?{kind:'PHOTO_REQUEST',id:item.id,workspaceId:null,updatedAt:item.requestedAt}:null;
  }
- const items=await Promise.all([shipment(),partner(),photo()]);
+ async function shift():Promise<Task|null>{
+  if(!withShifts)return null;
+  if(workspace){
+   if(workspace.kind==='RECEIVER'||!workspace.permissions.capacity||!workspace.permissions.tracking)return null;
+  }else if(!provider||!drivesTruck||currentDriverId!==actor.id||!currentDrivenVehicleId)return null;
+  const data=await read('fleet_shift_alert',{
+   actor_user_id:actor.id,target_workspace_id:scope.workspaceId,
+   target_vehicle_id:workspace?null:currentDrivenVehicleId,
+  });
+  if(!data)return null;
+  const row=request.strict().parse(data);
+  return {kind:workspace?'SHIFT_ISSUE':'SHIFT_REQUEST',id:row.id,workspaceId:scope.workspaceId,updatedAt:row.updatedAt};
+ }
+ const [order,partners,picture,plan]=await Promise.all([shipment(),partner(),photo(),shift()]);
+ const items=[order,...partners,picture,plan];
  return {...scope,items:items.filter((item):item is Task=>item!==null)};
 }

@@ -1,10 +1,11 @@
-import type {Page,Request} from 'playwright-core';
+import type {Page} from 'playwright-core';
 import {test,expect} from './browser-test';
 import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
-import {readFileSync,mkdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
+import {auditIdentity,checked} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {privateContactDigest,guestSupportAccessCode} from '../../src/lib/security.js';
 import {storePrivateUpload,removePrivateUpload} from '../../src/lib/private-storage.js';
@@ -17,28 +18,38 @@ function localService(){
 }
 const sessions:(()=>Promise<unknown>)[]=[];
 test.afterEach(async()=>{for(const close of sessions.splice(0))await close();});
-async function login(page:any,email:string){
- const role=email.startsWith('support@')?'SUPPORT':email.startsWith('driver@')?'DRIVER':email.startsWith('admin@')?'ADMIN':'TRANSPORTER';
- const {data,error}=await localService().from('profiles').select('id').eq('role',role).eq('active',true).like('email','%@loadgistic.local').limit(1).single();expect(error).toBeNull();
- sessions.push(await localSupportLogin(page,data.id));
-}
-async function loginAs(page:any,userId:string){
+async function loginAs(page:Page,userId:string){
  sessions.push(await localSupportLogin(page,userId));
 }
-async function capture(page:any,info:any,label:string){
-  const dir=path.resolve('artifacts/support-history-2026-09-14');mkdirSync(dir,{recursive:true});
+async function followHistory(page:Page,label:'Older messages'|'Latest messages'){
+ const link=page.getByRole('navigation',{name:'Message history'}).getByRole('link',{name:label,exact:true});
+ const href=await link.getAttribute('href');
+ expect(href).toBeTruthy();
+ const destination=new URL(href!,page.url());
+ expect(destination.searchParams.has('before')).toBe(label==='Older messages');
+ expect(destination.href).not.toBe(page.url());
+ await link.click();
+ await expect(page).toHaveURL(destination.href,{timeout:30000});
+}
+async function capture(page:Page,info:any,label:string){
   // Streaming can leave matching message nodes hidden behind a route fallback.
   await expect(page.locator('.support-thread')).toBeVisible({timeout:30000});
   await expect(page.getByRole('navigation',{name:'Message history'}).getByRole('link',{name:'Latest messages',exact:true})).toBeVisible();
-  await page.screenshot({path:path.join(dir,`${info.project.name}-${label}.png`),fullPage:true,scale:'css'});
+  await page.screenshot({path:info.outputPath(label+'.png'),fullPage:true,scale:'css'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 }
-async function profiles(service:any){
- const member=await service.from('profiles').select('id').eq('role','DRIVER').eq('active',true).limit(1).single();
- const agents=await service.from('support_agent_profiles').select('user_id').eq('active',true).eq('can_manage_support',true);
- expect(member.error).toBeNull();expect(agents.error).toBeNull();
- const eligible=await service.from('profiles').select('id').eq('role','SUPPORT').eq('active',true).in('id',(agents.data||[]).map((row:any)=>row.user_id)).limit(1).single();
- expect(eligible.error).toBeNull();return {member:member.data.id,agent:eligible.data.id};
+// An active account may still be completing signup. Select the intended
+// managed fixture without changing its handle or skipping onboarding.
+async function completedIdentity(service:ReturnType<typeof localService>,alias:string){
+ const identity=await auditIdentity(service,alias+'@loadgistic.local');
+ expect(checked(await service.rpc('user_username_state',{actor_user_id:identity.id})).username_chosen).toBe(true);
+ return identity.id;
+}
+async function supportAgent(service:ReturnType<typeof localService>){
+ const id=await completedIdentity(service,'support');
+ expect(checked(await service.from('support_agent_profiles').select('active,can_manage_support').eq('user_id',id).single()))
+  .toMatchObject({active:true,can_manage_support:true});
+ return id;
 }
 const timestamp=(i:number)=>new Date(Date.UTC(2026,0,1,0,0,i)).toISOString();
 
@@ -51,37 +62,72 @@ test('invalid archive recovery does not expose a conversation or offer public ch
  expect((await page.request.post('/api/guest-support/access',{form:{email:'former@example.test',code:'invalid'}})).status()).toBe(410);
 });
 
+test('a business customer can read personal support history without claiming a personal username',async({page}:{page:Page})=>{
+  test.setTimeout(60000);
+  const service=localService(),conversation=randomUUID();
+  // Business members can use their account for Support before creating a
+  // workspace. Unlike createAuditUser, direct local signup leaves the
+  // optional personal username unclaimed.
+  const customer=checked(await service.auth.admin.createUser({
+    email:`support-history-${conversation}@example.test`,email_confirm:true,
+  })).user.id;
+  let close:Awaited<ReturnType<typeof localSupportLogin>>|undefined;
+  try {
+    checked(await service.from('profiles').update({role:'SHIPPER',active:true}).eq('id',customer));
+    checked(await service.rpc('accept_content_policy',{actor_user_id:customer,policy_version:'2026-10-09'}));
+    checked(await service.from('support_conversations').insert({
+      id:conversation,customer_user_id:customer,personal_request:true,category:'ACCOUNT',status:'CLOSED',
+    }));
+    checked(await service.from('support_messages').insert({
+      conversation_id:conversation,sender_user_id:customer,body:'Help choosing my business name',
+    }));
+    close=await localSupportLogin(page,customer);
+    await page.goto(`/app/support?conversation=${conversation}`);
+    await expect(page.locator('.support-message')).toHaveText(/Help choosing my business name/,{timeout:30000});
+    expect(checked(await service.rpc('user_username_state',{actor_user_id:customer})).username_chosen).toBe(false);
+  } finally {
+    await close?.();
+    checked(await service.from('support_conversations').delete().eq('id',conversation).eq('customer_user_id',customer));
+    checked(await service.from('audit_logs').delete().eq('actor_user_id',customer));
+    checked(await service.auth.admin.deleteUser(customer));
+  }
+});
+
 test('member and assigned staff can page every retained message without shifting history',async({page}:{page:any},info:any)=>{
-  test.setTimeout(120000);const service=localService();const {member,agent}=await profiles(service);const id=randomUUID();
+  test.setTimeout(120000);const service=localService();const member=await completedIdentity(service,'driver');
+  const agent=await supportAgent(service);const id=randomUUID();
   expect((await service.from('support_conversations').insert({id,customer_user_id:member,assigned_agent_user_id:agent,category:'ACCOUNT',status:'CLOSED'})).error).toBeNull();
   try{
     expect((await service.from('support_messages').insert(Array.from({length:121},(_,i)=>({id:randomUUID(),conversation_id:id,sender_user_id:member,body:`History message ${i+1}`,created_at:timestamp(i)})))).error).toBeNull();
     await loginAs(page,member);await page.goto(`/app/support?conversation=${id}`);
     const messages=page.locator('.support-message');await expect(messages).toHaveCount(50);
     await expect(messages.first()).toContainText('History message 72');
-    await page.getByRole('link',{name:'Older messages',exact:true}).click();
+    await expect(page.getByRole('navigation',{name:'Message history'})).toContainText('Latest messages (50)');
+    await followHistory(page,'Older messages');
     await expect(messages.first()).toContainText('History message 22');await expect(messages).toHaveCount(50);
     const historyUrl=page.url();
     expect((await service.from('support_messages').insert({conversation_id:id,sender_user_id:member,body:'New historical import'})).error).toBeNull();
     await page.reload();await expect(messages.first()).toContainText('History message 22');await expect(page).toHaveURL(historyUrl);
     await capture(page,info,'member-history');
-    await page.getByRole('link',{name:'Older messages',exact:true}).click();await expect(messages).toHaveCount(21);
+    await followHistory(page,'Older messages');await expect(messages).toHaveCount(21);
     await expect(page.getByText('Beginning of conversation')).toBeVisible();await expect(messages.first()).toContainText('History message 1');
-    await page.getByRole('link',{name:'Latest messages',exact:true}).click();await expect(messages.last()).toContainText('New historical import');
+    await followHistory(page,'Latest messages');await expect(messages.last()).toContainText('New historical import');
     await loginAs(page,agent);await page.goto(`/support/${id}`);
-    await page.getByRole('link',{name:'Older messages',exact:true}).click();await expect(messages.first()).toContainText('History message 23');await expect(messages).toHaveCount(50);
+    await followHistory(page,'Older messages');await expect(messages.first()).toContainText('History message 23');await expect(messages).toHaveCount(50);
     await capture(page,info,'staff-history');
     const staffHistory=page.url();
     expect((await service.from('support_conversations').update({assigned_agent_user_id:null}).eq('id',id)).error).toBeNull();
     // The streaming shell may already have sent 200 before notFound resolves.
     await page.goto(staffHistory);await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();await expect(messages).toHaveCount(0);
-    await login(page,'transporter@loadgistic.local');await page.goto(`/app/support?conversation=${id}`);
+    await loginAs(page,await completedIdentity(service,'admin'));await page.goto(staffHistory);
+    await expect(messages).toHaveCount(50);await expect(messages.first()).toContainText('History message 23');
+    await loginAs(page,await completedIdentity(service,'transporter'));await page.goto(`/app/support?conversation=${id}`);
     await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();await expect(messages).toHaveCount(0);
   }finally{expect((await service.from('support_conversations').delete().eq('id',id)).error).toBeNull();}
 });
 
 test('retired guest recovery denies historical reads and staff attachments require assignment',async({page,browser}:{page:any;browser:any},info:any)=>{
-  test.setTimeout(180000);const service=localService();const {agent}=await profiles(service);
+  test.setTimeout(180000);const service=localService();const agent=await supportAgent(service);
   const email=`history-${randomUUID()}@example.test`;let id:string|undefined;let stored:any;let staff:any;
   try{
     id=randomUUID();

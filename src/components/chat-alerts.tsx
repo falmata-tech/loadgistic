@@ -28,7 +28,7 @@ export function useChatAlerts(endpoint:string,identity:string,allowHandoverAlert
    actorId:identity,workspaceId:taskWorkspace,client:'web',delivery:()=>delivery.current,
    translate:key=>translate.current(key),
    request:async()=>{
-    const {response,data}=await browserRequest('/api/notifications/tasks',{cache:'no-store'});
+    const {response,data}=await browserRequest('/api/notifications/tasks?agreements=1&shifts=1',{cache:'no-store'});
     if(!response.ok)throw Error('TASKS_UNAVAILABLE');
     return data;
    },
@@ -49,7 +49,7 @@ export function useChatAlerts(endpoint:string,identity:string,allowHandoverAlert
     }
     if(response.status!==304){if(!response.ok)throw Error('UNAVAILABLE');const next=chatAlertSnapshot(await response.json());if(!disposed){
      etag=response.headers.get('etag')||'';setSnapshot(next);
-     interruptions.next(next.continuity,delivery.current,translate.current('Tracking interruption under review'));
+     interruptions.next(next.continuity,delivery.current,translate.current('Tracking interruption'));
      void delivery.current?.reconcile('chat',next.items.map((item:ChatAlertItem)=>chatAlertHref(item)==='#transport-chat'?'/about#transport-chat':chatAlertHref(item)));
      const changes=tracker.next(next).filter(change=>{
       const through=chatAlertPresenceSequence(change);
@@ -189,7 +189,7 @@ export function ContinuityUpdateLinks({feed,onOpen,documentNavigation=false}:{fe
    void fetch('/api/notifications/tracking-continuity',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({caseId:item.caseId,sessionId:item.sessionId})})
     .then(()=>window.dispatchEvent(new Event('loadgistic-chat-refresh'))).catch(()=>{});
-  }}><span><strong><Text message="Tracking interruption under review"/></strong>
+  }}><span><strong><Text message="Tracking interruption"/></strong>
    <small className="chat-alert-reference">{item.reference&&`${item.reference} · `}<DisplayDate value={item.openedAt} time/></small>
    <small><Text message="Open Tracking"/></small></span><span className="chat-alert-count"><Text message="New"/></span></NavigationLink>
  )}</div>;

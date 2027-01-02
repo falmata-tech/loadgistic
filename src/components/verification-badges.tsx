@@ -7,9 +7,9 @@ import disclosure from './document-disclosure.module.css';
 
 const labels: Record<string,string> = {
   IDENTITY: 'National ID',
-  BUSINESS_LICENSE: 'Business License',
-  BUSINESS_ADDRESS: 'Business Address',
-  DRIVER_IDENTITY: 'Driver license',
+  BUSINESS_LICENSE: 'Business licence',
+  BUSINESS_ADDRESS: 'Business address',
+  DRIVER_IDENTITY: 'Driving licence',
   VEHICLE_OWNERSHIP: 'Vehicle ownership',
   VEHICLE_AUTHORIZATION: 'Permission to use vehicle',
   VEHICLE_OPERATING_LICENSE: 'Vehicle operating licence',

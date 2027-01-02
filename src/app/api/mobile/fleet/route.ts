@@ -158,7 +158,7 @@ export async function POST(request: Request) {
       if (error instanceof MobileError) throw error;
       const code = error instanceof Error ? error.message : '';
       if (['FORBIDDEN', 'SUBSCRIPTION_ACCESS_REQUIRED', 'NOT_FOUND'].includes(code)) throw new MobileError(403, 'FORBIDDEN', 'This vehicle or driver is not available to your account.');
-      if(['SINGLE_TRUCK_LIMIT','TRUCK_CHANGED','TRUCK_CHANGE_REQUIRED','TRUCK_CHANGE_CONFIRMATION_REQUIRED','TRUCK_HAS_ACTIVE_TRACKING'].includes(code))throw new MobileError(409,code,errorMessage(error));
+      if(['SINGLE_TRUCK_LIMIT','TRUCK_CHANGED','TRUCK_CHANGE_REQUIRED','TRUCK_CHANGE_CONFIRMATION_REQUIRED','TRUCK_HAS_ACTIVE_TRACKING','AGREEMENT_GPS_LOCKED','GPS_DEVICE_HAS_ACTIVE_TRACKING'].includes(code))throw new MobileError(409,code,errorMessage(error));
       if (/^(INVALID_|DRIVER_|VEHICLE_|TRUCK_|INCOMPATIBLE_|NOT_INTERCHANGEABLE|LIFECYCLE_|INVITATION_)/.test(code)) throw new MobileError(400, 'INVALID_INPUT', errorMessage(error));
       throw error;
     }

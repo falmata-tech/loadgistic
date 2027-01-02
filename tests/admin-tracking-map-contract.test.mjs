@@ -117,3 +117,20 @@ test('actual Operations page converts the adapter projection before giving it to
  const map=nodes(tree).find(node=>node.type==='TrackingMap');assert.ok(map);assert.deepEqual(map.props.shipment,mapData(data));assert.equal(map.props.shipment.route.length,3);assert.equal(map.props.shipment.truck,null);
  const absent=await page(null)({params:Promise.resolve({view:'tracking',id:shipmentId}),searchParams:Promise.resolve({})});assert.equal(nodes(absent).some(node=>node.type==='TrackingMap'),false);
 });
+
+test('requested review uses a single audited area call with no ordinary location fallback',async()=>{
+ const calls=[],caseId='4f625987-281c-4fe9-b6bb-2cbfd9f58127';
+ let response;
+ const client={rpc:async(name,args)=>{calls.push({name,args});return {data:response};}};
+ const module=load('src/lib/lifecycle.js',{'zod':{z},'./supabase-adapter.js':{createSupabaseAdminClient:()=>client},'./domain.js':{trackingRecoveryActions},'./fleet.js':{canManageProviderFleet}});
+ const read=()=>module.adminTrackingLocation(actor,shipmentId,caseId);
+ assert.equal(await read(),null);
+ assert.deepEqual(calls,[{name:'admin_reported_gps_area',args:{actor_user_id:actor.id,target_shipment_id:shipmentId,target_case_id:caseId}}]);
+ response={tracking_mode:'LOCATION_AND_STATUS',operational_status:'IN_TRANSIT',route:trackingMap.trackingRoute(savedRoute),
+   current_location:{...location,location_source:'TELEMATICS',device:'secret'},private_stop:'secret'};
+ const permitted=await read();
+ assert.equal(mapData(permitted).location.source,'GPS');
+ assert.ok(!JSON.stringify(permitted).includes('secret'));
+ response.current_location.location_precision_km=1;
+ assert.equal(await read(),null);
+});

@@ -113,3 +113,17 @@ test('gateway readback checks exact numeric/protocol/IMEI binding before app pro
  }
  finally{globalThis.fetch=original;}
 });
+
+test('GPS device alerts survive gateway normalization without claiming power loss from unrelated events',async()=>{
+ const {gpsAlertLabel}=await import('../src/lib/telematics-copy.js');
+ const row={id:32,deviceId:1,uniqueId:'990000000000001',protocol:'gt06',fixTime:now,serverTime:now,
+   valid:false,latitude:9,longitude:38,speed:0,course:null};
+ for(const alarm of ['powerCut','tampering','gpsAntennaCut','removing','powerOff']){
+   const parsed=validateTelemetry(normalizePosition({...row,attributes:{alarm:'vibration, '+alarm}}),now);
+   assert.equal(parsed.attributes.alarm,alarm);
+   assert.equal(parsed.valid,false);
+   assert.match(gpsAlertLabel(alarm),/^GPS /);
+ }
+ for(const alarm of ['sos','powerRestored','vibration','unknown','lowBattery'])assert.equal(gpsAlertLabel(alarm),'');
+ assert.equal(normalizePosition({...row,attributes:{alarm:'powerCut,sos'}}).attributes.alarm,'sos');
+});

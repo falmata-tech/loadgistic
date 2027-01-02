@@ -21,7 +21,7 @@ import {coverEmbedUrl,coverPlayerOrigin,coverPlayerPermissions,coverPlayerResult
 import {providerStory} from '../../../src/lib/provider-story.js';
 const React={createElement:(type,props,...children)=>({type,props:{...props,children},children:children.flat(Infinity)}),Fragment:'Fragment'};
 const hooks={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useMemo:compute=>compute(),useCallback:value=>value};
-const host={ProfileSignIn:'ProfileSignIn',ExampleBadge:({kind})=>kind==='profile'?'Example profile':'Example account',customerAppLinkHref,useMarketplaceImage:path=>path?'https://local.test'+path:'',transporterKindLabel,ApiError,partnerApiPath,networkVehicleIntent,withNetworkReturn,addTransporterToNetworkHref,ActionLink:'ActionLink',AppLink:'AppLink',React,useRef:value=>({current:value}),useForegroundRefresh(){},profileVehicleNumber,formatWeekdayDate,...hooks,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean)),absoluteFill:{}},Text:'Text',View:'View',Image:'Image',ScrollView:'ScrollView',SafeAreaView:'SafeAreaView',Modal:'Modal',WorkspaceTaskHeader:'WorkspaceTaskHeader',Pressable:'Pressable',Link:'Link',AppIcon:'AppIcon',apiOrigin:'https://local.test',palette:{ink:'#0b1d3a',muted:'#526875',blue:'#155eef',border:'#cbd5e1',borderSoft:'#e5eaf1'},useLanguage:()=>({locale:'en',t:(value,values={})=>String(value).replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))})};
+const host={useDispatchPermission:w=>({allowed:!!w?.permissions?.team&&!!w.permissions.tracking}),ProfileSignIn:'ProfileSignIn',ExampleBadge:({kind})=>kind==='profile'?'Example profile':'Example account',customerAppLinkHref,useMarketplaceImage:path=>path?'https://local.test'+path:'',transporterKindLabel,ApiError,partnerApiPath,networkVehicleIntent,withNetworkReturn,addTransporterToNetworkHref,ActionLink:'ActionLink',AppLink:'AppLink',React,useRef:value=>({current:value}),useForegroundRefresh(){},profileVehicleNumber,formatWeekdayDate,...hooks,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean)),absoluteFill:{}},Text:'Text',View:'View',Image:'Image',ScrollView:'ScrollView',SafeAreaView:'SafeAreaView',Modal:'Modal',WorkspaceTaskHeader:'WorkspaceTaskHeader',Pressable:'Pressable',Link:'Link',AppIcon:'AppIcon',apiOrigin:'https://local.test',palette:{ink:'#0b1d3a',muted:'#526875',blue:'#155eef',border:'#cbd5e1',borderSoft:'#e5eaf1'},useLanguage:()=>({locale:'en',t:(value,values={})=>String(value).replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))})};
 function compile(path,parameters,extraExport=''){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8')+extraExport,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))),code=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(parameters),'exports',code)(...Object.values(parameters),exports);return exports;}
 const presentation=compile('../src/components/public-card.tsx',host);
 function nodes(root){if(root===null||root===undefined||root===false)return[];if(Array.isArray(root))return root.flatMap(nodes);if(typeof root!=='object')return[{text:String(root)}];if(typeof root.type==='function')return nodes(root.type(root.props));return[root,...root.children.flatMap(nodes)];}
@@ -48,6 +48,11 @@ test('current-route trust shows the concise state and discloses the full warning
   expanded=false;
  }
  assert.equal(PartialLoadWarning({value:null,compact:true}),null);
+ for(const value of ['VERIFIED','UNVERIFIED','UNCONFIRMED']){
+  const reporterText=renderedText(PartialLoadWarning({value,reporter:true}));
+  assert.equal(reporterText,partialLoadOwnerSummary(value));
+  assert.ok(!reporterText.includes(partialLoadTrustMessage));
+ }
  assert.ok(renderedText(PartialLoadWarning({value:'UNCONFIRMED'})).includes(partialLoadTrustMessage));
 });
 
@@ -268,7 +273,7 @@ test('Discovery and profile drilldown connect to the transporter without accessi
  const expectedConnection=withNetworkReturn('/account?from=capacity',networkPartnersIntent('private','find','@sample-transport'));
  const demoLogin=withNetworkReturn('/account?from=capacity',networkPartnersIntent('private','find',''));
  function noDispatch(tree){
-  for(const label of ['Dispatch Vehicle','Dispatch Vehicles','Start Tracking','Assign shipment','Vehicle capacity profile'])assert.equal(actions(tree,label).length,0);
+  for(const label of ['Dispatch Vehicle','Dispatch workflow','Start Tracking','Assign shipment','Vehicle capacity profile'])assert.equal(actions(tree,label).length,0);
   assert.ok(!nodes(tree).some(node=>node.type==='Link'&&/vehicle=|truck=/.test(node.props.href)));
  }
  for(const company of [true,false]){
@@ -367,10 +372,14 @@ test('Discovery and profile drilldown connect to the transporter without accessi
 
 test('multiple vehicles on the native directory draw only a neutral count; companies and individual vehicles keep their own artwork',()=>{
  const {directoryMarkerArt,directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg}=compile('../../../src/lib/directory-marker-art.ts',{capacityStatusPresentation,vehicleConfigurationImage,directoryGroupKind,directoryFleet});
- const art=compile('../src/components/directory-marker-art.tsx',{...host,directoryMarkerArt,directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg,directoryMarkerDimensions,SvgXml:'SvgXml'}).DirectoryMarkerArt;
+ const art=compile('../src/components/directory-marker-art.tsx',{...host,directoryMarkerArt,directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg,directoryMarkerDimensions,SvgXml:'SvgXml',VehicleMarkerImage:'Image'}).DirectoryMarkerArt;
  const a={company:false,truck:{configuration:'Cargo van'}},b={company:false,truck:{configuration:'Pickup truck'}},fleet={company:true};
  const vehicles=nodes(art({group:[a,b],insideFleet:true}));assert.equal(vehicles.filter(node=>node.text==='2').length,1);assert.equal(vehicles.some(n=>n.type==='Image'||n.type==='SvgXml'),false);
  const single=nodes(art({group:[a]}));assert.ok(single.some(n=>n.type==='Image'));assert.ok(single.some(n=>n.type==='SvgXml'&&n.props.xml===directoryCabinSvg));
+ for(const configuration of ['Courier motorcycle','Courier car']){
+  const icon=nodes(art({group:[{company:false,truck:{configuration}}],compact:true})).find(n=>n.type==='Image');
+  assert.ok(icon.props.uri.endsWith(vehicleConfigurationImage(configuration)));
+ }
  const driver=nodes(art({group:[{company:false}],selected:true}));assert.ok(driver.some(n=>n.type==='SvgXml'&&n.props.xml===directoryDriverSvg));assert.ok(driver.some(n=>n.type==='AppIcon'&&n.props.name==='close'));assert.equal(driver.some(n=>n.type==='Image'),false);
  const companies=nodes(art({group:[fleet,fleet]}));assert.equal(companies.filter(n=>n.text==='2').length,1);assert.ok(companies.some(n=>n.text==='Fleets'));assert.equal(companies.some(n=>n.type==='Image'),false);
  const independents=nodes(art({group:[{company:false},{company:false}]}));assert.equal(independents.filter(n=>n.text==='2').length,1);assert.ok(independents.some(n=>n.type==='SvgXml'&&n.props.xml===directoryClusterRoleSvg.Transporters));assert.equal(independents.some(n=>n.type==='Image'),false);

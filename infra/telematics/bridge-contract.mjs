@@ -1,5 +1,7 @@
 import {createHash,createHmac,randomUUID} from 'node:crypto';
-const alarms=new Set(['sos','powerCut','overspeed','vibration','lowBattery','tampering']);
+// Traccar can send several alarms in one position. Keep SOS first and
+// prefer explicit hardware events over unrelated driving alerts.
+const alarms=['sos','tampering','removing','gpsAntennaCut','powerCut','powerOff','overspeed','vibration','lowBattery'];
 export function normalizePosition(row){
  if(Object.hasOwn(row.attributes||{},'result'))throw new Error('COMMAND_RESULT_NOT_POSITION');
  if(!Number.isSafeInteger(row.deviceId)||row.deviceId<=0||!['gt06','teltonika','h02','jt808'].includes(row.protocol)
@@ -11,7 +13,8 @@ export function normalizePosition(row){
  const attributes={};if(typeof row.attributes?.ignition==='boolean')attributes.ignition=row.attributes.ignition;
  if(Number.isFinite(row.attributes?.batteryLevel)&&row.attributes.batteryLevel>=0&&row.attributes.batteryLevel<=100)attributes.battery=row.attributes.batteryLevel;
  if(Number.isFinite(row.attributes?.power)&&row.attributes.power>=0&&row.attributes.power<=1000)attributes.power=row.attributes.power;
- const alarm=String(row.attributes?.alarm||'').split(',').find(value=>alarms.has(value));if(alarm)attributes.alarm=alarm;
+ const reported=new Set(String(row.attributes?.alarm||'').split(',').map(value=>value.trim()));
+ const alarm=alarms.find(value=>reported.has(value));if(alarm)attributes.alarm=alarm;
  return {eventKey:`position:${row.id}`,gatewayDeviceId:row.deviceId,protocol:row.protocol,protocolDeviceId:row.uniqueId,
   observedAt:new Date(row.fixTime).toISOString(),receivedAt:new Date(row.serverTime).toISOString(),valid:row.valid,
   latitude:row.latitude,longitude:row.longitude,speedKph:row.speed*1.852,course:row.course??null,attributes};

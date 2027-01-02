@@ -5,7 +5,8 @@ import { Text } from './localization';
 import { browserRequest } from '@/lib/browser-request';
 import { maximumHandlingNoteLength, minimumReportingWindowMinutes } from '@/lib/tracking-sessions/agreement-draft';
 
-export function TrackingAgreementFields({ alwaysOpen = false, initialWindow = minimumReportingWindowMinutes, initialNote = '' }: {
+export function TrackingAgreementFields({ phone = false, alwaysOpen = false, initialWindow = minimumReportingWindowMinutes, initialNote = '' }: {
+  phone?: boolean;
   alwaysOpen?: boolean;
   initialWindow?: number;
   initialNote?: string;
@@ -28,15 +29,15 @@ export function TrackingAgreementFields({ alwaysOpen = false, initialWindow = mi
 
   if (!alwaysOpen && !available) return null;
 
-  return <div className="card stack">
+  return <div className={alwaysOpen ? 'stack' : 'card stack'}>
     {!alwaysOpen && <label className="check">
       <input type="checkbox" checked={include} onChange={event => setInclude(event.target.checked)} />
       <Text message="Propose a GPS reporting window" />
     </label>}
     {(alwaysOpen || include) && <>
-      <p className="meta"><Text message="The transporter must agree and use the assigned vehicle’s GPS. A review opens if GPS is offline for this long." /></p>
+      <p className="meta"><Text message={phone?'The assigned driver and shipment owner must agree. Missed reports are saved privately.':'GPS stays assigned until delivery ends. Both parties see gaps and alerts. If the shipment owner requests review, authorized staff can see the last approximate area.'} /></p>
       <div className="form-group">
-        <label htmlFor={windowId}><Text message="Minutes without a GPS update" /></label>
+        <label htmlFor={windowId}><Text message={phone?'Minutes without a phone update':'Minutes without a GPS update'} /></label>
         <input id={windowId} type="number" name="reportingWindowMinutes" inputMode="numeric"
           min={minimumReportingWindowMinutes} max={2_147_483_647}
           step={1} defaultValue={initialWindow} required />

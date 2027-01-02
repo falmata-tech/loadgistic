@@ -1,12 +1,14 @@
 import type {ApproximateFix} from './privacy';
+import {nextCapacityPrivacyRadius} from '../../../../src/lib/location-privacy.js';
 
 export const capacityLocationInterval = 10 * 60 * 1000;
-type LocatedTruck = { id: string; canLocate: boolean; selectedLocationSource?: 'GPS'|'MOBILE'|null; selectedLocationPrecisionKm?: number; current: {status: string} | null; location: {updatedAt: string; radius: number} | null };
+type LocatedTruck = { id: string; canLocate: boolean; selectedLocationSource?: 'GPS'|'MOBILE'|null; selectedLocationPrecisionKm?: number; current: {status: string; capacityAreaUntil?: string | null} | null; location: {updatedAt: string; radius: number} | null };
 export function phoneCapacityRadius(truck: Pick<LocatedTruck,'selectedLocationPrecisionKm'|'location'>) {
-  return Math.min(20,truck.selectedLocationPrecisionKm ?? (truck.location?.radius || 10));
+  return nextCapacityPrivacyRadius(truck.selectedLocationPrecisionKm??truck.location?.radius);
 }
 export function foregroundCapacityDue(truck: LocatedTruck, lastAttempt: number, now = Date.now()) {
   return truck.canLocate && (truck.selectedLocationSource===undefined||truck.selectedLocationSource==='MOBILE') && !!truck.current && ['EMPTY', 'PARTIAL'].includes(truck.current.status)
+    && (!truck.current.capacityAreaUntil || Date.parse(truck.current.capacityAreaUntil) > now)
     && now - Math.max(lastAttempt, Date.parse(truck.location?.updatedAt || '') || 0) >= capacityLocationInterval;
 }
 

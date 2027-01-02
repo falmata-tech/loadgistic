@@ -1,3 +1,5 @@
+import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
+import {dispatchReadings} from '../src/api/dispatch-updates.ts';
 import {clusterOffsets} from '../src/map/cluster-offsets.ts';
 import {signalFocus,focusBounds} from '../src/map/signal-focus.ts';
 import {dispatchLocationWarning} from '../src/location/freshness.ts';
@@ -20,7 +22,7 @@ import {localizedUpdateLabel} from '../../../src/lib/i18n/update-label.js';
 import {capacityJourneyInput} from '../../../src/lib/capacity-journey.js';
 import {capacityMatchMessages} from '../../../src/lib/capacity-offer-decision.js';
 import {capacityTripSummary} from '../../../src/lib/capacity-trip-summary.js';
-import {networkTrackingHref} from '../../../src/lib/tracking-sessions/network-origin.js';
+import {canRequestPlannedTrip,networkTrackingHref} from '../../../src/lib/tracking-sessions/network-origin.js';
 import {createCapacityCameraIntent,expandCapacityCluster} from '../src/map/capacity-camera-intent.ts';
 
 // Execute the real component/handlers with its native host and hooks substituted.
@@ -43,7 +45,7 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
  const item={id:'test-truck',driver:'Public Driver',portrait:'/api/public/driver-portraits/local-driver',provider:'Test fleet',handle:'test-fleet',truck:'Test truck',status:'EMPTY',configuration:'Mini Box Truck',
   sharingMode:'',acceptedLoads:null,latitude:9,longitude:38,capacityAge:'Updated',locationAge:'Updated',precisionKm:20,
   geometry:null,currentVisible,currentPoints:[],regular:[]};
- let items=[item];const slots=[],effects=[],calls={deselect:0,select:0,fit:[],jump:[],ease:[],leaves:0};
+ let items=[item];const slots=[],effects=[],calls={reads:0,restores:0,deselect:0,select:0,fit:[],jump:[],ease:[],leaves:0};
  let index=0,selected=null,tree,commitPoints,hardwareBack;
  const hook=initial=>{const position=index++;if(!(position in slots))slots[position]=initial;return [slots[position],position];};
  const changed=(previous,next)=>!previous||previous.length!==next.length||next.some((value,position)=>!Object.is(value,previous[position]));
@@ -59,12 +61,13 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
  const React={createElement:(type,props,...children)=>({type,props:props||{},children:flatten(children),text:children.flat(Infinity).filter(value=>typeof value==='string'||typeof value==='number')}),Fragment:'Fragment'};
  const size=[390,515];
  const parameters={...hooks,requestAnimationFrame:fn=>{fn();return 1;},cancelAnimationFrame(){},signalFocus,focusBounds,useLayoutEffect:hooks.useEffect,React,exports:{},preferredCoverageGroupLabel,capacityLocationAreaPaint,capacitySharingLabel:value=>value,capacityLoadLabel:value=>value,capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,focusedMarkers,
+  FleetShifts:'FleetShifts',DispatchGlance:'DispatchGlance',formatWeekdayDate,dispatchReadings,DispatchVehicleShipments:'DispatchVehicleShipments',canRequestPlannedTrip,useTripTimeReached:time=>Date.parse(time)<=Date.now(),
   useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0}),BackHandler:{addEventListener:(_,handler)=>{hardwareBack=handler;return {remove:()=>{hardwareBack=undefined;}};}},
   sameCapacityProjection,capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets,capacityClusterVehicles,
   createCapacityCameraIntent,expandCapacityCluster,clusterOffsets,MapClusterLegs:'MapClusterLegs',ClusterListButton:'ClusterListButton',MapClusterPeek:'MapClusterPeek',
   VehicleMarkerImage:'VehicleMarkerImage',markerSpacePlate,markerSpaceText,mapStyle:{},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,palette:{success:capacityStatusPresentation.EMPTY.color},capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel,capacityDetailFrame,CapacityTruckDetails:'CapacityTruckDetails',CapacityTruckContact:'CapacityTruckContact',CapacityTruckProfile:'CapacityTruckProfile',AppIcon:'AppIcon',Modal:'Modal',FlatList:'FlatList',useWindowDimensions:()=>({width:320,height:600}),Image:'Image',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',
   StyleSheet:{create:value=>value,absoluteFill:{}},Map:'NativeMap',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{focused:true,size},onLayout(){},onRegionDidChange(){}}),
-  RouteStops:'RouteStops',CapacityRouteKey:'CapacityRouteKey',markerLocation,signalBounds,signalPaths,nearestSignalPathIndex,availableSpacePercent,currentRouteSchedule,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,capacityMatchMessages,dispatchLocationWarning,localizedUpdateLabel,networkTrackingHref,AppLink:'AppLink',CapacityDocumentGroups:'CapacityDocumentGroups',TruckAuthorityBadges:'TruckAuthorityBadges',PartialLoadWarning:'PartialLoadWarning',ExampleCargoPhoto:'ExampleCargoPhoto',BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
+  RouteStops:'RouteStops',CapacityRouteKey:'CapacityRouteKey',markerLocation,signalBounds,signalPaths,nearestSignalPathIndex,availableSpacePercent,currentRouteSchedule,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,capacityMatchMessages,dispatchLocationWarning,localizedUpdateLabel,networkTrackingHref,AppLink:'AppLink',CapacityDocumentGroups:'CapacityDocumentGroups',TruckAuthorityBadges:'TruckAuthorityBadges',PartialLoadWarning:'PartialLoadWarning',ExampleCargoPhoto:'ExampleCargoPhoto',BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',createVisibleQuery:(read,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},afterLayout(){calls.restores++;},settled:read,refresh:read,close(){}};},
   vehicleConfigurationImage:()=>'/vehicle-configurations/mini-box-truck.png',apiOrigin:'https://loadgistic.example',useLanguage:()=>({locale:'en',t:(value,params={})=>value.replace(/\{(\w+)\}/g,(_,key)=>String(params[key]))})};
  new Function(...Object.keys(parameters),compiled)(...Object.values(parameters));
  const Component=parameters.exports.default;
@@ -76,7 +79,7 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
     getClusterExpansionZoom:async()=>21,
     getClusterLeaves:async()=>{calls.leaves++;return items.map(vehicle=>({properties:{id:vehicle.id},geometry:{type:'Point',coordinates:[vehicle.longitude,vehicle.latitude]}}));},
    };
-   if(node.type==='NativeMap')node.props.ref.current={queryRenderedFeatures:async()=>[],project:async ([lng,lat])=>[(lng-38)*1000,(lat-9)*1000]};
+   if(node.type==='NativeMap')node.props.ref.current={queryRenderedFeatures:async()=>{calls.reads++;return [];},project:async ([lng,lat])=>[(lng-38)*1000,(lat-9)*1000]};
   }
   for(const effect of effects.splice(0))effect();
   return tree;
@@ -105,12 +108,53 @@ test('wide capacity details share the map workspace and hardware Back returns to
 });
 test('the vehicle header displays exclusive sharing only in an authorized capacity workspace',()=>{
  for(const [privatePhotoWorkspaceId,profileVehicle,expected] of [[undefined,false,false],['workspace',false,true],['workspace',true,true]]){
-  const f=fixture(true,undefined,undefined,{privatePhotoWorkspaceId,profileVehicle});
-  const hasBadge=()=>nodes(f.tree).some(({node})=>node.text?.includes('Exclusive to your workspace'));
-  const exclusive={...f.item,exclusiveToWorkspace:true};
+  const f=fixture(true,undefined,undefined,{privatePhotoWorkspaceId,profileVehicle,trackingAllowed:true});
+  const hasBadge=()=>nodes(f.tree).some(({node})=>node.text?.includes('Capacity shared only with your team'));
+  const exclusive={...f.item,vehicleId:'vehicle-id',exclusiveToWorkspace:true};
   f.setSelected(exclusive);f.render();assert.equal(hasBadge(),expected);
+  const work=nodes(f.tree).find(({node})=>node.type==='DispatchVehicleShipments');
+  assert.equal(!!work,expected);
+  if(work){
+   assert.equal(work.node.props.vehicleId,exclusive.vehicleId);
+   assert.equal(work.node.props.workspaceId,privatePhotoWorkspaceId);
+  }
   f.setSelected(f.item);f.render();assert.equal(hasBadge(),false);
  }
+});
+
+test('only private dispatchers get vehicle work with the selected group for local guidance',()=>{
+ for(const [trackingAllowed,previewDispatch] of [[false,false],[true,true],[true,false]]){
+  const f=fixture(true,undefined,undefined,{privatePhotoWorkspaceId:'workspace',trackingAllowed,previewDispatch,dispatchGroup:'team-vans'});
+  f.setSelected({...f.item,vehicleId:'van',accountIsDemo:true});f.render();
+  const panel=nodes(f.tree).find(({node})=>node.type==='DispatchVehicleShipments')?.node;
+  assert.equal(!!panel,trackingAllowed&&!previewDispatch);
+  if(panel){
+   assert.equal(panel.props.groupId,'team-vans');
+   assert.equal(panel.props.key,'team-vans');
+   assert.equal(panel.props.vehicleId,'van');
+  }
+ }
+});
+
+test('a blocked assignment hides the team read and action while keeping the authorized capacity visible',()=>{
+ const f=fixture(true,undefined,undefined,{privatePhotoWorkspaceId:'00000000-0000-4000-8000-000000000001',trackingAllowed:true});
+ const truck={...f.item,vehicleId:'00000000-0000-4000-8000-000000000002',platformNumber:'LG-VEH-A01'};
+ const has=type=>nodes(f.tree).find(({node})=>node.type===type)?.node;
+ f.setSelected({...truck,dispatchUnavailable:true});f.render();
+ assert.equal(has('DispatchVehicleShipments'),undefined);
+ assert.ok(!has('CapacityTruckContact').props.trackingHref);
+ assert.ok(nodes(f.tree).some(({node})=>node.text?.includes('Unavailable for new shipments')));
+ f.setSelected(truck);f.render();
+ assert.ok(has('DispatchVehicleShipments'));
+ assert.ok(has('CapacityTruckContact').props.trackingHref);
+});
+
+test('only the chosen dispatch group is carried from a private map to assignment',()=>{
+ const workspace='00000000-0000-4000-8000-000000000001',vehicleId='00000000-0000-4000-8000-000000000002',dispatchGroup='00000000-0000-4000-8000-000000000003';
+ const f=fixture(true,undefined,undefined,{privatePhotoWorkspaceId:workspace,trackingAllowed:true,dispatchGroup});
+ f.setSelected({...f.item,vehicleId,platformNumber:'LG-VEH-A01'});f.render();
+ const {trackingHref}=nodes(f.tree).find(({node})=>node.type==='CapacityTruckContact').node.props;
+ assert.equal(new URL(trackingHref,'https://example.test').searchParams.get('dispatchGroup'),dispatchGroup);
 });
 
 test('edge clusters without room keep the compact map visible until the user explicitly opens their list',async()=>{
@@ -185,6 +229,30 @@ test('the authorized location keeps its true radius and tappable outline through
  f.setSelected({...f.item,currentVisible:false});f.render();
  assert.deepEqual(fill().props.data.features,[]);
  assert.deepEqual(signals().props.data.features,[]);
+});
+
+test('returning from a list vehicle does not query a changing native scene behind the results',()=>{
+ const props={fromVehicleList:true,previewDispatch:true,covered:false},f=fixture(true,68,8,props);
+ const map=()=>nodes(f.tree).find(({node})=>node.type==='NativeMap').node.props;
+ const snapshot=()=>nodes(f.tree).map(({node})=>node).filter(node=>node.type==='Layer'&&node.props.type==='circle').map(node=>node.props);
+ const layers=snapshot(),{reads,restores}=f.calls,jumps=f.calls.jump.length;
+ const staleFrame=map().onDidFinishRenderingFrame;
+ const renderEvent=()=>{staleFrame();map().onRegionDidChange({nativeEvent:f.previous});};
+ renderEvent();
+ assert.equal(f.calls.reads,reads,'selected vehicle needs no cluster queries');
+ const exit=nodes(f.tree).find(({node})=>node.props.accessibilityLabel==='Back to results').node;
+ exit.props.onPress();props.covered=true;f.render();
+ assert.equal(f.selected,null);assert.equal(f.calls.jump.length,jumps+1);
+ assert.deepEqual(snapshot(),layers,'closing does not mutate the native hit layers');
+ renderEvent();
+ assert.equal(f.calls.reads,reads,'no native renderer queries under the roster');
+ assert.equal(f.calls.restores,restores);
+ props.covered=false;f.render();
+ assert.equal(f.calls.restores,restores+1,'return to the overview schedules a new read after layout');
+ renderEvent();assert.ok(f.calls.reads>reads);
+ const resumed=f.calls.reads;
+ props.covered=true;f.render();renderEvent();
+ assert.equal(f.calls.reads,resumed);
 });
 
 test('selected exit uses an independent native button and restores the saved camera without selecting truck details',()=>{
@@ -426,10 +494,19 @@ test('the selected vehicle confines photos to the current route and restores the
  hardwareBack();
  press(/^Planned route · Matches filters$/);assert.equal(photo(),undefined);assert.equal(schedule(),undefined);
  assert.ok(all().some(node=>node.text?.includes('Matched by Planned route')));
- assert.equal(all().find(node=>node.type==='AppLink'&&node.props.message==='Assign shipment').props.href,`/business-tracking?workspace=${workspace}&vehicle=LG-VEH-A01&vehicleId=${vehicleId}&route=${first.routeId}`);
+ const assignment=()=>all().find(node=>node.type==='AppLink'&&node.props.message==='Assign shipment');
+ assert.equal(assignment(),undefined);
  assert.equal(all().filter(node=>node.type==='CapacityTruckContact').length,0,'the signal replaces contact actions while open');
  assert.ok(all().some(node=>node.text?.includes('Estimated space available: 0%')));assert.ok(!all().some(node=>node.type==='PartialLoadWarning'));
+ const available={...first,reserved:40,inquiries:true,ends:'2099-01-01T12:00:00Z'};
+ for(const patch of [{inquiries:false},{reserved:100},{ends:'2020-01-01T12:00:00Z'}]){
+  update([{...available,...patch}]);
+  assert.equal(assignment(),undefined);
+ }
+ update([available]);
+ assert.equal(assignment().props.href,`/business-tracking?workspace=${workspace}&vehicle=LG-VEH-A01&vehicleId=${vehicleId}&route=${first.routeId}`);
  update([first]);assert.equal(photo(),undefined);
+ assert.equal(assignment(),undefined);
  update([second]);assert.equal(schedule(),undefined);assert.equal(photo(),undefined);
  assert.ok(!all().some(node=>node.type==='Modal'),'a withdrawn route closes instead of selecting another one');openSignals(f);
  assert.ok(all().some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Planned route'));
@@ -491,4 +568,74 @@ test('expanded capacity markers keep their original anchor without a count, badg
  assert.equal(find('MapClusterPeek'),undefined);
  assert.equal(f.back(),true);f.render();
  assert.equal(find('MapClusterLegs'),undefined);
+});
+
+test('only the reserving private team sees a deadline and an unavailable vehicle never promises exclusivity',()=>{
+ const end=new Date(Date.now()+86400000).toISOString();
+ for(const privatePhotoWorkspaceId of [undefined,'workspace']){
+  const m=fixture(true,undefined,undefined,{privatePhotoWorkspaceId});
+  const reserved=change=>{
+   m.setSelected({...m.item,dedicatedUntil:end,...change});m.render();
+   return nodes(m.tree).flatMap(({node})=>node.text??[]).find(s=>String(s).startsWith('Reserved for your team'));
+  };
+  if(privatePhotoWorkspaceId)assert.match(reserved({}),/ (AM|PM) EAT/);
+  else assert.equal(reserved({}),undefined);
+  assert.equal(reserved({dispatchUnavailable:true}),undefined);
+  assert.equal(reserved({dedicatedUntil:'2022-01-01T00:00:00Z'}),undefined);
+ }
+});
+test('reserved vehicle opens shift planning only for the authorized team on that exact selection',()=>{
+ const workspaceId='00000000-0000-4000-8000-000000000001';
+ for(const trackingAllowed of [true,false]){
+  const m=fixture(true,undefined,undefined,{trackingAllowed,privatePhotoWorkspaceId:workspaceId,dispatchGroup:'east'});
+  const action=overrides=>{
+   m.setSelected({...m.item,vehicleId:'van',dedicatedUntil:new Date(Date.now()+60000).toISOString(),...overrides});
+   m.render();return nodes(m.tree).find(({node})=>node.type==='FleetShifts')?.node.props;
+  };
+  if(trackingAllowed){
+   assert.deepEqual(action({}).scope,{workspaceId});
+   assert.equal(action({}).preselect,'van');
+   assert.equal(action({vehicleId:'express'}).preselect,'express');
+   assert.equal(action({}).groupId,'east');
+  }else assert.equal(action({}),undefined);
+  assert.equal(action({dispatchUnavailable:true}),undefined);
+  assert.equal(action({dedicatedUntil:'2023-01-01T13:00:00Z'}),undefined);
+ }
+});
+test('a marker speaks the same operational report as its selected card without changing the space or exposing hidden reports',()=>{
+ const m=fixture(true,undefined,undefined,{privatePhotoWorkspaceId:'workspace',dispatchGroup:'local'});
+ const truck={...m.item,vehicleId:'current-vehicle',pickupSlots:0,dispatchOperation:'LOCAL',operationsUntil:new Date(Date.now()+60000).toISOString()};
+ const marker=()=>nodes(m.tree).find(({node})=>node.props.accessibilityLabel?.includes('Test truck, Public Driver'))?.node.props.accessibilityLabel;
+ m.setSelected(truck);m.render();
+ const badge=()=>nodes(m.tree).find(({node})=>node.props.testID==='dispatch-marker-update')?.node;
+ const icons=()=>nodes(badge()).filter(({node})=>node.type==='AppIcon').map(({node})=>node.props.name);
+ const text=()=>nodes(badge()).find(({node})=>node.type==='Text')?.node.text[0];
+ assert.match(marker(),/Available space: 100%.*Pickup slots: 0/);
+ assert.deepEqual(icons(),['pickup']);
+ assert.equal(text(),0);
+ assert.equal(nodes(m.tree).find(({node})=>node.type==='DispatchGlance').node.props.truck,truck);
+ m.setSelected({...truck,operationsUntil:'2023-01-01T00:00:00Z'});m.render();
+ assert.match(marker(),/Pickup slots not reported/);
+ assert.equal(text(),'?');
+ for(const [depotStage,symbol] of Object.entries({TO_DEPOT:'arriving',WAITING:'waiting',READY:'check',DEPARTED:'departed'})){
+  m.setSelected({...truck,dispatchOperation:'TERMINAL',depotStage});m.render();
+  assert.deepEqual(icons(),['depot',symbol]);
+ }
+ m.setSelected({...truck,dispatchOperation:'GENERAL'});m.render();
+ assert.equal(badge(),undefined);
+ m.setSelected({...truck,dispatchUnavailable:true});m.render();
+ assert.doesNotMatch(marker(),/Pickup slots/);
+ assert.equal(badge(),undefined);
+ const demo=fixture(true,undefined,undefined,{previewDispatch:true,exampleGroup:'express'});
+ demo.setSelected({...demo.item,platformNumber:'LG-VEH-F0302',accountIsDemo:true});demo.render();
+ const label=()=>nodes(demo.tree).find(({node})=>node.props.accessibilityLabel?.includes('Test truck, Public Driver'))?.node.props.accessibilityLabel;
+ assert.match(label(),/Pickup slots: 0/);
+ openSignals(demo);
+ const panel=nodes(demo.tree).find(({node})=>node.props.accessibilityViewIsModal)?.node;
+ const info=nodes(panel).find(({node})=>node.type==='DispatchGlance')?.node.props;
+ assert.equal(info?.exampleGroup,'express');
+ assert.equal(info?.truck.platformNumber,'LG-VEH-F0302');
+ assert.equal(dispatchReadings([info.truck],info.exampleGroup).readings.get(info.truck.id)?.values.count,0);
+ demo.setSelected({...demo.item,platformNumber:'LG-VEH-F0302'});demo.render();
+ assert.doesNotMatch(label(),/Pickup slots/);
 });

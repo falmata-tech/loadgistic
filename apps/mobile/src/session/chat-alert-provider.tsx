@@ -54,7 +54,7 @@ export function ChatAlertProvider({children}:PropsWithChildren){
   let disposed=false,running=false,failures=0,timer:ReturnType<typeof setTimeout>|undefined;
   const taskFeed=taskWorkspace===undefined?null:createWorkspaceAlerts({
    actorId:identity,workspaceId:taskWorkspace,client:'expo-web',delivery:()=>delivery.current,
-   translate:key=>translate.current(key),request:()=>request('/api/mobile/notifications/tasks'),
+   translate:key=>translate.current(key),request:()=>request('/api/mobile/notifications/tasks?agreements=1&shifts=1'),
    update:state=>setTaskState({identity,workspace:taskWorkspace,...state}),
   });
   const memberTracker=createChatAlertTracker(),handoverTracker=createHandoverAlertTracker();
@@ -68,7 +68,7 @@ export function ChatAlertProvider({children}:PropsWithChildren){
      if(disposed)return;
      setMemberState({identity,feed:data});
      void delivery.current?.reconcile('chat',data.items.map(item=>'/support-chat?id='+item.id));
-     interruptions.next(data.continuity,delivery.current,translate.current('Tracking interruption under review'));
+     interruptions.next(data.continuity,delivery.current,translate.current('Tracking interruption'));
      events.push(...memberTracker.next(data));
     }catch(error){
      failed=true;
@@ -158,7 +158,7 @@ export function ChatAlertProvider({children}:PropsWithChildren){
      void request('/api/mobile/notifications/tracking-continuity',{caseId:item.caseId,sessionId:item.sessionId}).catch(()=>{});
      router.push({pathname:'/tracking-update',params:{sessionId:item.sessionId}});
     }}><AppIcon name="route" color={palette.blue}/><View style={{flex:1,gap:4}}>
-     <Text style={styles.toastText}>{t('Tracking interruption under review')}</Text>
+     <Text style={styles.toastText}>{t('Tracking interruption')}</Text>
      <Text style={styles.reference}>{item.reference&&`${item.reference} · `}{formatDeviceDate(item.openedAt,locale)}</Text>
      <Text style={styles.meta}>{t('Open Tracking')}</Text></View><Text style={styles.count}>{t('New')}</Text></Pressable>
    )}{tasks.map(task=>{

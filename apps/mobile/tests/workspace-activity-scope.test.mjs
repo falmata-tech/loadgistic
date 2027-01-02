@@ -10,7 +10,7 @@ import {backgroundNoticeVisible} from '../src/location/background-notice.ts';
 
 // Run the real provider effects; native hosts, timers and HTTP are bounded ports.
 // SQL/session revocation and real Expo workflow evidence remain separate checks.
-function runtime(file,{state='ONBOARDING',platform='android',guest=null,role='DRIVER',platformRole=role,continuity}={}){
+function runtime(file,{state='ONBOARDING',platform='android',guest=null,role='DRIVER',platformRole=role,continuity,failStop=false}={}){
  const alerts=[],slots=[],effects=[],timers=new Map(),requests=[],guestRequests=[],pushInputs=[],removedKeys=[],revokedPushScopes=[],navigations=[],commands=[];
  let cursor=0,nextTimer=0,backgroundStops=0,phonePreparations=0;
  const session={state,user:{id:'current-actor',role,platformRole},accessToken:'synthetic-access'};
@@ -40,7 +40,7 @@ function runtime(file,{state='ONBOARDING',platform='android',guest=null,role='DR
   palette:{ink:'#0b1d3a',blue:'#155eef'},BackgroundNoticeLayout:Context,backgroundNoticeVisible,
   Location:{},authorizeBackgroundLocation:async()=>{throw Error('Unexpected location authorization');},backgroundConsentKey:id=>id,
   preparePhoneLocation:async()=>{phonePreparations++;throw Error('Phone enrollment is unavailable');},
-  deviceTrackingId:async()=>{throw Error('Unexpected device request');},readTrackingLeases:async()=>[],replaceTrackingLeases:async()=>{},revokeTrackingLease:async()=>{},startBackgroundTracking:async()=>{throw Error('Unexpected background start');},stopBackgroundTracking:async()=>{backgroundStops++;},trackingLeases:value=>value,
+  deviceTrackingId:async()=>{throw Error('Unexpected device request');},readTrackingLeases:async()=>[],replaceTrackingLeases:async()=>{},revokeTrackingLease:async()=>{},startBackgroundTracking:async()=>{throw Error('Unexpected background start');},stopBackgroundTracking:async()=>{backgroundStops++;if(failStop)throw Error('Device unavailable');},trackingLeases:value=>value,
   setTimeout:(callback,delay=0)=>{const id=++nextTimer;timers.set(id,{callback,delay});return id;},clearTimeout:id=>timers.delete(id),
   setInterval:(callback,delay)=>{const id=++nextTimer;timers.set(id,{callback,delay,interval:true});return id;},clearInterval:id=>timers.delete(id),
  };
@@ -68,7 +68,7 @@ for(const state of ['ONBOARDING','JOIN_FLEET']){
 }
 test('ACTIVE starts existing member alerts and location lease read; leaving ACTIVE cancels member work',async()=>{
  const chat=runtime('../src/session/chat-alert-provider.tsx',{state:'ONBOARDING'});await chat.render();chat.account.session={...chat.account.session,state:'ACTIVE'};await chat.render();
- assert.deepEqual(chat.requests,['/api/mobile/notifications/tasks','/api/mobile/chat-alerts?continuity=1','/api/mobile/notifications/handover?capacityReview=1&visibility=1&foreground=1']);assert.equal(chat.pushInputs.at(-1).session,chat.account.session);
+ assert.deepEqual(chat.requests,['/api/mobile/notifications/tasks?agreements=1&shifts=1','/api/mobile/chat-alerts?continuity=1','/api/mobile/notifications/handover?capacityReview=1&visibility=1&foreground=1']);assert.equal(chat.pushInputs.at(-1).session,chat.account.session);
  chat.account.session={...chat.account.session,state:'JOIN_FLEET'};await chat.render();await chat.tick(5000);assert.equal(chat.requests.length,3);assert.equal(chat.pushInputs.at(-1).session,null);chat.unmount();
  const background=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE'});await background.render();await background.tick(0);assert.deepEqual(background.requests,['/api/mobile/shipments/location-leases']);assert.equal(background.backgroundStops(),1);
  background.account.session={...background.account.session,state:'ONBOARDING'};await background.render();await background.tick(60000);assert.equal(background.requests.length,1);background.unmount();
@@ -95,7 +95,7 @@ test('a driver with an assigned vehicle and no phone-tracked shipments never enr
  driver.unmount();
 });
 
-test('the paused location banner accurately offers a retry and does not navigate',async()=>{
+test('a failed check does not claim status-only shipments paused and retries without navigating',async()=>{
  const driver=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE'});
  const read=driver.account.request;let attempts=0;
  driver.account.request=(path,body)=>++attempts===1?Promise.reject(Error('Temporary interruption')):read(path,body);
@@ -104,13 +104,35 @@ test('the paused location banner accurately offers a retry and does not navigate
  const initial=await driver.render();
  const notice=flatten(initial).find(node=>node.type==='Pressable');
  assert.ok(notice);
- assert.ok(flatten(notice).some(node=>node.type==='Text'&&node.props.children.includes('Location updates paused. Tap to retry.')));
+ assert.ok(flatten(notice).some(node=>node.type==='Text'&&node.props.children.includes('Couldn’t check shipment location sharing. Tap to retry.')));
  notice.props.onPress();
  await driver.render();
  assert.deepEqual(driver.requests,['/api/mobile/shipments/location-leases']);
  assert.deepEqual(driver.navigations,[]);
  assert.equal(attempts,2);
  assert.equal(flatten(await driver.render()).some(node=>node.type==='Pressable'),false);
+ driver.unmount();
+});
+
+test('a device cleanup failure cannot imply location sharing has stopped',async()=>{
+ const driver=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE',failStop:true});
+ await driver.render();
+ await driver.tick(0);
+ const banner=JSON.stringify(await driver.render());
+ assert.match(banner,/Couldn’t confirm location sharing stopped\. Tap to retry\./);
+ assert.doesNotMatch(banner,/Location updates paused/);
+ assert.equal(driver.backgroundStops(),1);
+ assert.equal(driver.phonePreparations(),0);
+ driver.unmount();
+});
+
+test('a confirmed phone-tracked shipment retains the reporting error when authorization fails',async()=>{
+ const driver=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE'});
+ driver.account.request=async()=>({shipments:[{shipmentId:'local',radius:3}]});
+ await driver.render();
+ await driver.tick(0);
+ assert.match(JSON.stringify(await driver.render()),/Location updates paused\. Tap to retry\./);
+ assert.equal(driver.phonePreparations(),0);
  driver.unmount();
 });
 
@@ -144,7 +166,7 @@ test('Expo web sends the running browser a generic Tracking destination, with no
   const item={caseId:'10000000-0000-4000-8000-000000000001',sessionId:'10000000-0000-4000-8000-000000000002',
    openedAt:'2026-12-27T12:00:00Z',reference:'LGT-PRIVATE'};
   continuity.unreadCount=1;continuity.items.push(item);await view.tick(5000);await view.tick(5000);
-  assert.deepEqual(view.alerts,[{eventKey:'continuity:'+item.caseId,body:'Tracking interruption under review',href:'/tracking-update?sessionId='+item.sessionId}]);
+  assert.deepEqual(view.alerts,[{eventKey:'continuity:'+item.caseId,body:'Tracking interruption',href:'/tracking-update?sessionId='+item.sessionId}]);
   assert.deepEqual(view.commands,[]);assert.deepEqual(view.navigations,[]);
  }finally{view.unmount();}
 });
@@ -187,7 +209,7 @@ test('inactive workspaces and platform staff never poll operational tasks',async
   try{
    view.account.session.access={granted:platformRole!=='DRIVER'};
    await view.render();await view.tick(5000);
-   assert.equal(view.requests.includes('/api/mobile/notifications/tasks'),false);
+   assert.equal(view.requests.includes('/api/mobile/notifications/tasks?agreements=1&shifts=1'),false);
   }finally{view.unmount();}
  }
 });
@@ -200,7 +222,7 @@ test('tasks open the selected team inbox and a role change immediately removes t
  let reads=0;
  view.account.session.user={...view.account.session.user,id:actorId,selectedBusinessWorkspace:workspace};
  view.account.request=(path,body)=>{
-  if(path!=='/api/mobile/notifications/tasks')return request(path,body);
+  if(path!=='/api/mobile/notifications/tasks?agreements=1&shifts=1')return request(path,body);
   reads++;
   return Promise.resolve({actorId,workspaceId,items:[{kind:'PARTNER_REQUEST',id:'20000000-0000-4000-8000-000000000003',workspaceId,updatedAt:'2026-12-27T10:00:00Z'}]});
  };

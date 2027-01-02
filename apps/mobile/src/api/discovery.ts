@@ -4,6 +4,7 @@ import {privatePhotoFilterValues} from '../../../../src/lib/business-capacity/ph
 import {capacityFilterRecord,capacityFilterValue,capacityProviderHandles,CAPACITY_FILTER_CHOICES,type CapacityFilterKey} from '../../../../src/lib/capacity-filter-values.js';
 export {capacityFilterValues,capacityFilterValue} from '../../../../src/lib/capacity-filter-values.js';
 export type TruckFilters = {
+ dispatchGroup?:string;dispatchGroupName?:string;
  routeScope?:string;geometry?:string;providers?:string;blocked?:string; minAvailablePercent?:string; photoPresent?:string; photoMaxAgeHours?:string;
  status?:string; loadType?:string; vehicleCategory?:string;
  stopOption?:string; freshness?:string; locationSource?:string;
@@ -19,7 +20,7 @@ const keys=['routeScope','geometry','providers','blocked','status','loadType','v
 /** Public URLs carry user-entered private filters only. Account blocks and paging are session state. */
 export const privateCapacityLinkFields:ReadonlySet<string>=new Set([
  ...keys.filter(key=>!['blocked','loadType','provider','truck','vehicle'].includes(key)),
- 'origin','destination','currentArea','truckCity','photoPresent','photoMaxAgeHours',
+ 'origin','destination','currentArea','truckCity','photoPresent','photoMaxAgeHours','dispatchGroup',
 ]);
 export function discoveryParams(query:string,filters:TruckFilters={},page?:number) {
  const params=new URLSearchParams(); if(query.trim())params.set('q',query.trim());
@@ -32,7 +33,7 @@ export function discoveryParams(query:string,filters:TruckFilters={},page?:numbe
 }
 /** Account search is independent of the map; opening a result selects its provider. */
 export function peopleSearchFilters(filters:TruckFilters):TruckFilters{const {provider:_provider,truck:_truck,vehicle:_vehicle,...truckFilters}=filters;return truckFilters;}
-export function profileTruckFilters(filters:TruckFilters,profile:Pick<ProfileResult,'handle'>):TruckFilters{const {vehicle:_vehicle,providers:_providers,...remaining}=filters;return {...remaining,provider:profile.handle,truck:''};}
+export function profileTruckFilters(filters:TruckFilters,profile:Pick<ProfileResult,'handle'>):TruckFilters{const {vehicle:_vehicle,providers:_providers,dispatchGroup:_group,dispatchGroupName:_groupName,...remaining}=filters;return {...remaining,provider:profile.handle,truck:''};}
 export function initialCapacityIdentity(params:Record<string,unknown>):TruckFilters{
  return {provider:typeof params.provider==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(params.provider)?params.provider:'',truck:typeof params.truck==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.truck)?params.truck:''};
 }
@@ -44,6 +45,13 @@ export function initialPrivateCapacityFilters(raw:Record<string,unknown>,busines
   return value.trim();
  };
  const grouped:Record<string,string>={};
+ if(raw.dispatchGroup!==undefined){
+  // A saved group is a team-scoped constraint. Never let a malformed group
+  // link enter a public map or fall back to a different team's whole fleet.
+  if(!business||!read('dispatchGroup')||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(read('workspace'))||
+    ['truck','vehicle','provider','partners','from'].some(key=>Boolean(read(key))))throw Error('INVALID_CAPACITY_FILTER');
+  grouped.dispatchGroup=read('dispatchGroup');
+ }
  for(const key of [...Object.keys(CAPACITY_FILTER_CHOICES),'minAvailablePercent','providers','routeScope','departAfter','arriveBy']){
   if(key==='loadType')continue;
   const value=read(key);if(value)grouped[key]=value;
@@ -90,7 +98,7 @@ export function initialPrivateCapacityFilters(raw:Record<string,unknown>,busines
  return filters;
 }
 export function filterCount(filters:TruckFilters){
- const fields=['routeScope','providers','status','loadType','vehicleCategory','minAvailablePercent','photoPresent','stopOption','freshness','locationSource','ownerDocs','driverDocs','truckDocs','departAfter','arriveBy','nearLat','provider'] as const;
+ const fields=['dispatchGroup','routeScope','providers','status','loadType','vehicleCategory','minAvailablePercent','photoPresent','stopOption','freshness','locationSource','ownerDocs','driverDocs','truckDocs','departAfter','arriveBy','nearLat','provider'] as const;
  const places=['truckCity','currentArea','origin','destination'] as const;
  return fields.filter(key=>Boolean(filters[key])).length
   +places.filter(place=>Boolean(filters[`${place}PlaceRef`]||filters[`${place}Label`])).length

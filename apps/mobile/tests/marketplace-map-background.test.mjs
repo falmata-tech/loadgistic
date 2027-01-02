@@ -9,6 +9,7 @@ import ts from 'typescript';
 import * as discovery from '../src/api/discovery.ts';
 import {capacityIntroduction,publicWorkspaceIntro} from '../../../src/lib/platform-copy.js';
 import * as transporterSearch from '../../../src/lib/transporter-search.js';
+import * as trip from '../../../src/lib/dispatch-row-trip.ts';
 import * as capacityRefresh from '../src/map/capacity-refresh.ts';
 import * as nativeNetworkReturn from '../src/navigation/network-return.ts';
 import * as navigation from '../src/navigation/destinations.ts';
@@ -124,6 +125,7 @@ test('checking an exact-session resume and background pause retain the neutral m
 function capacityScreen(auth={session:null,busy:false}){
  const render=renderer(),visitor={ready:true,snapshot:{foreground:true,capacity:null},controller:{touch:async()=>{},request:async()=>{},clear:async()=>{}}};
  const screen=render.compile('../src/screens/capacity.tsx',{
+  '../hooks/dispatch-permission':{useDispatchPermission:w=>({allowed:!!w?.permissions?.team&&!!w.permissions.tracking})},
   '../components/workspace-recovery':render.compile('../src/components/workspace-recovery.tsx',{'./ui':ui}),
   '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/practice-entry':{PracticeEntry:'PracticeEntry'},
   'react-native':{...native,Keyboard:{dismiss(){}}},'expo-router':{Link:'Link',Redirect:'Redirect',useLocalSearchParams:()=>({view:'private'}),useFocusEffect:()=>{}},
@@ -132,11 +134,15 @@ function capacityScreen(auth={session:null,busy:false}){
   '../components/app-link':{AppLink:'AppLink'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://127.0.0.1',apiRequest:async()=>{}},
   '../api/discovery':discovery,'../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/dispatch-partners':{DispatchPartners:'DispatchPartners'},'../components/dispatch-vehicle-rows':{DispatchVehicleRows:'DispatchVehicleRows'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},
   '../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},
+  '../components/fleet-shifts':{FleetShifts:'FleetShifts'},
+  '../components/example-dispatch-groups':{ExampleDispatchGroups:'ExampleDispatchGroups'},
+  '../components/guest-example-scope':{useGuestDispatchGroup:()=>['',()=>{}]},
   '../components/public-workspace-header':render.compile('../src/components/public-workspace-header.tsx',{
    'expo-router':{Link:'Link'},'react-native':native,'./ui':ui,'../localization/provider':language,'../../../../src/lib/platform-copy.js':{publicWorkspaceIntro},
   }),
   '../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},
   '../api/public-capacity':{loadCapacity:async()=>{},loadSharedCapacity:async()=>{}},'../../../../src/lib/transporter-search.js':transporterSearch,
+  '../../../../src/lib/dispatch-row-trip':trip,
   '../map/capacity-refresh':capacityRefresh,
   '../components/business-documents':{BusinessDocuments:'BusinessDocuments'},
   '../components/business-partners':{BusinessPartners:'BusinessPartners'},'../../../../src/lib/partner-workspace.js':partnerWorkspace,'../../../../src/lib/network-return-intent.js':networkReturn,'../navigation/network-return':nativeNetworkReturn,'../navigation/destinations':navigation,
@@ -146,8 +152,10 @@ function capacityScreen(auth={session:null,busy:false}){
  return{render:()=>render.render(screen.default)};
 }
 
-test('guest Dispatch measures both toolbar labels before shrinking them on a narrow phone',()=>{
+test('guest Dispatch gives the group picker room and keeps labelled touch targets on a narrow phone',()=>{
  const tree=capacityScreen().render();
+ assert.ok(find(tree,node=>node.type==='ExampleDispatchGroups'));
+ assert.equal(find(tree,node=>node.type==='FleetShifts'),undefined);
  for(const label of ['Search transporters','Vehicle filters']){
   const button=find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel===label);
   const layout=style(button);
@@ -155,8 +163,24 @@ test('guest Dispatch measures both toolbar labels before shrinking them on a nar
   assert.equal(layout.flex,undefined);
   assert.ok(layout.flexBasis===undefined||layout.flexBasis==='auto');
   assert.ok(layout.minWidth>=44&&layout.minHeight>=44);
-  assert.equal(layout.flexShrink,1);
-  assert.equal(find(button,node=>node.type==='Text').props.numberOfLines,1);
+  assert.equal(layout.flexShrink,0);
+  assert.ok(find(button,node=>node.type==='AppIcon'));
+  assert.equal(find(button,node=>node.type==='Text'),undefined);
+ }
+});
+
+test('private shift planning opens only for the active team with a dispatch grant',()=>{
+ for(const allowed of [true,false]){
+  const team={id:'11223344-1111-4444-9999-111111111111',kind:'BROKER',membershipRevision:2,permissions:{capacity:true,tracking:allowed,team:true}};
+  const session={state:'ACTIVE',user:{id:'local',role:'CUSTOMER',selectedBusinessWorkspace:team}};
+  const tree=capacityScreen({session,busy:false,request:async()=>({})}).render();
+  const control=find(tree,node=>node.type==='FleetShifts');
+  if(allowed){
+   assert.deepEqual(control.props.scope,{workspaceId:team.id});
+   assert.equal(control.props.compact,true);
+  }else assert.equal(control,undefined);
+  assert.equal(find(tree,node=>node.type==='CapacityMap').props.trackingAllowed,allowed);
+  assert.equal(find(tree,node=>node.type==='ExampleDispatchGroups'),undefined);
  }
 });
 
@@ -167,7 +191,7 @@ test('Capacity keeps the map full height with search and vehicle filters after t
  const introductionText=nodes(intro).filter(({node,ancestors})=>node.type==='Text'&&!ancestors.some(parent=>parent.props.accessibilityRole==='tab'));
  assert.deepEqual(introductionText.map(({node})=>node.props.children).filter(value=>typeof value==='string'),[publicWorkspaceIntro.mobile,publicWorkspaceIntro.mobileDescription],'Phone map keeps one compact introduction above the tabs');
  assert.equal(nodes(intro).some(({node})=>node.props.href?.startsWith('/signup')),false,'Sign up belongs in the guest header');
- assert.deepEqual(tabs.map(({node})=>node.props.accessibilityLabel),['Discover Transporters','Manage partners','Dispatch Vehicles']);
+ assert.deepEqual(tabs.map(({node})=>node.props.accessibilityLabel),['Discover Transporters','Manage partners','Dispatch workflow']);
  for(const {node} of tabs)assert.ok(style(node).minHeight>=44,'map choices keep a useful touch target');
  const workspace=find(tree,item=>item.props.testID==='capacity-map-workspace');
  assert.ok(workspace);assert.equal(style(workspace).flex,1);
@@ -175,8 +199,8 @@ test('Capacity keeps the map full height with search and vehicle filters after t
  const map=find(tree,item=>item.type==='CapacityMap');
  assert.ok(map,'the map remains mounted behind its floating controls');
  assert.equal(map.props.bottomInset,20,'signal controls reserve only their normal bottom offset');
- assert.ok(find(tree,item=>item.type==='Pressable'&&item.props.accessibilityLabel==='Vehicle filters'&&nodes(item).some(({node})=>node.type==='Text'&&String(node.props.children).startsWith('Filter'))));
- const search=find(tree,item=>item.type==='Pressable'&&item.props.accessibilityLabel==='Search transporters'&&nodes(item).some(({node})=>node.type==='Text'&&String(node.props.children).startsWith('Search')));
+ assert.ok(find(tree,item=>item.type==='Pressable'&&item.props.accessibilityLabel==='Vehicle filters'&&nodes(item).some(({node})=>node.type==='AppIcon'&&node.props.name==='filters')));
+ const search=find(tree,item=>item.type==='Pressable'&&item.props.accessibilityLabel==='Search transporters'&&nodes(item).some(({node})=>node.type==='AppIcon'&&node.props.name==='search'));
  search.props.onPress();tree=capacity.render();
  assert.equal(find(tree,item=>item.type==='ResultsDrawer').props.bottom,20,'results scrolling uses the map bottom inset');
  assert.equal(style(find(tree,item=>item.props.testID==='capacity-map-workspace')).flex,1);

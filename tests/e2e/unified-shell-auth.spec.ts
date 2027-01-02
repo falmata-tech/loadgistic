@@ -38,7 +38,7 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(accountNavigation.getByRole('link',{name:'Transport Network'})).toHaveCount(0);
  await expect(accountNavigation.getByRole('link',{name:'Manage partners',exact:true})).toHaveCount(1);
  await expect(accountNavigation.getByRole('link',{name:'Manage partners',exact:true})).toHaveAttribute('href','/app/network');
- for(const name of ['Shared with you','Dispatch Vehicles'])await expect(accountNavigation.getByRole('link',{name,exact:true})).toHaveCount(0);
+ for(const name of ['Shared with you','Dispatch workflow'])await expect(accountNavigation.getByRole('link',{name,exact:true})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('unified-shell-signed-in.png')});
  await expect(page.getByRole('navigation',{name:'Switch view'})).toHaveCount(0);
  await expect(page.getByRole('navigation',{name:'Capacity views'})).toHaveCount(0);
@@ -73,7 +73,7 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page).toHaveURL(url=>url.pathname==='/',{timeout:30_000});
  await expect(header.getByRole('link',{name:'Sign in'})).toBeVisible();
  await expect(page.getByRole('navigation',{name:'Site navigation'}).getByRole('link',{name:'Network',exact:true})).toHaveCount(0);
- await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true})).toBeVisible();
+ await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch workflow',exact:true})).toBeVisible();
  if(compact){
   await visitorNavigation.getByRole('button',{name:'More',exact:true}).click();
   const menu=page.getByRole('dialog',{name:'More navigation',exact:true});

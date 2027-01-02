@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {workAreaGeometry} from '../src/map/local-coverage.ts';
 import {trackingAreaGeometry} from '../src/location/tracking-area.ts';
 import {canonicalRouteGeometry,coverageBounds,coverageGeometry} from '../src/map/coverage-preview.ts';
 import {displaySignalLanes,project} from '../src/map/capacity-geometry.ts';
@@ -36,6 +37,7 @@ function trackingMap(initial){
   './vehicle-marker-image':{VehicleMarkerImage:'VehicleMarkerImage'},
   './marker-callout':{MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}})},
   './map-platform':{Map:'Map',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker'},
+  '../map/local-coverage':{workAreaGeometry},
   './map-style':{mapStyle:{}},'../location/tracking-area':{trackingAreaGeometry},
   './ui':{Copy:'Copy',ErrorText:'ErrorText',palette},'../map/coverage-preview':{canonicalRouteGeometry,coverageBounds,coverageGeometry},
   '../map/capacity-geometry':{displaySignalLanes},'../../../../src/lib/map-signal-offset.js':{nearestSignalPathIndex},
@@ -219,7 +221,7 @@ test('guest driver route fits above the account selector and refits if its trans
  assert.ok(view.fits[1].options.padding.bottom>126);
 });
 
-test('driver Home uses the Dispatch Vehicles fill and outline for the same approximate geometry',()=>{
+test('driver Home uses the Dispatch workflow fill and outline for the same approximate geometry',()=>{
  const location=area(39),tree=trackingMap({location,driverHome:true,fill:true}).render();
  assert.deepEqual(find(tree,node=>node.props.id==='tracking-area').props.data,trackingAreaGeometry(location));
  assert.deepEqual(find(tree,node=>node.props.id==='tracking-area-fill').props.paint,capacityLocationAreaPaint.fill);
@@ -416,4 +418,20 @@ test('a short driver map keeps centered padding within the measured viewport',()
  const view=trackingMap({location:area(39),driverHome:true,fill:true}),tree=view.render();
  find(tree,node=>typeof node.props.onLayout==='function').props.onLayout({nativeEvent:{layout:{width:240,height:120}}});view.ready();assert.equal(view.fits.length,1);
  const padding=view.fits[0].options.padding;assert.equal(padding.right,padding.left,'controls sit above the entire width of the map');assert.ok(padding.left+padding.right<=96);assert.ok(padding.top+padding.bottom<=48);
+});
+
+test('private stops in one city share a single public marker and city frame',()=>{
+ const tree=trackingMap({route:[route[0],route[0]]}).render();
+ const bounds=find(tree,node=>node.type==='Camera').props.initialViewState.bounds;
+ assert.ok(bounds[0]<39&&bounds[2]>39&&bounds[1]<8&&bounds[3]>8&&bounds[2]-bounds[0]<0.5);
+ assert.ok(find(tree,node=>node.props.id==='tracking-city-0'));
+ assert.equal(find(tree,node=>node.props.id==='tracking-city-1'),null);
+ assert.equal(find(tree,node=>node.props.id==='tracking-planned-route-line'),null);
+});
+
+test('a return trip retains the visible lane and one marker for each city',()=>{
+ const tree=trackingMap({route:[route[0],route[1],route[0]]}).render();
+ assert.ok(find(tree,node=>node.props.id==='tracking-planned-route-line'));
+ assert.ok(find(tree,node=>node.props.id==='tracking-city-1'));
+ assert.equal(find(tree,node=>node.props.id==='tracking-city-2'),null);
 });

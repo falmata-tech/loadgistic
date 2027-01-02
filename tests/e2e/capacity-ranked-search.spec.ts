@@ -26,7 +26,7 @@ test('ranked profile results, company map scope and detailed modal filters work 
  await expect(page.locator('.leaflet-container')).toBeVisible();
  await expect(panel).toBeHidden();
  await expect(dialog.getByRole('group',{name:'Vehicle availability',exact:true})).toBeVisible();await expect(dialog.getByRole('group',{name:'Vehicle type',exact:true})).toBeVisible();await expect(dialog.locator('[name="officeCity"]')).toHaveCount(0);
- await expect(dialog.locator('[name="resultKind"]')).toHaveCount(0);await dialog.locator('[data-filter-section="more"] summary').click();await dialog.getByLabel('Business License',{exact:true}).check();
+ await expect(dialog.locator('[name="resultKind"]')).toHaveCount(0);await dialog.locator('[data-filter-section="more"] summary').click();await dialog.getByLabel('Business licence',{exact:true}).check();
  await dialog.getByLabel('Permission to use vehicle',{exact:true}).check();await page.screenshot({path:info.outputPath('document-filters.png'),scale:'css'});
  const backdrop=await dialog.evaluate((el:HTMLElement)=>getComputedStyle(el,'::backdrop').backgroundColor);expect(backdrop).toBe('rgba(11, 29, 58, 0.24)');
  await dialog.getByRole('button',{name:'Show vehicles',exact:true}).click();await expect(dialog).not.toBeVisible();
@@ -38,7 +38,13 @@ test('ranked profile results, company map scope and detailed modal filters work 
  await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
  expect(await panel.locator('.capacity-result-card h3').allTextContents()).toEqual(resultsBeforeFilters);
  await closeCapacityFilters(page);await page.locator('.capacity-map-controls .capacity-filter-trigger').click();await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.toString()==='view=private');await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
- const first=await panel.locator('.capacity-result-card h3').allTextContents();await panel.getByRole('button',{name:'Next',exact:true}).click();await expect(panel.locator('.capacity-result-pagination')).toContainText('2 /');expect(await panel.locator('.capacity-result-card h3').allTextContents()).not.toEqual(first);
+ // Guest Dispatch represents one modest network. It must never page into
+ // unrelated marketplace transporters, even when a broad name matches.
+ const scoped=await (await page.request.get('/api/capacity-search?q=transport')).json();
+ expect(scoped.hasMore).toBe(false);
+ await expect(panel.locator('.capacity-result-card')).toHaveCount(scoped.total);
+ await expect(panel.locator('.capacity-result-pagination')).toHaveCount(0);
+ expect((await (await page.request.get('/api/capacity-search?q=transport&page=2')).json()).items).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 

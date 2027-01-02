@@ -98,3 +98,25 @@ test('unscoped or real identity data cannot open a profile or image for visitors
   assert.equal(calls.length,2,'no contact, media or vehicle read after audience denial');
  });
 });
+
+test('guest dispatch group limits the roster before paging and preserves narrower vehicle choices',async()=>{
+ await withResponses(()=>[],async calls=>{
+  for(const [exampleGroup,vehicleCategory,expected] of [
+   ['express',undefined,'Cargo van,Courier car,Courier motorcycle'],
+   ['express','Courier car,Pickup truck','Courier car'],
+   ['depot','Pickup truck,Mini Box Truck','Mini Box Truck'],
+   ['freight','Pickup truck,Courier car','Pickup truck'],
+  ]){
+   await listSupabasePublicCapacityCursor({exampleGroup,vehicleCategory});
+   const {path,body}=calls.at(-1);
+   assert.equal(path,'/rest/v1/rpc/demo_dispatch_page');
+   assert.equal(body.query.vehicle_category,expected);
+   assert.equal(body.query.dispatch_group,undefined);
+  }
+  const page=await listSupabasePublicCapacityCursor({exampleGroup:'express',vehicleCategory:'Pickup truck'});
+  assert.deepEqual(page.items,[]);
+  assert.equal(page.hasMore,false);
+  assert.equal(page.nextCursor,null);
+  assert.equal(calls.length,4,'a conflicting filter must not issue an unrestricted query');
+ });
+});

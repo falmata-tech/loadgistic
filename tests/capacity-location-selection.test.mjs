@@ -10,8 +10,10 @@ import {capacityLoadPreference} from '../src/lib/capacity-load-preferences.js';
 import {isValidCoordinate} from '../src/lib/location-privacy.js';
 import {phoneInstallationProof} from '../src/lib/phone-location-contract.js';
 import {locationSourceKind} from '../src/lib/location-source.js';
+import {DEPOT_STAGES,MAX_PICKUP_SLOTS,operationSignals} from '../src/lib/capacity-operations.js';
+import {LOCAL_OFFER_HOURS,LOCAL_WORK_RADII,localOffer} from '../src/lib/local-availability.js';
 const source=readFileSync('src/lib/mobile/capacity-contract.ts','utf8').replace(/^import .*;$/gm,'').replaceAll('export ','');
-const {projectMobileCapacity}=new Function('capacityLocationSource','selectedCapacityLocation','z','mobileCatalogPlace','capacityLoadPreference','isValidCoordinate','phoneInstallationProof','locationSourceKind','regularService','profileVehicleNumber',ts.transpile(source)+';return {projectMobileCapacity};')(capacityLocationSource,selectedCapacityLocation,z,mobileCatalogPlace,capacityLoadPreference,isValidCoordinate,phoneInstallationProof,locationSourceKind,()=>[],profileVehicleNumber);
+const {projectMobileCapacity}=new Function('DEPOT_STAGES','MAX_PICKUP_SLOTS','operationSignals','LOCAL_OFFER_HOURS','LOCAL_WORK_RADII','localOffer','capacityLocationSource','selectedCapacityLocation','z','mobileCatalogPlace','capacityLoadPreference','isValidCoordinate','phoneInstallationProof','locationSourceKind','regularService','profileVehicleNumber',ts.transpile(source)+';return {projectMobileCapacity};')(DEPOT_STAGES,MAX_PICKUP_SLOTS,operationSignals,LOCAL_OFFER_HOURS,LOCAL_WORK_RADII,localOffer,capacityLocationSource,selectedCapacityLocation,z,mobileCatalogPlace,capacityLoadPreference,isValidCoordinate,phoneInstallationProof,locationSourceKind,()=>[],profileVehicleNumber);
 const point=(hour,area)=>({lat:9,lng:38,radius:20,updatedAt:`2026-10-15T${hour}:00:00Z`,area});
 test('GPS publication is not replaced by newer unselected phone or captured positions',()=>{
  const published=point('10','Published'),phone=point('12','Phone'),captured=point('13','Captured');

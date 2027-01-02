@@ -18,7 +18,7 @@ test('Expo guest audiences share a single introduction above their workspace tab
   for(const [label,surface] of [
    ['Discover Transporters','directory-map-workspace'],
    ['Manage partners','dispatch-partners'],
-   ['Dispatch Vehicles','capacity-map-workspace'],
+   ['Dispatch workflow','capacity-map-workspace'],
    ['Manage Fleet','fleet-dispatch-map'],
    ['Manage partners','transporter-partners'],
    ['Discover logistics providers',''],
@@ -78,7 +78,7 @@ test('Expo Capacity keeps full map and search controls without retired transport
   expect(frame&&tabs&&attribution).toBeTruthy();
   // The narrowest screen wraps the guidance. The map should still fill
   // the space between the task tabs and the bottom navigation.
-  const dispatch=await page.getByRole('tab',{name:'Dispatch Vehicles',exact:true}).boundingBox();
+  const dispatch=await page.getByRole('tab',{name:'Dispatch workflow',exact:true}).boundingBox();
   expect(Math.abs(frame!.y-dispatch!.y-dispatch!.height)).toBeLessThan(8);
   expect(frame!.height).toBeGreaterThanOrEqual(page.viewportSize()!.height*(width===320 ? .58 : .68));
   expect(Math.abs(frame!.y+frame!.height-tabs!.y)).toBeLessThan(8);

@@ -1,4 +1,6 @@
 import {z} from 'zod';
+import {DEPOT_STAGES,MAX_PICKUP_SLOTS,operationSignals} from './capacity-operations.js';
+import {localOffer} from './local-availability.js';
 import {capacityLocationSource,selectedCapacityFix} from './capacity-location-selection.js';
 import {isValidCoordinate} from './location-privacy.js';
 import {locationSourceKind} from './location-source.js';
@@ -45,6 +47,8 @@ const fleetMapRows=z.array(z.object({
  capacity:z.object({
   id:z.string(),status:z.enum(['EMPTY','PARTIAL','FULL','OFF_DUTY']),availablePercent:percentage,availablePercentReportedAt:timestamp.nullable(),updatedAt:timestamp.nullable(),
   acceptsMultiPick:z.boolean(),acceptsMultiDrop:z.boolean(),acceptsFullLoad:z.boolean(),acceptsPartialLoad:z.boolean(),
+  pickupSlots:z.number().int().min(0).max(MAX_PICKUP_SLOTS).optional(),depotStage:z.enum(DEPOT_STAGES).optional(),operationsUntil:timestamp.optional(),
+  localArea:z.object({label:z.string(),lat:z.number().min(-90).max(90),lng:z.number().min(-180).max(180),km:z.number().positive().max(40),until:timestamp}).optional(),
   currentRoute:z.object({id:z.string(),points:stops,...journeyTimes}).nullable(),
   plannedRoutes:z.array(z.object({route_id:key.optional(),route_points:stops,...journeyTimes,inquiries:z.boolean(),reserved:percentage,space_updated_at:timestamp.nullable()})).max(1),
   preferredCoverage:coverage,proofAvailable:z.boolean(),
@@ -88,6 +92,7 @@ export function projectFleetMap(workspace){
   const percent=status==='EMPTY'?100:status==='FULL'?0:status==='PARTIAL'&&date(current.available_percent_reported_at)
    &&Number.isInteger(current.available_percent)&&current.available_percent>0&&current.available_percent<100?current.available_percent:null;
   const route=points(current?.current_route_points);
+  const workArea=current?.capacity_area_until?localOffer(current):null;
   const preferred=[...list(data.preferredCoverage).filter(signal=>signal.vehicle_id===vehicle.id&&signal.driver_user_id===driverId),...list(current?.fleet_corridors)];
   const seen=new Set();
   const coverage=preferred.flatMap((raw,index)=>{
@@ -109,6 +114,8 @@ export function projectFleetMap(workspace){
    capacity:status?{id:text(current.id),status,availablePercent:percent,availablePercentReportedAt:date(current.available_percent_reported_at),updatedAt:date(current.updated_at),
     acceptsMultiPick:current.accepts_multi_pick===true,acceptsMultiDrop:current.accepts_multi_drop===true,
     acceptsFullLoad:current.accepts_full_load===true||current.accepts_full_load===1,acceptsPartialLoad:current.accepts_partial_load===true||current.accepts_partial_load===1,
+    ...operationSignals(current),
+    ...(workArea&&status!=='OFF_DUTY'?{localArea:workArea}:{}),
     currentRoute:current.availability_geometry==='ROUTE'&&route.length>=2&&status!=='OFF_DUTY'?{id:text(current.current_route_id),points:route,starts:date(current.journey_start_at),ends:date(current.journey_end_at)}:null,
     plannedRoutes:plannedRoutes(current.planned_legs),preferredCoverage:coverage,proofAvailable:current.proof_available===true}:null,
    preferredCoverage:coverage};

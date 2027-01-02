@@ -1,6 +1,11 @@
 'use client';
 
 import React from 'react';
+import {formatWeekdayDate} from '@/lib/date-calendar.js';
+import {useTripTimeReached} from '@/lib/use-trip-time-reached';
+import type {ExampleDispatchGroup} from '@/lib/dispatch-examples.js';
+import {DispatchReadiness} from './dispatch-readiness';
+import {DispatchAssignmentPreview} from './dispatch-assignment-preview';
 import {TrackingDetailDialog} from './tracking-detail-dialog';
 import type {VehicleCardActions} from './public-capacity-map-leaflet';
 import card from './dispatch-vehicle-card.module.css';
@@ -20,10 +25,11 @@ import {TruckAuthorityBadges,type TruckAuthority} from './truck-authority';
 import styles from './capacity-map-inspector.module.css';
 
 export type TruckDetails = {
+  dispatch_reading?:import('@/lib/dispatch-signals.js').DispatchSignal;
   id?:string;vehicle_id?:string;platform_number?:string;
   provider_name: string; provider_handle: string; account_is_demo?:boolean;
   vehicle_make?: string; vehicle_model?: string; cargo_configuration?: string;
-  status: string; sharing_mode?: string; exclusive_to_workspace?: boolean; assigned_driver_first_name?: string; assigned_driver_phone?: string | null;
+  status: string; sharing_mode?: string; exclusive_to_workspace?: boolean; dispatch_unavailable?:boolean; dedicated_until?:string; assigned_driver_first_name?: string; assigned_driver_phone?: string | null;
   accepts_full_load?: boolean | number; accepts_partial_load?: boolean | number;
   accepts_multi_pick?:boolean; accepts_multi_drop?:boolean; geographic_match_sources?:string[]; partial_load_owners?:string;
   available_percent?: number | null; available_percent_reported_at?: string | null;
@@ -41,16 +47,19 @@ export type TruckDetails = {
 type IdentityProps={
   truck:TruckDetails;
   actions:VehicleCardActions;
+  workload?:React.ReactNode;
+  planShift?:(label:string)=>React.ReactNode;
   onProfile?:boolean;
   privateProfile?:boolean;
   previewDispatchHref?:string;
+  previewGroup?:ExampleDispatchGroup;
   startTrackingHref?:string;
 };
 
-export function MapTruckIdentity({truck,actions,onProfile=false,privateProfile=false,previewDispatchHref,startTrackingHref}:IdentityProps){
-  const {t}=useTranslation();
+export function MapTruckIdentity({truck,actions,workload,planShift,onProfile=false,privateProfile=false,previewDispatchHref,previewGroup,startTrackingHref}:IdentityProps){
+  const {t,locale}=useTranslation();
   const {compact,dismiss,returnToResults,openDocuments,signals,inspecting}=actions;
-  type Sheet='vehicle'|'signals'|null;
+  type Sheet='vehicle'|'signals'|'assignment'|null;
   const [sheet,setSheet]:[Sheet,(next:Sheet)=>void]=React.useState(null);
   // A map detail replaces its chooser. Never leave a second open dialog below it.
   React.useEffect(()=>{if(inspecting||!compact)setSheet(null);},[inspecting,compact]);
@@ -58,7 +67,12 @@ export function MapTruckIdentity({truck,actions,onProfile=false,privateProfile=f
   const example=truck.account_is_demo===true;
   const guestHref=example?previewDispatchHref:undefined;
   // A route's Tracking link carries its ID. Never offer a competing vehicle-only link beside it.
-  const trackingHref=actions.routeTrackingVisible?undefined:guestHref||startTrackingHref;
+  const unavailable=privateProfile&&truck.dispatch_unavailable===true;
+  const reservedUntil=privateProfile&&!unavailable?truck.dedicated_until:undefined;
+  const reservationEnded=useTripTimeReached(reservedUntil);
+  const reserved=reservedUntil&&!reservationEnded&&Date.parse(reservedUntil)>Date.now()
+    ?formatWeekdayDate(reservedUntil,locale,{time:true,timeZone:'Africa/Addis_Ababa'}):'';
+  const trackingHref=unavailable||actions.routeTrackingVisible?undefined:guestHref||startTrackingHref;
   const vehicleQuery=new URLSearchParams(number?{vehicle:number}:{truck:truck.id||''});
   const profileHref='/@'+encodeURIComponent(truck.provider_handle)+(privateProfile?'?'+vehicleQuery+'#vehicle':guestHref?'?from=dispatch':'');
   const driver=truck.assigned_driver_first_name;
@@ -73,7 +87,7 @@ export function MapTruckIdentity({truck,actions,onProfile=false,privateProfile=f
   const image=<img className={card.thumbnail} src={vehicleConfigurationImage(truck.cargo_configuration)} alt=""/>;
   const badge=example?<ExampleBadge kind="vehicle"/>:null;
   const unverified=vehicleAuthorityUnverified(truck.authority)&&<span className={card.unverified}><Text message="Unverified vehicle"/></span>;
-  const sharing=exclusive?<span className={styles.exclusiveBadge}><LockKeyhole size={13} aria-hidden="true"/><Text message="Exclusive to your workspace"/></span>:null;
+  const sharing=exclusive?<span className={styles.exclusiveBadge}><LockKeyhole size={13} aria-hidden="true"/><Text message="Capacity shared only with your team"/></span>:null;
   const fullIdentity=<div className={card.full}>
     {image}
     <div className={card.facts}>
@@ -109,18 +123,31 @@ export function MapTruckIdentity({truck,actions,onProfile=false,privateProfile=f
           {returnToResults?<ArrowLeft aria-hidden="true"/>:<X aria-hidden="true"/>}
         </button>}
       </div>
+      {reserved&&(planShift&&!inspecting?planShift(t('Reserved for your team until {date}',{date:reserved+' EAT'})):<span className={styles.exclusiveBadge}>
+        <Text message="Reserved for your team until {date}" values={{date:reserved+' EAT'}}/>
+      </span>)}
+      {!unavailable&&!inspecting&&truck.dispatch_reading&&<DispatchReadiness reading={truck.dispatch_reading} context/>}
+      {unavailable?<span className={styles.exclusiveBadge}><LockKeyhole size={13} aria-hidden="true"/><Text message="Unavailable for new shipments"/></span>:!inspecting&&workload}
       <div className={card.actions}>
         {phone?<a className={card.call} aria-label={callLabel} title={callLabel} href={phone}><Phone size={18} aria-hidden="true"/>{!compact&&callLabel}</a>
           :privateProfile&&!actions.routeTrackingVisible?<button type="button" className={card.call} disabled aria-label={callLabel} title={t('Phone not published')} aria-description={t('Phone not published')}><Phone size={18} aria-hidden="true"/>{!compact&&callLabel}</button>:null}
-        {trackingHref&&<a className={card.tracking} href={trackingHref}><ClipboardCheck size={17} aria-hidden="true"/><Text message="Assign shipment"/></a>}
+        {trackingHref&&(guestHref&&!privateProfile&&previewGroup!==undefined
+          ?<button type="button" className={card.tracking} aria-haspopup="dialog" onClick={()=>setSheet('assignment')}>
+            <ClipboardCheck size={17} aria-hidden="true"/><Text message="Assign shipment"/>
+          </button>
+          :<a className={card.tracking} href={trackingHref}><ClipboardCheck size={17} aria-hidden="true"/><Text message="Assign shipment"/></a>)}
         {compact&&signals&&<button type="button" className={card.signals} data-testid="dispatch-signal-chooser"
           aria-haspopup="dialog" onClick={()=>setSheet('signals')}><Gauge size={17} aria-hidden="true"/><Text message="Capacity signals"/></button>}
       </div>
       {!compact&&links}
     </header>
     {!compact&&signals}
-    {compact&&sheet&&!inspecting&&<TrackingDetailDialog title={sheet==='vehicle'?'Vehicle details':'Capacity signals'} closeLabel="Close" onClose={()=>setSheet(null)}>
-      {sheet==='vehicle'?<>{fullIdentity}{links}</>:<><strong>{model}{number?' · '+number:''}</strong>{signals}</>}
+    {sheet==='assignment'&&guestHref&&!privateProfile&&previewGroup!==undefined&&
+      <DispatchAssignmentPreview key={previewGroup+':'+truck.id} truck={truck} model={model} group={previewGroup} href={guestHref} onClose={()=>setSheet(null)}/>}
+    {compact&&sheet&&sheet!=='assignment'&&!inspecting&&<TrackingDetailDialog title={sheet==='vehicle'?'Vehicle details':'Capacity signals'} closeLabel="Close" onClose={()=>setSheet(null)}>
+      {sheet==='vehicle'?<>{fullIdentity}{links}</>:<><strong>{model}{number?' · '+number:''}</strong>
+          {!unavailable&&truck.dispatch_reading&&<DispatchReadiness reading={truck.dispatch_reading} context/>}
+          {signals}</>}
     </TrackingDetailDialog>}
   </>;
 }

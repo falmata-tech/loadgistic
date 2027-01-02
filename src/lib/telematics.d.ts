@@ -1,7 +1,7 @@
 import type {FleetDeviceWorkspace} from './telematics-workspace';
 export type ProviderActor={id:string};
 export type GatewayProof={digest:string;nonce:string;bodyDigest:string;issuedAt:string};
-export type TelemetryAttributes={ignition?:boolean;battery?:number;power?:number;alarm?:'sos'|'powerCut'|'overspeed'|'vibration'|'lowBattery'|'tampering'};
+export type TelemetryAttributes={ignition?:boolean;battery?:number;power?:number;alarm?:'sos'|'powerCut'|'overspeed'|'vibration'|'lowBattery'|'tampering'|'removing'|'gpsAntennaCut'|'powerOff'};
 export type NormalizedTelemetry={eventKey:string;gatewayDeviceId:number;protocol:'gt06'|'teltonika'|'h02'|'jt808';protocolDeviceId:string;
  observedAt:string;receivedAt:string;valid:boolean;latitude:number;longitude:number;speedKph:number;course:number|null;attributes:TelemetryAttributes};
 export interface TelematicsDevicePort{

@@ -142,7 +142,7 @@ test('an Empty vehicle shows its saved shipment preference in every supported la
 test('document groups count only current reviews, expand public dates and disclose no source files',()=>{
  const c=components({expanded:'driver'}),truck=fixture({owner_verification_badges:[{type:'BUSINESS_LICENSE',verified:true}],driver_verification_badges:[{type:'DRIVER_IDENTITY',verified:true,reviewedAt:'2026-10-22',storage_path:'private-file'},{type:'DRIVER_IDENTITY',verified:true,expired:true,expiresOn:'2020-01-01'}]}),tree=c.CapacityDocumentGroups({truck}),all=nodes(tree),buttons=all.filter(node=>node.type==='Pressable');
  assert.deepEqual(buttons.map(button=>button.props.accessibilityLabel),['Driver documents','Vehicle documents']);for(const button of buttons)assert.ok(style(button).minHeight>=44);
- assert.ok(!text(tree).includes('Business License'));
+ assert.doesNotMatch(text(tree),/business licen[sc]e/i);
  assert.equal(buttons[0].props['aria-expanded'],true);assert.ok(text(tree).includes('1 of 2 reviewed'));assert.ok(text(tree).includes('Expired'));assert.ok(text(tree).includes(formatWeekdayDate('2020-01-01','en')));assert.ok(text(tree).includes('Reviewed '+formatWeekdayDate('2026-10-22','en')+'.'));
  assert.ok(!JSON.stringify(tree).includes('private-file'));assert.equal(all.filter(node=>node.type==='Link').length,0);buttons[0].props.onPress();assert.deepEqual(c.changes,[null]);
  const empty=components({expanded:'driver'}).CapacityDocumentGroups({truck:fixture()});assert.ok(text(empty).includes('No current reviewed evidence.'));assert.ok(!text(empty).includes('Loadgistic reviewed'));
@@ -150,7 +150,7 @@ test('document groups count only current reviews, expand public dates and disclo
 test('contact and evidence labels translate in Amharic and Afaan Oromo without translating public identities',()=>{
  for(const locale of ['am','om']){
   const c=components({expanded:'driver',locale}),truck=fixture({driver_verification_badges:[{type:'DRIVER_IDENTITY',verified:true,reviewedAt:'2026-10-22'}]}),details=c.CapacityTruckDetails({truck}),contact=c.CapacityTruckContact({truck}),value=text(details)+' '+text(contact)+' '+text(c.CapacityDocumentGroups({truck}));
-  for(const message of ['Call driver','Driver documents','Vehicle documents','Loadgistic reviewed','Driver license','{reviewed} of {total} reviewed']){const translated=c.t(message,{reviewed:1,total:1});assert.notEqual(translated,message,locale+': '+message);assert.ok(value.includes(translated),locale+': visible '+message);}
+  for(const message of ['Call driver','Driver documents','Vehicle documents','Loadgistic reviewed','Driving licence','{reviewed} of {total} reviewed']){const translated=c.t(message,{reviewed:1,total:1});assert.notEqual(translated,message,locale+': '+message);assert.ok(value.includes(translated),locale+': visible '+message);}
   const providerCall=c.t('Call transporter');assert.notEqual(providerCall,'Call transporter');
   assert.ok(text(c.CapacityTruckContact({truck:{...truck,driverPhone:'',providerPhone:'+251911111111'}})).includes(providerCall));
   assert.ok(value.includes(truck.driver+' · @'+truck.handle));assert.ok(!value.includes(truck.provider));
@@ -187,13 +187,16 @@ test('a vehicle map below the fold or partly scrolled away still opens a readabl
  }
 });
 
-test('guest Dispatch gates both operational actions at sign in with no partner search or sample contact',()=>{
+test('guest Dispatch offers a local assignment preview and gates calls with no partner search or sample contact',()=>{
  const c=components(),truck=fixture({account_is_demo:true,contact_phone:'+251911111111'});
  const tree=c.CapacityTruckContact({truck,previewDispatch:true,compact:true,hideProfile:true});
  const links=nodes(tree).filter(node=>node.type==='Link');
- assert.deepEqual(links.map(link=>link.props.href),['/account?from=capacity','/account?from=capacity']);
+ assert.deepEqual(links.map(link=>link.props.href),['/account?from=capacity']);
  assert.equal(links[0].children[0].props.accessibilityLabel,'Call driver');
- assert.match(text(links[1]),/Assign shipment/);
+ const start=nodes(tree).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');
+ assert.match(text(start),/Assign shipment/);
+ start.props.onPress();
+ assert.deepEqual(c.changes,[true]);
  assert.doesNotMatch(text(tree),/Connect with Transporter|Add to Network/);
  assert.deepEqual(c.calls,[]);
  const readOnly=c.CapacityTruckContact({truck,profile:true,hideProfile:true,compact:true});

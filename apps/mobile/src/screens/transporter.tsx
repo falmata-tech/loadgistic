@@ -209,7 +209,7 @@ function Profile({handle,truck,vehicle,vehicleRequested,origin}:{handle:string;t
   </ScrollView>
  </SafeAreaView></Modal>}
  </ContentSafety>}</>;
- return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'Discover Transporters',capacity:'Dispatch Vehicles',partners:'Manage partners',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',partners:session?'/network':'/?view=partners',tracking:trackingReturn}[origin]);}}/>}{privateVehicle?<ProfileVehicle handle={handle.toLowerCase()} id={truck} vehicle={vehicle} unavailable={guidance}>{publicProfile}</ProfileVehicle>:<>{guidance}{publicProfile}</>}
+ return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'Discover Transporters',capacity:'Dispatch workflow',partners:'Manage partners',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',partners:session?'/network':'/?view=partners',tracking:trackingReturn}[origin]);}}/>}{privateVehicle?<ProfileVehicle handle={handle.toLowerCase()} id={truck} vehicle={vehicle} unavailable={guidance}>{publicProfile}</ProfileVehicle>:<>{guidance}{publicProfile}</>}
  </View></Page>;
 }
 const styles=StyleSheet.create({

@@ -5,8 +5,8 @@ import {clockTime24,clockTimeParts,formatClockTime,formatWeekdayDate,calendarDat
 import {useTranslation} from './localization';
 import {useViewerTimeZone} from './display-date';
 
-type Props={id?:string;name?:string;defaultValue?:string;value?:string;onChange?:(value:string)=>void;min?:string;max?:string;required?:boolean;disabled?:boolean;label?:string;timeZone?:string};
-export function DatePicker({id,name,defaultValue='',value,onChange,min='',max='',required=false,disabled=false,label='Choose date',timeZone}:Props){
+type Props={id?:string;name?:string;defaultValue?:string;value?:string;onChange?:(value:string)=>void;min?:string;max?:string;required?:boolean;disabled?:boolean;label?:string;timeZone?:string;keepLabel?:boolean};
+export function DatePicker({id,name,defaultValue='',value,onChange,min='',max='',required=false,disabled=false,label='Choose date',timeZone,keepLabel=false}:Props){
  const {locale,t}=useTranslation(),autoId=React.useId(),inputId=id||autoId;
  const [saved,setSaved]=React.useState(defaultValue),[anchor,setAnchor]=React.useState(''),[view,setView]=React.useState('week' as CalendarView);
  const selected=value??saved,dialog=React.useRef(null as HTMLDialogElement|null),button=React.useRef(null as HTMLButtonElement|null),input=React.useRef(null as HTMLInputElement|null);
@@ -23,7 +23,7 @@ export function DatePicker({id,name,defaultValue='',value,onChange,min='',max=''
  }
  return <div className="date-picker">
   <input ref={input} className="date-picker-validation" tabIndex={-1} aria-hidden="true" name={name} value={selected} required={required} disabled={disabled} onChange={()=>{}} onInvalid={event=>{event.preventDefault();open();}}/>
-  <button id={inputId} ref={button} type="button" className="date-picker-trigger" onClick={open} disabled={disabled} aria-haspopup="dialog" aria-describedby={selectedLabel?`${autoId}-value`:undefined}><CalendarDays aria-hidden="true"/><span id={`${autoId}-value`}>{selectedLabel||t(label)}</span></button>
+  <button id={inputId} ref={button} type="button" className="date-picker-trigger" onClick={open} disabled={disabled} aria-haspopup="dialog" aria-describedby={selectedLabel?`${autoId}-value`:undefined}><CalendarDays aria-hidden="true"/><span id={`${autoId}-value`}>{keepLabel&&selectedLabel&&<small className="date-picker-caption">{t(label)}</small>}{selectedLabel||t(label)}</span></button>
   <dialog ref={dialog} className="date-picker-dialog" aria-label={t(label)} onClose={event=>{event.stopPropagation();setAnchor('');button.current?.focus();}} onCancel={event=>event.stopPropagation()} onClick={event=>{if(event.target===dialog.current)close();}}>
    {anchor&&<>
    <div className="date-picker-header"><strong>{t(label)}</strong><button type="button" className="icon-button" aria-label={t('Close')} onClick={close}><X/></button></div>

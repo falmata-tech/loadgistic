@@ -1,3 +1,4 @@
+import {dispatchAuthority} from '@/lib/tracking-sessions/dispatch-access';
 import {ExampleBadge} from '@/components/example-badge';
 import {networkVehicleIntent,networkLoginHref,networkProviderIntent,networkWorkspaceHref} from '@/lib/network-return-intent.js';
 import {matchesProfileVehicle,profileVehicleNumber} from '@/lib/vehicle-number.js';
@@ -106,7 +107,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
               </span>
             </a>}
           </div>
-          <PublicCapacityFeed trackingAllowed={workspace.permissions.tracking&&workspace.permissions.team} profileMap apiPath={`/api/business-workspaces/${workspace.id}/capacity`} query={filters}
+          <PublicCapacityFeed trackingAllowed={(await dispatchAuthority(viewer.id,workspace)).allowed} profileMap apiPath={`/api/business-workspaces/${workspace.id}/capacity`} query={filters}
             initial={{items:truck?[truck]:[],loadError:unavailable?'Could not finish loading vehicles. Please try again.':undefined,pageSize:1,hasMore:false,nextCursor:null}}/>
         </section></div></main></>;
     }

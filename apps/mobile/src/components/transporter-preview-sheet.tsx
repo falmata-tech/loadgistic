@@ -22,7 +22,7 @@ export function TransporterPreviewSheet({title,subtitle,children,close,back,edit
  return <Modal transparent animationType={animationType} visible onRequestClose={back||close}>
   <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} enabled={editing} style={styles.backdrop}>
    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close}/>
-   <SafeAreaView style={[styles.sheet,{maxHeight}]} edges={['left','right','bottom']} accessibilityViewIsModal>
+  <SafeAreaView style={[styles.sheet,{maxHeight}]} edges={['left','right','bottom']} accessibilityViewIsModal>
     <View style={styles.header}>
      {back&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={back} style={styles.iconButton}><AppIcon name="back" color={palette.blue}/></Pressable>}
      <View style={styles.identity}>
@@ -31,7 +31,8 @@ export function TransporterPreviewSheet({title,subtitle,children,close,back,edit
      </View>
      <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={close} style={styles.iconButton}><AppIcon name="close" color={palette.blue}/></Pressable>
     </View>
-    <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>{children}</ScrollView>
+    {/* The capacity editor keeps its own action bar above the bottom inset. */}
+    {editing?children:<ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>{children}</ScrollView>}
    </SafeAreaView>
   </KeyboardAvoidingView>
  </Modal>;

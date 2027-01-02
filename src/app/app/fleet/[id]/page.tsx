@@ -23,6 +23,7 @@ import {SubjectDocuments} from '@/components/subject-documents';
 import {TruckDetailsEditor} from '@/components/truck-details-editor';
 import {TruckAuthorityBadges,TruckPublicationControl,VehicleSharingNotice} from '@/components/truck-authority';
 import {TruckLocationSource} from '@/components/fleet-devices';
+import {FleetShifts} from '@/components/fleet-shifts';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
 import styles from '@/components/provider-fleet-workspace.module.css';
@@ -81,6 +82,7 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
    <Link href={vehicleHref('location')} aria-current={view==='location'?'page':undefined}><MapPin aria-hidden="true"/><Text message="Location source"/></Link>
   </Localized>
   <VehicleSharingNotice hidden={sharingRestricted&&(view==='details'||view==='signals')} documentsHref={vehicleHref('documents')}/>
+  {(view==='details'||view==='signals')&&vehicle.assigned_driver&&<FleetShifts key={id} position="fleet" vehicleId={id}/>}
   {view==='signals'?<>
    <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm ownsVehicle review={reviews.find(review=>review.vehicleId===id)} vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={vehicleHref('signals')} locationSourceHref={vehicleHref('location')} canManagePreferredCoverage canUploadPhoto={selfAssigned} canRemovePhoto renderedAt={Date.now()}/></section>
   </>:null}

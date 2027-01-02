@@ -4,13 +4,14 @@
 import {capacityLocationSource,selectedCapacityFix} from '@/lib/capacity-location-selection.js';
 import {Text,FeedbackText,Localized,useTranslation} from '@/components/localization';
 import React from 'react';
+import {FleetShifts} from './fleet-shifts';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {driverPreferredCoverage,ownerMapRoutes} from '@/lib/trip-plan';
 import {preferredCoverageGroupLabel} from '@/lib/capacity-coverage-label.js';
 import {DriverPreferredReview} from './driver-preferred-review';
 import {DriverActiveShipments} from './driver-active-shipments';
-import { CapacityForm } from './capacity-form';
+import { CapacityForm, SavedCapacityConditions } from './capacity-form';
 import {ProviderCargoSpacePhoto} from './cargo-space-photo-panel';
 import {CapacityEditDialog} from './capacity-edit-dialog';
 import {DriverCapacityLocationEditor} from './driver-capacity-location-editor';
@@ -24,6 +25,8 @@ import {locationAreaLabel} from '@/lib/i18n/location-area-label.js';
 import {locationOutOfDate} from '@/lib/domain.js';
 import {localizedSavedUpdate} from '@/lib/i18n/update-label.js';
 import {PublicCapacityMap} from './public-capacity-map';
+import {useTripTimeReached} from '@/lib/use-trip-time-reached';
+import {localOffer} from '@/lib/local-availability.js';
 import {CapacityLocationMap,type CapacityMapSignal} from './capacity-location-map';
 import {RouteStops} from './route-stops';
 import styles from './driver-capacity-home.module.css';
@@ -41,9 +44,11 @@ function RestrictedAvailability({tracking,vehicles,latestByVehicle,preferredCove
   const [captured,setCaptured]=React.useState(null as DriverLocation|null);
   // Keep SSR actions disabled until the initial local-state reset has finished.
   React.useEffect(()=>{setRefreshError('');setCaptured(null);setSignal(null);setEditing(false);setControlsReady(true);},[truck?.id,truck?.assigned_driver?.id]);
-  const latest=truck?latestByVehicle.get(truck.id):undefined,available=Boolean(latest&&latest.status!=='OFF_DUTY');
+  const latest=truck?latestByVehicle.get(truck.id):undefined;
+  const localEnded=useTripTimeReached(latest?.capacity_area_until);
+  const available=Boolean(latest&&!localEnded&&latest.status!=='OFF_DUTY');
   const availableSpace=availableSpacePercent(latest?.status,latest?.available_percent,latest?.available_percent_reported_at);
-  const configured=Boolean(truck?.duty_configuration_available);
+  const configured=Boolean(truck?.duty_configuration_available&&!localEnded);
   const phoneSelected=capacityLocationSource(truck?.location_selection)==='MOBILE';
   const unselected=capacityLocationSource(truck?.location_selection)===null;
   const fix=React.useMemo(()=>{
@@ -77,7 +82,8 @@ function RestrictedAvailability({tracking,vehicles,latestByVehicle,preferredCove
   const mapSignal=signal==='DUTY'?null:signal;
   const markerCarriesSpace=Boolean(location&&available&&availableSpace!==null&&!unselected);
   const capacityAge=latest?localizedSavedUpdate(latest.updated_at,t,'capacity',renderedAt):undefined;
-  const savedMap=React.useMemo(()=>location||coverage.length||available&&latest.availability_geometry==='ROUTE'&&latest.current_route_points?.length>=2?<CapacityLocationMap
+  const savedMap=React.useMemo(()=>location||coverage.length||available&&latest.capacity_area_until||available&&latest.availability_geometry==='ROUTE'&&latest.current_route_points?.length>=2?<CapacityLocationMap
+    local={available&&latest.capacity_area_until?localOffer(latest):null}
     vehicle={{configuration:truck?.cargo_configuration||truck?.category||'',space:available?availableSpace:null,updated:capacityAge}}
     focusedSignal={mapSignal} focusedPreferredId={mapSignal==='RECURRING'?chosen?.id:undefined} controlsAboveMap showTruckLabel={false} onSelectSignal={openSignal} additionalRoutes={ownerMapRoutes(latest).filter(item=>item.kind==='leg')} center={location} source={fix.source} exampleSource={fix.exampleSource} simulated={fix.simulated} radiusKm={location?.radius||0} availabilityStatus={available?latest.status:'OFF_DUTY'} routePoints={available&&latest.availability_geometry==='ROUTE'?latest.current_route_points||[]:[]} regularSignals={coverage}/>:<PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/>,[location,coverage,chosen?.id,available,latest,fix,openSignal,mapSignal,truck?.cargo_configuration,truck?.category,availableSpace,capacityAge]);
   if(!truck)return <section className="restricted-duty-panel"><div className="empty-state"><Truck aria-hidden="true"/><Text message="No vehicle is assigned to your driver account. Ask your fleet owner to assign one."/></div></section>;
@@ -93,9 +99,11 @@ function RestrictedAvailability({tracking,vehicles,latestByVehicle,preferredCove
     </header>
     <DriverSignalTools label="Vehicle duty and location" disabled={!controlsReady||busy||refreshing} actions={[
       {key:available?'OFF':'ON',label:'Duty status',open:()=>openSignal('DUTY')},
+      available&&{key:'CAPACITY',label:'Current capacity',open:()=>openSignal('CAPACITY')},
+      hasPlan&&{key:'PLANNED',label:'Planned route',open:()=>openSignal('PLANNED')},
       {key:'LOCATION',label:'Location',open:()=>openSignal('LOCATION')},
       coverage.length>0&&{key:'RECURRING',label:coverage.length>1?groupLabel:preferredLabel,open:()=>openSignal('RECURRING')},
-      {key:'PHOTO',render:disabled=><ProviderCargoSpacePhoto key={truck.id} disabled={disabled} vehicleId={truck.id}
+      !latest?.capacity_area_until&&{key:'PHOTO',render:disabled=><ProviderCargoSpacePhoto key={truck.id} disabled={disabled} vehicleId={truck.id}
         driverVehicleLabel={`${truck.make} · ${truck.model}`} canUpload={canUploadPhoto} canRemove={false}/>},
 
     ]}/>
@@ -135,7 +143,12 @@ function RestrictedAvailability({tracking,vehicles,latestByVehicle,preferredCove
               {estimateUpdated?<p className="meta"><Text message="Estimate updated {time} EAT" values={{time:estimateUpdated}}/></p>:null}
             </article>
           :signal==='RECURRING'?<DriverPreferredReview items={coverage} selected={chosen} onSelect={setPreferredId}/>
-          :<><p><Text message="Fleet-managed capacity"/></p>{available&&latest.current_route_points?.length>=2?<RouteStops kind="current" compact labels={latest.current_route_points.map((point:{label:string})=>point.label)}/>:null}</>}
+          :<><p><Text message="Fleet-managed capacity"/></p>
+            {available?<><p className={styles.reviewValue}><Text message={availableSpace===null?'Available space not reported':'Available space: {percent}%'} values={availableSpace===null?undefined:{percent:availableSpace}}/></p>
+              <p className="meta">{localizedSavedUpdate(latest.updated_at,t,'capacity',renderedAt)}</p>
+              <SavedCapacityConditions current={latest}/>
+            </>:null}
+          </>}
         </div>
         <footer className="capacity-signal-dialog-footer">
           <button type="button" className="button secondary" disabled={busy||refreshing} onClick={close}><Text message="Close"/></button>
@@ -151,13 +164,20 @@ function RestrictedAvailability({tracking,vehicles,latestByVehicle,preferredCove
   </section>;
 }
 
+// Receiving a shift is independent of permission to start Tracking.
+function DriverWorkActions({vehicleId,trackingActorId}:{vehicleId:string;trackingActorId?:string}){
+  return <>
+    {trackingActorId&&<DriverActiveShipments key={trackingActorId+':'+vehicleId} actorId={trackingActorId} vehicleId={vehicleId}/>}
+    <FleetShifts key={vehicleId} position="driver" vehicleId={vehicleId}/>
+  </>;
+}
+
 export function DriverCapacityHome({ trackingActorId, setup, practice, review,vehicles, capacities, preferredCoverage, access, ownsFleet=false, canUploadPhoto, query, renderedAt }: { trackingActorId?:string;setup?:{action:'add'|'assign';href:string};practice?:React.ReactNode;review?:import('@/lib/capacity-reviews').CapacityReview;vehicles: any[]; capacities: any[]; preferredCoverage:any[]; access:any; ownsFleet?:boolean; canUploadPhoto:boolean; query: Record<string,string|undefined>; renderedAt:number }) {
   const latestByVehicle = new Map<string,any>();
   for (const capacity of capacities) if (!latestByVehicle.has(capacity.vehicle_id)) latestByVehicle.set(capacity.vehicle_id,capacity);
   const vehicleOptions = vehicles.map(vehicle => ({ id:String(vehicle.id), label:String(vehicle.label), make:String(vehicle.make||''), model:String(vehicle.model||''), cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''), plate:String(vehicle.plate||''), platformNumber:String(vehicle.platform_number||''), driver:vehicle.assigned_driver||null, driverLocation:vehicle.driver_location||null, locationSelection:vehicle.location_selection,dutyConfigured:vehicle.duty_configuration_available===true, current:latestByVehicle.get(vehicle.id) || null }));
   const restricted=access?.kind==='COMPANY'&&!access.can_manage_capacity;
-  const tracking=trackingActorId&&vehicles.length===1?
-    <DriverActiveShipments key={trackingActorId+':'+vehicles[0].id} actorId={trackingActorId} vehicleId={vehicles[0].id}/>:null;
+  const tracking=vehicles.length===1?<DriverWorkActions vehicleId={vehicles[0].id} trackingActorId={trackingActorId}/>:null;
   if(!vehicles.length){
     const adding=setup?.action==='add';
     return <div className="page capacity-home-page">

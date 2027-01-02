@@ -1,0 +1,32 @@
+.groups,.editor,.vehicles { display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0; }
+.groups { padding:10px 12px;border:1px solid var(--line);background:var(--surface);border-radius:12px; }
+.groups :is(strong,button,p,small) { overflow-wrap:anywhere; }
+.groups :is(label,p,strong,small) { margin:0;line-height:1.35; }
+.groups small,.groups p { color:var(--muted);font-size:.83rem; }
+.line,.line strong,.link { display:flex;align-items:center;gap:6px;min-width:0; }
+.line { justify-content:space-between;flex-wrap:wrap; }
+.line select { flex:1 1 148px;min-width:0;min-height:44px; }
+.settings { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:8px; }
+.settings label { display:grid;gap:4px;min-width:0;align-content:end; }
+.settings :is(select,input) { min-height:44px; }
+.settings select,.groups input { min-width:0;width:100%;font-size:1rem; }
+.link { border:0;background:none;font:inherit;font-size:.86rem;color:var(--blue-dark);font-weight:700;cursor:pointer;min-height:44px;padding-inline:3px; }
+.link svg,.line svg { flex:none; }
+.vehicles { max-height:min(35dvh,290px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable; }
+.vehicles button { border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:8px;text-align:start;font:inherit;font-size:.88rem;cursor:pointer;border-radius:9px;padding:8px;color:var(--ink);min-height:52px; }
+.vehicles button[aria-pressed=true] { border-color:var(--blue);background:var(--blue-soft); }
+.vehicles button>span:first-child { display:grid;place-items:center;min-width:26px;height:26px;color:var(--blue); }
+.vehicles button small { display:block; }
+:global(.capacity-detail-fields):has(.groups[data-group-editor]) > :global(.capacity-filter-section),
+:global(.capacity-detail-fields):has(.groups[data-group-editor]) > :global(.capacity-filter-actions) { display:none; }
+@media(prefers-reduced-motion:no-preference){
+ .vehicles button { transition:background-color .16s ease,border-color .16s ease; }
+}
+.save { display:grid;grid-template-columns:minmax(0,1fr); }
+@media (max-width:720px) {
+ /* Keep the form and the roster in one scroll area on phones. */
+ .vehicles { max-height:none;overflow:visible;scrollbar-gutter:auto; }
+ .vehicles button { scroll-margin-block:72px; }
+ .save { position:sticky;bottom:0;z-index:1;padding-block:8px;background:var(--surface);border-top:1px solid var(--line); }
+ .save button { min-height:44px; }
+}

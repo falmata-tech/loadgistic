@@ -47,7 +47,7 @@ test('the phone card opens one public detail sheet and offers no private signal 
  const tree=render('',true,{compact:true});
  assert.equal(tree.filter(node=>node.props['aria-haspopup']==='dialog'&&node.props['aria-label']==='Vehicle details').length,1);
  assert.equal(tree.filter(node=>node.props.message==='Connect with Transporter').length,1);
- assert.equal(tree.some(node=>['Current Location','Current route','Planned route','Start Tracking','Assign shipment','Dispatch Vehicles'].includes(node.props.message)),false);
+ assert.equal(tree.some(node=>['Current Location','Current route','Planned route','Start Tracking','Assign shipment','Dispatch workflow'].includes(node.props.message)),false);
 });
 test('only a matching partner profile can send the viewer to the shared roster, never directly to a publicly listed vehicle',()=>{
  const partnerDispatchHref='/?view=private&provider=fleet-one';

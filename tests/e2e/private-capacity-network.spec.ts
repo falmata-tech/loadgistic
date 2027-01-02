@@ -146,7 +146,7 @@ test('guest partners use a local retry and preserve the search when the roster i
 test('signed-out Dispatch shows partner actions without granting private network access',async({page,request})=>{
   test.setTimeout(60_000);
   await page.goto('/');
-  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch workflow',exact:true}).click();
   await expect(page).toHaveURL(/\/\?view=private$/,{timeout:30_000});
   await expect(page.getByRole('heading',{level:1,name:workspaceIntroFor(page).title,exact:true})).toBeVisible();
   const entry=page.getByTestId('private-capacity-entry');
@@ -225,7 +225,7 @@ test('signed-in Dispatch starts the tracking request for the selected shared veh
     await expect(page.getByRole('heading',{name:'Assign shipment',exact:true})).toBeVisible({timeout:40_000});
     await expect(page.getByText('Tracking starts when the transporter accepts your request.',{exact:true})).toBeVisible();
     await expect(page.getByText('Vehicle · '+number,{exact:true})).toBeVisible();
-    await page.getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
+    await page.getByRole('link',{name:'Dispatch workflow',exact:true}).click();
     await expect(page.getByTestId('capacity-vehicle-identity')).toContainText(number!,{timeout:25_000});
   }finally{
     await signOut();
@@ -247,7 +247,7 @@ test('provider manages private connections and vehicle sharing, then browses the
   page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.startsWith('/api/')&&path.includes('capacity'))exampleRequests.push(path);});
   await expect(page.locator('a[href="/?view=example"]')).toHaveCount(0);
   await page.goto('/?view=example');
-  await expect(page.getByRole('heading',{name:'Dispatch Vehicles',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Dispatch workflow',exact:true})).toBeVisible();
   const preview=page.getByTestId('private-capacity-entry');
   await expect(preview).toBeVisible();
   expect(exampleRequests.every(path=>path==='/api/public/capacity')).toBe(true);
@@ -320,8 +320,8 @@ test('Discover Transporters hides partners only for the selected business networ
     staleScope.searchParams.set('membershipRevision',String(Number(staleScope.searchParams.get('membershipRevision'))+1));
     expect((await page.request.get(staleScope.href)).status()).toBe(409);
 
-    await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
-    await expect(page.getByRole('heading',{level:1,name:'Dispatch Vehicles',exact:true})).toBeVisible();
+    await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch workflow',exact:true}).click();
+    await expect(page.getByRole('heading',{level:1,name:'Dispatch workflow',exact:true})).toBeVisible();
     await page.getByRole('link',{name:'Manage partners',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Manage partners',level:1})).toBeVisible({timeout:20_000});
     await expect(page).toHaveURL(/\/app\/network$/);
@@ -497,7 +497,7 @@ test('a connected recipient sees the exclusive badge only while the transporter 
   const dispatchRoute='/?'+new URLSearchParams({view:'private',workspace:viewer.workspaceId,truck:normal.id});
   await page.goto(dispatchRoute);
   const identity=page.getByTestId('capacity-vehicle-identity');
-  await expect(identity.getByText('Exclusive to your workspace',{exact:true})).toBeVisible({timeout:30_000});
+  await expect(identity.getByText('Capacity shared only with your team',{exact:true})).toBeVisible({timeout:30_000});
   const details=await dispatchVehicleDetails(page);
   const documents=details.getByRole('button',{name:'Documents',exact:true});
   await expect(documents).toBeVisible();
@@ -505,7 +505,7 @@ test('a connected recipient sees the exclusive badge only while the transporter 
   expect(documentBounds!.x+documentBounds!.width).toBeLessThanOrEqual(identityBounds!.x+identityBounds!.width+1);
   await closeCompactDispatchSheet(page);
   if(testInfo.project.name.includes('mobile')){
-   const map=page.getByRole('region',{name:'Dispatch Vehicles',exact:true}).locator('.leaflet-container');
+   const map=page.getByRole('region',{name:'Dispatch workflow',exact:true}).locator('.leaflet-container');
    const marker=await map.locator('.capacity-truck-map-marker.selected').boundingBox();
    const zoom=await map.locator('.leaflet-control-zoom').boundingBox();
    const filter=await page.getByRole('button',{name:'Vehicle filters',exact:true}).boundingBox();
@@ -527,7 +527,7 @@ test('a connected recipient sees the exclusive badge only while the transporter 
   expect((await read()).exclusive_to_workspace).not.toBe(true);
   await page.reload();
   await expect(identity).toBeVisible({timeout:30_000});
-  await expect(identity.getByText('Exclusive to your workspace',{exact:true})).toHaveCount(0);
+  await expect(identity.getByText('Capacity shared only with your team',{exact:true})).toHaveCount(0);
  }finally{
   await ownerContext.close();
   await viewer?.cleanup();

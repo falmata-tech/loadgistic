@@ -1,5 +1,154 @@
 # Release scope and decisions
 
+## January 1 — Local release review
+
+The owner authorized starting web and Android release work after the local review.
+Keep all earlier production and signing approvals scoped to their original
+artifacts. The working branch starts at the deployed web baseline
+`c09bab34`. Android 1.4.5 (21) is already in Play. The next candidate is
+1.4.6 (22). The local Android export cannot be uploaded as an app bundle.
+
+- Include the initial metadata and language fix from `fec5453c`. Check real
+  document navigation, prefetch and returning from a profile in all four
+  languages. A background request may render in a different language
+  without changing the next page.
+- A driver must see the missing photo requirement before saving loading or
+  unloading proof. Recheck both transitions when capture is cancelled.
+- An Android preview link for direct freight, express parcels or depot
+  transfers opens the selected group. Check a second link, clearing the
+  selection and switching to a team. Only signed-out previews use this
+  parameter. A real team's assignments and access are unchanged.
+- Before rollout, check existing requests that need driver reselection
+  under migration 425 and older coverage records without deadlines under
+  431. Preserve contact permissions, shipments and active reporting.
+- Check the five English listing screenshots against an actual Play install.
+  Keep previews, team assignments, proof and shift status consistent with
+  the version testers receive. Review any replacement assets before posting.
+
+## January 1 — Local dispatch desk and customer tracking
+
+Based on main `c09bab34` after PR 66. Review migrations 401–441 in order.
+- 441 filters approved preview vehicles by configuration before expanding
+  routes. Check the planned multi-select, the next page and membership
+  limits. Capture the prior function definition and grants before rollout.
+  Both the refresh and recovery compiler now require the ledger through 441.
+The example refresh and recovery generator checks through 441, retaining
+the 365–400 prerequisites. Use the previous reviewed packet for schema 400.
+The saved stops, morning run and dispatch groups are local fixtures.
+This work grants no production access or publication approval.
+
+- 416–420 protect active GPS assignments and reconcile work hours, device
+  alarms, explicit fleet consent and limited review access. Verify isolated
+  review permissions, recovery and overlapping loads before rollout. Old
+  accepted agreements retain their original disclosures.
+- 421–423 add selected team workload, dispatch types and driver prioritization.
+  Existing groups default to General dispatch. Check legacy clients alongside
+  requests that opt into dispatch types. The new vehicle detail route needs
+  the matching database function.
+- 424 enables courier cars and motorcycles. Match the directory and
+  registration clients to this list. Refresh synthetic examples only on
+  the verified local database. Never rewrite a customer's vehicle or reuse
+  approval for a new make or model. Preserve the new configurations and any
+  existing records if a client has to roll back.
+- 425 binds a pending request to a continuous driving assignment. Count pending
+  offers with an ambiguous start time before rollout. Have the office resend
+  those offers. Preserve the assignment periods across any client rollback.
+- 426 keeps the driver's home response shape and shows named pickup and delivery
+  stops on same-city jobs. Review the active driver's view alongside another
+  driver and the dispatch map. The map should still show city names only.
+- 427 applies the same stop names to paginated transporter Tracking. Complete
+  one job, check that its labels revert to cities, then open the second
+  job to verify that its own labels remain available.
+- 428 records the operation chosen for one shipment and includes EAT
+  windows in the eligible driver's inbox. Deploy the schema before the
+  clients. Existing records keep their original meaning. Retain the field
+  on rollback. Test manager detail with and without terms version 2 and
+  confirm that customers receive neither the operation nor private stops.
+- 429 adds an optional pause flag on pending requests. Verify a previous
+  request during a different team's reservation, a tracking review hold,
+  withdrawal, decline and eligibility after release. No rows are backfilled.
+  Previous clients may ignore the flag. Keep the existing database checks
+  in force. Reverting the UI does not require undoing the reservation.
+- 430 keeps the original active shipment response and adds a private
+  opt-in driver brief. Check both API versions, expired permissions,
+  vehicle handover, time windows and private-field exclusions. Revert
+  the client query first on rollback. No shipment rows are rewritten.
+- 431 adds time-limited local availability. Check switching from an area
+  to a route, expiry while the app is in the background and pausing with
+  active shipments. Preserve independent shipment tracking. Verify older
+  readers with an area-only vehicle before rolling out the new editor.
+- 432 records exclusive or shared use per shipment. Test overlapping offers
+  from different teams, acceptance after a change and another delivery on
+  the same exclusive trip. Keep the database checks and original terms
+  through a client rollback. Groups select vehicles and guide dispatch.
+  They do not set the shipment's exclusive or shared terms.
+- 433 records a handover between two shipments. A pending or disputed receipt
+  holds the next assignment. Check both directions of navigation and that
+  the driver's view and customer link stay specific to the assigned leg.
+  Keep the receipt history and assignment hold if clients are reverted.
+- 434 adds courier delivery and local distribution to business services.
+  Check profiles with multiple services and the matching directory filters.
+  Do not clear profile choices if reverting a client.
+- 435 limits Dispatch search to transporters with matching vehicles on
+  the selected roster. Install this read function before deploying the clients.
+  Verify that guest search includes only the managed Dispatch roster and
+  a staff member loses access when their group grant is withdrawn.
+  Keep the function when rolling back clients. It adds no vehicle data.
+- 436 signals when a shared vehicle cannot take new work for the current
+  team. Verify both teams' map and assignment paths, direct shipments,
+  withdrawal and expiry. The reason for another team's reservation stays
+  private. Recheck on reassignment. Retain database guards if reverting
+  clients. Rehearse refresh and recovery with the schema 440 packet.
+- 437 adds pickup slots and depot status to current capacity. Check
+  missing, expired and zero values on the map and during assignment.
+  A visitor gets illustrative readings from managed examples only.
+- 438 exposes the reservation deadline only to its authorized team.
+  Recheck holds and expiry. Keep reservation enforcement on rollback.
+- 439 adds private shifts for reserved vehicles, current-driver replies,
+  and activity alerts. Test a batch spanning partners, a changed driver,
+  early release and assignment from an active plan. Remove plan entry
+  points and commands together on rollback and retain private history.
+- 440 optimizes the existing provider capacity read. Rehearse on the
+  exact preceding function definition. Compare projections for owners
+  and drivers before and after reassignment. Restore the previous function
+  definition and access settings if its output changes unexpectedly.
+- New drafts with pickup hours require a pickup day. Ship the matching
+  web and mobile validation. Older clients sending a dayless timed pickup
+  will receive an input error. Previously accepted times remain legible.
+  Verify interrupted shipments both before collection and after loading.
+  The vehicle timetable must stay separate from shipment promises.
+- 401–403 cover private stops and staff dispatch.
+- 404 and 406–410 cover dedication, GPS monitoring, private staff decisions,
+  recovery checks, trip evidence freshness and manager tasks. Check the
+  continuity switch, scheduler and both review queues before taking offers.
+- 405 stores delivery order and instructions independently of proof and
+  customer links. 411 limits group filtering to current vehicle grants.
+- 412 and 415 bind work hours and shipment checks to separate phone
+  permissions. 413 and 414 separate private records from requests for staff
+  review. Drain prior strict API readers before changing response shapes.
+  Stage compatible readers and apply the migrations in sequence before
+  enabling writes. Check both legacy and version 2 reads, old GPS receipts,
+  fresh permissions, loss of consent and queues. Rehearse installed phone
+  reporting and the scheduled worker with controlled devices before enabling
+  `LOADGISTIC_TRACKING_CONTINUITY_ENABLED`. Keep driver revocation available
+  on rollback. Preserve the database evidence and review policy.
+- Embedded tracking remains disabled without an explicit list of trusted
+  origins. Use the [widget handoff](TRACKING_WIDGET.md). Exercise the
+  nested site, fallback and revocation before enabling each host. To
+  withdraw embedding, remove the allowed origins and redeploy. Keep
+  ordinary private tracking links available.
+
+Before rollback, stop new proposals and check active commitments with
+both parties. Preserve agreements, outstanding assignments, reviews,
+delivery evidence, access history and grants. A client rollback alone
+cannot release a vehicle or reverse a staff decision.
+
+Check owner and staff sessions, access after revocation, transporter handoff,
+private stop redaction and same-city tracking on both clients. Existing
+clients still send city-only commands. Their sessions need no backfill.
+Deploy the database before enabling the new forms. A client rollback should
+retain the database guards and all private snapshots.
+
 ## December 30 — PR 66 follow-up for web and Android 1.4.5 (21)
 
 The December 29 decisions still apply. Reconcile against the previous

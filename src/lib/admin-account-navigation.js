@@ -62,7 +62,7 @@ function operationReturnPath(value,allowRelated){
    if(key==='kind'&&['ORGANIZATION','PROVIDER_PROFILE','CAPACITY_ROUTE','REGULAR_ROUTE'].includes(current))params.set(key,current);
    else if(key==='documentPage'&&['workspaces','trucks'].includes(match[1].toLowerCase())&&adminAccountPagePattern.test(current))params.set(key,current);
    else if(key==='returnTo'){
-    const context=adminAccountReturnPath(current)||adminOperationListReturnPath(current,match[1].toUpperCase())||(allowRelated&&adminRelatedRecordReturnPath(current));
+    const context=(match[1].toLowerCase()==='tracking'&&trackingReviewReturnPath(current))||adminAccountReturnPath(current)||adminOperationListReturnPath(current,match[1].toUpperCase())||(allowRelated&&adminRelatedRecordReturnPath(current));
     if(!context)return null;
     params.set(key,context);
    }
@@ -70,6 +70,11 @@ function operationReturnPath(value,allowRelated){
   }
   return url.pathname+(params.size?'?'+params:'');
  }catch{return null;}
+}
+
+/** Only a shipment record can return to the paged Trust queue. */
+export function trackingReviewReturnPath(value) {
+ return typeof value==='string'&&/^\/admin\/reviews\/tracking\?page=[1-9]\d{0,3}$/.test(value)?value:null;
 }
 
 /** One originating record with its own bounded inventory return. */

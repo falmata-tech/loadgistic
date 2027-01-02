@@ -42,17 +42,20 @@ export const viewport = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [requestHeaders,store]=await Promise.all([headers(),cookies()]);
+  const embedded=requestHeaders.get('x-loadgistic-frame-layout')==='tracking';
   const locale=supportedLocale(requestHeaders.get(MARKETING_LOCALE_HEADER)??store.get(LOCALE_COOKIE)?.value) as Locale;
   const messages=await loadMessages(locale);
   return (
     <html lang={locale}>
       <body>
         <LanguageProvider locale={locale} messages={messages}>
+          {embedded?children:<>
           <NavigationFeedback>{children}</NavigationFeedback>
           <SiteCopyright/>
           <NativeFormFeedback/>
+          </>}
         </LanguageProvider>
-        <script src="/register-sw.js" defer />
+        {!embedded&&<script src="/register-sw.js" defer />}
       </body>
     </html>
   );

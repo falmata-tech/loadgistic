@@ -19,7 +19,9 @@ test('the web introductions, native guest dispatch preview, and shared About sto
   for(const file of ['src/app/(market)/page.tsx','apps/mobile/src/screens/capacity.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
     if(file.startsWith('src/')){
-      assert.match(source,/!user\?<PublicWorkspaceHeader>/);
+      const guestNav=source.match(/!user\?<PublicWorkspaceHeader>([\s\S]*?)<\/PublicWorkspaceHeader>/)?.[1];
+      assert.ok(guestNav);
+      assert.match(guestNav,/href="\/\?view=private"[\s\S]*?message="Dispatch workflow"[\s\S]*?data-task-short="" aria-hidden="true"><Text message="Dispatch"/);
       assert.match(source,/capacityIntroduction\.title/);
       assert.match(source,/capacityIntroduction\.privatePreviewDescription/);
     }else{
@@ -29,7 +31,7 @@ test('the web introductions, native guest dispatch preview, and shared About sto
       assert.match(source,/showIntro&&<PublicWorkspaceHeader compact=\{width<690\}/);
     }
     assert.doesNotMatch(source,/capacityIntroduction\.body/);
-    assert.match(source,/Discover Transporters/);assert.match(source,/Dispatch Vehicles/);
+    assert.match(source,/Discover Transporters/);assert.match(source,/Dispatch workflow/);
   }
   for(const file of ['src/components/about-audiences.tsx','apps/mobile/src/screens/about.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
@@ -57,7 +59,10 @@ test('the public network tabs explain discovery and dispatch and About explains 
   assert.match(capacityIntroduction.privatePreviewTitle,/vehicle.*next load/i);
   assert.match(capacityIntroduction.privatePreviewDescription,/available space, routes and departure times.*sign in to dispatch.*transporters share/i);
   assert.equal(platformAbout.title,'About Loadgistic');
-  assert.match(platformAbout.body,/logistics teams and transporters.*match freight.*pickup to delivery/i);
+  assert.match(platformAbout.body,/driver.*logistics team.*work together.*choose what to share.*pickup to delivery/i);
+  for(const intro of [publicWorkspaceIntro.description,publicWorkspaceIntro.mobileDescription]){
+    assert.match(intro,/transporters manage.*share space.*logistics teams assign and track/i);
+  }
   assert.deepEqual(platformAbout.sections.map(section=>[section.label,section.href]),[
     ['Logistics Teams','/signup?audience=BUSINESS'],['Transporters','/signup?audience=PROVIDER']
   ]);

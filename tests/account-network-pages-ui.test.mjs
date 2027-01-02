@@ -17,7 +17,7 @@ function harness(props={canShareVehicles:false,canViewPrivateCapacity:true,initi
  const react={useTransition:()=>[!!port.refreshing,work=>{port.refreshing=true;work();}],createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),useState:value=>{const i=cursor++;if(!(i in slots))slots[i]=value;return[slots[i],next=>slots[i]=typeof next==='function'?next(slots[i]):next];},useRef:value=>{const i=cursor++;return slots[i]||(slots[i]={current:value});},useEffect:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((value,j)=>!Object.is(value,old.deps[j]))){slots[i]={deps};queue.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};
  const sourceFile='src/components/account-network.tsx',parsed=ts.createSourceFile(sourceFile,readFileSync(sourceFile,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};
  const window={get location(){return {href:url.href}},history:{state:{__NA:true},replaceState:(data,_title,href)=>{history.push(data);url=new URL(href);}},addEventListener(){},removeEventListener(){}};
- const ports={SharingPartnerContext:{Provider:'SharingPartner'},ProfileOriginLink:'ProfileOriginLink',ArrowUpRight:'ArrowUpRight',transporterKindLabel,SurfaceSkeleton:"SurfaceSkeleton",React:react,useRouter:()=>({refresh(){refreshes.push(true);}}),useSearchParams:()=>new URLSearchParams(url.search),useTranslation:()=>({t:value=>value}),BusinessDirectory:'BusinessDirectory',Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',DisclosureSummary:'DisclosureSummary',TrackingDetailDialog:'TrackingDetailDialog',Link:'Link',Building2:'Building2',Check:'Check',MapPinned:'MapPinned',Search:'Search',Truck:'Truck',UserRound:'UserRound',X:'X',partnerApiPath,accountConnectionPageSchema,networkTrackingHref:()=>'/app/business/tracking',styles:{},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){},querySelector(selector){assert.equal(selector,'form[data-signing-out]');return port.signingOut?{}:null;}},window,fetch:async(path,options)=>{calls.push({path,options});return port.read(path,options);}};
+ const ports={VehicleAgreements:'VehicleAgreements',SharingPartnerContext:{Provider:'SharingPartner'},ProfileOriginLink:'ProfileOriginLink',ArrowUpRight:'ArrowUpRight',transporterKindLabel,SurfaceSkeleton:"SurfaceSkeleton",React:react,useRouter:()=>({refresh(){refreshes.push(true);}}),useSearchParams:()=>new URLSearchParams(url.search),useTranslation:()=>({t:value=>value}),BusinessDirectory:'BusinessDirectory',Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',DisclosureSummary:'DisclosureSummary',TrackingDetailDialog:'TrackingDetailDialog',Link:'Link',Building2:'Building2',Check:'Check',MapPinned:'MapPinned',Search:'Search',Truck:'Truck',UserRound:'UserRound',X:'X',partnerApiPath,accountConnectionPageSchema,networkTrackingHref:()=>'/app/business/tracking',styles:{},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){},querySelector(selector){assert.equal(selector,'form[data-signing-out]');return port.signingOut?{}:null;}},window,fetch:async(path,options)=>{calls.push({path,options});return port.read(path,options);}};
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
  return {calls,history,refreshes,port,render(){cursor=0;const tree=exports.AccountNetwork(props);queue.splice(0).forEach(fn=>fn());return tree;},unmount(){for(const slot of slots)slot?.cleanup?.();},url:()=>url};
 }
@@ -114,4 +114,26 @@ test('a transporter carries only the selected accepted business into the sharing
  button(sharing,'Vehicle sharing').props.onClick();
  assert.equal(find(h.render(),'SharingPartner').props.value,'');
  h.unmount();
+});
+
+test('only a managing partner opens the selected agreement, including a pending GPS review',async()=>{
+ const workspace={id:uuid(42),membershipRevision:2,permissions:{capacity:true,team:true}};
+ for(const [owner,scope,manage,show] of [[true,null,true,true],[false,null,true,false],[false,workspace,true,true],[false,workspace,false,false]]){
+  const h=harness({canShareVehicles:!scope,canViewPrivateCapacity:!!scope,initialView:'CONNECTIONS',workspace:scope,ownsTransporter:owner});
+  const partner=item(1);
+  h.port.read=async()=>({ok:true,status:200,json:async()=>({page:1,pageCount:1,total:1,pageSize:8,
+   items:[{...partner,account:{...partner.account,kind:scope?'ORGANIZATION':'BUSINESS'},canManage:manage,agreementStatus:'REVIEW'}]})});
+  const tree=await ready(h);
+  const open=button(tree,'Review request');
+  assert.equal(!!open,show);
+  if(show){
+   open.props.onClick();
+   const sheet=find(h.render(),'VehicleAgreements');
+   assert.equal(sheet.props.connectionId,partner.id);
+   assert.equal(sheet.props.workspace,scope);
+   sheet.props.onClose(false);
+   assert.equal(find(h.render(),'VehicleAgreements'),undefined);
+  }
+  h.unmount();
+ }
 });

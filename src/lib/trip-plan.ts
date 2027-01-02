@@ -5,7 +5,10 @@ export const MAX_UPCOMING_ROUTES=1;
 export const ROUTE_LIMIT_MESSAGE='You can save one planned route. Start or remove it before adding another.';
 export const PLANNED_DEPARTURE_MESSAGE='Set the planned departure at or after the current route’s expected arrival.';
 export function tripTimestamp(value:string|null|undefined){
- try{return Date.parse(capacityJourneyTime(value));}catch{return NaN;}
+ // PostgreSQL can return microseconds. JS timers only use milliseconds.
+ // Normalize saved timestamps with an explicit zone, leaving form validation strict.
+ const time=typeof value==='string'?value.replace(/(\.\d{3})\d{1,3}(?=Z$|[+-]\d{2}:\d{2}$)/,'$1'):value;
+ try{return Date.parse(capacityJourneyTime(time));}catch{return NaN;}
 }
 export type TripPlace={place_ref:string;label:string;lng:number;lat:number};
 export type TripLeg={route_id?:string;reserved?:number|null;space_updated_at?:string|null;route_points:TripPlace[];starts:string|null;ends:string|null;inquiries:boolean};

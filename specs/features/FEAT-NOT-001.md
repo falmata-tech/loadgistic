@@ -398,3 +398,14 @@ Use email for verified account access, explicit invitations and Tracking access,
 and the completed shipment record. These messages reach people who may be away
 from the app. Keep routine driver status, Capacity reviews, staff queue changes,
 and location updates in Updates. Do not send a second copy of existing invitations.
+
+## Partner agreements in Updates
+
+Clients requesting agreement tasks receive the latest actionable incoming
+offer and open work-hours review for an eligible manager, scoped to the
+current account. Exclude withdrawn, expired, out-of-scope and hidden
+example relationships. Resolve the current partner permissions again on
+open. The alert carries no GPS fix, tracking code or staff note.
+Clients using the earlier task request retain the original response.
+Verify task selection in tests/sql/agreement-continuity.sql and the HTTP
+boundary in tests/task-alert-server.test.mjs.

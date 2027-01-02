@@ -95,6 +95,7 @@ test('all Leaflet maps use the shared tile component',async()=>{
     'public-capacity-map-leaflet.tsx',
     'route-coverage-map-leaflet.tsx',
     'tracking-location-map-leaflet.tsx',
+    'tracking-stop-map-leaflet.tsx',
     'local-load-map-picker-leaflet.tsx'
   ];
   for(const file of files){

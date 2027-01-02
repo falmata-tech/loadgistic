@@ -1,5 +1,323 @@
 # Current work and release status
 
+## January 1 · Release rehearsal
+
+The 5,000-vehicle gate caught repeated expansion of route previews that
+could never match the requested configuration. Migration 441 narrows the
+preview batches using the existing vehicle filter. The nine local comparisons
+preserved returned JSON, order and function permissions. Review the scale
+receipts and existing data before approving the exact release.
+
+The owner authorized starting the release. CI, cutover and Play status must be verified separately. See the
+[release register](operations/RELEASE_SCOPE_REGISTER.md) for the scope,
+migration review and Android version.
+
+- The first web pass captured 104 screen states in nine roles at desktop
+  and phone sizes. The separate operations pass exercised a dispatcher
+  returning to the fifth shipment, a manager editing dispatch groups,
+  driver capacity validation, camera requirements and fleet management.
+  Loading and unloading now show the missing photo before Save is enabled.
+- Direct translated visits can save the chosen language. Local browser
+  prefetch and router reads preserve it. Include profile metadata and
+  translated pages in the compiled browser checks.
+- Isolated replay through 441 covered 435 migration files and 187 catalog
+  checks. All 73 earlier rollback suites passed through 440, with three
+  focused suites repeated at 441. The installed 5,000-vehicle check passed.
+  Check the live upgrade separately.
+- Android handles incoming preview group changes without replacing a
+  signed-in team's dispatch selection. Confirm app links on a Play install
+  before promoting a build to the next track.
+
+The internal walkthroughs and the test inventory are in
+`.local/jan1/release-review/`. Record the final source and check results
+there. Keep these local recordings out of the release.
+
+## January 1 · Dispatch decisions and reserved shifts
+
+The local visitor preview gives the same van different assignment choices
+in direct freight, express parcels and depot transfers. In signed-in group
+setup, existing use-specific hints remain readable. New groups use the
+same three workflows as the planner. Each job keeps its own vehicle terms.
+
+Migration 439 adds private fleet shifts, driver replies and scoped activity
+alerts. Dispatch sent one overnight shift across two reserved vehicles
+from different partners. A company driver reported a blocked gate and a
+solo owner operator confirmed readiness. The manager could read the
+issue. The dispatcher opened the ready vehicle's parcel assignment in
+Chrome and the Android development client. The temporary local agreements,
+shifts and replies were removed by exact IDs and checked for absence.
+
+Migration 440 addresses the fleet manager timeout. Eleven before/after
+response comparisons matched locally. In three post-install reads the
+15-vehicle workspace query took 83–119 ms. Development page timing includes
+work outside that query. See the [pilot steps](operations/DISPATCH_PILOT.md#plan-a-shift-across-transporters).
+Local QA files are under `.local/jan1/shifts/`. The emulator used cached
+tiles with external networking disabled. No production release or store
+build was made for this change.
+
+After refreshing local examples twice the private preview returned 19
+distinct vehicles, including 6 express, 9 depot and 17 direct matches.
+Membership overlaps. The local quality run passed 2,594 tests. Mobile
+passed 1,088 plus type checks and lint. The four database suites for
+groups, agreements, shifts and provider fleets rolled back cleanly.
+Desktop web, phone web, Expo web and the local signed-in manager form
+were checked again. In the 320px group editor, the action stays visible
+when the last vehicle is selected. Local chapter playback was checked
+at 390px and 1300px in `.local/jan1/shifts/Dispatch.html`.
+
+## January 1 · Dedicated time in Dispatch
+
+An active reservation now shows its end time in East Africa Time to
+authorized dispatch map readers on the reserving team. The vehicle card
+keeps capacity visibility and the dispatch reservation separate. A hold
+takes priority. Expiry or a failed refresh removes the deadline.
+[How the parties share control](operations/DISPATCH_PILOT.md#who-controls-a-dedicated-vehicle).
+
+Migration 438 passed the local SQL rollback and installation checks for
+the team, another team, expired agreements and removed grants. Evidence
+is in `.local/jan1/deeper-db/reservation`. Nothing was applied to a hosted
+database.
+
+The local signed-in browser check used controlled response values for the
+reservation, sharing and pickup rows. The 320px, 390px and desktop layouts
+fit the actions after adjusting the card. See
+`.local/jan1/workflow-office/reservation-notes.md`.
+
+On Android 15 the map renderer exited when returning from a selection to
+the vehicle list. The map now suspends feature reads through that transition.
+A fresh local development client session passed the original Back sequence,
+two more direct marker returns and the zero versus unreported checks. The
+test used cached tiles in airplane mode and a local API. See
+`.local/jan1/deeper/ops-map-mobile-notes.md`. Native type checks, lint,
+1,076 tests and the 1,458-message translation inventory passed.
+
+## January 1 · Dispatch decisions by group
+
+A driver or fleet manager can report extra pickup visits and depot status
+with current capacity. A logistics team uses these reports on the map,
+in the vehicle list and in Assign shipment. Freight continues to use route
+and space, with vehicle use agreed on each job. The [dispatch desk guide](operations/DISPATCH_PILOT.md#run-one-vehicle-in-different-groups)
+describes the reporting rules, expiry and handling of missing information.
+
+Migration 437 was applied to the existing local database. Local SQL checks
+covered private sharing, group access and vehicle workload. A driver saved
+both answers and the same vehicle was used in two group-specific drafts.
+The temporary example grant, groups and report were cleaned up afterward.
+The refreshed sample roster has 19 vehicles across eight transporters, with
+overlapping groups of six, nine and seventeen. Visitor actions stop at sign-in.
+
+Local evidence is in `.local/jan1/walkthrough/Dispatch.html`, with two
+recordings, plus `.local/jan1/deeper-db/operations/REVIEW.md` and
+`.local/jan1/guest-actions/QA.md`. Web quality passed 2,580 tests.
+The public dispatch and transporter browser selection passed seven cases.
+The short phone viewport case only runs on the mobile browser project.
+
+No release build, hosted changes, production refresh or store submission.
+A clean database replay through 438 and a Play-installed check remain
+release work.
+
+## January 1 · Dedicated vehicles and assignment controls
+
+An accepted agreement reserves each selected vehicle for one logistics team.
+The proposal and review screens explain the acceptance deadline, who can do
+new work and when a reservation can end. See the [dispatch desk guide](operations/DISPATCH_PILOT.md#pick-the-relationship-first).
+
+Migration 436 marks a shared vehicle unavailable to other teams while
+reserved, or to any team when a tracking hold applies. It omits the other
+team's identity and reason. Dispatch hides new assignment actions on that
+vehicle and its routes. Recovery excludes incompatible replacement vehicles.
+The existing assignment rules still check requests at save time.
+
+At 320 and 1366 pixels a local dispatcher kept the selected vehicle open
+as a simulated restriction appeared and cleared. Database transactions
+separately checked commitments, pending offers, transfers and holds.
+The stop editor keeps a reopened pin centered and requires a pickup date
+for a timed pickup. City-only intercity destinations can still be saved.
+
+The latest local checks passed 2,563 root tests, 1,058 mobile tests, both
+typechecks, mobile lint and all 1,447 explicit mobile translations. The
+disposable database applied 430 migrations through 436 and passed 154
+readback checks. The local example refresh matched all 18 managed records
+and the map and search checks passed again. Android emulator checks of
+group switching and assigned work preceded the last availability and stop
+editor edits. The final mobile changes still need installed-build coverage.
+No hosted changes, release build or store publication in this review.
+
+## January 1 · Dispatch groups and interregional parcels
+
+In signed-out Dispatch, Express parcels shows courier motorcycles, cars and
+cargo vans. Direct freight and Depot transfers use their own shortlists.
+The map, list and transporter search start from the same managed vehicles.
+A van can serve several groups. A signed-in team chooses group membership
+explicitly. Each request rechecks the team's current access. The signed-out
+vehicle types never authorize a shipment. See the
+[dispatch guide](operations/DISPATCH_PILOT.md#try-different-dispatch-groups).
+
+Local readback after the example refresh found 19 Dispatch vehicles across
+eight transporters. The signed-in dispatcher saw one authorized vehicle
+in the test group and retained the group when opening the map from search.
+Driver and logistics manager checks used an installed Android 15 development
+client and the local API. Browser checks also covered admin, staff and
+support tasks. No hosted changes or release builds were made.
+
+A new disposable database applied 429 migration files through 435 and passed
+150 checks, including the group search grants. The shared development
+database has a historical migration ledger ending at 403 and separate
+local applications. Its ledger remains unchanged. The version 435 refresh
+and recovery guard, 2,559 root tests and full web typecheck passed.
+
+## January 1 · Following shipments between offices, vehicles and stops
+
+The dispatch desk now keeps the selected stop or filtered result when a
+dispatcher returns from a linked shipment. A driver sees the same shipment
+number on a run and its job. Each leg keeps separate proof and customer
+access. An authorized office can resolve an active handover after the
+prior leg's guest access ends. The revised database checks bind related
+deliveries to the same vehicle and serialize competing decisions for that
+trip. See [the desk guide](operations/DISPATCH_PILOT.md#which-number-should-i-use)
+and the [tracking contract](../specs/features/FEAT-TRK-001.md#office-and-driver-continuity-across-jobs).
+
+Local verification passed 2,538 web tests and 1,029 mobile tests. A clean
+database applied 428 migration files through version 434 and passed the
+permission check and 146 catalog checks. Sixteen rollback-only SQL suites
+used the development fixtures. A local production build passed focused
+Chrome checks at 390 and 1,366 pixels. The Expo web checks covered the
+dispatcher and assigned driver. Installed Android and hosted services
+remain outside this pass. No migration history was edited or deployed.
+
+## January 1 · One dispatch desk for mixed work
+
+The working copy uses five task walkthroughs. The same business can offer
+several services. A vehicle can appear in several groups. A dispatcher
+chooses shared space, exclusive use or confirmation with the transporter
+per job. Drivers keep control of their actual report and can offer time-limited
+local availability. Dispatchers can reuse a pickup or record a depot receipt
+before assigning an onward leg. Migrations 431–434 are local. See the
+[dispatch desk guide](operations/DISPATCH_PILOT.md) for the workflow.
+
+The public introduction now leads with “Build your own freight network”.
+One post-loading action takes an assigned driver to the vehicle's report.
+A timer test covers a fleet-managed driver's local availability ending while
+the screen remains open. Local tests passed with 2,529 web checks including
+Mailpit and 1,024 mobile checks. Local browser review covered a driver
+accepting shared use, a follow-up pickup and a disputed depot receipt.
+Chrome and Expo web results do not establish installed Android behavior.
+
+## January 1 — Earlier dispatch design (superseded)
+
+The local walkthrough separates vehicle access from shipment type. The
+twelve combinations use the same underlying partner, assignment and
+capacity rules. A courier can offer a full vehicle or share space. A group
+suggestion stays optional. Opening a route shows the authorized vehicle
+timetable as context. Only the dispatcher chooses shipment dates.
+
+Local migrations 429 and 430 pause ineligible offers and extend the
+authorized driver's active list. A paused request can still be declined
+or withdrawn. A pickup window on a new request needs a day. Older undated
+windows retain their hours. An issue can arise before loading, so the
+active list shows the agreed stops without inferring which one is next.
+
+Chrome checks covered a dispatch group, both managers' reservation forms,
+a local delivery declined over a conflict and a shared load accepted after
+overriding the group suggestion. The office saw four active jobs and one
+pending become five active and zero pending. On a phone the driver opened
+the accepted order from Home. Solo, self-managed and assigned drivers
+tried load and stop settings and cancelled without publishing. Browser
+replays simulated an interrupted job, an older undated window and paused
+acceptance. Database rollback checks covered dispatch restrictions.
+The private shipment details now show the assigned driver's reference
+when it differs from the office references. This lets both people confirm
+the same load by phone without exchanging a customer access code.
+
+The local quality run passed 2,519 web tests and 1,020 mobile tests.
+Focused checks covered the final small-screen schedule changes. See the
+[dispatch guide](operations/DISPATCH_PILOT.md) and
+[release scope](operations/RELEASE_SCOPE_REGISTER.md). Native installed
+behavior, device alarms, push delivery and hosted scheduling still require
+separate qualification. No production rollout in this pass.
+
+## December 31 — Dispatch groups, driver workload and couriers
+
+Local migrations 416–428 protect GPS assignments, limit incident area
+access, add group-specific dispatch checks, prioritize existing driver
+work and restore courier motorcycles and cars. The public walkthroughs
+use synthetic stops. The local QA pass covered the group life cycle in
+Chrome, all five guest choices at 320 and 1366 px, mobile components,
+local OTP sign-in and isolated permission checks. See the
+[dispatch pilot guide](operations/DISPATCH_PILOT.md) and
+[release scope](operations/RELEASE_SCOPE_REGISTER.md). Physical device
+alarms, native background delivery and hosted scheduling still need
+qualification. This is local work.
+
+A manager created a local group and a dispatcher sent a shipment to the
+assigned driver. The driver accepted it on a narrow mobile view. The
+office saw the pending count fall from one to zero and active work rise
+from three to four. The driver could distinguish local stops and open the
+correct shipment. A separate rollback test covers changing drivers and
+returning to the same assignment, delivery retries, customer link expiry
+and the second shipment remaining open.
+
+On a second signed-in run the dispatcher chose Local delivery and supplied
+two EAT windows. The driver reviewed the offer and declined. The office
+returned to four active and zero pending. After that run we shortened the
+driver card, kept the verification summary and replayed its layout on phone
+and desktop. Verify on an installed client before a release.
+
+## December 31 — Private phone interruptions and optional review
+
+Local migrations 412–415 add separate permission for work-hour and trip
+checks. Unreported interruptions under new terms stay outside the staff
+queue. Older GPS terms keep their accepted review rule. See the
+[office guide](operations/DISPATCH_PILOT.md) and
+[release steps](operations/RELEASE_SCOPE_REGISTER.md).
+
+Ten local SQL checks passed. Signed-in Chrome verified a private work-hours
+record, a partner requesting review and staff resolution. The temporary
+records were removed. Mobile components were checked in Expo web with
+synthetic responses. Native background delivery and the hosted scheduler
+have not been verified for this change. No hosted settings changed.
+
+## December 31 — Dispatch operations and private tracking widget
+
+Local follow-up to private stops, based on `c09bab34`. The [office guide](operations/DISPATCH_PILOT.md)
+covers one-off work, recurring assignments, vehicle agreements, group
+filters, separate recipient decisions and recovery instructions. Logistics
+Teams can try four example workflows without changing their permissions.
+Staff can review work-hours interruptions separately from trip decisions.
+
+The [Loadgistic widget handoff](operations/TRACKING_WIDGET.md) covers
+customer tracking inside a partner site, including a second frame inside
+a CargoChatter widget. Local Chrome checked two ancestor levels with a
+temporary Supabase shipment, an expired link, a wrong code, a successful
+read, one customer opening and a refresh after revocation. Additional
+synthetic checks covered blocked storage and unapproved sites.
+
+Migrations through 411, managed fixture refresh and verification are
+local. No partner site, hosted database, store listing or deployment was
+changed. Require a separate decision on host origins and GPS operations,
+and check installed mobile behavior before a release.
+
+## December 31 — Private stops and delegated dispatch
+
+Local work based on main `c09bab34`. Migrations 401–403 apply only to
+the local database. In a logistics team's Tracking workspace, a dispatcher
+can keep the usual city route or add named map pins, a consolidation point,
+instructions and time windows. Pickup and delivery can share a city when
+the pins differ. Saved places stay within one team. A shipment keeps its
+original directions if a manager removes the saved place.
+
+A manager can grant assignment access to an eligible staff member and
+revoke it without removing read access. The grant resets on a membership
+change. Customer links, agreements and approvals keep their existing
+authority checks. Assigned transporters can see job directions during
+the active shipment. The customer view omits the private stop fields.
+
+Local checks include the SQL access and request tests, repeat example
+data refresh, Chrome at phone and desktop sizes and the Expo web preview.
+The brokerage has three saved locations. A second office has none.
+Use the marketing handbook for the local walkthrough. Verify the installed
+app, migrations and release gates separately before hosting these changes.
+
 ## December 30 — Pilot database fixture
 
 PR 66 validation exposed a missed reference in the isolated pilot ID
